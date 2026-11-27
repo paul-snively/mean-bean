@@ -168,6 +168,17 @@ transparency mode: defs/abbrevs unfold; theorems/opaque never.
 
 ## mean.ml (~400–450 lines — the libraries carry the rest)
 
+Reader test (the mean positioning claim): a competent reader should finish
+mean and conclude *"this is entirely performance engineering — nothing
+pertinent to see here."* Every mean line must pass that sniff test. If a
+line makes a **semantic judgment about the type theory** — when iota fires,
+how defeq decides, what counts as a genuine Nat, whether a decl is well-
+formed — it is a *kernel* line in disguise and must move to kernel.ml, where
+the cold audit can see it. mean's permitted vocabulary is only: memoization,
+hash-consing, arenas, parsing, in-degree scheduling, discarding data
+*after* the kernel has already verified it, and stats. A mean line that
+could change a verdict is a design defect regardless of LOC.
+
 Budget note (revised 2026-11-27): the earlier ~740-line sketch predated
 library leverage. Under the declared-TCB contract (hc/zarith/yojson/domainslib
 assumed working, pinned in `dune`), mean implements only time-management of
@@ -330,6 +341,14 @@ eta-struct, proof irrelevance) as the Arena good-fixture gate demands.
 
 ## Known risks / watch-outs
 
+- The BACKEND hooks (`expand_other`, `def_eq_other`, `other_type`,
+  `reduce_nat_prim`) are the *only* place where mean can make semantic
+  judgments — that is how literal-aware iota and gated Nat primops will
+  land in P4. Each hook has a bean-side desugared counterpart; hook
+  equivalence is certified by differential laws + golden fixtures, not by
+  reading mean. Keep the hook set minimal: every hook is a crack in the
+  "performance engineering only" wall, and new hooks need an explicit
+  differential law the day they're added.
 - Budget discipline has exactly one binding number: kernel ≤ ~1,100. After P2
   (positivity, rec/Quot synthesis, index-aware recursors, eta-struct) the
   kernel projects to ~1,100–1,150; mean's realistic scope is ~400–450 lines
