@@ -12,6 +12,8 @@ if [ ! -f "$kernel" ] || [ ! -f "$bean" ]; then
   exit 0
 fi
 
-out="$(mktemp -d)/bean"
-ocamlopt -O2 -o "$out" "$kernel" "$bean"
+tmp="$(mktemp -d)"
+cp "$kernel" "$bean" "$tmp"/
+( cd "$tmp" && ocamlopt -O2 -o bean kernel.ml bean.ml )
 echo "ocamlopt-check: bean built with bare ocamlopt (no -I flags, no findlib)"
+rm -rf "$tmp"

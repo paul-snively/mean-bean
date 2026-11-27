@@ -12,3 +12,6 @@ gemini
 # local build outputs
 /bean
 /mean
+*.cm[iox]
+*.cmxs
+*.o

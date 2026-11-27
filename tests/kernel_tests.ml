@@ -1,0 +1,248 @@
+(* kernel_tests.ml — P1 law suite for the shared kernel: universe-level
+   algebra and the substitution engine, checked by QCheck2 properties over
+   the Test_backend instance of Kernel.Make, plus deep-term stack-safety
+   unit tests (chasing-tail.md contract: no call-stack growth on deep
+   spines). *)
+
+module TB = Test_backend.Test_backend
+module K = Kernel.Make (TB)
+
+open QCheck2
+
+(* ---------- printing (for counterexample triage) ---------- *)
+
+let string_of_level l =
+  let open K.Level in
+  let sa a =
+    let k = match a.kind with AZero -> "0" | AParam p -> p in
+    if a.shift = 0 then k else "S^" ^ string_of_int a.shift ^ " " ^ k
+  in
+  String.concat " | " (List.map sa (atomize l))
+
+let pp_expr e =
+  let rec go d e =
+    if d > 6 then "…"
+    else
+      match TB.view e with
+      | TB.BVar k -> "BVar " ^ string_of_int k
+      | TB.FVar (id, nm, _) -> "FVar " ^ string_of_int id ^ "(" ^ nm ^ ")"
+      | TB.Sort l -> "Sort (" ^ string_of_level l ^ ")"
+      | TB.Const (n, ls) ->
+          "Const " ^ n ^ "(" ^ String.concat "," (List.map string_of_level ls) ^ ")"
+      | TB.App (f, a) -> "(" ^ go (d + 1) f ^ " " ^ go (d + 1) a ^ ")"
+      | TB.Lam (n, ty, bd) -> "(lam " ^ n ^ " : " ^ go (d + 1) ty ^ ". " ^ go (d + 1) bd ^ ")"
+      | TB.Pi (n, dom, cod) -> "(pi " ^ n ^ " : " ^ go (d + 1) dom ^ ". " ^ go (d + 1) cod ^ ")"
+      | TB.Let (n, ty, v, bd) ->
+          "(let " ^ n ^ " : " ^ go (d + 1) ty ^ " = " ^ go (d + 1) v ^ " in "
+          ^ go (d + 1) bd ^ ")"
+      | TB.Proj (n, i, e') -> "Proj " ^ n ^ "." ^ string_of_int i ^ " " ^ go (d + 1) e'
+      | TB.Other _ -> "Other"
+  in
+  go 0 e
+
+(* ---------- generators (raw, unnormalized inputs) ---------- *)
+
+open Gen
+
+let gen_lvl_name = oneof_list [ "u"; "v"; "w" ]
+let gen_bvar_idx = oneof_list [ 0; 1; 2; 3 ]
+let gen_fvar_id = oneof_list [ 1; 2; 3 ]
+let gen_binder_name = oneof_list [ "x"; "y" ]
+let gen_const_name = oneof_list [ "c"; "Nat"; "Nat.add" ]
+
+let rec gen_level d =
+  oneof_weighted
+    ((3, return (TB.mk_zero_level ()))
+    :: (2, TB.mk_param_level <$> gen_lvl_name)
+    :: if d > 0 then
+         [ (2, TB.mk_succ_level <$> gen_level (d - 1))
+         ; (2, TB.mk_max_level <$> gen_level (d - 1) <*> gen_level (d - 1))
+         ; (1, TB.mk_imax_level <$> gen_level (d - 1) <*> gen_level (d - 1))
+         ]
+       else [])
+
+let rec gen_expr ?(allow_fvar = true) d =
+  if d = 0 then
+    oneof_weighted
+      ((3, TB.mk_bvar <$> gen_bvar_idx)
+      :: (2, TB.mk_sort <$> gen_level 2)
+      :: (2, TB.mk_const <$> gen_const_name <*> list (gen_level 1))
+      :: if allow_fvar then
+           [ ( 1
+             , TB.mk_fvar <$> gen_fvar_id <*> gen_binder_name
+               <*> return (TB.mk_sort (TB.mk_zero_level ())) ) ]
+         else [ (1, TB.mk_const <$> gen_const_name <*> list (gen_level 1)) ])
+  else
+    oneof_weighted
+      ((2, TB.mk_bvar <$> gen_bvar_idx)
+      :: (1, TB.mk_sort <$> gen_level 2)
+      :: (1, TB.mk_const <$> gen_const_name <*> list (gen_level 1))
+      :: (if allow_fvar then
+            [ (1, TB.mk_fvar <$> gen_fvar_id <*> gen_binder_name
+               <*> gen_expr ~allow_fvar (d - 1)) ]
+          else [])
+      @ [ (2, TB.mk_app <$> gen_expr ~allow_fvar (d - 1) <*> gen_expr ~allow_fvar (d - 1))
+        ; ( 2
+          , TB.mk_lam <$> gen_binder_name <*> gen_expr ~allow_fvar (d - 1)
+            <*> gen_expr ~allow_fvar (d - 1) )
+        ; ( 2
+          , TB.mk_pi <$> gen_binder_name <*> gen_expr ~allow_fvar (d - 1)
+            <*> gen_expr ~allow_fvar (d - 1) )
+        ; ( 1
+          , TB.mk_let <$> gen_binder_name <*> gen_expr ~allow_fvar (d - 1)
+            <*> gen_expr ~allow_fvar (d - 1)
+            <*> gen_expr ~allow_fvar (d - 1) )
+        ; (1, TB.mk_proj <$> gen_const_name <*> oneof_list [ 0; 1 ]
+           <*> gen_expr ~allow_fvar (d - 1))
+        ])
+
+let pair ga gb = (fun a b -> (a, b)) <$> ga <*> gb
+let triple ga gb gc = (fun a b c -> (a, b, c)) <$> ga <*> gb <*> gc
+
+(* ---------- QCheck2 test wiring ---------- *)
+
+let p_level = Print.contramap string_of_level Print.string
+let p_expr = Print.contramap pp_expr Print.string
+let p_level2 = Print.pair p_level p_level
+let p_level3 = Print.triple p_level p_level p_level
+let p_name_level =
+  Print.contramap (fun (p, l) -> p ^ " := " ^ string_of_level l) Print.string
+
+let qtest name count print gen pred =
+  QCheck_alcotest.to_alcotest ~speed_level:`Quick
+    (Test.make ~name ~count ~print gen pred)
+
+(* ---------- level laws ---------- *)
+
+module L = K.Level
+
+let lv = gen_level 4
+
+let level_tests =
+  [ qtest "norm-idempotent" 400 p_level lv (fun l -> L.eq (L.norm (L.norm l)) (L.norm l))
+  ; qtest "max-comm" 400 p_level2 (pair lv lv) (fun (a, b) -> L.eq (L.max a b) (L.max b a))
+  ; qtest "max-assoc" 400 p_level3 (triple lv lv lv) (fun (a, b, c) ->
+      L.eq (L.max (L.max a b) c) (L.max a (L.max b c)))
+  ; qtest "zero-absorb" 400 p_level lv (fun l -> L.eq (L.max L.zero l) (L.norm l))
+  ; qtest "succ-max-swap" 400 p_level2 (pair lv lv) (fun (a, b) ->
+      L.eq (L.max (L.succ a) (L.succ b)) (L.succ (L.max a b)))
+  ; qtest "imax-zero-is-zero" 400 p_level lv (fun a -> L.eq (L.imax a L.zero) L.zero) (* #14613 *)
+  ; qtest "imax-succ-is-max" 400 p_level2 (pair lv lv) (fun (a, b) ->
+      let lhs = L.imax a (L.succ b) in
+      let rhs = L.max (L.norm a) (L.succ (L.norm b)) in
+      L.leq lhs rhs && L.leq rhs lhs)
+  ; qtest "leq-refl" 400 p_level lv (fun l -> L.leq l l)
+  ; qtest "leq-zero" 400 p_level lv (fun l -> L.leq L.zero (L.norm l))
+  ; qtest "leq-max-left" 400 p_level2 (pair lv lv) (fun (a, b) -> L.leq (L.norm a) (L.max a b))
+  ; qtest "leq-antisym" 400 p_level2 (pair lv lv) (fun (a, b) ->
+      not (L.leq a b && L.leq b a) || L.eq (L.norm a) (L.norm b))
+  ; qtest "leq-trans" 400 p_level3 (triple lv lv lv) (fun (a, b, c) ->
+      not (L.leq a b && L.leq b c) || L.leq a c)
+  ; qtest "subst-param-atom" 400 p_name_level (pair gen_lvl_name lv) (fun (p, l) ->
+      L.eq (L.subst_param (L.param p) p l) (L.norm l))
+  ]
+
+(* ---------- substitution engine ---------- *)
+
+(* gen bodies contain FVar ids 1..3; park the kernel's fresh counter above
+   them so fresh ids never collide with generated ones *)
+let () = for _ = 1 to 1000 do ignore (K.fresh_id ()) done
+
+let fresh_fv () =
+  let id = K.fresh_id () in
+  (id, TB.mk_fvar id "x" (TB.mk_sort (TB.mk_zero_level ())))
+
+let subst_tests =
+  [ qtest "open-then-abstract-identity" 500 p_expr (gen_expr ~allow_fvar:true 4)
+      (fun body ->
+        let id, fv = fresh_fv () in
+        let opened = K.subst_bvar0 body fv in
+        let closed = K.abstract_fvar opened id in
+        TB.expr_eq closed body)
+  ; qtest "abstract-kills-fresh-fvar" 500 p_expr (gen_expr ~allow_fvar:false 4)
+      (fun body ->
+        let id, fv = fresh_fv () in
+        let closed = K.abstract_fvar (K.subst_bvar0 body fv) id in
+        not (K.has_fvar closed))
+  ; qtest "open-replaces-outer-bvar" 500 p_expr (gen_expr ~allow_fvar:false 4)
+      (fun body ->
+        (* wrap in a lam; opening it must replace exactly the occurrences
+           that referred to the new outer binder *)
+        let body' = TB.mk_lam "z" (TB.mk_sort (TB.mk_zero_level ())) body in
+        let id, fv = fresh_fv () in
+        let opened = K.subst_bvar0 body' fv in
+        match TB.view opened with
+        | TB.Lam (_, _, bd) -> not (K.has_fvar (K.abstract_fvar bd id))
+        | _ -> assert false)
+  ]
+
+(* ---------- deterministic level arithmetic spot checks ---------- *)
+
+let level_spot () =
+  let open K.Level in
+  let u = param "u" and v = param "v" in
+  assert (leq (succ zero) (succ u));
+  assert (not (leq (succ u) zero));
+  assert (leq u (max u v));
+  assert (not (leq (max u v) u)); (* v is not covered by u *)
+  (* Max(u, S v) does not normalize to a succ: v may be zero *)
+  assert (not (is_zero (max u (succ v))));
+  (* substitution making imax collapse: IMax(u, S v) with the param "u" := 0 *)
+  assert (eq (subst_param (imax u (succ v)) "u" zero) (max zero (succ v)))
+
+(* ---------- deep structures: the no-stack-overflow contract ---------- *)
+
+let deep_apps () =
+  let n = 200_000 in
+  let spine = ref (TB.mk_const "f" []) in
+  for _ = 1 to n do spine := TB.mk_app !spine (TB.mk_bvar 0) done;
+  let id, fv = fresh_fv () in
+  let opened = K.subst_bvar0 !spine fv in
+  let head, args = K.collect_apps opened in
+  (match TB.view head with TB.Const ("f", []) -> () | _ -> assert false);
+  assert (List.length args = n);
+  assert (List.for_all (fun a -> match TB.view a with TB.FVar (i, _, _) -> i = id | _ -> false)
+            args)
+
+let deep_lam_telescope () =
+  let n = 100_000 in
+  let body = ref (TB.mk_bvar (n - 1)) in
+  for _ = n - 2 downto 0 do body := TB.mk_lam "x" (TB.mk_sort (TB.mk_zero_level ())) !body done;
+  (* opening the outermost binder must not touch the call stack *)
+  let id, fv = fresh_fv () in
+  ignore (K.subst_bvar0 !body fv);
+  assert (id > 0)
+
+let deep_levels () =
+  let n = 200_000 in
+  let l = ref (TB.mk_zero_level ()) in
+  for _ = 1 to n do l := TB.mk_succ_level !l done;
+  let ln = K.Level.norm !l in
+  assert (K.Level.leq ln ln);
+  assert (K.Level.leq (TB.mk_zero_level ()) ln);
+  assert (not (K.Level.leq ln (TB.mk_zero_level ())));
+  assert (K.Level.eq (K.Level.norm !l) ln);
+  (* deep Max nesting with few distinct params: 100k raw nesting stresses the
+     iterative atomize/rebuild; leq stays trivial because real-world levels
+     have few atoms (the quadratic covers-check is fine for atom counts of
+     dozens, which is what exports contain) *)
+  let m = ref (TB.mk_param_level "p0") in
+  for i = 1 to 100_000 do
+    m := TB.mk_max_level !m (TB.mk_param_level ("p" ^ string_of_int (i mod 4)))
+  done;
+  let mn = K.Level.norm !m in
+  assert (K.Level.leq !m mn && K.Level.leq mn !m);
+  assert (K.Level.eq mn (K.Level.norm mn));
+  assert (List.length (K.Level.atomize mn) = 4)
+
+let () =
+  Alcotest.run "kernel"
+    [ ("level_laws", level_tests)
+    ; ("level_spot", [ Alcotest.test_case "spot" `Quick level_spot ])
+    ; ("subst_laws", subst_tests)
+    ; ( "deep_terms"
+      , [ Alcotest.test_case "apps-200k" `Quick deep_apps
+        ; Alcotest.test_case "lam-telescope-100k" `Quick deep_lam_telescope
+        ; Alcotest.test_case "levels-200k" `Quick deep_levels
+        ] )
+    ]

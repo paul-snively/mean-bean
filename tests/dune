@@ -1,0 +1,3 @@
+(tests
+ (names kernel_tests)
+ (libraries kernel alcotest qcheck qcheck-alcotest))
