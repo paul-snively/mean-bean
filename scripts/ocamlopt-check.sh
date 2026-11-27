@@ -9,8 +9,10 @@ bean_backend="$root/bean/bean_backend.ml"
 bean="$root/bean/bean.ml"
 
 if [ ! -f "$kernel" ] || [ ! -f "$bean_backend" ] || [ ! -f "$bean" ]; then
-  echo "ocamlopt-check: kernel/kernel.ml, bean/bean_backend.ml and/or bean/bean.ml missing — skipping"
-  exit 0
+  # A missing audited source is a CI failure, not a skip: a firewall that
+  # passes when the audited artifact is absent is worse than no firewall.
+  echo "ocamlopt-check: kernel/kernel.ml, bean/bean_backend.ml and/or bean/bean.ml MISSING" >&2
+  exit 1
 fi
 
 tmp="$(mktemp -d)"

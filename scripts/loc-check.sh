@@ -33,7 +33,10 @@ check() {
     fi
   done
   if [ "$present" -eq 0 ]; then
-    echo "loc-check: no sources for '$label' yet — skipping"
+    # Audited sources missing is a budget violation in itself: a firewall
+    # that "skips" when the audited artifact is absent certifies nothing.
+    echo "loc-check: no sources found for '$label' — MISSING audited sources" >&2
+    fail=1
     return 0
   fi
   if [ "$total" -le "$cap" ]; then

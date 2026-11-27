@@ -76,8 +76,8 @@ audit contract — tiers, budgets, hook seams — is in [PLAN.md](PLAN.md).
 ## Quick start
 
 ```sh
-# bean — zero dependencies, must build with bare ocamlopt:
-ocamlopt -O2 -o bean kernel/kernel.ml bean/bean_backend.ml bean/bean.ml
+# bean — zero dependencies, must build with bare ocamlopt (the firewall):
+ocamlopt -O2 -o bean.exe kernel/kernel.ml bean/bean_backend.ml bean/bean.ml
 
 # mean — OCaml 5 + OPAM:
 opam install hc zarith yojson domainslib
@@ -91,10 +91,10 @@ scripts/fetch-fixtures.sh
 ## Usage
 
 ```sh
-./bean export.ndjson                  # exit 0 = accepted
-zstd -dc --long=30 solution.ndjson.zst | ./mean -   # stream a 17M-line export
-./mean --jobs 8 export.ndjson         # multicore
-./mean --compare challenge.ndjson solution.ndjson   # statement matching
+./bean.exe export.ndjson                         # exit 0 = accepted
+zstd -dc --long=30 solution.ndjson.zst | dune exec -- mean -   # stream a 17M-line export
+dune exec -- mean --jobs 8 export.ndjson         # multicore
+dune exec -- mean --compare challenge.ndjson solution.ndjson   # statement matching
 ```
 
 Exit codes follow the Arena checker convention:

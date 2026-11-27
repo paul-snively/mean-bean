@@ -1,0 +1,11 @@
+(library
+ (name mean_backend)
+ (public_name mean-bean.mean_backend)
+ (modules mean_backend)
+ (libraries kernel zarith))
+
+(executable
+ (name mean)
+ (public_name mean)
+ (modules mean)
+ (libraries kernel mean_backend hc zarith yojson domainslib))

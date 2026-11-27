@@ -1,0 +1,11 @@
+(library
+ (name bean_backend)
+ (public_name mean-bean.bean_backend)
+ (modules bean_backend)
+ (libraries kernel))
+
+(executable
+ (name bean)
+ (public_name bean)
+ (modules bean)
+ (libraries kernel bean_backend))

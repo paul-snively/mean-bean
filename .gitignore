@@ -9,9 +9,11 @@ gemini
 # materialized by scripts/fetch-fixtures.sh from fixtures.lock
 /tests/corpora/arena/
 
-# local build outputs
-/bean
-/mean
+# local build outputs. NOTE: bean/ and mean/ are the *source* directories —
+# never ignore those names (an earlier /bean + /mean pair silently swallowed
+# both source dirs; standalone binaries now carry an extension instead).
+*.exe
 *.cm[iox]
 *.cmxs
 *.o
+*.a
