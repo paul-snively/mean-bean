@@ -1,7 +1,10 @@
 # mean-bean
 
-**bean & mean — two Lean 4 proof verifiers sharing one kernel, each inside a
-1,500-line audit promise.**
+**Bean and Mean: the Ballmer's Peak Lean Verifiers.**
+
+*Two Lean 4 proof verifiers sharing one kernel, each inside a 1,500-line
+audit promise — small judges a slightly buzzed CS freshman can read end to
+end.*
 
 ![CI](https://github.com/psnively/mean-bean/actions/workflows/ci.yml/badge.svg)
 ![audit line](https://img.shields.io/badge/audit_line-1500_LOC_per_verifier-informational)

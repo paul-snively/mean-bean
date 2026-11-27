@@ -1,5 +1,5 @@
 opam-version: "2.0"
-synopsis: "bean & mean — two Lean 4 kernel verifiers sharing one kernel functor"
+synopsis: "Bean and Mean: the Ballmer's Peak Lean Verifiers — two Lean 4 kernel verifiers sharing one kernel functor"
 maintainer: "psnively"
 authors: ["psnively"]
 license: "Apache-2.0"
