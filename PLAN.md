@@ -1,0 +1,273 @@
+# mean-bean: a functorized Lean 4 kernel with two auditable frontends
+
+Design source: the 16 documents in `gemini/` (canon.md … well-duh.md) — local
+design notes, not committed to this repo.
+
+## Goals
+
+One shared, full-soundness CIC kernel (`Kernel.Make(B : BACKEND)`, ~610 lines,
+pure Stdlib) instantiated twice:
+
+- **bean** — ≤ 800 lines total (kernel.ml + bean.ml), zero OPAM deps, compiles
+  with bare `ocamlopt`, passes the entire Lean Kernel Arena suite (positive +
+  all exploit fixtures), stack-safe on deep terms, fails on Mathlib-scale
+  dumps only via clean error or honest OOM.
+- **mean** — same functor + ~740 lines of performance machinery (hc, zarith,
+  yojson, domainslib), verifies Sernau's grh-lean exports (~4.5–5.2 GB
+  unpacked) in ~1–2 GB RAM on a laptop; Sutherland's 61.6 GB original is the
+  stretch goal.
+
+Full de Bruijn honesty: every `ax / def / thm / op / quot / ind / ctor / rec`
+is verified from CIC first principles. Recursor and `Quot.*` types are
+*synthesized* from the inductive / `Eq` definitions and checked via
+`is_def_eq` — never trusted from the export.
+
+Core principles (well-duh.md, the-right-thing-is-the-easy-thing.md):
+normalize unconditionally (levels canonical in smart constructors; whnf before
+any structural match); immutable locally-nameless data; derive rather than
+trust; strip `MData` and handle `Lit` entirely in backends at parse time so
+the kernel is literal-blind.
+
+## Repo layout
+
+    mean-bean/
+      dune-project
+      kernel/   kernel.ml        ~610  library, (libraries: —)          Stdlib only
+      bean/     bean.ml          ~185  exe, (libraries: kernel)          Stdlib only
+      mean/     mean.ml          ~740  exe, (libraries: kernel hc zarith yojson domainslib)
+      tests/                          unbounded LOC, test-only deps
+        gen/          QCheck generators (type-directed terms; export mutation ops)
+        kernel_props  (kernel qcheck alcotest)     laws + whitebox differential
+        backend_props (kernel qcheck alcotest)     bean⇄mean functor instances in-process
+        differential  (alcotest)                   bean/mean as subprocesses, corpora
+        fuzz.crowbar  (kernel qcheck crowbar)      continuous fuzzing targets
+        corpora/
+          arena/      gitignored; materialized by scripts/fetch-fixtures.sh
+                      from the pinned Arena round release (see fixtures.lock)
+          vendor/     curated static Arena fixtures committed here (Apache-2.0,
+                      attribution noted) for hermetic offline core test runs
+        regress/      laundered QCheck/crowbar counterexamples (golden NDJSON fixtures)
+      fixtures.lock   pinned upstream sources: arena round tag, asset URL, sha256
+      scripts/  fetch-fixtures.sh, ocamlopt-check.sh, loc-check.sh
+      .github/workflows/ci.yml   build + tests + firewall checks; CI badge source
+      PLAN.md   this plan, at repo root
+      README.md GitHub front page
+
+## Dependency firewall (mechanical, not aspirational)
+
+bean stays Stdlib-only via three independent CI locks:
+
+1. `ocamlopt -O2 kernel.ml bean.ml -o bean` with **no `-I`/findlib flags** —
+   proves zero external deps regardless of switch contents.
+2. dune test asserting the `kernel` and `bean` stanzas have empty
+   `(libraries)` (or only each other). Test stanzas are the only places
+   qcheck/alcotest/crowbar (and mean's four libs) may appear.
+3. LOC budget test: `wc -l kernel.ml bean.ml ≤ 800`; `wc -l kernel.ml mean.ml`
+   budget ~1,400. `tests/` is exempt from all budgets.
+
+Whitebox access without breaking bean's audit story: tests instantiate
+`Kernel.Make` with the bean backend (and mean backend) directly; bean.ml
+stays one ~185-line auditable unit (backend + scanner + driver).
+
+## Fixtures and upstream data (no git submodules)
+
+Deliberately **not** git submodules:
+
+- The repo is managed with Jujutsu (jj 0.46); jj has no git-submodule
+  support — submodules are invisible in the working copy, not fetched or
+  moved with commits, and must be hand-managed via the git CLI.
+- Most Arena tests are YAML *specs* whose `.ndjson` data is materialized by
+  the arena toolchain (`lka.py` + elan/lean/cargo/python). A submodule would
+  import that generator machinery (which we excluded) and still not provide
+  consumable fixtures.
+- Arena's closed rounds are GitHub releases (`round-YYYY-MM`) shipping
+  `lean-arena-round-<round>-tests.tar.gz` + `results.json`, with a Zenodo
+  DOI — frozen, hash-pinnable, citable artifacts. This is strictly better
+  than a submodule pin for test data.
+
+Mechanism:
+
+- `fixtures.lock` (committed): upstream repo, arena round tag, asset URL,
+  sha256, extraction path. Bumping fixtures = a normal one-line commit.
+- `scripts/fetch-fixtures.sh` (idempotent): download, verify sha256, extract
+  into gitignored `tests/corpora/arena/`. CI caches it keyed on the lock hash.
+- Curated Arena static in-tree fixtures (`tests/bugs/…`, Apache-2.0 with
+  attribution) are vendored into `tests/corpora/vendor/` so the core
+  soundness suite runs hermetically offline; the fetched round suite runs in
+  CI and nightly jobs.
+- `tests/regress/` (our own laundered counterexamples) stays committed.
+
+Arena checker exit-code convention adopted by both bean and mean:
+**0 accept, 1 reject, 2 declined, anything else = checker bug** — which also
+sets up the endgame milestone of submitting bean and mean as Arena checkers
+upstream (`checkers/*.yaml`).
+
+## kernel.ml — the shared functor (~610 lines)
+
+| Component | Lines | Notes |
+|---|---|---|
+| `BACKEND` signature | ~45 | abstract `name/level/expr/env/decl`; smart constructors incl. `mk_nat`; `expr_eq`/`expr_hash`; `memo_whnf`/`memo_def_eq` hooks; `reduce_nat_prim` hook; `lookup_decl` |
+| Universe levels | ~75 | `mk_succ/mk_max/mk_imax` always canonical → `Level.eq` is `(=)`, `leq` ≈ 12-line match |
+| Defunctionalized zipper | ~65 | one tail-recursive `transform_expr` frame stack → `instantiate`, `abstract`, `subst_levels`, `has_fvar`; no stack growth on billion-node spines |
+| Tail-recursive whnf | ~135 | iterative `(head, arg_stack)` machine: β ζ δ ι + Proj + `Quot.lift` + K-like subsingleton elimination + `B.reduce_nat_prim` |
+| Worklist is_def_eq | ~115 | explicit `(e1,e2)` pair queue; proof irrelevance; binder η; structure η; positive-only closed-term caching |
+| Bidirectional infer | ~85 | telescope-peeling loops; Pi → `IMax`; Sort/Const/Proj rules |
+| Inductive/rec/quot verifier | ~90 | strict positivity over the whole mutual `I_set`; rec/Quot synthesis + `is_def_eq` compare |
+
+Representation: locally nameless — `BVar of int`, `FVar {id; name; ty}`;
+`instantiate` opens binders with fresh FVars (no shifting). Single
+transparency mode: defs/abbrevs unfold; theorems/opaque never.
+
+### Edge-case ledger (soundness by construction)
+
+- **#14613 / #14807** — `is_prop` = `whnf (infer e)` is `Sort l` with
+  `Level.norm l = Zero`; never syntactic `Sort 0` matching.
+- **#14616** — no `_nested` name privileges; auxiliary mutual types verified
+  as ordinary members of the mutual block.
+- **#14576** — `Proj(S, i, e)`: head `Const` name must match S exactly, S a
+  1-ctor non-recursive 0-index structure, params length = S.num_params,
+  Prop→Type guard (field in Prop or subsingleton elimination).
+- **#14806** — one transparency mode; cache only *positive* closed-term
+  `is_def_eq` hits (order-independent equivalence relation).
+- **rec-k-lie** — K-like reduction only for inductives flagged at declaration
+  time: `is_prop && ≤1 ctor && all ctor args Prop-or-index`, and only when
+  indices are `is_def_eq` to the recursor's index args.
+- **Nat spoofing** — bean desugars literals only after verifying genuine
+  `Nat/Char/List/String` constructor shapes in env; mean gates every Zarith
+  fast-path on a cached genuine-Nat verification.
+
+## bean.ml (~185 lines)
+
+- `Bean_backend`: plain variants; `(=)` / `Hashtbl.hash`; identity memo hooks
+  (`let memo_whnf f x = f x`); `reduce_nat_prim = fun _ _ -> None`; unary
+  `Nat.zero/Nat.succ` chains for literals; `String.mk (List Char)` desugar;
+  `Map`/`Hashtbl` env.
+- ~85-line specialized NDJSON scanner over `In_channel` for lean4export
+  3.0/3.1 keys (`in il ie ax def thm op quot ind ctor rec`), stripping mdata
+  and desugaring lits on the fly; clean errors on malformed input.
+- ~30-line sequential driver, Arena/comparator exit-code conventions.
+
+## mean.ml (~740 lines)
+
+- `Mean_backend` (~240): `Hc.MakeWeak` hash-consed expr/level (tag-based
+  `expr_eq`/`expr_hash`); Zarith `Z.t` literals + the 8 kernel Nat primitives
+  (`add mul pow div mod sub beq ble`) gated by genuine-Nat check; Nat iota on
+  literal major premises lives here too — the functor stays literal-blind;
+  domain-local `Hashtbl` memo caches keyed by tag; DAG-preserving substitution
+  cache; concurrent env that drops opaque `thm` proof bodies post-verification.
+- Segmented expression arena (~95): 64k-entry paged `array array` for ~1B
+  dense `ie` IDs; no giant contiguous reallocs (canon.md streaming trick).
+- Streaming ingest + DAG builder (~210): `zstd -dc --long=30 … | mean -` via
+  `Yojson.Basic.seq_from_channel`; intern on reader thread; per-declaration
+  dependency extraction; `Atomic.t` in-degree counters.
+- Domainslib pool (~130): dispatch on in-degree 0; per-domain disjoint tag
+  ranges so cons-tables never contend; clean error aggregation, `--fail-fast`.
+- CLI (~65): `--jobs N`, `--compare` (challenge vs solution statement
+  matching), peak-RSS + timing stats.
+
+## Test framework (property-based; test-only deps)
+
+Stack: **qcheck 0.91 + qcheck-alcotest + alcotest + crowbar** (all in the
+opam repo). Test code is exempt from LOC budgets. No Lean toolchain: positive
+corpora come from Arena fixtures (exported by real Lean upstream) plus
+hand-written exports with known verdicts.
+
+Differential is **two-legged**: bean ⇄ mean, applied at both granularities:
+- *whitebox (in-process)*: `Kernel.Make(Bean_backend)` vs
+  `Kernel.Make(Mean_backend)` on generated terms — whnf/is_def_eq/infer must
+  agree term-for-term.
+- *blackbox (subprocess)*: identical accept/reject verdicts + exit codes on
+  every corpus, generated, and mutated file.
+Kernel internals are policed by algebraic laws instead of a naive oracle.
+
+Generators:
+- **Type-directed term generator** (generate a type, then an inhabitant) for
+  positive props; unconstrained random splicing for rejection/robustness;
+  adversarial shapes: 100k-deep `Nat.succ` chains, 50k-deep app spines, long
+  Let towers, `Max/IMax` level soup, `_nested`-lookalike constants, fake
+  `Nat`/`Eq` redefinitions.
+- **Export mutators** over the golden corpus (no from-scratch export
+  synthesis): reindex `ie` refs, swap ctor indices / rec minor premises, bump
+  levels past `leq`, drop params, rename `Nat`/`Eq`, splice Arena-bug
+  patterns. Expected verdict: reject, unless a classifier proves the mutation
+  semantics-preserving; any *accepted* mutation is quarantined for triage and
+  becomes a new fixture either way.
+
+Property catalog:
+
+- **Levels** — norm idempotence; `leq` reflexive/transitive/antisymmetric up
+  to norm-equality; canonical identities (`IMax u 0`, `IMax u (S v)`,
+  `Max (S a) (S b)`); norm preserves leq-equivalence.
+- **Zipper/subst** — `abstract ∘ instantiate = id`; no free `BVar 0` after
+  instantiation; renaming invariance (verdicts independent of fresh-FVar id
+  choice); agrees across bean/mean functor instances on deep spines.
+- **whnf** — idempotence; subject reduction on type-directed terms; K-like
+  reduction fires exactly when its side conditions hold (and the violated
+  mutation is rejected); bean/mean agreement.
+- **is_def_eq** — equivalence laws on closed terms (reflexive/symmetric/
+  transitive — stresses the #14806 positive-cache design); congruence; η-
+  invariance; proof irrelevance on generated Props; order-independence and
+  cache-on vs cache-off parity.
+- **infer** — inferred types whnf to `Sort`; type-directed terms infer
+  successfully; garbage inference fails *consistently* across backends.
+- **Inductive verifier** — positivity verdicts match an independent reference
+  classifier in the test lib on generated inductive blocks (good and bad);
+  synthesized rec/Quot types pass `is_def_eq` against golden exports; every
+  rec mutation rejected unless provably benign.
+- **bean/mean blackbox** — verdict parity; metamorphic accept-preservation
+  (insert `MData`, swap Prop proofs for other proofs of the same type,
+  η-expand def bodies, `let` indirections, rename universe params, add
+  redundant `Max 0 l`); determinism (`--jobs 1 == --jobs 4` over many seeds;
+  stdin pipe == file); robustness (malformed NDJSON → clean error, never
+  segfault/uncaught exception); stack safety (deep-spine fixtures pass bean
+  with default `ulimit -s`).
+
+Continuous fuzzing + counterexample laundering:
+- `.crowbar` targets for functor internals and the export pipeline; overnight
+  coverage-guided runs during P5.
+- Every shrunk counterexample is serialized (qcheck example-store) into
+  `tests/regress/` as a golden NDJSON fixture + expected verdict: property
+  failures become permanent arena-style regression tests.
+
+## Phases & acceptance gates
+
+- **P0 Toolchain & scaffold** — opam switch OCaml 5.x + dune; install `hc
+  zarith yojson domainslib` (mean) + `qcheck qcheck-alcotest alcotest crowbar`
+  (tests only); dune workspace with the dependency firewall; `fixtures.lock` +
+  `fetch-fixtures.sh`; choose license (Apache-2.0, matching Arena/Lean
+  ecosystem) + LICENSE; commit `PLAN.md`, `README.md`, and
+  `.github/workflows/ci.yml` (setup-ocaml, `dune build && dune runtest`,
+  ocamlopt/LOC firewall checks, corpus cache) so the CI badge resolves.
+- **P1 Kernel core, test-first** — BACKEND sig, levels, zipper, whnf,
+  is_def_eq, infer; each component lands with its law suite + bean/mean
+  in-process differential running on generated terms.
+- **P2 Inductive/rec/quot verifier** — positivity over mutual `I_set`,
+  rec/Quot synthesis, inductive generator + reference classifier; all Arena
+  exploit fixtures green (`#14576 #14613 #14616 #14806 #14807 rec-k-lie
+  constlevels`).
+- **P3 bean** — backend + NDJSON scanner + driver; full Arena suite green;
+  LOC + bare-ocamlopt gates pass; stack-stress and robustness properties green.
+- **P4 mean** — hc backend → Zarith fast-paths (gated) → arena + streaming
+  ingest → Domainslib DAG; blackbox differential, determinism, and streaming
+  parity properties green.
+- **P5 Torture** — mean on Sernau `grh-compact`/`grh` (~4.5–5.2 GB unpacked)
+  within ~1–2 GB RAM; overnight crowbar campaigns; Sutherland 61.6 GB
+  `solution.ndjson.zst` stretch attempt via `zstd -dc --long=30 | mean`.
+- **Upstream** — submit bean and mean as Arena checkers (`checkers/*.yaml`
+  PRs to lean-kernel-arena) so the community runs the differential for us.
+
+## Known risks / watch-outs
+
+- mean's `Z.t` literals mean Nat iota (`Nat.rec` on a literal major premise)
+  and all Nat arithmetic must live inside `reduce_nat_prim`; the functor must
+  stay literal-blind. Differential parity + dedicated Nat-lit properties are
+  the certification mechanism.
+- `hc` intern tables across domains: reader-thread interning + per-domain tag
+  ranges (mean-but-tiny.md) rather than a shared weak table.
+- Positive-only `is_def_eq` caching keyed on closed terms only; anything with
+  FVars must key alongside the FVar context or skip the cache.
+- Arena contract: `Init.Prelude` decls, when present, come from official
+  releases — bean must resolve `Nat/Char/List/String/Eq` dynamically from the
+  stream, never hardcode indices.
+- Lean 4 theorems are opaque during checking: δ-unfolding restricted to
+  defs/abbrevs in the single transparency mode.

@@ -1,0 +1,14 @@
+# design notes (local only)
+gemini
+
+# OCaml / dune build artifacts
+/_build/
+/.dune/
+/_opam/
+
+# materialized by scripts/fetch-fixtures.sh from fixtures.lock
+/tests/corpora/arena/
+
+# local build outputs
+/bean
+/mean

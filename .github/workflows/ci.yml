@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        ocaml: ["5.4.0"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: ${{ matrix.ocaml }}
+
+      - name: System deps
+        run: sudo apt-get update && sudo apt-get install -y zstd
+
+      - name: Cache pinned Arena fixtures
+        uses: actions/cache@v4
+        with:
+          path: tests/corpora/arena
+          key: arena-${{ hashFiles('fixtures.lock') }}
+
+      - name: Fetch pinned fixtures
+        run: scripts/fetch-fixtures.sh
+
+      - name: Install OPAM deps (mean + test-only libs)
+        run: opam install . --deps-only --with-test
+
+      - name: Build
+        run: dune build
+
+      - name: Test (unit + property + differential)
+        run: dune runtest
+
+      - name: Firewall — bean compiles with bare ocamlopt, no findlib
+        run: scripts/ocamlopt-check.sh
+
+      - name: Firewall — LOC budget (kernel.ml + bean.ml <= 800)
+        run: scripts/loc-check.sh

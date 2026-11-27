@@ -1,0 +1,9 @@
+# Pinned upstream test corpora. To bump a source: change tag/url/sha256 here
+# (assets are from GitHub releases of the upstream repo) and commit this file.
+# scripts/fetch-fixtures.sh materializes each source into its target directory.
+source=arena
+repo=leanprover/lean-kernel-arena
+tag=round-2026-09
+url=https://github.com/leanprover/lean-kernel-arena/releases/download/round-2026-09/lean-arena-round-2026-09-tests.tar.gz
+sha256=98a69742b538296c5f413d0527dfeef8c4d1815fe64b12c8623cd33de63bee0d
+target=tests/corpora/arena

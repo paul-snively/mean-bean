@@ -1,0 +1,21 @@
+opam-version: "2.0"
+synopsis: "bean & mean — two Lean 4 kernel verifiers sharing one kernel functor"
+maintainer: "psnively"
+authors: ["psnively"]
+license: "Apache-2.0"
+depends: [
+  "ocaml" {>= "5.0"}
+  "dune" {>= "3.11"}
+  "hc"
+  "zarith"
+  "yojson"
+  "domainslib"
+  "alcotest" {with-test}
+  "qcheck" {with-test}
+  "qcheck-alcotest" {with-test}
+  "crowbar" {with-test}
+]
+build: [
+  ["dune" "build" "-p" name "-j" jobs]
+  ["dune" "runtest" "-p" name "-j" jobs] {with-test}
+]
