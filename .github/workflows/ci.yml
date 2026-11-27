@@ -11,18 +11,17 @@ jobs:
       matrix:
         ocaml: ["5.4.0"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: ocaml/setup-ocaml@v3
         with:
           ocaml-compiler: ${{ matrix.ocaml }}
-          skip-dependency-install: true
 
       - name: System deps
         run: sudo apt-get update && sudo apt-get install -y zstd
 
       - name: Cache pinned Arena fixtures
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: tests/corpora/arena
           key: arena-${{ hashFiles('fixtures.lock') }}
@@ -39,14 +38,16 @@ jobs:
       - name: Install OPAM deps (mean + test-only libs)
         run: opam install . --deps-only --with-test
 
+      # setup-ocaml v3 does not put the switch's bin dir on the PATH for
+      # later bare `run:` steps; `opam exec --` injects the switch env.
       - name: Build
-        run: dune build
+        run: opam exec -- dune build
 
       - name: Test (unit + property + differential)
-        run: dune runtest
+        run: opam exec -- dune runtest
 
       - name: Firewall — bean compiles with bare ocamlopt, no findlib
-        run: scripts/ocamlopt-check.sh
+        run: opam exec -- scripts/ocamlopt-check.sh
 
       - name: Firewall — LOC budget (1,500-line audit line per verifier)
-        run: scripts/loc-check.sh
+        run: opam exec -- scripts/loc-check.sh
