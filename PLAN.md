@@ -261,35 +261,47 @@ Continuous fuzzing + counterexample laundering:
 - **P0 — done.** Toolchain (opam 5.2 switch, dune, hc/zarith/yojson/domainslib,
   qcheck/alcotest/crowbar), dune workspace, fixtures.lock (Arena round-2026-09,
   193 ndjson fixtures), CI, README/LICENSE, firewalls active and green.
-- **P1 — increment 2 done** (whnf machine + worklist is_def_eq + bidirectional
-  infer + declaration checking): peel/rebuild whnf with beta/zeta/delta/iota
-  (Lean-faithful `Proj(sn,i)` projections, `reduce_proj_core`, recursor iota
-  with recursive whnf of the major premise; index-bearing recursors are a known
-  P2 gap), worklist `is_def_eq` (retry-after-whnf, Lam/Pi binding comparison +
-  eta, elim-stack zip), instruction-stack `infer` (Lean `infer_pi` imax folding,
-  faithful `infer_proj` incl. the Prop-structure guards), `check_decl`/
-  `add_checked` as the only Env entry point (inductives checked after insertion,
-  Lean-style; universe-param scoping via `check_level`). 34 tests green
-  (kernel_tests 20 + kernel_tests2 14: 7 QCheck reduction laws over
-  const-headed random terms, iota/eta/alpha spot checks, infer accept/reject
-  batteries, decl reject battery, 50k delta-chain + 200k spine/deep-iota stack
-  tests). Laws caught: un-peeled re-entry freezing the whnf spine (zeta),
-  missing Pi-vs-Pi defeq rule. **Lean-semantics backlog (needed for Arena
-  *good* fixtures at P3):** proof irrelevance, eta-struct, unit-like, Nat-lit
-  offset acceleration, lazy-delta reducibility hints, index-aware recursors,
+- **P1 — DONE** (increments 1–3). Kernel core complete and gated: BACKEND sig;
+  canonical Level functor; defunctionalized Subst walker; whnf machine (peel/
+  rebuild, beta/zeta/delta/iota, Lean-faithful `Proj(sn,i)`, `reduce_proj_core`,
+  recursor iota with whnf'd major, `expand_other` hidden-node transparency);
+  worklist `is_def_eq` (retry-after-whnf, Lam/Pi binding + eta, elim zipping);
+  instruction-stack `infer` (imax Pi folding, faithful `infer_proj` with Prop
+  guards, `check_level` scoping); `check_decl`/`add_checked` as the only Env
+  entry point. **In-process bean⇄mean differential runs** (P1 gate): the bean
+  backend is now the library `bean/bean_backend.ml` (tests instantiate the
+  real bean instance), `mean/mean_backend.ml` is a real Zarith backend whose
+  Nat literals are hidden `Other` nodes (kernel stays literal-blind; whnf
+  unfolds them via `expand_other`), and `tests/differential.ml` proves
+  defeq/whnf/infer agreement across the two functor instantiations (4 laws +
+  literal spots incl. iota-on-literal-major and a 20k-deep literal). 45 tests
+  green (20 + 19 + 6): 13 level laws, 3 subst laws, 10 reduction/typing laws
+  (whnf idempotence, defeq refl/sym/trans/cong, beta, zeta, renaming
+  invariance, infer-whnf-sort, subject reduction on type-directed terms),
+  iota/eta/alpha spots, infer accept/reject + decl-reject batteries, deep
+  stack tests (50k delta chain, 200k spine/iota). Laws caught: un-peeled whnf
+  re-entry, missing Pi-vs-Pi defeq rule, a generator wrapping Prop-typed
+  recursor results as Nat. Fixture upgraded to the Lean-faithful
+  universe-polymorphic `Nat.rec` (levels [u]). **Lean-semantics backlog
+  (needed for Arena *good* fixtures at P3):** proof irrelevance, eta-struct,
+  unit-like, Nat-lit offset acceleration (replaces mean v0 literal expansion),
+  lazy-delta hints, index-aware recursors,
   eta_expand_iota_reduce_recursor (#12520).
 - **P2 — not started.** Arena fixtures fetched but unexercised until P3's
   scanner exists.
-- **P3 — skeleton.** bean instantiates Kernel.Make, builds with bare ocamlopt
-  (firewall green). LOC firewall restructured at P1 inc2 (documented): bean.ml
-  only 119/300, kernel+bean 1064/2000, kernel+mean 957/2600; scanner + driver
-  pending.
-- **P4 — not started.** mean is a linkage stub.
+- **P3 — skeleton.** bean driver exists (bean/bean.ml, 20 lines);
+  `bean_backend` is the differential-tested real instance. NDJSON scanner +
+  Arena verdict plumbing pending. Firewalls green: bare ocamlopt compiles
+  kernel+bean_backend+bean; LOC bean-only 127/300, bean footprint 1083/2000,
+  mean footprint 1098/2600.
+- **P4 — backend core landed early.** `Mean_backend` v0 (Zarith literals,
+  expand_other transparency) is exercised by the differential suite; memo
+  tables, hc interning, arena, streaming ingest, Domainslib DAG pending.
 - **P5 — not started.** crowbar installed; no campaigns yet.
 
-Next milestone action: P1 increment 3 (Lean-semantics backlog items that the
-Arena fixtures actually require — index-aware recursors + eta-struct first),
-then the bean scanner/driver over the pinned fixtures.
+Next milestone action: bean's NDJSON scanner + driver over the pinned
+fixtures (P3), with the P1-hardening backlog items (index-aware recursors,
+eta-struct, proof irrelevance) as the Arena good-fixture gate demands.
 
 ## Known risks / watch-outs
 

@@ -7,7 +7,7 @@
    laws run as QCheck2 properties over random terms; typing rules as
    accept/reject batteries on hand-built terms. *)
 
-module TB = Test_backend.Test_backend
+module TB = Bean_backend.Bean_backend
 module K = Kernel.Make (TB)
 
 open QCheck2
@@ -48,14 +48,15 @@ let succ_ = TB.mk_const "Nat.succ" []
 let sort0 = TB.mk_sort (TB.mk_zero_level ())
 let sort1 = TB.mk_sort (TB.mk_succ_level (TB.mk_zero_level ()))
 
-(* Nat.rec telescope: motive · minor0 · minor1 · major.
+(* Nat.rec telescope for the *universe-polymorphic* Lean recursor:
+   levels ["u"], motive : Nat → Sort u, then minor0 · minor1 · major.
    BVar counts (index = binders crossed, counted through minor1's own binder):
    minor0_ty at depth 1 mentions m as BVar 0. minor1_ty is the *domain* of
    Pi minor1, so minor1's own binder does not enclose it: at its r-domain
    (depth 3, path m, minor0, n) m = BVar 2, n = BVar 0; at its r-codomain
    (depth 4, + r) m = BVar 3, n = BVar 1. The result at depth 4
    (path m, minor0, minor1, major) mentions m as BVar 3, major as BVar 0. *)
-let motive_ty = TB.mk_pi "x" nat sort0
+let motive_ty = TB.mk_pi "x" nat (TB.mk_sort (TB.mk_param_level "u"))
 let minor0_ty = TB.mk_app (TB.mk_bvar 0) zero
 let minor1_ty =
   TB.mk_pi "n" nat
@@ -132,7 +133,7 @@ let env0 =
     ; ("Nat.zero", ctor [] "Nat" nat 0)
     ; ("Nat.succ", ctor [] "Nat" (TB.mk_pi "n" nat nat) 1)
     ; ( "Nat.rec"
-      , D.Recursor { levels = []; ind = "Nat"; n_params = 0; rec_fields = [| []; [ 0 ] |]; ty = rec_ty }
+      , D.Recursor { levels = [ "u" ]; ind = "Nat"; n_params = 0; rec_fields = [| []; [ 0 ] |]; ty = rec_ty }
       )
     ; ("post", D.Axiom { levels = []; ty = nat })
     ; ("Ax", D.Axiom { levels = [ "u" ]; ty = TB.mk_sort (TB.mk_param_level "u") })
@@ -190,12 +191,15 @@ let rec gen_expr d =
       ]
 
 let gen_pair = (fun a b -> (a, b)) <$> gen_expr 4 <*> gen_expr 4
+let gen_triple =
+  (fun a b c -> (a, (b, c))) <$> gen_expr 3 <*> gen_expr 3 <*> gen_expr 3
 
 let qtest name count print gen pred =
   QCheck_alcotest.to_alcotest ~speed_level:`Quick
     (QCheck2.Test.make ~name ~count ~print gen pred)
 
 let p_pair = QCheck2.Print.pair p_expr p_expr
+let p_triple = QCheck2.Print.pair p_expr p_pair
 
 (* ---------- whnf & is_def_eq laws ---------- *)
 
@@ -217,6 +221,25 @@ let reduction_tests =
   ; qtest "zeta-law" 400 p_expr (gen_expr 4) (fun body ->
         let l = TB.mk_let "x" nat zero body in
         TB.expr_eq (K.whnf env0 l) (K.whnf env0 (K.subst_bvar0 body zero)))
+  ; qtest "defeq-trans" 300 p_triple gen_triple (fun (a, (b, c)) ->
+        not (K.is_def_eq env0 a b && K.is_def_eq env0 b c) || K.is_def_eq env0 a c)
+  ; qtest "renaming-invariance" 400 p_pair gen_pair (fun (a, b) ->
+        (* opening free BVar 0 on BOTH sides with the same fresh rigid FVar:
+           the verdict must not depend on which fresh id was chosen *)
+        let open_with f =
+          (K.subst_bvar0 a (TB.mk_fvar f "r" nat), K.subst_bvar0 b (TB.mk_fvar f "r" nat))
+        in
+        let p1 = open_with 100001 in
+        let p2 = open_with 100002 in
+        K.is_def_eq env0 (fst p1) (snd p1) = K.is_def_eq env0 (fst p2) (snd p2))
+  ; qtest "infer-whnf-sort" 400 p_expr (gen_expr 4) (fun e ->
+        (* kernel soundness: every inferred type is itself typeable, and its
+           inferred kind whnf's to a Sort *)
+        match K.infer env0 [] e with
+        | exception K.TypeError _ -> true
+        | t -> (match K.infer env0 [] t with
+                | exception K.TypeError _ -> false
+                | k -> (match TB.view (K.whnf env0 k) with TB.Sort _ -> true | _ -> false)))
   ]
 
 (* ---------- deterministic reduction / typing spot checks ---------- *)
@@ -249,7 +272,8 @@ let iota_spot () =
   let scase = TB.mk_lam "n" nat (TB.mk_lam "h" eqp_ty (TB.mk_bvar 0)) in
   let major = TB.mk_app succ_ zero in
   let rec_app args =
-    List.fold_left TB.mk_app (TB.mk_const "Nat.rec" []) (motive :: zcase :: scase :: args)
+    List.fold_left TB.mk_app (TB.mk_const "Nat.rec" [ TB.mk_zero_level () ])
+      (motive :: zcase :: scase :: args)
   in
   (* typing: infer accepts the whole application with type (m major) = Eqp *)
   assert (K.is_def_eq env0 (K.infer env0 [] (rec_app [ major ])) eqp_ty);
@@ -327,11 +351,11 @@ let decl_reject () =
   bad "theorem proof mismatch"
     (D.Theorem { levels = []; ty = nat; body = TB.mk_app succ_ sort0 });
   bad "recursor without inductive"
-    (D.Recursor { levels = []; ind = "nope"; n_params = 0; rec_fields = [| |]; ty = rec_ty });
+    (D.Recursor { levels = [ "u" ]; ind = "nope"; n_params = 0; rec_fields = [| |]; ty = rec_ty });
   bad "recursor ctor mismatch"
-    (D.Recursor { levels = []; ind = "Nat"; n_params = 0; rec_fields = [| [] |]; ty = rec_ty });
+    (D.Recursor { levels = [ "u" ]; ind = "Nat"; n_params = 0; rec_fields = [| [] |]; ty = rec_ty });
   bad "recursive field out of range"
-    (D.Recursor { levels = []; ind = "Nat"; n_params = 0; rec_fields = [| [ 1 ]; [ 0 ] |]; ty = rec_ty });
+    (D.Recursor { levels = [ "u" ]; ind = "Nat"; n_params = 0; rec_fields = [| [ 1 ]; [ 0 ] |]; ty = rec_ty });
   bad "k-target outside Prop"
     (D.Inductive
        { ty = sort1
@@ -393,12 +417,72 @@ let deep_spine_iota () =
        assert (TB.expr_eq (List.hd elims) !pred)
    | _ -> assert false)
 
+(* ---------- eta: the elim-stack eta rules ---------- *)
+
+let eta_spot () =
+  let eta f = TB.mk_lam "x" nat (TB.mk_app f (TB.mk_bvar 0)) in
+  assert (K.is_def_eq env0 (eta (TB.mk_const "Nat.id" [])) (TB.mk_const "Nat.id" []));
+  assert (K.is_def_eq env0 (eta succ_) succ_);
+  assert (K.is_def_eq env0 (eta (TB.mk_const "Wrap.mk" [])) (TB.mk_const "Wrap.mk" []));
+  (* double eta through Wrap.mk's higher-order field *)
+  assert (K.is_def_eq env0 (eta (eta (TB.mk_const "Wrap.mk" []))) (TB.mk_const "Wrap.mk" []));
+  (* partial recursor application: stuck head WITH an elim stack, still
+     eta-expandable *)
+  let motive = TB.mk_lam "x" nat sort0 in
+  let partial =
+    List.fold_left TB.mk_app (TB.mk_const "Nat.rec" []) [ motive; nat; TB.mk_const "post" [] ]
+  in
+  assert (K.is_def_eq env0 (eta partial) partial);
+  (* untyped eta is reflexive-ish (Lean agrees: lam x. zero x ≡ zero), but it
+     must never identify distinct function heads *)
+  assert (K.is_def_eq env0 (eta zero) zero);
+  assert (not (K.is_def_eq env0 (eta zero) succ_));
+  assert (not (K.is_def_eq env0 (eta succ_) (eta zero)))
+
+(* ---------- subject reduction over type-directed terms ----------
+   Generated well-typed inhabitants (all Nat-typed except the rec branch,
+   which is Prop-typed via the Eqp motive); reduction must preserve the
+   inferred type exactly. *)
+
+let rec gen_inhab d =
+  (* A genuinely well-typed Nat.rec instance at u := 1: motive λ_. Nat,
+     zcase zero, minor1 λ n r. r — the application is Nat-typed and can be
+     wrapped by the other branches *)
+  let nat_rec major =
+    List.fold_left TB.mk_app (TB.mk_const "Nat.rec" [ TB.mk_succ_level (TB.mk_zero_level ()) ])
+      [ TB.mk_lam "x" nat nat
+      ; zero
+      ; TB.mk_lam "n" nat (TB.mk_lam "r" nat (TB.mk_bvar 0))
+      ; major ]
+  in
+  if d = 0 then oneof_weighted [ (2, return zero); (1, return (TB.mk_app succ_ zero)) ]
+  else
+    oneof_weighted
+      [ (2, return zero)
+      ; (1, TB.mk_app succ_ <$> gen_inhab (d - 1))
+      ; (1, TB.mk_app (TB.mk_const "Nat.id" []) <$> gen_inhab (d - 1))
+      ; (1, TB.mk_let "x" nat zero <$> gen_inhab (d - 1))
+      ; (1, nat_rec <$> gen_inhab (d - 1))
+      ; ( 1
+        , TB.mk_proj "Wrap" 0
+          <$> (TB.mk_app (TB.mk_const "Wrap.mk" []) <$> gen_inhab (d - 1)) )
+      ]
+
+let typing_laws =
+  [ qtest "subject-reduction" 300 p_expr (gen_inhab 4) (fun e ->
+        let t1 = K.infer env0 [] e in
+        let t2 = K.infer env0 [] (K.whnf env0 e) in
+        K.is_def_eq env0 t1 t2)
+  ]
+
 let () =
   Alcotest.run "kernel2"
     [ ("reduction_laws", reduction_tests)
+    ; ("typing_laws", typing_laws)
     ; ( "kernel_spot"
       , [ Alcotest.test_case "whnf" `Quick whnf_spot
         ; Alcotest.test_case "iota" `Quick iota_spot
+        ; Alcotest.test_case "eta" `Quick eta_spot
         ] )
     ; ( "infer"
       , [ Alcotest.test_case "accept" `Quick infer_accept

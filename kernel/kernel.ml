@@ -216,6 +216,12 @@ module type BACKEND = sig
   val def_eq_other : opaque -> opaque -> bool
   val other_type : opaque -> expr option
 
+  (* transparency hook: whnf unfolds a hidden node when the backend can
+     express it kernel-visibly (mean v0 expands Nat literals to zero/succ
+     chains; P4 replaces expansion with literal-aware kernel rules). Returning
+     None keeps the node stuck. *)
+  val expand_other : opaque -> expr option
+
   (* memoization hooks: identity in bean, table-backed in mean *)
   val memo_whnf : (expr -> expr) -> expr -> expr
   val memo_def_eq : (expr -> expr -> bool) -> expr -> expr -> bool
@@ -561,6 +567,11 @@ module Make (B : BACKEND) = struct
             | None -> rebuild head elims
           end
         | Some _ | None -> rebuild head elims
+      end
+    | B.Other o -> begin
+        match B.expand_other o with
+        | Some e' -> step_head env e' elims
+        | None -> rebuild head elims
       end
     | _ -> rebuild head elims
 

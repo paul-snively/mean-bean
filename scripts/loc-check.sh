@@ -39,8 +39,8 @@ check() {
   fi
 }
 
-check "bean backend (bean.ml only)" 300 bean/bean.ml
-check "bean footprint (kernel+bean)" 2000 kernel/kernel.ml bean/bean.ml
-check "mean footprint (kernel+mean)" 2600 kernel/kernel.ml mean/mean.ml
+check "bean backend (bean_backend+bean)" 300 bean/bean_backend.ml bean/bean.ml
+check "bean footprint (kernel+bean)" 2000 kernel/kernel.ml bean/bean_backend.ml bean/bean.ml
+check "mean footprint (kernel+mean)" 2600 kernel/kernel.ml mean/mean_backend.ml mean/mean.ml
 
 exit "$fail"

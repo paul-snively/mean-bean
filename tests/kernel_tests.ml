@@ -1,10 +1,10 @@
 (* kernel_tests.ml — P1 law suite for the shared kernel: universe-level
    algebra and the substitution engine, checked by QCheck2 properties over
-   the Test_backend instance of Kernel.Make, plus deep-term stack-safety
+   the bean backend instance of Kernel.Make, plus deep-term stack-safety
    unit tests (chasing-tail.md contract: no call-stack growth on deep
    spines). *)
 
-module TB = Test_backend.Test_backend
+module TB = Bean_backend.Bean_backend
 module K = Kernel.Make (TB)
 
 open QCheck2
