@@ -11,7 +11,10 @@
 #   - bean's own contribution stays tiny (the "bean" claim: a minimal
 #     Stdlib-only backend plugged into the shared kernel): bean files <= 300.
 # The 1,500 total is the point past which "auditable in a day" gets
-# questionable — treat it as a hard ceiling, not a soft target.
+# questionable — treat it as a hard ceiling, not a soft target. Audit tiers:
+# bean = zero external TCB; mean = declared, pinned TCB (hc zarith yojson
+# domainslib — assumed working; the bean<->mean differential polices their
+# behavior). See PLAN.md "Goals".
 # bean stays Stdlib-only — enforced by scripts/ocamlopt-check.sh.
 set -euo pipefail
 

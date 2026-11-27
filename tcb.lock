@@ -1,0 +1,17 @@
+# tcb.lock — mean's declared trust base.
+#
+# mean's audit contract (PLAN.md, Goals): every line of kernel + mean is
+# audited; these libraries are ASSUMED WORKING as part of the *declared* TCB.
+# bean's TCB contains none of them (Stdlib only, bare-ocamlopt firewall).
+# Library misbehavior is policed empirically by the bean<->mean differential
+# (tests/differential.ml), which turns semantic divergence into test failure.
+#
+# The "pin" column is what CI pins via `opam pin add` (upstream-resolvable).
+# Bumping a pin is a one-line commit, same ritual as fixtures.lock.
+#
+# name        pin     dev switch (5.2.0+ox) notes
+hc            0.5     0.5
+zarith        1.14    1.14+ox (Ox fork variant; same semantics per differential)
+yojson        2.2.2   2.2.2+ox
+domainslib    0.5.0   0.5.0
+ocaml         5.4.0   CI matrix; dev switch 5.2.0+ox

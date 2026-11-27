@@ -16,6 +16,7 @@ jobs:
       - uses: ocaml/setup-ocaml@v3
         with:
           ocaml-compiler: ${{ matrix.ocaml }}
+          skip-dependency-install: true
 
       - name: System deps
         run: sudo apt-get update && sudo apt-get install -y zstd
@@ -29,6 +30,12 @@ jobs:
       - name: Fetch pinned fixtures
         run: scripts/fetch-fixtures.sh
 
+      - name: Pin mean's declared TCB versions (tcb.lock)
+        run: |
+          grep -E '^(hc|zarith|yojson|domainslib)[[:space:]]' tcb.lock \
+            | while read -r name pin _; do opam pin add --no-action --yes "$name" "$pin"; done
+          opam list hc zarith yojson domainslib
+
       - name: Install OPAM deps (mean + test-only libs)
         run: opam install . --deps-only --with-test
 
@@ -41,5 +48,5 @@ jobs:
       - name: Firewall — bean compiles with bare ocamlopt, no findlib
         run: scripts/ocamlopt-check.sh
 
-      - name: Firewall — LOC budget (kernel.ml + bean.ml <= 800)
+      - name: Firewall — LOC budget (1,500-line audit line per verifier)
         run: scripts/loc-check.sh

@@ -7,20 +7,27 @@ design notes, not committed to this repo.
 
 One shared, full-soundness CIC kernel (`Kernel.Make(B : BACKEND)`, pure
 Stdlib — 956 lines measured at P1 completion) instantiated twice. The audit
-promise, enforced by the LOC firewall: **each verifier stays ≤ 1,500 auditable
-lines** — kernel + bean ≤ 1,500 and kernel + mean ≤ 1,500. Past 1,500 the
-"auditable in a day" claim gets questionable, so this is a hard ceiling.
+promise, enforced by the LOC firewall, is two-tiered but bounded at the same
+line: **≤ 1,500 auditable lines per verifier** — kernel + bean ≤ 1,500,
+kernel + mean ≤ 1,500. Every line of both verifiers is audited; they differ
+in trust base, not in auditability:
 
-- **bean** — kernel + bean ≤ 1,500 total, with bean's own files ≤ 300 (a
-  minimal Stdlib-only backend + driver plugged into the shared kernel); zero
-  OPAM deps, compiles with bare `ocamlopt`, passes the entire Lean Kernel
-  Arena suite (positive + all exploit fixtures), stack-safe on deep terms,
-  fails on Mathlib-scale dumps only via clean error or honest OOM.
-- **mean** — kernel + mean ≤ 1,500 total, so mean's performance machinery
-  (hc, zarith, yojson, domainslib) must fit the kernel's remaining headroom
-  (~540 at P1 close; ~300–400 once P2 lands — see the mean section budget
-  note). Verifies Sernau's grh-lean exports (~4.5–5.2 GB unpacked) in ~1–2 GB
-  RAM on a laptop; Sutherland's 61.6 GB original is the stretch goal.
+- **bean** — *bedrock tier*: kernel + bean ≤ 1,500 total, bean's own files
+  ≤ 300, **zero external TCB** (Stdlib only). Every line of kernel + bean is
+  the audited object — the one-sitting cold-read artifact. Zero OPAM deps,
+  compiles with bare `ocamlopt`, passes the entire Lean Kernel Arena suite
+  (positive + all exploit fixtures), stack-safe on deep terms, fails on
+  Mathlib-scale dumps only via clean error or honest OOM.
+- **mean** — *declared-TCB tier*: kernel + mean ≤ 1,500 total, every line of
+  kernel + mean audited, but pinned hc/zarith/yojson/domainslib are **assumed
+  working as part of the declared trust base**. mean implements no kernel
+  logic of its own — its code moves the shared kernel's checks around in time
+  (interning, memo tables, arenas, DAG scheduling, parsing), so the four
+  libraries carry the machinery and mean needs only ~400–450 lines. The
+  bean⇄mean differential turns any library-induced semantic divergence into a
+  test failure: the TCB assumption is trust, not immunity. Verifies Sernau's
+  grh-lean exports (~4.5–5.2 GB unpacked) in ~1–2 GB RAM on a laptop;
+  Sutherland's 61.6 GB original is the stretch goal.
 
 Full de Bruijn honesty: every `ax / def / thm / op / quot / ind / ctor / rec`
 is verified from CIC first principles. Recursor and `Quot.*` types are
@@ -53,6 +60,8 @@ the kernel is literal-blind.
                       attribution noted) for hermetic offline core test runs
         regress/      laundered QCheck/crowbar counterexamples (golden NDJSON fixtures)
       fixtures.lock   pinned upstream sources: arena round tag, asset URL, sha256
+      tcb.lock        mean's declared TCB: pinned hc/zarith/yojson/domainslib
+                      versions (assumed working; policed by the differential)
       scripts/  fetch-fixtures.sh, ocamlopt-check.sh, loc-check.sh
       .github/workflows/ci.yml   build + tests + firewall checks; CI badge source
       PLAN.md   this plan, at repo root
@@ -157,27 +166,28 @@ transparency mode: defs/abbrevs unfold; theorems/opaque never.
   and desugaring lits on the fly; clean errors on malformed input.
 - ~30-line sequential driver, Arena/comparator exit-code conventions.
 
-## mean.ml (~740-line wish list → hard budget = 1,500 − kernel lines)
+## mean.ml (~400–450 lines — the libraries carry the rest)
 
-Budget note (2026-11-27): the per-component numbers below are a design
-sketch; the **total** is binding. With the kernel at ~956 today (~1,100–1,250
-after P2), mean must fit ~400–550 lines — so expect consolidation
-(arena+streaming+CLI are the compressible parts; memo/primop gating stays).
+Budget note (revised 2026-11-27): the earlier ~740-line sketch predated
+library leverage. Under the declared-TCB contract (hc/zarith/yojson/domainslib
+assumed working, pinned in `dune`), mean implements only time-management of
+the shared kernel's checks, and each component shrinks to what is genuinely
+mean's own code:
 
-- `Mean_backend` (~240): `Hc.MakeWeak` hash-consed expr/level (tag-based
+- `Mean_backend` (~150): `Hc.MakeWeak` hash-consed expr/level (tag-based
   `expr_eq`/`expr_hash`); Zarith `Z.t` literals + the 8 kernel Nat primitives
   (`add mul pow div mod sub beq ble`) gated by genuine-Nat check; Nat iota on
   literal major premises lives here too — the functor stays literal-blind;
   domain-local `Hashtbl` memo caches keyed by tag; DAG-preserving substitution
   cache; concurrent env that drops opaque `thm` proof bodies post-verification.
-- Segmented expression arena (~95): 64k-entry paged `array array` for ~1B
+- Segmented expression arena (~25): 64k-entry paged `array array` for ~1B
   dense `ie` IDs; no giant contiguous reallocs (canon.md streaming trick).
-- Streaming ingest + DAG builder (~210): `zstd -dc --long=30 … | mean -` via
+- Streaming ingest + DAG builder (~90): `zstd -dc --long=30 … | mean -` via
   `Yojson.Basic.seq_from_channel`; intern on reader thread; per-declaration
   dependency extraction; `Atomic.t` in-degree counters.
-- Domainslib pool (~130): dispatch on in-degree 0; per-domain disjoint tag
+- Domainslib pool (~110): dispatch on in-degree 0; per-domain disjoint tag
   ranges so cons-tables never contend; clean error aggregation, `--fail-fast`.
-- CLI (~65): `--jobs N`, `--compare` (challenge vs solution statement
+- CLI (~40): `--jobs N`, `--compare` (challenge vs solution statement
   matching), peak-RSS + timing stats.
 
 ## Test framework (property-based; test-only deps)
@@ -320,12 +330,13 @@ eta-struct, proof irrelevance) as the Arena good-fixture gate demands.
 
 ## Known risks / watch-outs
 
-- The 1,500-line audit ceiling is the binding constraint on P2+P4: after P2
+- Budget discipline has exactly one binding number: kernel ≤ ~1,100. After P2
   (positivity, rec/Quot synthesis, index-aware recursors, eta-struct) the
-  kernel projects to ~1,100–1,250, leaving mean ~250–400 lines — well below
-  the ~740-line mean wish list. If P4 genuinely cannot fit, renegotiate
-  *features* (shrink mean's scope or trim kernel extras) in an explicit
-  commit; never silently raise the budget.
+  kernel projects to ~1,100–1,150; mean's realistic scope is ~400–450 lines
+  under the declared-TCB contract, so kernel+mean stays under 1,500 only if
+  the P2 backlog lands within ~150–200 kernel lines. If it can't, renegotiate
+  *features* in an explicit commit (trim kernel extras first — mean's scope is
+  already library leverage); never silently raise the budget.
 - mean's `Z.t` literals mean Nat iota (`Nat.rec` on a literal major premise)
   and all Nat arithmetic must live inside `reduce_nat_prim`; the functor must
   stay literal-blind. Differential parity + dedicated Nat-lit properties are

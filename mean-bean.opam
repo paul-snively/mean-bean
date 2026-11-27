@@ -6,10 +6,10 @@ license: "Apache-2.0"
 depends: [
   "ocaml" {>= "5.0"}
   "dune" {>= "3.11"}
-  "hc"
-  "zarith"
-  "yojson"
-  "domainslib"
+  "hc" {>= "0.5"}
+  "zarith" {>= "1.14"}
+  "yojson" {>= "2.2.2"}
+  "domainslib" {>= "0.5.0"}
   "alcotest" {with-test}
   "qcheck" {with-test}
   "qcheck-alcotest" {with-test}
