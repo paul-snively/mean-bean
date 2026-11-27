@@ -84,6 +84,9 @@ module Test_backend : Kernel.BACKEND = struct
   let expr_eq (a : expr) (b : expr) = a = b
   let expr_hash (e : expr) = Hashtbl.hash e
 
+  let def_eq_other _ _ = true
+  let other_type _ = None
+
   let memo_whnf f x = f x
   let memo_def_eq f a b = f a b
   let reduce_nat_prim _ _ = None

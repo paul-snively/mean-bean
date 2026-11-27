@@ -261,20 +261,35 @@ Continuous fuzzing + counterexample laundering:
 - **P0 — done.** Toolchain (opam 5.2 switch, dune, hc/zarith/yojson/domainslib,
   qcheck/alcotest/crowbar), dune workspace, fixtures.lock (Arena round-2026-09,
   193 ndjson fixtures), CI, README/LICENSE, firewalls active and green.
-- **P1 — increment 1 done** (commit "P1 kernel increment 1"): BACKEND sig,
-  canonical Level functor (13 law props), Subst transform walker +
-  open/abstract/subst-level/has_fvar (3 law props), spine helpers, Decl/Env.
-  Laws caught: reversed leq, walker instr ordering, missing subsumption in
-  canonical rebuild. **Remaining P1:** whnf machine, worklist is_def_eq,
-  bidirectional infer (+ suites).
+- **P1 — increment 2 done** (whnf machine + worklist is_def_eq + bidirectional
+  infer + declaration checking): peel/rebuild whnf with beta/zeta/delta/iota
+  (Lean-faithful `Proj(sn,i)` projections, `reduce_proj_core`, recursor iota
+  with recursive whnf of the major premise; index-bearing recursors are a known
+  P2 gap), worklist `is_def_eq` (retry-after-whnf, Lam/Pi binding comparison +
+  eta, elim-stack zip), instruction-stack `infer` (Lean `infer_pi` imax folding,
+  faithful `infer_proj` incl. the Prop-structure guards), `check_decl`/
+  `add_checked` as the only Env entry point (inductives checked after insertion,
+  Lean-style; universe-param scoping via `check_level`). 34 tests green
+  (kernel_tests 20 + kernel_tests2 14: 7 QCheck reduction laws over
+  const-headed random terms, iota/eta/alpha spot checks, infer accept/reject
+  batteries, decl reject battery, 50k delta-chain + 200k spine/deep-iota stack
+  tests). Laws caught: un-peeled re-entry freezing the whnf spine (zeta),
+  missing Pi-vs-Pi defeq rule. **Lean-semantics backlog (needed for Arena
+  *good* fixtures at P3):** proof irrelevance, eta-struct, unit-like, Nat-lit
+  offset acceleration, lazy-delta reducibility hints, index-aware recursors,
+  eta_expand_iota_reduce_recursor (#12520).
 - **P2 — not started.** Arena fixtures fetched but unexercised until P3's
   scanner exists.
 - **P3 — skeleton.** bean instantiates Kernel.Make, builds with bare ocamlopt
-  (firewall green), LOC 496/800; scanner + driver pending.
+  (firewall green). LOC firewall restructured at P1 inc2 (documented): bean.ml
+  only 119/300, kernel+bean 1064/2000, kernel+mean 957/2600; scanner + driver
+  pending.
 - **P4 — not started.** mean is a linkage stub.
 - **P5 — not started.** crowbar installed; no campaigns yet.
 
-Next milestone action: P1 increment 2 (whnf / is_def_eq / infer).
+Next milestone action: P1 increment 3 (Lean-semantics backlog items that the
+Arena fixtures actually require — index-aware recursors + eta-struct first),
+then the bean scanner/driver over the pinned fixtures.
 
 ## Known risks / watch-outs
 
