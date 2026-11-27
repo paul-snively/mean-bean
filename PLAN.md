@@ -5,17 +5,22 @@ design notes, not committed to this repo.
 
 ## Goals
 
-One shared, full-soundness CIC kernel (`Kernel.Make(B : BACKEND)`, ~610 lines,
-pure Stdlib) instantiated twice:
+One shared, full-soundness CIC kernel (`Kernel.Make(B : BACKEND)`, pure
+Stdlib — 956 lines measured at P1 completion) instantiated twice. The audit
+promise, enforced by the LOC firewall: **each verifier stays ≤ 1,500 auditable
+lines** — kernel + bean ≤ 1,500 and kernel + mean ≤ 1,500. Past 1,500 the
+"auditable in a day" claim gets questionable, so this is a hard ceiling.
 
-- **bean** — ≤ 800 lines total (kernel.ml + bean.ml), zero OPAM deps, compiles
-  with bare `ocamlopt`, passes the entire Lean Kernel Arena suite (positive +
-  all exploit fixtures), stack-safe on deep terms, fails on Mathlib-scale
-  dumps only via clean error or honest OOM.
-- **mean** — same functor + ~740 lines of performance machinery (hc, zarith,
-  yojson, domainslib), verifies Sernau's grh-lean exports (~4.5–5.2 GB
-  unpacked) in ~1–2 GB RAM on a laptop; Sutherland's 61.6 GB original is the
-  stretch goal.
+- **bean** — kernel + bean ≤ 1,500 total, with bean's own files ≤ 300 (a
+  minimal Stdlib-only backend + driver plugged into the shared kernel); zero
+  OPAM deps, compiles with bare `ocamlopt`, passes the entire Lean Kernel
+  Arena suite (positive + all exploit fixtures), stack-safe on deep terms,
+  fails on Mathlib-scale dumps only via clean error or honest OOM.
+- **mean** — kernel + mean ≤ 1,500 total, so mean's performance machinery
+  (hc, zarith, yojson, domainslib) must fit the kernel's remaining headroom
+  (~540 at P1 close; ~300–400 once P2 lands — see the mean section budget
+  note). Verifies Sernau's grh-lean exports (~4.5–5.2 GB unpacked) in ~1–2 GB
+  RAM on a laptop; Sutherland's 61.6 GB original is the stretch goal.
 
 Full de Bruijn honesty: every `ax / def / thm / op / quot / ind / ctor / rec`
 is verified from CIC first principles. Recursor and `Quot.*` types are
@@ -62,8 +67,9 @@ bean stays Stdlib-only via three independent CI locks:
 2. dune test asserting the `kernel` and `bean` stanzas have empty
    `(libraries)` (or only each other). Test stanzas are the only places
    qcheck/alcotest/crowbar (and mean's four libs) may appear.
-3. LOC budget test: `wc -l kernel.ml bean.ml ≤ 800`; `wc -l kernel.ml mean.ml`
-   budget ~1,400. `tests/` is exempt from all budgets.
+3. LOC budget test: `wc -l` kernel + bean files ≤ 1,500; kernel + mean files
+   ≤ 1,500 (the audit line); bean's own files ≤ 300. `tests/` is exempt from
+   all budgets.
 
 Whitebox access without breaking bean's audit story: tests instantiate
 `Kernel.Make` with the bean backend (and mean backend) directly; bean.ml
@@ -102,7 +108,11 @@ Arena checker exit-code convention adopted by both bean and mean:
 sets up the endgame milestone of submitting bean and mean as Arena checkers
 upstream (`checkers/*.yaml`).
 
-## kernel.ml — the shared functor (~610 lines)
+## kernel.ml — the shared functor (budget: ≤ ~1,100, to leave mean its headroom)
+
+Estimated ~610 at scaffold; measured 956 at P1 completion (the explicit
+machines + faithful `infer_proj`/`check_decl` were under-modeled). Component
+line counts below are the original sketch.
 
 | Component | Lines | Notes |
 |---|---|---|
@@ -147,7 +157,12 @@ transparency mode: defs/abbrevs unfold; theorems/opaque never.
   and desugaring lits on the fly; clean errors on malformed input.
 - ~30-line sequential driver, Arena/comparator exit-code conventions.
 
-## mean.ml (~740 lines)
+## mean.ml (~740-line wish list → hard budget = 1,500 − kernel lines)
+
+Budget note (2026-11-27): the per-component numbers below are a design
+sketch; the **total** is binding. With the kernel at ~956 today (~1,100–1,250
+after P2), mean must fit ~400–550 lines — so expect consolidation
+(arena+streaming+CLI are the compressible parts; memo/primop gating stays).
 
 - `Mean_backend` (~240): `Hc.MakeWeak` hash-consed expr/level (tag-based
   `expr_eq`/`expr_hash`); Zarith `Z.t` literals + the 8 kernel Nat primitives
@@ -292,8 +307,8 @@ Continuous fuzzing + counterexample laundering:
 - **P3 — skeleton.** bean driver exists (bean/bean.ml, 20 lines);
   `bean_backend` is the differential-tested real instance. NDJSON scanner +
   Arena verdict plumbing pending. Firewalls green: bare ocamlopt compiles
-  kernel+bean_backend+bean; LOC bean-only 127/300, bean footprint 1083/2000,
-  mean footprint 1098/2600.
+  kernel+bean_backend+bean; LOC bean-only 127/300, bean footprint 1083/1500,
+  mean footprint 1098/1500 (audit line set at 1,500 per verifier).
 - **P4 — backend core landed early.** `Mean_backend` v0 (Zarith literals,
   expand_other transparency) is exercised by the differential suite; memo
   tables, hc interning, arena, streaming ingest, Domainslib DAG pending.
@@ -305,6 +320,12 @@ eta-struct, proof irrelevance) as the Arena good-fixture gate demands.
 
 ## Known risks / watch-outs
 
+- The 1,500-line audit ceiling is the binding constraint on P2+P4: after P2
+  (positivity, rec/Quot synthesis, index-aware recursors, eta-struct) the
+  kernel projects to ~1,100–1,250, leaving mean ~250–400 lines — well below
+  the ~740-line mean wish list. If P4 genuinely cannot fit, renegotiate
+  *features* (shrink mean's scope or trim kernel extras) in an explicit
+  commit; never silently raise the budget.
 - mean's `Z.t` literals mean Nat iota (`Nat.rec` on a literal major premise)
   and all Nat arithmetic must live inside `reduce_nat_prim`; the functor must
   stay literal-blind. Differential parity + dedicated Nat-lit properties are

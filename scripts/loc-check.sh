@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Firewall: line budgets for the audited footprint (tests/ is exempt).
 #
-# Budgets (bumped at P1 increment 2, 2026-11-27, from 800/1400): the shared
-# kernel is one audited codebase used by BOTH backends — its whnf machine,
-# worklist is_def_eq and bidirectional infer grew it to ~950 lines. Charging
-# the full shared kernel against bean's budget would pressure us to DUPLICATE
-# kernel code per backend, the opposite of the shared-code mandate. So:
-#   - bean.ml alone stays tiny (the "bean" claim is a minimal Stdlib-only
-#     backend plugged into the shared kernel): bean.ml <= 300.
-#   - the audited footprint of each verifier is still capped:
-#     kernel.ml + bean.ml <= 2000 ; kernel.ml + mean.ml <= 2600.
+# Budgets (set at P1 completion, 2026-11-27 — the sellable audit line):
+#   "a full Lean 4 kernel verifier in <= 1,500 auditable lines"
+# applied to BOTH verifiers independently:
+#   - kernel.ml + bean <= 1500 ; kernel.ml + mean <= 1500
+# The shared kernel is one audited codebase used by both backends; charging it
+# per-backend would pressure us to DUPLICATE kernel code, the opposite of the
+# shared-code mandate. Beyond the totals:
+#   - bean's own contribution stays tiny (the "bean" claim: a minimal
+#     Stdlib-only backend plugged into the shared kernel): bean files <= 300.
+# The 1,500 total is the point past which "auditable in a day" gets
+# questionable — treat it as a hard ceiling, not a soft target.
 # bean stays Stdlib-only — enforced by scripts/ocamlopt-check.sh.
 set -euo pipefail
 
@@ -40,7 +42,7 @@ check() {
 }
 
 check "bean backend (bean_backend+bean)" 300 bean/bean_backend.ml bean/bean.ml
-check "bean footprint (kernel+bean)" 2000 kernel/kernel.ml bean/bean_backend.ml bean/bean.ml
-check "mean footprint (kernel+mean)" 2600 kernel/kernel.ml mean/mean_backend.ml mean/mean.ml
+check "bean footprint (kernel+bean)" 1500 kernel/kernel.ml bean/bean_backend.ml bean/bean.ml
+check "mean footprint (kernel+mean)" 1500 kernel/kernel.ml mean/mean_backend.ml mean/mean.ml
 
 exit "$fail"
