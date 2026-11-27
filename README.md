@@ -6,7 +6,7 @@
 audit promise — small judges a slightly buzzed CS freshman can read end to
 end.*
 
-![CI](https://github.com/psnively/mean-bean/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/paul-snively/mean-bean/actions/workflows/ci.yml/badge.svg)
 ![audit line](https://img.shields.io/badge/audit_line-1500_LOC_per_verifier-informational)
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)
 
