@@ -256,6 +256,26 @@ Continuous fuzzing + counterexample laundering:
 - **Upstream** — submit bean and mean as Arena checkers (`checkers/*.yaml`
   PRs to lean-kernel-arena) so the community runs the differential for us.
 
+## Status (live)
+
+- **P0 — done.** Toolchain (opam 5.2 switch, dune, hc/zarith/yojson/domainslib,
+  qcheck/alcotest/crowbar), dune workspace, fixtures.lock (Arena round-2026-09,
+  193 ndjson fixtures), CI, README/LICENSE, firewalls active and green.
+- **P1 — increment 1 done** (commit "P1 kernel increment 1"): BACKEND sig,
+  canonical Level functor (13 law props), Subst transform walker +
+  open/abstract/subst-level/has_fvar (3 law props), spine helpers, Decl/Env.
+  Laws caught: reversed leq, walker instr ordering, missing subsumption in
+  canonical rebuild. **Remaining P1:** whnf machine, worklist is_def_eq,
+  bidirectional infer (+ suites).
+- **P2 — not started.** Arena fixtures fetched but unexercised until P3's
+  scanner exists.
+- **P3 — skeleton.** bean instantiates Kernel.Make, builds with bare ocamlopt
+  (firewall green), LOC 496/800; scanner + driver pending.
+- **P4 — not started.** mean is a linkage stub.
+- **P5 — not started.** crowbar installed; no campaigns yet.
+
+Next milestone action: P1 increment 2 (whnf / is_def_eq / infer).
+
 ## Known risks / watch-outs
 
 - mean's `Z.t` literals mean Nat iota (`Nat.rec` on a literal major premise)
