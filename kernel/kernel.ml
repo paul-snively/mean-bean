@@ -566,64 +566,6 @@ module Make (B : BACKEND) = struct
      unify; alpha = opening both sides with the *same* fresh id. No metas. *)
   exception NotDefEq
 
-  let is_def_eq env a b =
-    let rec loop pending =
-      match pending with
-      | [] -> true
-      | (l, r) :: rest ->
-          if B.expr_eq l r then loop rest
-          else begin
-            let l' = whnf' env l in
-            let r' = whnf' env r in
-            if not (B.expr_eq l l') || not (B.expr_eq r r') then loop ((l', r') :: rest)
-            else decompose l' r' rest
-          end
-    and decompose l r rest =
-      (* l, r are whnf-normal: their heads are stuck; App/Proj structure sits
-         in the elimination stacks *)
-      let h1, s1 = peel l in
-      let h2, s2 = peel r in
-      match (B.view h1, B.view h2) with
-      | (B.Lam (_, d1, b1), B.Lam (_, d2, b2))
-      | (B.Pi (_, d1, b1), B.Pi (_, d2, b2)) ->
-          (* Lean is_def_eq_binding: same fresh id opens both sides — alpha via
-             rigid locally-nameless vars *)
-          let f = fresh_id () in
-          loop
-            ((d1, d2) :: (subst_bvar0 b1 (mk_fvar f "e" d1), subst_bvar0 b2 (mk_fvar f "e" d2))
-            :: zip_elims s1 s2 @ rest)
-      | B.Lam (_, d, b), _ when s1 = [] ->
-          let f = fresh_id () in
-          loop ((subst_bvar0 b (mk_fvar f "e" d), B.mk_app r (mk_fvar f "e" d)) :: rest)
-      | _, B.Lam (_, d, b) when s2 = [] ->
-          let f = fresh_id () in
-          loop ((B.mk_app l (mk_fvar f "e" d), subst_bvar0 b (mk_fvar f "e" d)) :: rest)
-      | _ ->
-          if head_eq h1 h2 then loop (zip_elims s1 s2 @ rest) else raise NotDefEq
-    and head_eq h1 h2 =
-      match (B.view h1, B.view h2) with
-      | B.BVar i, B.BVar j -> i = j
-      | B.FVar (i, _, _), B.FVar (j, _, _) -> i = j
-      | B.Sort l1, B.Sort l2 -> level_eq l1 l2
-      | B.Const (n1, ls1), B.Const (n2, ls2) ->
-          Name.equal n1 n2 && List.length ls1 = List.length ls2
-          && List.for_all2 level_eq ls1 ls2
-      | B.Other o1, B.Other o2 -> B.def_eq_other o1 o2
-      | _ -> false
-    and zip_elims s1 s2 =
-      if List.length s1 <> List.length s2 then raise NotDefEq;
-      List.filter_map
-        (fun (k1, k2) ->
-          match (k1, k2) with
-          | SArg a, SArg b -> Some (a, b)
-          | SProj (n1, i), SProj (n2, j) when Name.equal n1 n2 && i = j -> None
-          (* identical kernel projection elimination *)
-          | _ -> raise NotDefEq)
-        (List.combine s1 s2)
-    in
-    B.memo_def_eq
-      (fun a b -> try loop [ (a, b) ] with NotDefEq -> false)
-      a b
 
   (* ---- bidirectional inference (instruction-stack machine, same shape as
      Subst.transform: independent of term depth) ---- *)
@@ -663,9 +605,6 @@ module Make (B : BACKEND) = struct
     | _ -> raise (TypeError "expected a function type")
   (* does a codomain mention its own binder? open it with a probe FVar and see
      whether the probe survives *)
-  let mentions_own_binder cod =
-    let f = fresh_id () in
-    has_fvar (subst_bvar0 cod (mk_fvar f "p" (B.mk_sort Level.zero)))
   (* Per-call sharing memo, physically keyed: perf fixtures are doubling DAGs
      (each level references the previous twice); inferring the tree is 2^depth,
      the DAG linear; same pointer => same (expr, ctx) => same type. Interning
@@ -806,6 +745,81 @@ module Make (B : BACKEND) = struct
     step [ V (e0, ctx0) ] []
   (* Lean is_prop: the inferred sort level normalizes to zero *)
   and is_prop env ctx e = Level.is_zero (as_sort env (infer env ctx e))
+  (* Lean 4.29 type_checker.cpp is_def_eq_proof_irrel: if the LEFT side's
+     inferred type is a proposition, the pair is defeq exactly when their
+     types are — any two proofs of the same proposition are defeq. Placed on
+     failure recovery: congruence success already implies defeq-able types,
+     so the verdict matches Lean's earlier placement. *)
+  and is_def_eq env a b =
+    let rec loop pending =
+      match pending with
+      | [] -> true
+      | (l, r) :: rest ->
+          if B.expr_eq l r then loop rest
+          else begin
+            let l' = whnf' env l in
+            let r' = whnf' env r in
+            if not (B.expr_eq l l') || not (B.expr_eq r r') then loop ((l', r') :: rest)
+            else decompose l' r' rest
+          end
+    and decompose l r rest =
+      (* l, r are whnf-normal: their heads are stuck; App/Proj structure sits
+         in the elimination stacks *)
+      let h1, s1 = peel l in
+      let h2, s2 = peel r in
+      match (B.view h1, B.view h2) with
+      | (B.Lam (_, d1, b1), B.Lam (_, d2, b2))
+      | (B.Pi (_, d1, b1), B.Pi (_, d2, b2)) ->
+          (* Lean is_def_eq_binding: same fresh id opens both sides — alpha via
+             rigid locally-nameless vars *)
+          let f = fresh_id () in
+          loop
+            ((d1, d2) :: (subst_bvar0 b1 (mk_fvar f "e" d1), subst_bvar0 b2 (mk_fvar f "e" d2))
+            :: zip_elims s1 s2 @ rest)
+      | B.Lam (_, d, b), _ when s1 = [] ->
+          let f = fresh_id () in
+          loop ((subst_bvar0 b (mk_fvar f "e" d), B.mk_app r (mk_fvar f "e" d)) :: rest)
+      | _, B.Lam (_, d, b) when s2 = [] ->
+          let f = fresh_id () in
+          loop ((B.mk_app l (mk_fvar f "e" d), subst_bvar0 b (mk_fvar f "e" d)) :: rest)
+      | _ ->
+          (* infer failure = not (yet provable) a prop site: NotDefEq, so
+             is_def_eq stays total on unchecked pairs (kernel callers only
+             feed checked terms; fuzzers do not) *)
+          let recover () =
+            try
+              let tl = infer env [] l in
+              if is_prop env [] tl && is_def_eq env tl (infer env [] r) then loop rest
+              else raise NotDefEq
+            with TypeError _ -> raise NotDefEq
+          in
+          if head_eq h1 h2 then
+            (try loop (zip_elims s1 s2 @ rest) with NotDefEq -> recover ())
+          else recover ()
+    and head_eq h1 h2 =
+      match (B.view h1, B.view h2) with
+      | B.BVar i, B.BVar j -> i = j
+      | B.FVar (i, _, _), B.FVar (j, _, _) -> i = j
+      | B.Sort l1, B.Sort l2 -> level_eq l1 l2
+      | B.Const (n1, ls1), B.Const (n2, ls2) ->
+          Name.equal n1 n2 && List.length ls1 = List.length ls2
+          && List.for_all2 level_eq ls1 ls2
+      | B.Other o1, B.Other o2 -> B.def_eq_other o1 o2
+      | _ -> false
+    and zip_elims s1 s2 =
+      if List.length s1 <> List.length s2 then raise NotDefEq;
+      List.filter_map
+        (fun (k1, k2) ->
+          match (k1, k2) with
+          | SArg a, SArg b -> Some (a, b)
+          | SProj (n1, i), SProj (n2, j) when Name.equal n1 n2 && i = j -> None
+          (* identical kernel projection elimination *)
+          | _ -> raise NotDefEq)
+        (List.combine s1 s2)
+    in
+    B.memo_def_eq
+      (fun a b -> try loop [ (a, b) ] with NotDefEq -> false)
+      a b
   (* Lean infer_proj, faithfully: base type whnf's to `I args` (I = the
      single-ctor inductive, args = params ++ indices); the field type is the ctor
      telescope, params substituted, dependent fields instantiated by earlier projs. *)
@@ -835,15 +849,15 @@ module Make (B : BACKEND) = struct
                   let _, _, cod = as_pi env !r in
                   r := subst_bvar0 cod (List.nth args i)
                 done;
+                (* Lean instantiates EVERY peeled field with its projection:
+                   skipping the instantiate when the field is unmentioned would
+                   leave later field types over-anchored (indices written across
+                   the removed binder) — And.right infers `a` not `b`. *)
                 for i = 0 to idx - 1 do
                   let _, dom, cod = as_pi env !r in
-                  r :=
-                    if mentions_own_binder cod then begin
-                      if prop_ty && not (is_prop env ctx dom) then
-                        raise (TypeError "Prop structure field depends on a data field");
-                      subst_bvar0 cod (B.mk_proj sn i base)
-                    end
-                    else cod
+                  if prop_ty && not (is_prop env ctx dom) then
+                    raise (TypeError "Prop structure field depends on a data field");
+                  r := subst_bvar0 cod (B.mk_proj sn i base)
                 done;
                 let _, dom, _ = as_pi env !r in
                 if prop_ty && not (is_prop env ctx dom) then

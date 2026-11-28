@@ -331,25 +331,24 @@ Continuous fuzzing + counterexample laundering:
   scanner exists.
 - **P3 — in progress.** bean driver + hand-rolled NDJSON scanner exist
   (`bean/bean.ml`, `bean/bean_scanner.ml`), streaming pinned Arena fixtures
-  with the 0/1/2 verdict convention; corpus status: 61/122 good accepted, 57
-  honest declines (K/indexed/multi-motive recursor families — P2), 4 good
-  rejections under diagnosis (And/Prod/PProd field defs, proof-irrelevance
-  binder), 5 bad-fixture accepts pending P2 gates. Firewalls green:
-  bare ocamlopt compiles kernel+bean_backend+bean_scanner+bean; LOC bean-only
-  446/450, bean footprint 1483/1500, mean footprint 1179/1500.
+  with the 0/1/2 verdict convention; corpus status: **65/122 good accepted,
+  0 rejections**, 57 honest declines (K-style/multi-motive/index-aware
+  recursor families — P2), 5 bad-fixture accepts pending P2 gates. Kernel
+  proof irrelevance (Lean `is_def_eq_proof_irrel`) and faithful projection
+  field re-anchoring landed. Firewalls green: bare ocamlopt compiles
+  kernel+bean_backend+bean_scanner+bean; LOC bean-only 446/450, bean
+  footprint 1497/1500, mean footprint 1193/1500.
 - **P4 — backend core landed early.** `Mean_backend` v0 (Zarith literals,
   expand_other transparency) is exercised by the differential suite; memo
   tables, hc interning, arena, streaming ingest, Domainslib DAG pending.
 - **P5 — not started.** crowbar installed; no campaigns yet.
 
-Next milestone actions: close the last 4 good-fixture rejections (And/Prod/
-PProd field definitions via motive instantiation; proof-irrelevance family
-104–116 as a tagged gap or P2 feature) and land the corpora runner as a hard
-gate (bad fixtures must never exit 0; good-fixture failures only via a
-committed, tagged gap list); then P2 increment B — positivity, recursor
-synthesis, duplicate-constructor gates — to close the 5 bad-fixture accepts,
-with the P1-hardening backlog (index-aware recursors, eta-struct) as the
-Arena good-fixture gate demands.
+Next milestone actions: land the corpora runner as a hard gate (bad fixtures
+must never exit 0; good-fixture declines must match the committed tagged gap
+list); then P2 increment B — positivity, recursor synthesis,
+duplicate-constructor gates — to close the 5 bad-fixture accepts, with the
+P1-hardening backlog (index-aware recursors, eta-struct/fun-eta family
+108–116) as the Arena good-fixture gate demands.
 
 ## Known risks / watch-outs
 
