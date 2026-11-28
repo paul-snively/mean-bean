@@ -46,6 +46,9 @@ jobs:
       - name: Test (unit + property + differential)
         run: opam exec -- dune runtest
 
+      - name: Gate — pinned Arena corpus verdicts (bean ⇄ expected.tsv)
+        run: opam exec -- scripts/corpora-check.sh
+
       - name: Firewall — bean compiles with bare ocamlopt, no findlib
         run: opam exec -- scripts/ocamlopt-check.sh
 

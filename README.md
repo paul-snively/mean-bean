@@ -13,10 +13,10 @@ end.*
 ## bean
 
 As in "smol bean." `bean` is smol but mighty: a Lean 4 verifier built entirely on
-OCaml's standard library — no findlib, no dependencies, one bare `ocamlopt` line —
-that verifies the official
+OCaml's standard library—no findlib, no dependencies, one bare `ocamlopt` line—that
+verifies the official
 [Lean Kernel Arena](https://arena.lean-lang.org) test corpus. It's not
-entirely naïve about stack space — 100k-deep terms never touch the call stack — but
+entirely naïve about stack space—100k-deep terms never touch the call stack—but
 it makes no effort whatsoever to take advantage of multiple cores, manage memory,
 or keep anything more in RAM than the raw checks need, so it won't scale to
 anything even remotely like the size of the Riemann hypothesis proof. It's real,
@@ -26,8 +26,8 @@ but really simple.
 
 As in "lean and mean." For the low, _low_ price of a few hundred more lines of code
 and some mature, well-understood libraries, you get `mean`: a Lean 4 verifier
-engineered for industrial scale — built to chew through your cores for breakfast,
-to stream input and discard everything it no longer needs, and to verify the full
+engineered for industrial scale—it'll chew through your cores for breakfast,
+stream input and discard everything it no longer needs, and verify the full
 17M-line Riemann hypothesis export on a laptop. The intent is to stand up to any
 other Lean verifier available in terms of both soundness and performance.
 
@@ -35,9 +35,9 @@ other Lean verifier available in terms of both soundness and performance.
 
 `bean` and `mean` are independent Lean 4 kernel verifiers built on the *same*
 type-checking core, `Kernel.Make`, an OCaml functor implementing Lean's
-calculus of constructions — universe polymorphism, inductives, recursors,
-primitive projections, structure η, and (at P2) strict positivity, quotients,
-proof irrelevance — **with nothing trusted from the export**: every axiom,
+calculus of inductive constructions—universe polymorphism, inductives,
+recursors, primitive projections, structure η, proof irrelevance, and (at P2)
+strict positivity and quotients—**with nothing trusted from the export**: every axiom,
 definition, theorem, inductive, constructor, and recursor in a `lean4export`
 NDJSON stream is verified from first principles.
 
@@ -49,9 +49,9 @@ read it. Nicola Govert de Bruijn built that judge (Automath, 1967) and
 Henk Barendregt named the principle after him: a proof assistant meets the
 [de Bruijn criterion](https://en.wikipedia.org/wiki/De_Bruijn_criterion)
 when its proofs can be checked **independently, by a small program that a
-skeptical reader could write or inspect themselves** — a program that "can
+skeptical reader could write or inspect themselves**—a program that "can
 be inspected in the usual way by a mathematician or logician"
-(Barendregt & Geuvers 2005, who coined the name; see Henk Geuvers,
+(Barendregt & Wiedijk 2005, who coined the name; see Henk Geuvers,
 [*N.G. de Bruijn's Contribution to the Formalization of Mathematics*](https://www.cs.ru.nl/~herman/PUBS/DeBruijn2013.pdf);
 de Bruijn himself: "the rules of Automath involve little more than the art
 of substitution"). It is *not* merely the design hygiene of separating a
@@ -59,42 +59,50 @@ clever elaborator from a dumb checker. A small untrusted verifier is just a
 smaller way to be untrusted. The criterion is about the human: the verifier
 must fit in a head.
 
-And it is not a historical curiosity — it is how last week's Riemann
+And it is not a historical curiosity—it is how last week's Riemann
 Hypothesis drama actually resolved. The proof arrived as a Lean library of
 ~17 million lines, which set off predictable hand-wringing about whether
 anyone can trust machine mathematics at that scale. What actually certified
 the result was [the Lean FRO & Mathlib joint statement](https://leanprover-community.github.io/blog/posts/riemann-hypothesis/):
-a handful of small checkers — Lean's kernel plus independent third-party
-checkers in several languages — run on an inert export. Seventeen million
-lines of mathematics; verifiers of order a thousand. Nobody read the proof,
+a handful of small checkers—Lean's kernel plus independent third-party
+checkers in several languages—run on an inert export. Seventeen million
+lines of mathematics; verifiers of a few thousand lines. Nobody read the proof,
 because nobody had to: several people read the verifiers. That is the de
 Bruijn criterion, observed in the wild, working exactly as designed. bean
-and mean are small verifiers of that kind — two of them, in OCaml, that
+and mean are small verifiers of that kind—two of them, in OCaml, that
 differentially check each other.
 
-What's the payoff? A bright university CS freshman
+What's the payoff? A bright university CS undergrad
 who has heard about this "logic" and "Lean" stuff, has taken a compiler
-course in OCaml, and has a couple of shots of bourbon in them to help
+course in OCaml, has put some effort into learning the Calculus of Inductive
+Constructions, and has a couple of shots of bourbon in them to help
 ascend Ballmer's Peak should be able to serve as a de Bruijn auditor
 of this code. (The author's preferred Ballmer's Peak gear: Old
 Forester 1910 Old Fine Whiskey.) Concretely, that auditor can hold bean's entire
-trusted footprint — one `kernel.ml` file (1,037 lines) plus a 446-line
-Stdlib-only backend, scanner and driver — in their head in a single afternoon.
+trusted footprint — one `kernel.ml` file (1,051 lines) plus a 446-line
+Stdlib-only backend, scanner and driver—in their head in a single afternoon.
 CI enforces the promise on every push: kernel + bean ≤ 1,500 audited lines;
 kernel + mean ≤ 1,500 plus a *declared, version-pinned* trust base of four
-standard OCaml libraries (`tcb.lock`) — mean implements no kernel logic,
+standard OCaml libraries (`tcb.lock`)—mean implements no kernel logic,
 only performance engineering, and the bean⇄mean differential polices it.
 
 | | bean | mean |
 |---|---|---|
-| Trusted kernel | `kernel.ml` (1,037 lines, budgeted ≤ ~1,100) | the *same* `kernel.ml` |
+| Trusted kernel | `kernel.ml` (1,051 lines, budgeted ≤ ~1,100) | the *same* `kernel.ml` |
 | Backend/driver | 446 lines (budgeted ≤ 450): plain ADTs, NDJSON scanner, **zero dependencies** (bare `ocamlopt`) | budgeted ~400–450 lines: hash-consing (`hc`), GMP naturals (`zarith`), streaming JSON (`yojson`), multicore (`domainslib`) |
 | Trust base | OCaml Stdlib only | kernel + driver + pinned `tcb.lock` libraries (assumed working; behavior policed by the differential) |
 | Built for | an auditable reference oracle; targets the full [Lean Kernel Arena](https://arena.lean-lang.org) suite incl. every published exploit fixture | Mathlib- and RH-export scale: streams 17M-line NDJSON, ~1–2 GB RAM, all cores |
 
-Both binaries run the identical functor; differential tests (QCheck today,
-Crowbar campaigns in P5) police that they never disagree. The full
-audit contract — tiers, budgets, hook seams — is in [PLAN.md](PLAN.md).
+Both binaries run the identical functor; differential tests police that they never disagree. The full
+audit contract—tiers, budgets, hook seams—is in [PLAN.md](PLAN.md).
+
+The expectation of an audit by our CIC-enjoying undergrad is essentially:
+
+> "OK, `kernel.ml` looks solid, like it really implements CIC with no way for it to be unsound.
+`bean_backend.ml` does... basically nothing. It's the simplest thing that could possibly work.
+`mean_backend.ml` does... let's look up these libraries in OPAM... oh, OK. It's just performance engineering.
+No unsoundness opportunities anywhere. It passes all the tests. It verifies everything thrown at it, just like
+all the others. It's just a lot smaller, even `mean`. Nice! Where's the pizza?"
 
 ## Quick start
 
@@ -171,13 +179,13 @@ Exit codes follow the Arena checker convention:
 Active development; see [PLAN.md](PLAN.md) for phases P0–P5 and acceptance
 gates. Done today: kernel core (levels, substitution, whnf, `is_def_eq`,
 `infer`, declaration checking), bean's NDJSON scanner + driver streaming the
-pinned Arena corpus (61/122 positive fixtures accepted, 57 honestly declined
-— index-aware/multi-motive/K recursors are P2 — 4 rejections under diagnosis),
-the bean⇄mean differential, all three CI firewalls, 45 property/spot tests
-green. Open sharp edge: 5 exploit fixtures that need P2's positivity and
-recursor synthesis are still accepted — the differential and P2 close them.
-Milestones: bean green on the full Arena suite
-→ mean parity → mean verifies the GRH-scale exports on a laptop → upstream
+pinned Arena corpus (65/122 positive fixtures accepted, 57 honestly declined —
+index-aware/multi-motive/K recursors are P2 — 0 rejections), the bean⇄mean
+differential, the pinned corpus verdict gate, all three CI firewalls, 45
+property/spot tests green. Open sharp edge: 5 exploit fixtures that need P2's
+positivity and recursor synthesis are still accepted — the differential and P2
+close them. Milestones: bean green on the full Arena suite
+→ mean parity → mean verifies the RH/GRH export on a laptop → upstream
 Arena checkers.
 
 ## License & acknowledgements
