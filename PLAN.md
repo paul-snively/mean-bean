@@ -8,21 +8,28 @@ design notes, not committed to this repo.
 One shared, full-soundness CIC kernel (`Kernel.Make(B : BACKEND)`, pure
 Stdlib — 956 lines measured at P1 completion) instantiated twice. The audit
 promise, enforced by the LOC firewall, is two-tiered but bounded at the same
-line: **≤ 1,500 auditable lines per verifier** — kernel + bean ≤ 1,500,
-kernel + mean ≤ 1,500. Every line of both verifiers is audited; they differ
-in trust base, not in auditability:
+line: **≤ 1,600 auditable lines per verifier** — kernel + bean ≤ 1,600,
+kernel + mean ≤ 1,600. Renegotiated 2026-11-28, in the open, and *final*:
+the acceptance claim is fixed — **every good Arena fixture accepted, zero
+policy declines** ("otherwise, what exactly are we claiming?") — and pricing
+the K-style (49 good fixtures), index-aware (8) and Quot recursor families
+kernel-side could not fit a 1,500 wall. 1,600 is the last ceiling still
+compatible with "auditable in one sitting"; the wall itself is now hard and
+fast, so any remaining pressure falls on implementation density, never on
+features. Every line of both verifiers is audited; they differ in trust
+base, not in auditability:
 
-- **bean** — *bedrock tier*: kernel + bean ≤ 1,500 total, bean's own files
+- **bean** — *bedrock tier*: kernel + bean ≤ 1,600 total, bean's own files
   ≤ 450 (budget renegotiated 2026-11-27, in the open: the hand-rolled
   Stdlib-only NDJSON scanner — JSON parser, id tables, decline policy —
   plus backend and driver could not fit 300 without cutting audit clarity;
-  the 1,500-line wall is unchanged and the kernel trimmed to pay for it),
+  the then-1,500-line wall held and the kernel trimmed to pay for it),
   **zero external TCB** (Stdlib only). Every line of kernel + bean is
   the audited object — the one-sitting cold-read artifact. Zero OPAM deps,
   compiles with bare `ocamlopt`, passes the entire Lean Kernel Arena suite
   (positive + all exploit fixtures), stack-safe on deep terms, fails on
   Mathlib-scale dumps only via clean error or honest OOM.
-- **mean** — *declared-TCB tier*: kernel + mean ≤ 1,500 total, every line of
+- **mean** — *declared-TCB tier*: kernel + mean ≤ 1,600 total, every line of
   kernel + mean audited, but pinned hc/zarith/yojson/domainslib are **assumed
   working as part of the declared trust base**. mean implements no kernel
   logic of its own — its code moves the shared kernel's checks around in time
@@ -80,8 +87,8 @@ bean stays Stdlib-only via three independent CI locks:
 2. dune test asserting the `kernel` and `bean` stanzas have empty
    `(libraries)` (or only each other). Test stanzas are the only places
    qcheck/alcotest/crowbar (and mean's four libs) may appear.
-3. LOC budget test: `wc -l` kernel + bean files ≤ 1,500; kernel + mean files
-   ≤ 1,500 (the audit line); bean's own files ≤ 450 (renegotiated; see the
+3. LOC budget test: `wc -l` kernel + bean files ≤ 1,600; kernel + mean files
+   ≤ 1,600 (the audit line); bean's own files ≤ 450 (renegotiated; see the
    bean tier note above). `tests/` is exempt from all budgets.
 
 Whitebox access without breaking bean's audit story: tests instantiate
@@ -121,7 +128,7 @@ Arena checker exit-code convention adopted by both bean and mean:
 sets up the endgame milestone of submitting bean and mean as Arena checkers
 upstream (`checkers/*.yaml`).
 
-## kernel.ml — the shared functor (budget: ≤ ~1,100, to leave mean its headroom)
+## kernel.ml — the shared functor (hard cap: 1,150 = 1,600 − the bean tier's 450)
 
 Estimated ~610 at scaffold; measured 956 at P1 completion (the explicit
 machines + faithful `infer_proj`/`check_decl` were under-modeled). Component
@@ -352,8 +359,9 @@ Continuous fuzzing + counterexample laundering:
   `pick`/Option.map key dispatch. Firewalls green:
   bare ocamlopt compiles
   kernel+bean_backend+bean_scanner+bean; LOC bean-only 409/450, bean
-  footprint 1319/1500 (181 lines headroom), mean footprint 1016/1500; CI
-  enforces the pinned corpus verdict gate (see below).
+  footprint 1319/1600, mean footprint 1016/1600 (the wall moved 1,500→1,600
+  the same day, in the open — see Goals); CI enforces the pinned corpus
+  verdict gate (see below).
 - **P4 — backend core landed early.** `Mean_backend` v0 (Zarith literals,
   expand_other transparency) is exercised by the differential suite; memo
   tables, hc interning, arena, streaming ingest, Domainslib DAG pending.
@@ -361,9 +369,16 @@ Continuous fuzzing + counterexample laundering:
 
 Next milestone actions: P2 increment C — positivity over mutual `I_set` and
 recursor synthesis (kernel-built motive/params/minors/major telescope, defeq-
-checked against every exported recursor type). The diet landed first, so the
-~181-line headroom is increment C's budget: it must fit, or a further trim/
-renegotiation rides the same explicit commit. Property
+checked against every exported recursor type). The diet landed first and the
+wall moved to 1,600, so increment C spends against the real cap: `kernel.ml`
+≤ 1,150 (1,600 − the bean tier's 450-line budget), i.e. 240 kernel lines for
+the *whole* good-fixture roadmap — C (100–150), the K-rule variant of the
+same synthesis, the index-aware variant (8 fixtures), Quot synthesis, and the
+eta/proof-irrelevance hardening that the eta fixtures (108–116) then expose.
+Lean prices this as ONE synthesis path with rules/indices as data, not four
+features; anything the corpus gate prices above that goes back to the owner
+with numbers, in an explicit commit — good-fixture declines are not a
+release valve. Property
 laws for proof irrelevance and a broader eta suite land with the P1-hardening
 backlog (index-aware recursors, eta-struct/fun-eta family 108–116) as the
 Arena good-fixture gate demands.
@@ -384,13 +399,20 @@ committed as tagged known gaps.
   minimal: every hook is a crack in the "performance engineering only" wall,
   and new hooks need an explicit differential law the day they're added
   (`reduce_nat_prim` was removed as kernel-dead; P4 re-adds it with its law).
-- Budget discipline has exactly one binding number: kernel ≤ ~1,100. After P2
-  (positivity, rec/Quot synthesis, index-aware recursors, eta-struct) the
-  kernel projects to ~1,100–1,150; mean's realistic scope is ~400–450 lines
-  under the declared-TCB contract, so kernel+mean stays under 1,500 only if
-  the P2 backlog lands within ~150–200 kernel lines. If it can't, renegotiate
-  *features* in an explicit commit (trim kernel extras first — mean's scope is
-  already library leverage); never silently raise the budget.
+- Budget discipline has exactly one binding number: the kernel. The 1,600
+  wall minus either tier's 400–450-line backend budget caps `kernel.ml` at
+  1,150 (910 today: 240 lines to spend). The full good-fixture roadmap —
+  one synthesis path covering no-K, K-rule and index-aware recursor variants
+  (~180–260), Quot synthesis (~50–90), eta-struct/fun-eta/proof-irrelevance
+  hardening (~40–80) — prices at 270–430 against those 240. The gap closes on
+  craft, not features: Lean-style single-path `synthesizeRecursor` (rules and
+  indices as data, not separate code paths), the remaining ~30–50 diet lines,
+  and mean's scanner being cheap (yojson ingest ≪ bean's hand-rolled parser).
+  Renegotiating *features* is off the table by owner decision (all good
+  fixtures accepted, no declines; the wall itself is final); if the corpus
+  gate shows the families overshooting anyway, the measured numbers go back
+  to the owner rather than a family quietly being dropped or the wall moving
+  again.
 - mean's `Z.t` literals mean Nat iota (`Nat.rec` on a literal major premise)
   and all Nat arithmetic must live inside `reduce_nat_prim`; the functor must
   stay literal-blind. Differential parity + dedicated Nat-lit properties are
