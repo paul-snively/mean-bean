@@ -337,18 +337,24 @@ Continuous fuzzing + counterexample laundering:
   proof irrelevance (Lean `is_def_eq_proof_irrel`) and faithful projection
   field re-anchoring landed. Firewalls green: bare ocamlopt compiles
   kernel+bean_backend+bean_scanner+bean; LOC bean-only 446/450, bean
-  footprint 1497/1500, mean footprint 1193/1500.
+  footprint 1497/1500, mean footprint 1193/1500; CI enforces the pinned
+  corpus verdict gate (see below).
 - **P4 — backend core landed early.** `Mean_backend` v0 (Zarith literals,
   expand_other transparency) is exercised by the differential suite; memo
   tables, hc interning, arena, streaming ingest, Domainslib DAG pending.
 - **P5 — not started.** crowbar installed; no campaigns yet.
 
-Next milestone actions: land the corpora runner as a hard gate (bad fixtures
-must never exit 0; good-fixture declines must match the committed tagged gap
-list); then P2 increment B — positivity, recursor synthesis,
-duplicate-constructor gates — to close the 5 bad-fixture accepts, with the
-P1-hardening backlog (index-aware recursors, eta-struct/fun-eta family
-108–116) as the Arena good-fixture gate demands.
+Next milestone actions: P2 increment B — positivity, recursor synthesis,
+duplicate-constructor gates — to close the 5 bad-fixture accepts tagged in
+`tests/corpora/expected.tsv`, with the P1-hardening backlog (index-aware
+recursors, eta-struct/fun-eta family 108–116) as the Arena good-fixture
+gate demands.
+
+Corpus gate landed: `scripts/corpora-check.sh` runs bean (ulimit+timeout)
+against all 193 pinned fixtures and enforces the committed verdict table
+`tests/corpora/expected.tsv`; a bad fixture may only exit 0 with an explicit
+gap tag, so new unsound accepts and good-fixture regressions fail CI unless
+committed as tagged known gaps.
 
 ## Known risks / watch-outs
 

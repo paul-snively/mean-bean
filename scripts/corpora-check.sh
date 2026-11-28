@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# corpora-check.sh — corpus gate (not part of either verifier's audited
+# footprint; a CI harness around bean).
+#
+# Every pinned Arena fixture must produce exactly its committed verdict from
+# tests/corpora/expected.tsv (accept/reject/decline, bean's 0/1/2 exit codes).
+# A BAD fixture may only exit 0 when its line carries an explicit gap tag —
+# new bad-fixture accepts therefore always fail CI unless someone commits a
+# tagged known-gap entry, and good-fixture rejections likewise need a commit.
+# Fixtures run under ulimit+timeout: untrusted terms must never freeze a box.
+set -u
+cd "$(dirname "$0")/.." || exit 1
+BEAN=_build/default/bean/bean.exe
+TABLE=tests/corpora/expected.tsv
+[ -x "$BEAN" ] || { echo "corpora-check: build bean first (dune build)"; exit 1; }
+[ -f "$TABLE" ] || { echo "corpora-check: missing $TABLE"; exit 1; }
+
+fails=0
+while IFS=$'\t' read -r rel want tag; do
+  [ -n "$rel" ] || continue
+  f="tests/corpora/arena/$rel"
+  if [ ! -f "$f" ]; then
+    echo "corpora-check: MISSING fixture $rel"; fails=$((fails+1)); continue
+  fi
+  (ulimit -v 2000000; timeout 30 "$BEAN" "$f" >/dev/null 2>/dev/null); ec=$?
+  case $ec in
+    0) got=accept ;;
+    1) got=reject ;;
+    2) got=decline ;;
+    *) got=timeout ;;
+  esac
+  if [ "$got" != "$want" ]; then
+    echo "corpora-check: $rel expected=$want got=$got"; fails=$((fails+1))
+  fi
+  if [ "$got" = accept ] && [ "${rel#bad/}" != "$rel" ] && [ -z "$tag" ]; then
+    echo "corpora-check: BAD fixture accepted without gap tag: $rel"
+    fails=$((fails+1))
+  fi
+done < "$TABLE"
+
+listed=$(cut -f1 "$TABLE" | sort)
+actual=$(find tests/corpora/arena -name '*.ndjson' | sed 's|^tests/corpora/arena/||' | sort)
+if [ "$listed" != "$actual" ]; then
+  echo "corpora-check: table/fixture-tree mismatch:"
+  diff <(echo "$listed") <(echo "$actual") | head -10
+  fails=$((fails+1))
+fi
+
+total=$(wc -l < "$TABLE")
+if [ "$fails" -eq 0 ]; then
+  echo "corpora-check: all $total pinned fixtures match"
+  exit 0
+fi
+echo "corpora-check: $fails failure(s)"
+exit 1
