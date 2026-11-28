@@ -344,10 +344,15 @@ Continuous fuzzing + counterexample laundering:
   guardrail: collapsing `add_checked` into `add_block` looked free until the
   corpus gate caught 014_selfProof — ordinary decls MUST check in an Env
   without themselves; only inductives/recursors insert first (Lean's rule,
-  now pinned by comment). Firewalls green:
+  now pinned by comment). Backend diet landed too: bean/mean declare the
+  canonical view variants ONCE (self-referential `view`/`level_view`; `expr`
+  and `level` alias them — OCaml only accepts the alias in the
+  manifest-type direction, probed empirically), and the scanner gained a
+  polymorphically recursive `items` parser combinator plus an ordered
+  `pick`/Option.map key dispatch. Firewalls green:
   bare ocamlopt compiles
-  kernel+bean_backend+bean_scanner+bean; LOC bean-only 445/450, bean
-  footprint 1355/1500 (145 lines headroom), mean footprint 1051/1500; CI
+  kernel+bean_backend+bean_scanner+bean; LOC bean-only 409/450, bean
+  footprint 1319/1500 (181 lines headroom), mean footprint 1016/1500; CI
   enforces the pinned corpus verdict gate (see below).
 - **P4 — backend core landed early.** `Mean_backend` v0 (Zarith literals,
   expand_other transparency) is exercised by the differential suite; memo
@@ -357,7 +362,7 @@ Continuous fuzzing + counterexample laundering:
 Next milestone actions: P2 increment C — positivity over mutual `I_set` and
 recursor synthesis (kernel-built motive/params/minors/major telescope, defeq-
 checked against every exported recursor type). The diet landed first, so the
-~145-line headroom is increment C's budget: it must fit, or a further trim/
+~181-line headroom is increment C's budget: it must fit, or a further trim/
 renegotiation rides the same explicit commit. Property
 laws for proof irrelevance and a broader eta suite land with the P1-hardening
 backlog (index-aware recursors, eta-struct/fun-eta family 108–116) as the

@@ -20,6 +20,12 @@ let jstr = function Jstr s -> s | _ -> raise (Scan "expected a string")
 let jnum = function Jnum i -> i | _ -> raise (Scan "expected a number")
 let jarr = function Jarr l -> l | _ -> raise (Scan "expected an array")
 
+(* ordered first-match key dispatch: the lean4export key precedence *)
+let pick msg o cases =
+  match List.find_map (fun (k, f) -> Option.map f (assoc k o)) cases with
+  | Some v -> v
+  | None -> raise (Scan msg)
+
 let parse_json s =
   let n = String.length s and pos = ref 0 in
   let skip () = while !pos < n && (s.[!pos] = ' ' || s.[!pos] = '\t') do incr pos done in
@@ -62,38 +68,30 @@ let parse_json s =
     if !pos = st then raise Exit;
     Jnum (int_of_string (String.sub s st (!pos - st)))
   in
-  let rec obj () =
+  let rec items : 'a. char -> (unit -> 'a) -> unit -> 'a list =
+    fun close item () ->
     if !pos >= n then raise Exit;
-    if s.[!pos] = '}' then (incr pos; [])
+    if s.[!pos] = close then (incr pos; [])
     else begin
-      let k = (match value () with Jstr k -> k | _ -> raise Exit) in
-      skip ();
-      if !pos >= n || s.[!pos] <> ':' then raise Exit;
-      incr pos;
-      let v = value () in
+      let v = item () in
       skip ();
       if !pos >= n then raise Exit;
-      if s.[!pos] = ',' then (incr pos; skip (); (k, v) :: obj ())
-      else if s.[!pos] = '}' then (incr pos; [(k, v)])
+      if s.[!pos] = ',' then (incr pos; skip (); v :: items close item ())
+      else if s.[!pos] = close then (incr pos; [v])
       else raise Exit
     end
-  and arr () =
-    if !pos >= n then raise Exit;
-    if s.[!pos] = ']' then (incr pos; [])
-    else begin
-      let v = value () in
-      skip ();
-      if !pos >= n then raise Exit;
-      if s.[!pos] = ',' then (incr pos; skip (); v :: arr ())
-      else if s.[!pos] = ']' then (incr pos; [v])
-      else raise Exit
-    end
+  and pair () =
+    let k = (match value () with Jstr k -> k | _ -> raise Exit) in
+    skip ();
+    if !pos >= n || s.[!pos] <> ':' then raise Exit;
+    incr pos;
+    (k, value ())
   and value () =
     skip ();
     if !pos >= n then raise Exit;
     match s.[!pos] with
-    | '{' -> incr pos; skip (); Jobj (obj ())
-    | '[' -> incr pos; skip (); Jarr (arr ())
+    | '{' -> incr pos; skip (); Jobj (items '}' pair ())
+    | '[' -> incr pos; skip (); Jarr (items ']' value ())
     | '"' -> str ()
     | '0'..'9' -> num ()
     | _ -> (* true/false: no semantic weight for bean; null never appears *)
@@ -142,17 +140,16 @@ module Scan (B : Kernel.BACKEND) = struct
     Hashtbl.replace sc.names id (if pre = 0 then s else get sc.names pre "name" ^ "." ^ s)
 
   let add_level sc id o =
-    let lv k = get sc.lvls (jnum (fld k o)) "level" in
-    let pair k = match jarr (fld k o) with
-      | [a; b] -> (get sc.lvls (jnum a) "level", get sc.lvls (jnum b) "level")
+    let pair mk v =
+      match jarr v with
+      | [a; b] -> mk (get sc.lvls (jnum a) "level") (get sc.lvls (jnum b) "level")
       | _ -> raise (Scan "level pair expected")
     in
     let l =
-      if assoc "succ" o <> None then K.Level.succ (lv "succ")
-      else if assoc "param" o <> None then K.Level.param (get sc.names (jnum (fld "param" o)) "name")
-      else if assoc "max" o <> None then (let (a, b) = pair "max" in K.Level.max a b)
-      else if assoc "imax" o <> None then (let (a, b) = pair "imax" in K.Level.imax a b)
-      else raise (Scan "unsupported level key")
+      pick "unsupported level key" o
+        [ ("succ", fun v -> K.Level.succ (get sc.lvls (jnum v) "level"))
+        ; ("param", fun v -> K.Level.param (get sc.names (jnum v) "name"))
+        ; ("max", pair K.Level.max); ("imax", pair K.Level.imax) ]
     in
     Hashtbl.replace sc.lvls id l (* smart constructors keep every stored level canonical *)
 
@@ -164,48 +161,32 @@ module Scan (B : Kernel.BACKEND) = struct
             Name.equal i1 "Nat" && Name.equal i2 "Nat" | _ -> false)
 
   let add_expr sc id o =
+    let eb b k = get sc.exprs (jnum (fld k b)) "expr" in
+    let binder mk b = mk (get sc.names (jnum (fld "name" b)) "name") (eb b "type") (eb b "body") in
+    let natlit v =
+      let s = jstr v in
+      let c = (try int_of_string s with _ -> max_int) in (* Overflow -> too big *)
+      if c < 0 || c > nat_cap then
+        raise (Scan (Printf.sprintf "Nat literal %s exceeds bean's unary desugaring cap" s));
+      if not (nat_gate sc) then raise (Scan "Nat literal before genuine Nat is in the environment");
+      let acc = ref (B.mk_const "Nat.zero" []) in
+      for _ = 1 to c do acc := B.mk_app (B.mk_const "Nat.succ" []) !acc done;
+      !acc
+    in
     let x =
-      if assoc "bvar" o <> None then B.mk_bvar (jnum (fld "bvar" o))
-      else if assoc "sort" o <> None then B.mk_sort (get sc.lvls (jnum (fld "sort" o)) "level")
-      else if assoc "const" o <> None then begin
-        let c = Option.get (assoc "const" o) in
-        B.mk_const (get sc.names (jnum (fld "name" c)) "name")
-          (List.map (fun l -> get sc.lvls (jnum l) "level") (jarr (fld "us" c)))
-      end
-      else if assoc "app" o <> None then begin
-        let a = Option.get (assoc "app" o) in
-        B.mk_app (get sc.exprs (jnum (fld "fn" a)) "expr") (get sc.exprs (jnum (fld "arg" a)) "expr")
-      end
-      else if assoc "lam" o <> None || assoc "forallE" o <> None then begin
-        let is_lam = assoc "lam" o <> None in
-        let b = Option.value (assoc (if is_lam then "lam" else "forallE") o) ~default:(Jobj []) in
-        let n = get sc.names (jnum (fld "name" b)) "name" in
-        let eb k = get sc.exprs (jnum (fld k b)) "expr" in
-        if is_lam then B.mk_lam n (eb "type") (eb "body") else B.mk_pi n (eb "type") (eb "body")
-      end
-      else if assoc "letE" o <> None then begin
-        let l = Option.get (assoc "letE" o) in
-        let el k = get sc.exprs (jnum (fld k l)) "expr" in
-        B.mk_let (get sc.names (jnum (fld "name" l)) "name") (el "type") (el "value") (el "body")
-      end
-      else if assoc "proj" o <> None then begin
-        (* lean4export: struct = base expr id, typeName = structure name id *)
-        let p = Option.get (assoc "proj" o) in
-        B.mk_proj (get sc.names (jnum (fld "typeName" p)) "name") (jnum (fld "idx" p))
-          (get sc.exprs (jnum (fld "struct" p)) "expr")
-      end
-      else if assoc "natVal" o <> None then begin
-        let v = jstr (fld "natVal" o) in
-        let c = (try int_of_string v with _ -> max_int) in (* Overflow -> too big *)
-        if c < 0 || c > nat_cap then
-          raise (Scan (Printf.sprintf "Nat literal %s exceeds bean's unary desugaring cap" v));
-        if not (nat_gate sc) then raise (Scan "Nat literal before genuine Nat is in the environment");
-        let acc = ref (B.mk_const "Nat.zero" []) in
-        for _ = 1 to c do acc := B.mk_app (B.mk_const "Nat.succ" []) !acc done;
-        !acc
-      end
-      else if assoc "strVal" o <> None then raise (Scan "String literals are outside bean's current claims")
-      else raise (Scan "unsupported expression key")
+      pick "unsupported expression key" o
+        [ ("bvar", fun v -> B.mk_bvar (jnum v))
+        ; ("sort", fun v -> B.mk_sort (get sc.lvls (jnum v) "level"))
+        ; ("const", fun c ->
+             B.mk_const (get sc.names (jnum (fld "name" c)) "name")
+               (List.map (fun l -> get sc.lvls (jnum l) "level") (jarr (fld "us" c))))
+        ; ("app", fun a -> B.mk_app (eb a "fn") (eb a "arg"))
+        ; ("lam", binder B.mk_lam); ("forallE", binder B.mk_pi)
+        ; ("letE", fun l -> B.mk_let (get sc.names (jnum (fld "name" l)) "name") (eb l "type") (eb l "value") (eb l "body"))
+        (* lean4export: proj struct = base expr id, typeName = structure name id *)
+        ; ("proj", fun p -> B.mk_proj (get sc.names (jnum (fld "typeName" p)) "name") (jnum (fld "idx" p)) (eb p "struct"))
+        ; ("natVal", natlit)
+        ; ("strVal", fun _ -> raise (Scan "String literals are outside bean's current claims")) ]
     in
     Hashtbl.replace sc.exprs id x
 
