@@ -338,11 +338,16 @@ Continuous fuzzing + counterexample laundering:
   duplicate constructor names) reject all five formerly gap-tagged fixtures
   and the `gap:P2-decl-gates` tags are retired. Kernel proof irrelevance
   (Lean `is_def_eq_proof_irrel`) and faithful projection field re-anchoring
-  landed. Kernel diet (dead `collect_apps`/`reduce_nat_prim` removal, machine
-  arm compression, comment passes) cut the kernel 1054→953. Firewalls green:
+  landed. Kernel diets (dead `collect_apps`/`reduce_nat_prim`, machine-arm
+  compression, then a unified polymorphic-variant visitor `f : B.view * int ->
+  [`Keep | `Repl]` for all six traversals) cut the kernel 1054→910. Diet
+  guardrail: collapsing `add_checked` into `add_block` looked free until the
+  corpus gate caught 014_selfProof — ordinary decls MUST check in an Env
+  without themselves; only inductives/recursors insert first (Lean's rule,
+  now pinned by comment). Firewalls green:
   bare ocamlopt compiles
   kernel+bean_backend+bean_scanner+bean; LOC bean-only 445/450, bean
-  footprint 1398/1500 (102 lines headroom), mean footprint 1094/1500; CI
+  footprint 1355/1500 (145 lines headroom), mean footprint 1051/1500; CI
   enforces the pinned corpus verdict gate (see below).
 - **P4 — backend core landed early.** `Mean_backend` v0 (Zarith literals,
   expand_other transparency) is exercised by the differential suite; memo
@@ -352,7 +357,7 @@ Continuous fuzzing + counterexample laundering:
 Next milestone actions: P2 increment C — positivity over mutual `I_set` and
 recursor synthesis (kernel-built motive/params/minors/major telescope, defeq-
 checked against every exported recursor type). The diet landed first, so the
-~102-line headroom is increment C's budget: it must fit, or a further trim/
+~145-line headroom is increment C's budget: it must fit, or a further trim/
 renegotiation rides the same explicit commit. Property
 laws for proof irrelevance and a broader eta suite land with the P1-hardening
 backlog (index-aware recursors, eta-struct/fun-eta family 108–116) as the
