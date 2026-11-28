@@ -333,22 +333,27 @@ Continuous fuzzing + counterexample laundering:
   (`bean/bean.ml`, `bean/bean_scanner.ml`), streaming pinned Arena fixtures
   with the 0/1/2 verdict convention; corpus status: **65/122 good accepted,
   0 rejections**, 57 honest declines (K-style/multi-motive/index-aware
-  recursor families — P2), 5 bad-fixture accepts pending P2 gates. Kernel
-  proof irrelevance (Lean `is_def_eq_proof_irrel`) and faithful projection
-  field re-anchoring landed. Firewalls green: bare ocamlopt compiles
+  recursor families — P2), **0 bad-fixture accepts**: P2 increment B gates
+  (duplicate level parameters, inductive arity + sort-valued final result,
+  duplicate constructor names) reject all five formerly gap-tagged fixtures
+  and the `gap:P2-decl-gates` tags are retired. Kernel proof irrelevance
+  (Lean `is_def_eq_proof_irrel`) and faithful projection field re-anchoring
+  landed. Firewalls green: bare ocamlopt compiles
   kernel+bean_backend+bean_scanner+bean; LOC bean-only 446/450, bean
-  footprint 1497/1500, mean footprint 1193/1500; CI enforces the pinned
-  corpus verdict gate (see below).
+  footprint 1500/1500 — *zero headroom*, mean footprint 1196/1500; CI
+  enforces the pinned corpus verdict gate (see below).
 - **P4 — backend core landed early.** `Mean_backend` v0 (Zarith literals,
   expand_other transparency) is exercised by the differential suite; memo
   tables, hc interning, arena, streaming ingest, Domainslib DAG pending.
 - **P5 — not started.** crowbar installed; no campaigns yet.
 
-Next milestone actions: P2 increment B — positivity, recursor synthesis,
-duplicate-constructor gates — to close the 5 bad-fixture accepts tagged in
-`tests/corpora/expected.tsv`, with the P1-hardening backlog (index-aware
-recursors, eta-struct/fun-eta family 108–116) as the Arena good-fixture
-gate demands.
+Next milestone actions: P2 increment C — positivity over mutual `I_set` and
+recursor synthesis (kernel-built motive/params/minors/major telescope, defeq-
+checked against every exported recursor type), preceded by a kernel comment/
+structure diet because the bean footprint sits at exactly 1500/1500. Property
+laws for proof irrelevance and a broader eta suite land with the P1-hardening
+backlog (index-aware recursors, eta-struct/fun-eta family 108–116) as the
+Arena good-fixture gate demands.
 
 Corpus gate landed: `scripts/corpora-check.sh` runs bean (ulimit+timeout)
 against all 193 pinned fixtures and enforces the committed verdict table

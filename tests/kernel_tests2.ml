@@ -367,6 +367,43 @@ let decl_reject () =
        ; is_k_target = true
        ; subsingleton = false
        });
+  bad "duplicate level parameter"
+    (D.Axiom { levels = [ "u"; "u" ]; ty = TB.mk_sort (TB.mk_param_level "u") });
+  bad "inductive type arity"
+    (D.Inductive
+       { ty = sort0
+       ; levels = []
+       ; n_params = 1
+       ; n_indices = 0
+       ; ctors = [||]
+       ; is_prop = false
+       ; is_k_target = false
+       ; subsingleton = false
+       });
+  bad "inductive type not sort-valued"
+    (D.Inductive
+       { ty = nat
+       ; levels = []
+       ; n_params = 0
+       ; n_indices = 0
+       ; ctors = [||]
+       ; is_prop = false
+       ; is_k_target = false
+       ; subsingleton = false
+       });
+  bad "duplicate constructor"
+    (D.Inductive
+       { ty = sort0
+       ; levels = []
+       ; n_params = 0
+       ; n_indices = 0
+       ; ctors =
+           [| { D.ctor_name = "mk"; ctor_type = TB.mk_pi "x" nat nat; n_fields = 1 }
+            ; { D.ctor_name = "mk"; ctor_type = TB.mk_pi "x" nat nat; n_fields = 1 } |]
+       ; is_prop = false
+       ; is_k_target = false
+       ; subsingleton = false
+       });
   (* and a universe-polymorphic axiom is accepted with its param in scope *)
   K.check_decl env0 (D.Axiom { levels = [ "u" ]; ty = TB.mk_sort (TB.mk_param_level "u") })
 

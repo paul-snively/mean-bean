@@ -150,11 +150,11 @@ bad/tutorial/010_nonTypeType.ndjson	reject
 bad/tutorial/011_nonTypeAxiom.ndjson	reject	
 bad/tutorial/012_nonPropThm.ndjson	reject	
 bad/tutorial/014_selfProof.ndjson	reject	
-bad/tutorial/019_tut06_bad01.ndjson	accept	gap:P2-decl-gates(positivity/recursor-synthesis/dup-ctor)
+bad/tutorial/019_tut06_bad01.ndjson	reject	
 bad/tutorial/046_inductBadNonSort.ndjson	reject	
-bad/tutorial/047_inductBadNonSort2.ndjson	accept	gap:P2-decl-gates(positivity/recursor-synthesis/dup-ctor)
-bad/tutorial/048_inductLevelParam.ndjson	accept	gap:P2-decl-gates(positivity/recursor-synthesis/dup-ctor)
-bad/tutorial/049_inductTooFewParams.ndjson	accept	gap:P2-decl-gates(positivity/recursor-synthesis/dup-ctor)
+bad/tutorial/047_inductBadNonSort2.ndjson	reject	
+bad/tutorial/048_inductLevelParam.ndjson	reject	
+bad/tutorial/049_inductTooFewParams.ndjson	reject	
 bad/tutorial/050_inductWrongCtorParams.ndjson	decline	multi-motive-recursors-(P2)
 bad/tutorial/051_inductWrongCtorResParams.ndjson	decline	multi-motive-recursors-(P2)
 bad/tutorial/052_inductWrongCtorResLevel.ndjson	decline	multi-motive-recursors-(P2)
@@ -188,6 +188,6 @@ bad/tutorial/135_dup_rec_def.ndjson	reject
 bad/tutorial/136_misnamed_rec_user.ndjson	reject	
 bad/tutorial/137_dup_rec_def2.ndjson	reject	
 bad/tutorial/138_dup_ctor_rec.ndjson	reject	
-bad/tutorial/139_DupConCon.ndjson	accept	gap:P2-decl-gates(positivity/recursor-synthesis/dup-ctor)
+bad/tutorial/139_DupConCon.ndjson	reject	
 bad/tutorial/140_falseFromUnsafe.ndjson	reject	
 bad/tutorial/141_falseFromPartial.ndjson	reject	

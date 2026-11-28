@@ -1,5 +1,5 @@
 (* kernel.ml — the shared Lean 4 kernel: a de Bruijn-complete CIC core as a
-   functor over a BACKEND. Pure Stdlib. See PLAN.md.
+   functor over a pure-Stdlib BACKEND. See PLAN.md.
    - Names are concrete strings; backends may intern (mean will).
    - The kernel owns the environment (immutable Map); mean wraps it at the P4
      scheduler layer: only kernel functions produce verified `Decl.t` values.
@@ -217,39 +217,28 @@ module Make (B : BACKEND) = struct
   (* ---- declarations & environment ---- *)
   module Decl = struct
     type ctor = { ctor_name : name; ctor_type : B.expr; n_fields : int }
-    (* `ty`: the inductive's own type, cross-checked by check_decl *)
+    (* Derived fields (never export-trusted): is_prop, subsingleton (Prop
+       elimination), is_k_target (K privileges — never granted). `ty` is the
+       inductive's own type, cross-checked by check_decl. *)
     type ind =
-      { ty : B.expr
-      ; levels : name list
-      ; n_params : int
-      ; n_indices : int
-      ; ctors : ctor array
-      ; is_prop : bool
-      ; is_k_target : bool   (* K-like reduction privileges — set at decl time only *)
-      ; subsingleton : bool  (* Prop elimination allowed *)
-      }
+      { ty : B.expr; levels : name list; n_params : int; n_indices : int
+      ; ctors : ctor array; is_prop : bool; is_k_target : bool
+      ; subsingleton : bool }
     type t =
       | Axiom of { levels : name list; ty : B.expr }
       | Definition of { levels : name list; ty : B.expr; body : B.expr }
-      (* opaque-hinted defs carry their value for re-checking; bean treats them
-         transparent (lean4export semantics; corpus-pinned) *)
+      (* opaque-hinted defs: value re-checked, defeq-transparent (export
+         semantics, corpus-pinned); theorem bodies re-checked, never trusted *)
       | Opaque of { levels : name list; ty : B.expr; body : B.expr }
-      (* full-soundness posture: theorem proof terms are re-checked here,
-         not trusted from the export *)
       | Theorem of { levels : name list; ty : B.expr; body : B.expr }
       | Inductive of ind
-      (* ind: the inductive this constructor belongs to (Lean stores it on the
-         ctor too; Proj reduction checks the structure name against it) *)
+      (* ind: the ctor's inductive (Lean stores it; Proj checks name against it) *)
       | Constructor of { levels : name list; ind : name; ty : B.expr; n_fields : int }
-      (* rec_fields.(j): structurally-recursive field positions of ctor j
-         (aligned with Inductive.ctors); derived here, consulted by iota. *)
+      (* rec_fields.(j): structurally-recursive ctor-j fields, aligned with
+         Inductive.ctors; derived here, consulted by iota *)
       | Recursor of
-          { levels : name list
-          ; ty : B.expr
-          ; ind : name
-          ; n_params : int
-          ; rec_fields : int list array
-          }
+          { levels : name list; ty : B.expr; ind : name; n_params : int
+          ; rec_fields : int list array }
   end
 
   module Env = struct
@@ -745,11 +734,9 @@ module Make (B : BACKEND) = struct
     step [ V (e0, ctx0) ] []
   (* Lean is_prop: the inferred sort level normalizes to zero *)
   and is_prop env ctx e = Level.is_zero (as_sort env (infer env ctx e))
-  (* Lean 4.29 type_checker.cpp is_def_eq_proof_irrel: if the LEFT side's
-     inferred type is a proposition, the pair is defeq exactly when their
-     types are — any two proofs of the same proposition are defeq. Placed on
-     failure recovery: congruence success already implies defeq-able types,
-     so the verdict matches Lean's earlier placement. *)
+  (* Lean 4.29 is_def_eq_proof_irrel: if the LEFT side's inferred type is a
+     prop, the pair is defeq exactly when their types are. Placed on failure
+     recovery: congruence success already implies defeq, same verdict, cheaper. *)
   and is_def_eq env a b =
     let rec loop pending =
       match pending with
@@ -850,9 +837,8 @@ module Make (B : BACKEND) = struct
                   r := subst_bvar0 cod (List.nth args i)
                 done;
                 (* Lean instantiates EVERY peeled field with its projection:
-                   skipping the instantiate when the field is unmentioned would
-                   leave later field types over-anchored (indices written across
-                   the removed binder) — And.right infers `a` not `b`. *)
+                   skipping unmentioned fields leaves later field types over-anchored
+                   (And.right infers `a` not `b`). *)
                 for i = 0 to idx - 1 do
                   let _, dom, cod = as_pi env !r in
                   if prop_ty && not (is_prop env ctx dom) then
@@ -947,10 +933,16 @@ module Make (B : BACKEND) = struct
       end
     | _ -> d
 
+  (* Lean rejects a declaration listing the same universe parameter twice *)
+  let no_dup_levels ls =
+    if List.length (List.sort_uniq Name.compare ls) <> List.length ls then
+      raise (TypeError "duplicate level parameter")
+
   let check_decl env d : unit =
-    (* TYPE well-formed = closed + own level params + inferred sort is a Sort *)
+    (* TYPE well-formed = closed + own unique level params + sort-of-sort *)
     let wf ty levels =
       if not (is_closed ty) then raise (TypeError "open declaration");
+      no_dup_levels levels;
       check_levels ty levels;
       as_sort env (infer env [] ty)
     in
@@ -989,12 +981,23 @@ module Make (B : BACKEND) = struct
     | Decl.Opaque { levels; ty; body; _ } ->
         (* opaque values: kernel-checked like bodies, defeq-transparent *)
         ignore (wf ty levels); body_checked levels ty body
-    | Decl.Inductive { levels; ty; ctors; is_prop; is_k_target; _ } ->
-        (* positivity / well-foundedness land with the P2 synthesizer; per-ctor
-           type soundness is checked here already *)
+    | Decl.Inductive { levels; ty; ctors; is_prop; is_k_target; n_params; n_indices; _ }
+        ->
         if is_k_target && not is_prop then raise (TypeError "K-target outside Prop");
         ignore (wf ty levels);
-        Array.iter (fun (c : Decl.ctor) -> ignore (wf c.ctor_type levels)) ctors
+        (* the inductive type must be exactly params+indices Pi binders over a
+           bare Sort (Lean: "final result must be a sort") *)
+        (let doms, h, es = pi_chain env ty [] in
+         if List.length doms <> n_params + n_indices || es <> [] then
+           raise (TypeError "inductive type arity");
+         match B.view h with B.Sort _ -> () | _ -> raise (TypeError "inductive type not sort-valued"));
+        (* ctor names distinct: the kernel env has exactly one slot per name *)
+        ignore
+          (Array.fold_left
+             (fun s (c : Decl.ctor) ->
+               if List.mem c.ctor_name s then raise (TypeError "duplicate constructor");
+               ignore (wf c.ctor_type levels); c.ctor_name :: s)
+             [] ctors)
     | Decl.Recursor { levels; ty; ind; rec_fields; _ } ->
         ignore (wf ty levels);
         (match Env.lookup env ind with
