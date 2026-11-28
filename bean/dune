@@ -4,8 +4,14 @@
  (modules bean_backend)
  (libraries kernel))
 
+(library
+ (name bean_scanner)
+ (public_name mean-bean.bean_scanner)
+ (modules bean_scanner)
+ (libraries kernel))
+
 (executable
  (name bean)
  (public_name bean)
  (modules bean)
- (libraries kernel bean_backend))
+ (libraries kernel bean_backend bean_scanner))

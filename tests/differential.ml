@@ -234,8 +234,8 @@ let qtest name count print gen pred =
 let typed_diff () =
   (* helper: infer that reports only TypeError as failure; anything else
      (e.g. mean's oversized-literal guard) propagates loudly *)
-  let inf_b e = match KB.infer LB.env [] e with exception KB.TypeError _ -> None | t -> Some t in
-  let inf_m e = match KM.infer LM.env [] e with exception KM.TypeError _ -> None | t -> Some t in
+  let inf_b e = match KB.infer LB.env [] e with exception Kernel.TypeError _ -> None | t -> Some t in
+  let inf_m e = match KM.infer LM.env [] e with exception Kernel.TypeError _ -> None | t -> Some t in
   [ qtest "defeq-verdict" 400 p_pair gen_pair (fun (a, b) ->
         KB.is_def_eq LB.env a b = KM.is_def_eq LM.env (b2m a) (b2m b))
   ; qtest "whnf-agree" 400 p_expr (gen_expr 4) (fun a ->

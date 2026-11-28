@@ -1,3 +1,18 @@
 (tests
  (names kernel_tests kernel_tests2 differential)
  (libraries kernel bean_backend mean_backend alcotest qcheck qcheck-alcotest))
+
+(executable
+ (name repro)
+ (modules repro)
+ (libraries kernel bean_backend))
+
+(executable
+ (name repro2)
+ (modules repro2)
+ (libraries kernel bean_backend bean_scanner))
+
+(executable
+ (name defdebug)
+ (modules defdebug)
+ (libraries kernel bean_backend bean_scanner))

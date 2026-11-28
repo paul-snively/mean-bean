@@ -10,14 +10,41 @@ end.*
 ![audit line](https://img.shields.io/badge/audit_line-1500_LOC_per_verifier-informational)
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)
 
+## bean
+
+As in "smol bean." `bean` is smol but mighty: a Lean 4 verifier built entirely on
+OCaml's standard library — no findlib, no dependencies, one bare `ocamlopt` line —
+that already verifies a large slice of the official
+[Lean Kernel Arena](https://arena.lean-lang.org) test corpus and honestly *declines*
+(exit 2) everything outside its current claims instead of faking it. It's not
+entirely naïve about stack space — 100k-deep terms never touch the call stack — but
+it makes no effort whatsoever to take advantage of multiple cores, manage memory,
+or keep anything more in RAM than the raw checks need, so it won't scale to
+anything even remotely like the size of the Riemann hypothesis proof. It's real,
+but really simple.
+
+## mean
+
+As in "lean and mean." For the low, _low_ price of a few hundred more lines of code
+and some mature, well-understood libraries, you get `mean`: a Lean 4 verifier
+engineered for industrial scale — built to chew through your cores for breakfast,
+to stream input and discard everything it no longer needs, and to verify the full
+17M-line Riemann hypothesis export on a laptop. Those last two are PLAN.md
+milestones, stated here so the swagger stays honest; today `mean` shares the same
+kernel as `bean` and waits for its P4 engineering. The intent is to stand up to any
+other Lean verifier available in terms of both soundness and performance.
+
+## Why bean and mean are interesting
+
 `bean` and `mean` are independent Lean 4 kernel verifiers built on the *same*
 type-checking core, `Kernel.Make`, an OCaml functor implementing Lean's
-calculus of constructions — universe polymorphism, inductives with strict
-positivity, recursors, primitive projections, structure η, quotients, proof
-irrelevance — **with nothing trusted from the export**: every axiom,
-definition, theorem, quotient, inductive, constructor, and recursor in a
-`lean4export` NDJSON stream is verified from first principles (recursor and
-`Quot.*` types are synthesized and checked, not believed).
+calculus of constructions — universe polymorphism, inductives, recursors,
+primitive projections, structure η, and (at P2) strict positivity, quotients,
+proof irrelevance — **with nothing trusted from the export**: every axiom,
+definition, theorem, inductive, constructor, and recursor in a `lean4export`
+NDJSON stream is verified from first principles, and anything the kernel
+cannot yet synthesize from first principles — quotients, index-aware and
+multi-motive recursors — is honestly *declined*, never believed.
 
 ## The de Bruijn criterion — the entire point
 
@@ -50,34 +77,35 @@ Bruijn criterion, observed in the wild, working exactly as designed. bean
 and mean are small judges of that kind — two of them, in OCaml, that
 differentially check each other.
 
-**Our target auditor, stated explicitly:** a bright university CS freshman
+What's the payoff? A bright university CS freshman
 who has heard about this "logic" and "Lean" stuff, has taken a compiler
 course in OCaml, and has a couple of shots of bourbon in them to help
-ascend Ballmer's Peak. (The author's preferred Ballmer's Peak gear: Old
+ascend Ballmer's Peak should be able to serve as a de Bruijn auditor
+of this code. (The author's preferred Ballmer's Peak gear: Old
 Forester 1910 Old Fine Whiskey.) Concretely, that auditor can hold bean's entire
-trusted footprint — one `kernel.ml` file (~950 lines) plus a ~130-line
-Stdlib-only backend and driver — in a single afternoon. CI enforces the
-promise on every push: kernel + bean ≤ 1,500 audited lines; kernel + mean
-≤ 1,500 plus a *declared, version-pinned* trust base of four standard OCaml
-libraries (`tcb.lock`) — mean implements no kernel logic, only performance
-engineering, and the bean⇄mean differential polices it.
+trusted footprint — one `kernel.ml` file (1,042 lines) plus a 446-line
+Stdlib-only backend, scanner and driver — in their head in a single afternoon.
+CI enforces the promise on every push: kernel + bean ≤ 1,500 audited lines;
+kernel + mean ≤ 1,500 plus a *declared, version-pinned* trust base of four
+standard OCaml libraries (`tcb.lock`) — mean implements no kernel logic,
+only performance engineering, and the bean⇄mean differential polices it.
 
 | | bean | mean |
 |---|---|---|
-| Trusted kernel | `kernel.ml` (956 lines, budgeted ≤ ~1,100) | the *same* `kernel.ml` |
-| Backend/driver | ~130 lines, plain ADTs, **zero dependencies** (bare `ocamlopt`) | ~400–450 lines: hash-consing (`hc`), GMP naturals (`zarith`), streaming JSON (`yojson`), multicore (`domainslib`) |
+| Trusted kernel | `kernel.ml` (1,042 lines, budgeted ≤ ~1,100) | the *same* `kernel.ml` |
+| Backend/driver | 446 lines (budgeted ≤ 450): plain ADTs, NDJSON scanner, **zero dependencies** (bare `ocamlopt`) | budgeted ~400–450 lines: hash-consing (`hc`), GMP naturals (`zarith`), streaming JSON (`yojson`), multicore (`domainslib`) |
 | Trust base | OCaml Stdlib only | kernel + driver + pinned `tcb.lock` libraries (assumed working; behavior policed by the differential) |
-| Built for | an auditable reference oracle; the full [Lean Kernel Arena](https://arena.lean-lang.org) suite incl. every published exploit fixture | Mathlib- and RH-export scale: streams 17M-line NDJSON, ~1–2 GB RAM, all cores |
+| Built for | an auditable reference oracle; targets the full [Lean Kernel Arena](https://arena.lean-lang.org) suite incl. every published exploit fixture | Mathlib- and RH-export scale: streams 17M-line NDJSON, ~1–2 GB RAM, all cores |
 
-Both binaries run the identical functor, and property-based differential
-tests (QCheck; Crowbar campaigns in P5) prove they never disagree. The full
+Both binaries run the identical functor; differential tests (QCheck today,
+Crowbar campaigns in P5) police that they never disagree. The full
 audit contract — tiers, budgets, hook seams — is in [PLAN.md](PLAN.md).
 
 ## Quick start
 
 ```sh
 # bean — zero dependencies, must build with bare ocamlopt (the firewall):
-ocamlopt -O2 -o bean.exe kernel/kernel.ml bean/bean_backend.ml bean/bean.ml
+ocamlopt -O2 -o bean.exe kernel/kernel.ml bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml
 
 # mean — OCaml 5 + OPAM:
 opam install hc zarith yojson domainslib
@@ -108,16 +136,19 @@ Exit codes follow the Arena checker convention:
 
 ## Verification policy
 
-- **Nothing trusted**: full strict positivity for mutual/nested inductives;
-  expected `I.rec` and `Quot`/`Quot.mk`/`Quot.lift`/`Quot.ind` types
-  synthesized and checked by definitional equality.
+- **Nothing trusted from the export**: metadata only ever serves to *decline*;
+  recursor types and recursive positions are derived kernel-side. Full strict
+  positivity for mutual/nested inductives and synthesized `I.rec` and
+  `Quot`/`Quot.mk`/`Quot.lift`/`Quot.ind` types are P2 contract obligations —
+  until they land, bean declines them (exit 2) rather than believe them.
 - **No name-based shortcuts**: `_nested` auxiliary types get no privileges;
   `Nat`/`Eq`/`String` fast-paths fire only after the genuine inductive shape
   is verified in the environment.
 - **Normalize before inspecting**: universe levels are canonical by
   construction; `is_prop` checks a normalized `Sort`, never raw syntax.
-- **One transparency mode** (defs/abbrevs unfold; theorems/opaque never) and
-  positive-only caching of closed-term definitional equality — immune to the
+- **One transparency mode** (definitions — opaque-hinted ones included —
+  unfold in `whnf`; theorems, axioms and inductives never) and positive-only
+  caching of closed-term definitional equality — immune to the
   ordering bugs that bit real kernels (#14576, #14613, #14616, #14806,
   #14807, `rec-k-lie`, `constlevels`).
 - **Stack-safe by construction**: substitution, `whnf`, and `is_def_eq` run

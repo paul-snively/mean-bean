@@ -155,10 +155,13 @@ let fresh_fv () =
 let subst_tests =
   [ qtest "open-then-abstract-identity" 500 p_expr (gen_expr ~allow_fvar:true 4)
       (fun body ->
+        (* opening removes the binder, re-anchoring the body (outer refs
+           decrement); abstracting rebinds the FVar to its depth. The round
+           trip is the body re-anchored — exactly `body[BVar 0 / binder]`. *)
         let id, fv = fresh_fv () in
         let opened = K.subst_bvar0 body fv in
         let closed = K.abstract_fvar opened id in
-        TB.expr_eq closed body)
+        TB.expr_eq closed (K.subst_bvar0 body (TB.mk_bvar 0)))
   ; qtest "abstract-kills-fresh-fvar" 500 p_expr (gen_expr ~allow_fvar:false 4)
       (fun body ->
         let id, fv = fresh_fv () in

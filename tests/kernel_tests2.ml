@@ -236,9 +236,9 @@ let reduction_tests =
         (* kernel soundness: every inferred type is itself typeable, and its
            inferred kind whnf's to a Sort *)
         match K.infer env0 [] e with
-        | exception K.TypeError _ -> true
+        | exception Kernel.TypeError _ -> true
         | t -> (match K.infer env0 [] t with
-                | exception K.TypeError _ -> false
+                | exception Kernel.TypeError _ -> false
                 | k -> (match TB.view (K.whnf env0 k) with TB.Sort _ -> true | _ -> false)))
   ]
 
@@ -320,7 +320,7 @@ let infer_accept () =
 let infer_reject () =
   let bad nm e =
     match K.infer env0 [] e with
-    | exception K.TypeError _ -> ()
+    | exception Kernel.TypeError _ -> ()
     | _ -> Alcotest.failf "kernel accepted a bad term: %s (%s)" nm (pp_expr e)
   in
   bad "apply non-function" (TB.mk_app nat zero);
@@ -339,7 +339,7 @@ let infer_reject () =
 let decl_reject () =
   let bad nm d =
     match K.check_decl env0 d with
-    | exception K.TypeError _ -> ()
+    | exception Kernel.TypeError _ -> ()
     | () -> Alcotest.failf "kernel accepted a bad declaration: %s" nm
   in
   bad "def body type mismatch"
