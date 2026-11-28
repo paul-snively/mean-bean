@@ -2,20 +2,30 @@
 # Firewall: line budgets for the audited footprint (tests/ is exempt).
 #
 # Budgets (audit line; see PLAN.md "Goals" for the renegotiation record):
-#   "a full Lean 4 kernel verifier in <= 1,600 auditable lines"
-#   (1,500 at P1 completion 2026-11-27; raised to 1,600 on 2026-11-28, in the
-#   open, because the acceptance claim is fixed — every good Arena fixture
-#   accepted, zero policy declines — and pricing the recursor families
-#   kernel-side did not fit under 1,500. 1,600 is FINAL: the last ceiling
-#   compatible with "readable in one sitting".)
+#   "a full Lean 4 kernel verifier in <= 2,200 auditable lines, auditable
+#   in a day"
+#   (1,500 at P1 completion 2026-11-27; 1,600 briefly on 2026-11-28 when
+#   the acceptance claim was fixed — every good Arena fixture accepted,
+#   zero policy declines; 2,200 the same day by owner decision, from the
+#   measured C-lit footprint floors (kernel+bean diet floor ~1,860-1,900
+#   before the remaining roadmap) and the Arena round data (every
+#   sub-1,600 entrant falls on indexed recursors). 2,200 is FINAL: past
+#   ~2,400 a full Lean kernel verifier stops being one-person-one-day
+#   work for a reviewer fluent in CIC and OCaml.)
 # applied to BOTH verifiers independently:
-#   - kernel.ml + bean <= 1600 ; kernel.ml + mean <= 1600
+#   - kernel.ml + bean <= 2200 ; kernel.ml + mean <= 2200
 # The shared kernel is one audited codebase used by both backends; charging it
 # per-backend would pressure us to DUPLICATE kernel code, the opposite of the
-# shared-code mandate. Beyond the totals:
+# shared-code mandate. Composition caps that keep the total honest
+# (mechanical, same gate):
+#   - kernel.ml <= 1550
 #   - bean's own contribution stays tiny (the "bean" claim: a minimal
-#     Stdlib-only backend plugged into the shared kernel): bean files <= 300.
-# The 1,600 total is the point past which "auditable in a day" gets
+#     Stdlib-only backend plugged into the shared kernel): bean files <= 620
+#     (measured 608 at the C-lit increment 2026-11-28: backend 266 +
+#     scanner 308 + driver 34; diet target 560 via a Str-token parser;
+#     history 300 -> 450 -> 620, each an explicit recorded decision in
+#     PLAN.md, never a silent one).
+# The 2,200 total is the point past which "auditable in a day" gets
 # questionable — it is a hard ceiling, not a soft target. Audit tiers:
 # bean = zero external TCB; mean = declared, pinned TCB (hc zarith yojson
 # domainslib — assumed working; the bean<->mean differential polices their
@@ -52,8 +62,9 @@ check() {
   fi
 }
 
-check "bean backend (bean_backend+bean_scanner+bean)" 450 bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml
-check "bean footprint (kernel+bean)" 1600 kernel/kernel.ml bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml
-check "mean footprint (kernel+mean)" 1600 kernel/kernel.ml mean/mean_backend.ml mean/mean.ml
+check "bean backend (bean_backend+bean_scanner+bean)" 620 bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml
+check "kernel (shared functor)" 1550 kernel/kernel.ml
+check "bean footprint (kernel+bean)" 2200 kernel/kernel.ml bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml
+check "mean footprint (kernel+mean)" 2200 kernel/kernel.ml mean/mean_backend.ml mean/mean.ml
 
 exit "$fail"

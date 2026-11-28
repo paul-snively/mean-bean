@@ -2,12 +2,12 @@
 
 **Bean and Mean: the Ballmer's Peak Lean Verifiers.**
 
-*Two Lean 4 proof verifiers sharing one kernel, each inside a 1,600-line
-audit promise — small verifiers a slightly buzzed CS freshman can read end to
-end.*
+*Two Lean 4 proof verifiers sharing one kernel, each inside a 2,200-line
+audit promise — small enough that a reviewer fluent in CIC and OCaml can
+audit one end to end in a day.*
 
 ![CI](https://github.com/paul-snively/mean-bean/actions/workflows/ci.yml/badge.svg)
-![audit line](https://img.shields.io/badge/audit_line-1600_LOC_per_verifier-informational)
+![audit line](https://img.shields.io/badge/audit_line-2200_LOC_per_verifier-informational)
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)
 
 ## bean
@@ -79,17 +79,20 @@ Constructions, and has a couple of shots of bourbon in them to help
 ascend Ballmer's Peak should be able to serve as a de Bruijn auditor
 of this code. (The author's preferred Ballmer's Peak gear: Old
 Forester 1910 Old Fine Whiskey.) Concretely, that auditor can hold bean's entire
-trusted footprint — one `kernel.ml` file (910 lines today) plus a 409-line
-Stdlib-only backend, scanner and driver—in their head in a single afternoon.
-CI enforces the promise on every push: kernel + bean ≤ 1,600 audited lines;
-kernel + mean ≤ 1,600 plus a *declared, version-pinned* trust base of four
+trusted footprint — one `kernel.ml` file (910 lines today, capped ≤ 1,550)
+plus a ≤ 620-line Stdlib-only backend, scanner and driver — in their head
+in a working day, using the rule ledger (every kernel rule names the Lean
+source line it mirrors, with a pinned test) and the differential/corpus
+gates as evidence for the mechanical periphery.
+CI enforces the promise on every push: kernel + bean ≤ 2,200 audited lines;
+kernel + mean ≤ 2,200 plus a *declared, version-pinned* trust base of four
 standard OCaml libraries (`tcb.lock`)—mean implements no kernel logic,
 only performance engineering, and the bean⇄mean differential polices it.
 
 | | bean | mean |
 |---|---|---|
-| Trusted kernel | `kernel.ml` (910 lines today, hard-capped ≤ 1,150) | the *same* `kernel.ml` |
-| Backend/driver | 409 lines (budgeted ≤ 450): plain ADTs, NDJSON scanner, **zero dependencies** (bare `ocamlopt`) | budgeted ~400–450 lines: hash-consing (`hc`), GMP naturals (`zarith`), streaming JSON (`yojson`), multicore (`domainslib`) |
+| Trusted kernel | `kernel.ml` (910 lines today, hard-capped ≤ 1,550) | the *same* `kernel.ml` |
+| Backend/driver | budgeted ≤ 620 lines: plain ADTs, NDJSON scanner, **zero dependencies** (bare `ocamlopt`) | budgeted ~400–450 lines: hash-consing (`hc`), GMP naturals (`zarith`), streaming JSON (`yojson`), multicore (`domainslib`) |
 | Trust base | OCaml Stdlib only | kernel + driver + pinned `tcb.lock` libraries (assumed working; behavior policed by the differential) |
 | Built for | an auditable reference oracle; targets the full [Lean Kernel Arena](https://arena.lean-lang.org) suite incl. every published exploit fixture | Mathlib- and RH-export scale: streams 17M-line NDJSON, ~1–2 GB RAM, all cores |
 
@@ -172,7 +175,8 @@ Exit codes follow the Arena checker convention:
   generated file; in-process parity of the two functor instances.
 - Crowbar fuzzing campaigns; every shrunk counterexample becomes a committed
   regression fixture. Test code has no line budget; the audited footprints
-  stay inside 1,600 lines (`scripts/loc-check.sh` enforces, CI runs it).
+  stay inside 2,200 lines, kernel ≤ 1,550, bean's own files ≤ 620
+  (`scripts/loc-check.sh` enforces, CI runs it).
 
 ## Status
 
