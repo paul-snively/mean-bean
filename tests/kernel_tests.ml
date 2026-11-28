@@ -201,11 +201,12 @@ let deep_apps () =
   for _ = 1 to n do spine := TB.mk_app !spine (TB.mk_bvar 0) done;
   let id, fv = fresh_fv () in
   let opened = K.subst_bvar0 !spine fv in
-  let head, args = K.collect_apps opened in
+  let head, elims = K.peel opened in
   (match TB.view head with TB.Const ("f", []) -> () | _ -> assert false);
-  assert (List.length args = n);
-  assert (List.for_all (fun a -> match TB.view a with TB.FVar (i, _, _) -> i = id | _ -> false)
-            args)
+  assert (List.length elims = n);
+  assert (List.for_all
+            (fun k -> match k with K.SArg a -> (match TB.view a with TB.FVar (i, _, _) -> i = id | _ -> false) | _ -> false)
+            elims)
 
 let deep_lam_telescope () =
   let n = 100_000 in

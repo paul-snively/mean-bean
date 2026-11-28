@@ -126,5 +126,4 @@ module Mean_backend = struct
   let memo_def_eq f a b = f a b
 
   (* Nat primops land in P4 behind the genuine-Nat gate *)
-  let reduce_nat_prim _ _ = None
 end

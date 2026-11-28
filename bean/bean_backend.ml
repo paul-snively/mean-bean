@@ -85,5 +85,4 @@ module Bean_backend : Kernel.BACKEND = struct
   let memo_def_eq f a b = f a b
 
   (* zero native primitives in bean: literals are desugared at parse time *)
-  let reduce_nat_prim _ _ = None
 end

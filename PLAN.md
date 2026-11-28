@@ -338,9 +338,11 @@ Continuous fuzzing + counterexample laundering:
   duplicate constructor names) reject all five formerly gap-tagged fixtures
   and the `gap:P2-decl-gates` tags are retired. Kernel proof irrelevance
   (Lean `is_def_eq_proof_irrel`) and faithful projection field re-anchoring
-  landed. Firewalls green: bare ocamlopt compiles
-  kernel+bean_backend+bean_scanner+bean; LOC bean-only 446/450, bean
-  footprint 1500/1500 — *zero headroom*, mean footprint 1196/1500; CI
+  landed. Kernel diet (dead `collect_apps`/`reduce_nat_prim` removal, machine
+  arm compression, comment passes) cut the kernel 1054→953. Firewalls green:
+  bare ocamlopt compiles
+  kernel+bean_backend+bean_scanner+bean; LOC bean-only 445/450, bean
+  footprint 1398/1500 (102 lines headroom), mean footprint 1094/1500; CI
   enforces the pinned corpus verdict gate (see below).
 - **P4 — backend core landed early.** `Mean_backend` v0 (Zarith literals,
   expand_other transparency) is exercised by the differential suite; memo
@@ -349,8 +351,9 @@ Continuous fuzzing + counterexample laundering:
 
 Next milestone actions: P2 increment C — positivity over mutual `I_set` and
 recursor synthesis (kernel-built motive/params/minors/major telescope, defeq-
-checked against every exported recursor type), preceded by a kernel comment/
-structure diet because the bean footprint sits at exactly 1500/1500. Property
+checked against every exported recursor type). The diet landed first, so the
+~102-line headroom is increment C's budget: it must fit, or a further trim/
+renegotiation rides the same explicit commit. Property
 laws for proof irrelevance and a broader eta suite land with the P1-hardening
 backlog (index-aware recursors, eta-struct/fun-eta family 108–116) as the
 Arena good-fixture gate demands.
@@ -363,14 +366,14 @@ committed as tagged known gaps.
 
 ## Known risks / watch-outs
 
-- The BACKEND hooks (`expand_other`, `def_eq_other`, `other_type`,
-  `reduce_nat_prim`) are the *only* place where mean can make semantic
-  judgments — that is how literal-aware iota and gated Nat primops will
-  land in P4. Each hook has a bean-side desugared counterpart; hook
-  equivalence is certified by differential laws + golden fixtures, not by
-  reading mean. Keep the hook set minimal: every hook is a crack in the
-  "performance engineering only" wall, and new hooks need an explicit
-  differential law the day they're added.
+- The BACKEND hooks (`expand_other`, `def_eq_other`, `other_type`) are the
+  *only* place where mean can make semantic judgments — that is how
+  literal-aware iota and gated Nat primops will land in P4. Each hook has a
+  bean-side desugared counterpart; hook equivalence is certified by
+  differential laws + golden fixtures, not by reading mean. Keep the hook set
+  minimal: every hook is a crack in the "performance engineering only" wall,
+  and new hooks need an explicit differential law the day they're added
+  (`reduce_nat_prim` was removed as kernel-dead; P4 re-adds it with its law).
 - Budget discipline has exactly one binding number: kernel ≤ ~1,100. After P2
   (positivity, rec/Quot synthesis, index-aware recursors, eta-struct) the
   kernel projects to ~1,100–1,150; mean's realistic scope is ~400–450 lines
