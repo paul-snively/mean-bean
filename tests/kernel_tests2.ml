@@ -81,7 +81,7 @@ let mk_nat_ind =
         |]
     ; is_prop = false
     ; is_k_target = false
-    ; subsingleton = false
+    ; subsingleton = false; is_rec = false
     }
 
 let wrap_ty = TB.mk_const "Wrap" []
@@ -99,7 +99,7 @@ let mk_wrap_ind =
         |]
     ; is_prop = false
     ; is_k_target = false
-    ; subsingleton = false
+    ; subsingleton = false; is_rec = false
     }
 
 (* Prop-valued single-ctor structure carrying a data field: legal to declare
@@ -120,7 +120,7 @@ let mk_eqp_ind =
         |]
     ; is_prop = true
     ; is_k_target = false
-    ; subsingleton = false
+    ; subsingleton = false; is_rec = false
     }
 
 let ctor levels ind ty n_fields = D.Constructor { levels; ind; ty; n_fields }
@@ -365,7 +365,7 @@ let decl_reject () =
        ; ctors = [||]
        ; is_prop = false
        ; is_k_target = true
-       ; subsingleton = false
+       ; subsingleton = false; is_rec = false
        });
   bad "duplicate level parameter"
     (D.Axiom { levels = [ "u"; "u" ]; ty = TB.mk_sort (TB.mk_param_level "u") });
@@ -378,7 +378,7 @@ let decl_reject () =
        ; ctors = [||]
        ; is_prop = false
        ; is_k_target = false
-       ; subsingleton = false
+       ; subsingleton = false; is_rec = false
        });
   bad "inductive type not sort-valued"
     (D.Inductive
@@ -389,7 +389,7 @@ let decl_reject () =
        ; ctors = [||]
        ; is_prop = false
        ; is_k_target = false
-       ; subsingleton = false
+       ; subsingleton = false; is_rec = false
        });
   bad "duplicate constructor"
     (D.Inductive
@@ -402,7 +402,7 @@ let decl_reject () =
             ; { D.ctor_name = "mk"; ctor_type = TB.mk_pi "x" nat nat; n_fields = 1 } |]
        ; is_prop = false
        ; is_k_target = false
-       ; subsingleton = false
+       ; subsingleton = false; is_rec = false
        });
   (* and a universe-polymorphic axiom is accepted with its param in scope *)
   K.check_decl env0 (D.Axiom { levels = [ "u" ]; ty = TB.mk_sort (TB.mk_param_level "u") })
@@ -449,9 +449,11 @@ let deep_spine_iota () =
   in
   (match TB.view h with
    | TB.Const ("post", []) ->
-       (* iota consumed the deep major: the spine moved into the minor branch *)
+       (* iota consumed the deep major: the spine moved into the minor branch.
+          Lean reduce_nat folds the 200k chain into a Lit on the way, so the
+          comparison is by defeq, not by physical shape *)
        assert (List.length elims = 2);
-       assert (TB.expr_eq (List.hd elims) !pred)
+       assert (K.is_def_eq env0 (List.hd elims) !pred)
    | _ -> assert false)
 
 (* ---------- eta: the elim-stack eta rules ---------- *)

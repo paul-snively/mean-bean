@@ -30,4 +30,5 @@ let () =
    with
    | Bean_scanner.Scan m -> Printf.eprintf "bean: declined: %s (at line %d)\n" m !lineno; exit 2
    | Bean_scanner.Bad m -> Printf.eprintf "bean: rejected: %s (at line %d)\n" m !lineno; exit 1
-   | Kernel.TypeError m -> Printf.eprintf "bean: rejected: %s (at line %d)\n" m !lineno; exit 1)
+   | Kernel.TypeError m -> Printf.eprintf "bean: rejected: %s (at line %d)\n" m !lineno; exit 1
+   | Kernel.Declined m -> Printf.eprintf "bean: declined: %s (at line %d)\n" m !lineno; exit 2)

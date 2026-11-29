@@ -2,12 +2,13 @@
    Kernel.Make functor instantiated at the bean backend and the mean backend
    must agree term-for-term on whnf, is_def_eq and infer.
 
-   The two legs genuinely differ: bean sees only unary zero/succ chains; mean
-   hides closed Nat literals as opaque Z.t nodes (`Other`), which the kernel
-   makes transparent through the expand_other whnf hook — including inside
-   recursor iota, where a literal major premise must unfold for iota to fire.
-   A verdict divergence is a real semantic divergence of the backends, which
-   is exactly what this suite is built to catch. *)
+   The two legs genuinely differ: bean carries numerals in its Stdlib
+   decimal-limb Nat module; mean carries them as Zarith Z.t `Other` nodes.
+   The kernel drives both through the same nat_fold/offset/ctor_form hook
+   positions, so a verdict divergence is a real semantic divergence of the
+   backends — exactly what this suite is built to catch — and the decimal
+   strings are the translation-free anchor: bean's schoolbook arithmetic is
+   policed against GMP on every literal the suite touches. *)
 
 module BE = Bean_backend.Bean_backend
 module ME = Mean_backend.Mean_backend
@@ -56,7 +57,7 @@ module Lib (B : Kernel.BACKEND) = struct
                 |]
             ; is_prop = false
             ; is_k_target = false
-            ; subsingleton = false
+            ; subsingleton = false; is_rec = false
             } )
       ; ("Nat.zero", D.Constructor { levels = []; ind = "Nat"; ty = nat; n_fields = 0 })
       ; ( "Nat.succ"
@@ -83,7 +84,7 @@ module Lib (B : Kernel.BACKEND) = struct
                 |]
             ; is_prop = false
             ; is_k_target = false
-            ; subsingleton = false
+            ; subsingleton = false; is_rec = false
             } )
       ; ( "Wrap.mk"
         , D.Constructor
@@ -118,39 +119,37 @@ let rec level_m2b (l : ME.level) : BE.level =
   | ME.LParam p -> BE.mk_param_level p
   | ME.LIMax (a, b) -> BE.mk_imax_level (level_m2b a) (level_m2b b)
 
-(* recognize a closed unary numeral: succ^k Nat.zero -> (k, true) *)
-let rec nat_chain (e : BE.expr) (k : int) : int * bool =
-  match BE.view e with
-  | BE.Const ("Nat.zero", []) -> (k, true)
-  | BE.App (f, a) -> begin
-      match BE.view f with
-      | BE.Const ("Nat.succ", []) -> nat_chain a (k + 1)
-      | _ -> (k, false)
-    end
-  | _ -> (k, false)
-
 let nat_unroll (k : int) : BE.expr =
   let e = ref (BE.mk_const "Nat.zero" []) in
   for _ = 1 to k do e := BE.mk_app (BE.mk_const "Nat.succ" []) !e done;
   !e
 
-(* bean -> mean, folding every maximal closed Nat chain into a hidden literal *)
+(* bean -> mean: representation-preserving structural translation. It must NOT
+   pre-fold closed chains into literals: a bare `Nat.zero` sitting in the head
+   position of a (garbage) application would become an applied Lit node only on
+   the mean side, and the legs would diverge for harness reasons rather than
+   kernel ones. Each leg's own whnf does Lean's folding; `other_show`/
+   `mk_nat_lit` across the decimal anchor bridge the nodes the kernels built. *)
 let rec b2m (e : BE.expr) : ME.expr =
-  match nat_chain e 0 with
-  | (k, true) -> ME.mk_nat (Z.of_int k)
-  | _ -> (match BE.view e with
-          | BE.BVar i -> ME.mk_bvar i
-          | BE.FVar (i, n, t) -> ME.mk_fvar i n (b2m t)
-          | BE.Sort l -> ME.mk_sort (level_b2m l)
-          | BE.Const (n, ls) -> ME.mk_const n (List.map level_b2m ls)
-          | BE.App (f, a) -> ME.mk_app (b2m f) (b2m a)
-          | BE.Lam (n, t, b) -> ME.mk_lam n (b2m t) (b2m b)
-          | BE.Pi (n, d, c) -> ME.mk_pi n (b2m d) (b2m c)
-          | BE.Let (n, t, v, b) -> ME.mk_let n (b2m t) (b2m v) (b2m b)
-          | BE.Proj (s, i, e') -> ME.mk_proj s i (b2m e')
-          | BE.Other _ -> assert false (* bean never builds Other *))
+  match BE.view e with
+  | BE.BVar i -> ME.mk_bvar i
+  | BE.FVar (i, n, t) -> ME.mk_fvar i n (b2m t)
+  | BE.Sort l -> ME.mk_sort (level_b2m l)
+  | BE.Const (n, ls) -> ME.mk_const n (List.map level_b2m ls)
+  | BE.App (f, a) -> ME.mk_app (b2m f) (b2m a)
+  | BE.Lam (n, t, b) -> ME.mk_lam n (b2m t) (b2m b)
+  | BE.Pi (n, d, c) -> ME.mk_pi n (b2m d) (b2m c)
+  | BE.Let (n, t, v, b) -> ME.mk_let n (b2m t) (b2m v) (b2m b)
+  | BE.Proj (s, i, e') -> ME.mk_proj s i (b2m e')
+  | BE.Other o -> begin
+      match BE.other_show o with
+      | Some `Nat d -> ME.mk_nat (Z.of_string d)
+      | Some `Str s -> Option.get (ME.mk_str_lit s)
+      | None -> assert false
+    end
 
-(* mean -> bean: literals unroll to unary chains (inverse of b2m on the image) *)
+(* mean -> bean: literals translate across the decimal anchor (inverse of b2m
+   on the image); chains stay chains *)
 let rec m2b (e : ME.expr) : BE.expr =
   match ME.view e with
   | ME.BVar i -> BE.mk_bvar i
@@ -162,7 +161,8 @@ let rec m2b (e : ME.expr) : BE.expr =
   | ME.Pi (n, d, c) -> BE.mk_pi n (m2b d) (m2b c)
   | ME.Let (n, t, v, b) -> BE.mk_let n (m2b t) (m2b v) (m2b b)
   | ME.Proj (s, i, e') -> BE.mk_proj s i (m2b e')
-  | ME.Other (ME.NatLit z) -> nat_unroll (Z.to_int z)
+  | ME.Other (ME.NatLit z) -> Option.get (BE.mk_nat_lit (Z.to_string z))
+  | ME.Other (ME.StrLit s) -> Option.get (BE.mk_str_lit s)
 
 (* ---------- printing (counterexample triage) ---------- *)
 
@@ -182,7 +182,12 @@ let pp_expr e =
       | BE.Let (n, _, v, bd) ->
           "(let " ^ n ^ " = " ^ go (d + 1) v ^ " in " ^ go (d + 1) bd ^ ")"
       | BE.Proj (sn, i, e') -> sn ^ "." ^ string_of_int i ^ " " ^ go (d + 1) e'
-      | BE.Other _ -> "Other"
+      | BE.Other o -> begin
+          match BE.other_show o with
+          | Some `Nat d -> "lit " ^ d
+          | Some `Str s -> "str " ^ s
+          | None -> "Other"
+        end
   in
   go 0 e
 
@@ -203,9 +208,15 @@ let gen_binder = oneof_list [ "x"; "y" ]
 let gen_idx = oneof_list [ 0; 1 ]
 let gen_const = BE.mk_const <$> gen_head <*> return []
 
+(* nonneg ints concatenated: literals up to ~38 digits, well inside bean's cap *)
+let gen_nat_lit =
+  QCheck2.Gen.map2
+    (fun a b -> Option.get (BE.mk_nat_lit (string_of_int a ^ string_of_int b)))
+    QCheck2.Gen.nat QCheck2.Gen.nat
+
 let gen_leaf =
   oneof_weighted
-    [ (4, gen_const); (1, BE.mk_bvar <$> gen_bvar_idx); (1, return LB.sort0) ]
+    [ (4, gen_const); (1, BE.mk_bvar <$> gen_bvar_idx); (1, return LB.sort0); (2, gen_nat_lit) ]
 
 let gen_small_list g = list_size (oneof_list [ 0; 1; 2; 3 ]) g
 
@@ -269,52 +280,144 @@ let rec_app_b (major : BE.expr) : BE.expr =
   List.fold_left BE.mk_app (BE.mk_const "Nat.rec" [])
     [ m; LB.zero; BE.mk_lam "n" LB.nat (BE.mk_lam "r" LB.nat (BE.mk_app LB.succ_ (BE.mk_bvar 0))); major ]
 
+(* motive = λ_. Wrap with Wrap.mk-valued cases: iota still fires on a literal
+   major, but the recursive result is a constructor application, so reduce_nat
+   has nothing to fold and the whnf stops at `Wrap.mk` over the stuck call *)
+let wrap_app_m (major : ME.expr) : ME.expr =
+  let m = ME.mk_lam "x" LM.nat (ME.mk_const "Wrap" []) in
+  let step =
+    ME.mk_lam "n" LM.nat
+      (ME.mk_lam "r" (ME.mk_const "Wrap" []) (ME.mk_app (ME.mk_const "Wrap.mk" []) (ME.mk_bvar 0)))
+  in
+  List.fold_left ME.mk_app (ME.mk_const "Nat.rec" [])
+    [ m; ME.mk_app (ME.mk_const "Wrap.mk" []) LM.zero; step; major ]
+
+let wrap_app_b (major : BE.expr) : BE.expr =
+  let m = BE.mk_lam "x" LB.nat (BE.mk_const "Wrap" []) in
+  let step =
+    BE.mk_lam "n" LB.nat
+      (BE.mk_lam "r" (BE.mk_const "Wrap" []) (BE.mk_app (BE.mk_const "Wrap.mk" []) (BE.mk_bvar 0)))
+  in
+  List.fold_left BE.mk_app (BE.mk_const "Nat.rec" [])
+    [ m; BE.mk_app (BE.mk_const "Wrap.mk" []) LB.zero; step; major ]
+
+let nat_value_m (e : ME.expr) : Z.t =
+  match ME.view e with ME.Other (ME.NatLit z) -> z | _ -> assert false
+
+(* a bean literal as its decimal string — the translation-free anchor *)
+let dec_of_b (e : BE.expr) : string =
+  match BE.view e with
+  | BE.Other o -> (match BE.other_show o with Some `Nat d -> d | _ -> assert false)
+  | _ -> assert false
+
 let literals () =
-  (* iota must fire when the major premise is a hidden literal: rec(...lit 3)
-     reduces to succ (rec ... lit 2) after unfolding, beta and one iota step *)
-  let wm = KM.whnf LM.env (rec_app (ME.mk_nat (Z.of_int 3))) in
+  (* Lean tc436 reduce_nat WHNFS the succ argument before folding, so the
+     iota+fold cascade on `lit 3` collapses into a single literal: the
+     Lean-faithful whnf of that recursion is `lit 3`, in both legs *)
+  assert (Z.equal (nat_value_m (KM.whnf LM.env (rec_app (ME.mk_nat (Z.of_int 3))))) (Z.of_int 3));
+  assert (dec_of_b (KB.whnf LB.env (rec_app_b (nat_unroll 3))) = "3");
+  assert (dec_of_b (KB.whnf LB.env (rec_app_b (Option.get (BE.mk_nat_lit "3")))) = "3");
+  (* iota genuinely fired on the literal major: with the constructor-valued
+     motive there is nothing to fold, and reaching `Wrap.mk stuck-call` at all
+     requires the literal major to convert through ctor_form *)
+  let wm = KM.whnf LM.env (wrap_app_m (ME.mk_nat (Z.of_int 3))) in
+  let wb = KB.whnf LB.env (wrap_app_b (Option.get (BE.mk_nat_lit "3"))) in
   (match ME.view wm with
-   | ME.App (f, arg) ->
-       (match ME.view f with
-        | ME.Const ("Nat.succ", []) ->
-            (* arg is the stuck recursive call on the 2-chain *)
-            assert (KM.is_def_eq LM.env arg (rec_app (ME.mk_nat (Z.of_int 2))))
-        | _ -> assert false)
+   | ME.App (f, _) -> (match ME.view f with ME.Const ("Wrap.mk", []) -> () | _ -> assert false)
    | _ -> assert false);
-  (* the bean leg reduces the same term to the same shape *)
-  let wb = KB.whnf LB.env (rec_app_b (nat_unroll 3)) in
   (match BE.view wb with
-   | BE.App (f, arg) ->
-       (match BE.view f with
-        | BE.Const ("Nat.succ", []) ->
-            assert (KB.is_def_eq LB.env arg (rec_app_b (nat_unroll 2)))
-        | _ -> assert false)
+   | BE.App (f, _) -> (match BE.view f with BE.Const ("Wrap.mk", []) -> () | _ -> assert false)
    | _ -> assert false);
+  (* the two normal forms agree across the backends *)
+  assert (KM.is_def_eq LM.env wm (b2m wb));
+  assert (KB.is_def_eq LB.env wb (m2b wm));
   (* literals are defeq to their chains, and unequal literals are not *)
   assert (KM.is_def_eq LM.env (ME.mk_nat (Z.of_int 3)) (b2m (nat_unroll 3)));
   assert (not (KM.is_def_eq LM.env (ME.mk_nat (Z.of_int 3)) (ME.mk_nat (Z.of_int 4))));
-  (* literal-vs-chain verdicts agree with the bean leg *)
-  assert (KB.is_def_eq LB.env (nat_unroll 3) (nat_unroll 3) = KM.is_def_eq LM.env (ME.mk_nat (Z.of_int 3)) (ME.mk_nat (Z.of_int 3)));
   (* infer types a literal exactly like a chain *)
   assert (KM.is_def_eq LM.env (KM.infer LM.env [] (ME.mk_nat (Z.of_int 5))) LM.nat);
+  assert (KB.is_def_eq LB.env (KB.infer LB.env [] (Option.get (BE.mk_nat_lit "5"))) LB.nat);
   (* projections iota-reduce through hidden literals *)
   let w = ME.mk_app (ME.mk_const "Wrap.mk" []) (ME.mk_nat (Z.of_int 7)) in
   assert (KM.is_def_eq LM.env (ME.mk_proj "Wrap" 0 w) (ME.mk_nat (Z.of_int 7)));
-  assert (KM.is_def_eq LM.env (KM.whnf LM.env (ME.mk_proj "Wrap" 0 w)) (b2m (nat_unroll 7)))
+  assert (KM.is_def_eq LM.env (KM.whnf LM.env (ME.mk_proj "Wrap" 0 w)) (b2m (nat_unroll 7)));
+  (* bean's NATIVE literal path: literals are defeq to (unequal to) the chains *)
+  assert (KB.is_def_eq LB.env (Option.get (BE.mk_nat_lit "3")) (nat_unroll 3));
+  assert (KB.is_def_eq LB.env (nat_unroll 4) (Option.get (BE.mk_nat_lit "4")));
+  assert (not (KB.is_def_eq LB.env (Option.get (BE.mk_nat_lit "3")) (nat_unroll 4)))
 
 let deep_literal () =
-  (* a 20k-deep literal major premise: expansion + iota consume it inside the
-     whnf machine loop, not the call stack; the bean leg must agree *)
+  (* a 20k-deep literal major: iota+fold consume it inside the whnf machine
+     loop; the bean leg never materialises the unary chain, and both legs land
+     on the same decimal value *)
   let n = 20_000 in
-  let wm = KM.whnf LM.env (rec_app (ME.mk_nat (Z.of_int n))) in
-  (match ME.view wm with
-   | ME.App (f, arg) ->
-       (match ME.view f with
-        | ME.Const ("Nat.succ", []) ->
-            assert (KM.is_def_eq LM.env arg (rec_app (ME.mk_nat (Z.of_int (n - 1)))))
-        | _ -> assert false)
-   | _ -> assert false);
-  ignore (KB.whnf LB.env (rec_app_b (nat_unroll n)))
+  assert (Z.equal (nat_value_m (KM.whnf LM.env (rec_app (ME.mk_nat (Z.of_int n))))) (Z.of_int n));
+  let wb = KB.whnf LB.env (rec_app_b (Option.get (BE.mk_nat_lit (string_of_int n)))) in
+  assert (dec_of_b wb = string_of_int n);
+  assert (KB.is_def_eq LB.env wb (KB.whnf LB.env (rec_app_b (nat_unroll n))));
+  assert (KB.is_def_eq LB.env (Option.get (BE.mk_nat_lit (string_of_int n))) (nat_unroll n));
+  assert (not (KB.is_def_eq LB.env (Option.get (BE.mk_nat_lit (string_of_int n))) (nat_unroll (n + 1))))
+
+(* whnf-fold of literal arithmetic: bean's decimal limbs vs mean's Zarith vs
+   the expected value computed OUTSIDE the kernels; plus the documented
+   claim-gap: bean declines literal pow/div/mod, mean computes them *)
+let arith_spot () =
+  let cases =
+    [ ( "Nat.add", "999999999", "1", `Nat "1000000000" )
+    ; ( "Nat.add", "18446744073709551615", "1", `Nat "18446744073709551616" )
+    ; ( "Nat.sub", "5", "9", `Nat "0" )
+    ; ( "Nat.sub", "100000000000000000000", "99999999999999999999", `Nat "1" )
+    ; ( "Nat.mul", "4294967296", "4294967296", `Nat "18446744073709551616" )
+    ; ( "Nat.mul", "99999999999", "99999999999", `Nat "9999999999800000000001" )
+    ; ( "Nat.succ", "18446744073709551615", "", `Nat "18446744073709551616" )
+    ; ( "Nat.beq", "10000000000000000000", "10000000000000000001", `Bool false )
+    ; ( "Nat.ble", "10000000000000000001", "10000000000000000000", `Bool false )
+    ; ( "Nat.ble", "10000000000000000000", "10000000000000000001", `Bool true )
+    ]
+  in
+  List.iter
+    (fun (op, x, y, expect) ->
+      let xs = List.filter_map (fun s -> if s = "" then None else Some s) [ x; y ] in
+      let wb =
+        KB.whnf LB.env (List.fold_left BE.mk_app (BE.mk_const op [])
+          (List.map (fun s -> Option.get (BE.mk_nat_lit s)) xs))
+      in
+      let wm =
+        KM.whnf LM.env (List.fold_left ME.mk_app (ME.mk_const op [])
+          (List.map (fun s -> Option.get (ME.mk_nat_lit s)) xs))
+      in
+      match expect with
+      | `Nat d ->
+          let a = Z.of_string x in
+          let ez =
+            match op with
+            | "Nat.add" -> Z.add a (Z.of_string y)
+            | "Nat.sub" -> let r = Z.sub a (Z.of_string y) in if Z.sign r < 0 then Z.zero else r
+            | "Nat.mul" -> Z.mul a (Z.of_string y)
+            | _ -> Z.succ a
+          in
+          assert (Z.equal (Z.of_string d) ez);
+          assert (KB.is_def_eq LB.env wb (Option.get (BE.mk_nat_lit d)));
+          assert (KM.is_def_eq LM.env wm (Option.get (ME.mk_nat_lit d)))
+      | `Bool b ->
+          assert (KB.is_def_eq LB.env wb (BE.mk_const (if b then "Bool.true" else "Bool.false") []));
+          assert (KM.is_def_eq LM.env wm (ME.mk_const (if b then "Bool.true" else "Bool.false") [])))
+    cases;
+  let declined f = try f (); false with Kernel.Declined _ -> true in
+  assert
+    (declined (fun () ->
+        ignore (KB.whnf LB.env (List.fold_left BE.mk_app (BE.mk_const "Nat.pow" [])
+          [ Option.get (BE.mk_nat_lit "2"); Option.get (BE.mk_nat_lit "100000000") ]))));
+  assert
+    (declined (fun () ->
+        ignore (KB.whnf LB.env (List.fold_left BE.mk_app (BE.mk_const "Nat.div" [])
+          [ Option.get (BE.mk_nat_lit "100000000000000000000"); Option.get (BE.mk_nat_lit "1000000007") ]))));
+  let a = Z.of_string "100000000000000000000" and b = Z.of_string "1000000007" in
+  let pm =
+    KM.whnf LM.env (List.fold_left ME.mk_app (ME.mk_const "Nat.div" [])
+      [ Option.get (ME.mk_nat_lit "100000000000000000000"); Option.get (ME.mk_nat_lit "1000000007") ])
+  in
+  assert (KM.is_def_eq LM.env pm (Option.get (ME.mk_nat_lit (Z.to_string (Z.div a b)))))
 
 let () =
   Alcotest.run "differential"
@@ -322,5 +425,6 @@ let () =
     ; ( "literal_spots"
       , [ Alcotest.test_case "literals" `Quick literals
         ; Alcotest.test_case "deep-literal" `Quick deep_literal
+        ; Alcotest.test_case "arith-anchor" `Quick arith_spot
         ] )
     ]

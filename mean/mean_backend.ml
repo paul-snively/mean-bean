@@ -33,7 +33,7 @@ module Mean_backend = struct
   let level_eq (a : level) (b : level) = a = b
   let level_hash l = Hashtbl.hash l
 
-  type opaque = NatLit of Z.t
+  type opaque = NatLit of Z.t | StrLit of string
 
   type view =
     | BVar of int
@@ -66,29 +66,123 @@ module Mean_backend = struct
   let expr_eq (a : expr) (b : expr) = a = b
   let expr_hash (e : expr) = Hashtbl.hash e
 
-  let def_eq_other (o1 : opaque) (o2 : opaque) =
+  (* literals are rigid (Lean whnf `case Lit: return e`); the kernel drives
+     them through the nat_fold/offset/ctor_form hooks below. bean implements
+     the same hooks with its Stdlib decimal-limb Nat module; the differential
+     polices bean's arithmetic against this Zarith (GMP) implementation *)
+  let def_eq_other o1 o2 =
     match (o1, o2) with
     | NatLit a, NatLit b -> Z.equal a b
+    | StrLit a, StrLit b -> String.equal a b
+    | _ -> false
+  let other_type = function
+    | NatLit _ -> Some (mk_const "Nat" [])
+    | StrLit _ -> Some (mk_const "String" [])
+  let expand_other _ = None
 
-  let other_type (o : opaque) =
-    match o with NatLit _ -> Some (mk_const "Nat" [])
+  (* hook result tags (structurally match BACKEND) *)
+  type nat_out = N_val of expr | N_not_lit | N_unclaimed
+  type offset = O_zero | O_pred of expr | O_none
 
-  (* P1 transparency: expand the literal to its unary chain. Iterative —
-     a 100k literal must not touch the call stack. Expansion is O(literal);
-     P4's native literal rules remove the cost entirely. *)
-  let expand_other (o : opaque) =
+  (* Lean reduce_nat's name list; mean claims every primitive with Z *)
+  let nat_arity n =
+    match n with
+    | "Nat.succ" -> Some 1
+    | "Nat.add" | "Nat.sub" | "Nat.mul" | "Nat.pow" | "Nat.gcd" | "Nat.mod" | "Nat.div"
+    | "Nat.beq" | "Nat.ble" | "Nat.land" | "Nat.lor" | "Nat.xor"
+    | "Nat.shiftLeft" | "Nat.shiftRight" -> Some 2
+    | _ -> None
+  let as_nat e =
+    match e with
+    | Other (NatLit v) -> Some v
+    | Const ("Nat.zero", []) -> Some Z.zero (* Lean is_nat_lit_ext *)
+    | _ -> None
+  let small_count z =
+    if Z.sign z >= 0 && Z.leq z (Z.of_int 10_000_000) then Some (Z.to_int z) else None
+  let mk_bool b = Const ((if b then "Bool.true" else "Bool.false"), [])
+  let nat_fold name args =
+    match name, List.map as_nat args with
+    | "Nat.succ", [ Some a ] -> N_val (mk_nat (Z.succ a))
+    | op, [ Some a; Some b ] ->
+        (match op with
+         | "Nat.add" -> N_val (mk_nat (Z.add a b))
+         | "Nat.sub" -> let d = Z.sub a b in N_val (mk_nat (if Z.sign d < 0 then Z.zero else d))
+         | "Nat.mul" -> N_val (mk_nat (Z.mul a b))
+         | "Nat.gcd" -> N_val (mk_nat (Z.gcd a b))
+         | "Nat.div" when Z.equal b Z.zero -> N_val (mk_nat a) (* Lean Nat.div x 0 = x *)
+         | "Nat.mod" when Z.equal b Z.zero -> N_val (mk_nat a) (* Lean Nat.mod x 0 = x *)
+         | "Nat.div" -> N_val (mk_nat (Z.div a b))
+         | "Nat.mod" -> N_val (mk_nat (Z.rem a b)) (* nonneg operands: Z.rem = Lean Nat.mod *)
+         (* Z.(op): reserved-operator names (land/lor/lxor) need the
+            parenthesized longident form on OCaml >= 5.2+ox; portable everywhere *)
+         | "Nat.land" -> N_val (mk_nat (Z.(land) a b))
+         | "Nat.lor" -> N_val (mk_nat (Z.(lor) a b))
+         | "Nat.xor" -> N_val (mk_nat (Z.(lxor) a b))
+         | "Nat.beq" -> N_val (mk_bool (Z.equal a b))
+         | "Nat.ble" -> N_val (mk_bool (Z.leq a b))
+         | "Nat.pow" ->
+             (match small_count b with
+              | Some k -> N_val (mk_nat (Z.pow a k))
+              | None -> raise (Kernel.Declined "Nat.pow exponent outside mean's claims"))
+         | "Nat.shiftLeft" ->
+             (match small_count b with Some k -> N_val (mk_nat (Z.shift_left a k)) | None -> N_unclaimed)
+         | "Nat.shiftRight" ->
+             (match small_count b with Some k -> N_val (mk_nat (Z.shift_right a k)) | None -> N_unclaimed)
+         | _ -> N_not_lit)
+    | _ -> N_not_lit
+
+  (* Lean is_def_eq_offset zero/succ patterns *)
+  let offset v elims =
+    match v, elims with
+    | Const ("Nat.zero", []), [] -> O_zero
+    | Const ("Nat.succ", []), [ a ] -> O_pred a
+    | Other (NatLit c), [] -> if Z.equal c Z.zero then O_zero else O_pred (mk_nat (Z.pred c))
+    | _ -> O_none
+
+  (* Lean nat_lit_to_constructor / string_lit_to_constructor (inductive.cpp) *)
+  let utf8_codes s =
+    let n = String.length s in
+    let out = ref [] in
+    let i = ref 0 in
+    while !i < n do
+      let b = Char.code s.[!i] in
+      let c, k =
+        if b < 0x80 then b, 1
+        else if b < 0xE0 then ((b land 0x1F) lsl 6) lor (Char.code s.[!i + 1] land 0x3F), 2
+        else if b < 0xF0 then
+          ((b land 0xF) lsl 12) lor ((Char.code s.[!i + 1] land 0x3F) lsl 6)
+          lor (Char.code s.[!i + 2] land 0x3F), 3
+        else
+          ((b land 0x7) lsl 18) lor ((Char.code s.[!i + 1] land 0x3F) lsl 12)
+          lor ((Char.code s.[!i + 2] land 0x3F) lsl 6) lor (Char.code s.[!i + 3] land 0x3F), 4
+      in
+      out := c :: !out;
+      i := !i + k
+    done;
+    List.rev !out
+  let str_chain s =
+    let cons c r =
+      mk_app (mk_app (mk_app (mk_const "List.cons" [ LZero ]) (mk_const "Char" []))
+        (mk_app (mk_const "Char.ofNat" []) (mk_nat (Z.of_int c)))) r
+    in
+    let r = ref (mk_app (mk_const "List.nil" [ LZero ]) (mk_const "Char" [])) in
+    List.iter (fun c -> r := cons c !r) (List.rev (utf8_codes s));
+    mk_app (mk_const "String.ofList" []) !r
+  let ctor_form o =
     match o with
-    | NatLit z ->
-        if Z.gt z (Z.of_int 1_000_000) then
-          failwith "mean v0: Nat literal too large to expand (P4 native literal rules pending)";
-        let e = ref (mk_const "Nat.zero" []) in
-        for _ = 1 to Z.to_int z do e := mk_app (mk_const "Nat.succ" []) !e done;
-        Some !e
+    | NatLit c ->
+        Some (`Direct
+          (if Z.equal c Z.zero then mk_const "Nat.zero" []
+           else mk_app (mk_const "Nat.succ" []) (mk_nat (Z.pred c))))
+    | StrLit s -> Some (`Whnf (str_chain s))
 
-  (* memoization lands in P4 as per-env domain-local tables (the hook carries
-     no env argument, so naive global caching would be unsound across envs) *)
-  let memo_whnf f x = f x
-  let memo_def_eq f a b = f a b
-
-  (* Nat primops land in P4 behind the genuine-Nat gate *)
+  let mk_nat_lit s =
+    if String.length s > 0
+       && String.for_all (fun c -> c >= '0' && c <= '9') s
+    then Some (mk_nat (Z.of_string s))
+    else None
+  let mk_str_lit s = if String.length s <= 128_000_000 then Some (Other (StrLit s)) else None
+  let other_show = function
+    | NatLit v -> Some (`Nat (Z.to_string v))
+    | StrLit s -> Some (`Str s)
 end

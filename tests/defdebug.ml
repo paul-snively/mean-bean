@@ -30,6 +30,29 @@ let dump e =
   in
   go e
 
+(* re-walk the value, replicating infer's binder scoping + application rule,
+   to localize which argument/domain pair fails defeq *)
+let rec check_apps env ctx e =
+  match B.view e with
+  | B.Lam (_, d, b) ->
+      let v = K.mk_fvar (K.fresh_id ()) "x" d in
+      check_apps env (v :: ctx) (K.abstract_fvar b (K.fv_id v))
+  | B.Pi _ -> ()
+  | B.App (f, a) ->
+      check_apps env ctx f;
+      check_apps env ctx a;
+      (try
+         let tf = K.whnf env (K.infer env ctx f) in
+         (match K.as_pi env tf with
+         | (_, dom, _) ->
+             let ta = K.infer env ctx a in
+             if not (K.is_def_eq env ta dom) then
+               Printf.printf "APP FAIL@\n  f   = %s\n  a   = %s\n  ta  = %s\n  dom = %s\n" (dump f)
+                 (dump a) (dump ta) (dump dom)
+         | exception _ -> Printf.printf "APP NON-PI: %s : %s\n" (dump f) (dump tf))
+       with ex -> Printf.printf "APP INFER FAIL (%s): %s\n" (Printexc.to_string ex) (dump f))
+  | _ -> ()
+
 let () =
   let file = Sys.argv.(1) and target = int_of_string Sys.argv.(2) in
   let ic = open_in file in
@@ -62,6 +85,7 @@ let () =
      | Some v -> Some (Bean_scanner.jnum v) | None -> None)
   in
   Printf.printf "decl type (ie%d) = %s\n%!" ty_id (dump (g ty_id));
+  check_apps sc.env [] (g ty_id);
   (match val_id with
    | None -> ()
    | Some vid ->
@@ -69,6 +93,7 @@ let () =
        (try
           let tb = K.infer sc.env [] (g vid) in
           Printf.printf "inferred    = %s\n%!" (dump tb);
+          check_apps sc.env [] (g vid);
           Printf.printf "defeq       = %b\n%!" (K.is_def_eq sc.env tb (g ty_id))
         with Kernel.TypeError m -> Printf.printf "infer raised: %s\n%!" m));
   ()

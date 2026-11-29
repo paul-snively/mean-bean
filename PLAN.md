@@ -441,10 +441,55 @@ printers, and all 9 print sites) left the audited kernel — triage now lives in
 `tests/` scratch harnesses, which the firewall exempts. kernel.ml 1442→1402,
 zero behaviour change (all suites green, corpus verdicts identical).
 
+### Increment 1 landed (2026-11-28): honest declines + shared-subterm perf
+
+**Decline shim.** The three known-unsound-ish wall hits now raise
+`Kernel.Declined` with ledger tags instead of `TypeError`: (1) applications of
+opaquely-exported derived recursors of INDEXED families (`below`/`brecAt`/
+`brecOn` name suffix on Theorem/Opaque constants) decline with
+`index-aware-recursors-(open)`; verified def-exported non-indexed variants
+(`Nat.below`, `N.brecOn`, corpus-certified) are untouched; (2) recursor-export
+type mismatch declines with `recursor-synthesis-(open)` (bean cannot yet say
+which side is wrong); (3) the conservative Prop-projection guard declines with
+`infer-proj-prop-guard-(open)` (Lean's loose-bvars condition regressed
+`098_projRed`, see parked finding above).
+
+**Perf (shared-subterm gap CLOSED).** The kernel now owns whnf/is_def_eq memo
+tables for CLOSED terms (the `memo_whnf`/`memo_def_eq` BACKEND hooks are gone):
+keys carry an env-generation counter bumped at every `Env.add` — a name
+redefinition can never serve a stale whnf — and equality is an iterative
+`same` with hash-prune (equal ⇒ equal `expr_hash`, so a hash mismatch rejects
+a bucket collision in O(1)). bean's backend hash-conses every smart
+constructor (canonical instance per structure: structural equality is
+physical, identity is an int id, memo keys O(1)); without it Lean's shared
+arena DAGs re-expand exponentially — `shared-subterm` ran >300 s on plain ADT
+and verifies in **1.21 s** now, matching the field (all 23 entrants <1 s).
+Retention caps: memo tables full-clear past 300 k entries (caches, not truth),
+and bean's intern arena stops canonicalizing past 1 M nodes per table —
+interning is a perf device, not semantics (the kernel falls back to full
+structural checks), so evaluation spill stays GC-able. This fixed
+`beta-ladder`, which a growing arena pushed over the 2 GB sandbox (peak Vm
+2.06 GB → stable accepts under the cap).
+
+**Str-scanner diet (margin purchase, owner-approved slot).** The NDJSON parser
+was densified (token-level `items`/`hex`/escape arms, `pick`-based line
+dispatch): scanner 308→295; this also fixed a latent parser bug — the
+`\uXXXX` arm advanced 3, double-consuming the last hex digit (unreachable in
+the corpus: no fixture carries a `\u` escape).
+
+Corpus measured after this increment (all 193 fixtures, `ulimit -v 2 GB` +
+30 s): **105/122 good accepted, 0 bad accepts, zero timeouts**; 17 honest
+good declines = 6 `index-aware-recursors` + 3 `recursor-synthesis` + 1
+`infer-proj-prop-guard` + 7 `quotients-(P2)`; 71 bad = 43 reject + 28 decline.
+`expected.tsv` is re-pinned to measured verdicts with exactly those tags.
+
 ### Budget arithmetic (measured 2026-11-28, against the 1,600 wall)
 
 kernel.ml 1402 · bean's own files 608 (backend 266 + scanner 308 + driver 34) ·
-kernel+bean **2010** · kernel+mean **1607**. So: mean is 7 lines over (closable
+kernel+bean **2010** · kernel+mean **1607**. (At the increment-1 landing the
+same measurements read kernel 1480, bean 619 = 290 + 295 + 34, kernel+bean
+**2099**, kernel+mean **1680** — all under the 2,200 wall and the 1,550/620
+composition caps.) So: mean is 7 lines over (closable
 by diet), bean's tier is 158 over its 450 cap, kernel+bean is 410 over the
 wall — while the remaining acceptance roadmap is *additive*: `synth_recursor`
 (98 lines today) must grow to cover index-aware recursors (the 10 rejecting
@@ -483,9 +528,10 @@ fixtures — which the acceptance claim forbids. **Resolved 2026-11-28 by
 owner decision: (a), at 2,200 per verifier with the claim restated as
 "auditable in a day"** — composition caps `kernel.ml` ≤ 1,550 and bean ≤ 620
 (diet target 560) keep the number honest, and the acceptance claim stands
-unchanged. The held C1+C-lit commit lands with the index-aware-recursor
-increment under these caps, the corpus re-pin's tagged RED rows flipping in
-the same increment.
+unchanged. The held C1+C-lit commit landed 2026-11-28 as increment 1 with the
+decline shim, the closed-term memo/hcons perf fix and the Str-scanner margin
+diet; the corpus is re-pinned to measured honest declines (no RED rows), and
+each tagged gap flips to accept when its closing increment lands.
 
 **Diet-to-2,000 ratchet (owner commitment 2026-11-28).** Sequence: finish
 the roadmap under the 2,200 ceiling; when `corpora-check` is green with

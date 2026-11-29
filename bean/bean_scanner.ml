@@ -31,8 +31,8 @@ let parse_json s =
   let skip () = while !pos < n && (s.[!pos] = ' ' || s.[!pos] = '\t') do incr pos done in
   let hex c =
     let d = Char.code c in
-    if d >= 48 && d <= 57 then d - 48 else if d >= 97 && d <= 102 then d - 87
-    else if d >= 65 && d <= 70 then d - 55 else raise Exit
+    if d > 47 && d < 58 then d - 48 else if d > 96 && d < 103 then d - 87
+    else if d > 64 && d < 71 then d - 55 else raise Exit
   in
   let str () =
     if !pos >= n || s.[!pos] <> '"' then raise Exit;
@@ -42,21 +42,22 @@ let parse_json s =
       let c = s.[!pos] in
       incr pos;
       if c <> '\\' then Buffer.add_char b c
-      else if !pos >= n then raise Exit
       else begin
+        if !pos >= n then raise Exit;
         let e = s.[!pos] in
         incr pos;
         Buffer.add_char b
           (match e with
-           | '"' -> '"' | '\\' -> '\\' | '/' -> '/' | 'n' -> '\n'
-           | 't' -> '\t' | 'r' -> '\r' | 'b' -> '\b' | 'f' -> '\012'
+           | '"' | '\\' | '/' -> e
+           | 'n' -> '\n' | 'r' -> '\r' | 't' -> '\t' | 'b' -> '\b' | 'f' -> '\012'
            | 'u' -> (* exports write raw UTF-8; only latin escapes here *)
-               if !pos + 3 >= n then raise Exit;
-               let code = ((hex s.[!pos] * 16 + hex s.[!pos + 1]) * 16 + hex s.[!pos + 2]) * 16 + hex s.[!pos + 3] in
-               pos := !pos + 3;
-               if code < 0x80 then Char.chr code else raise (Scan "non-ASCII \\u escape")
+               if !pos + 4 > n then raise Exit;
+               let v = ((hex s.[!pos] * 16 + hex s.[!pos + 1]) * 16 + hex s.[!pos + 2]) * 16
+                     + hex s.[!pos + 3] in
+               pos := !pos + 4;
+               if v < 0x80 then Char.chr v else raise (Scan "non-ASCII \\u escape")
            | _ -> raise Exit)
-          end
+      end
     done;
     if !pos >= n then raise Exit;
     incr pos;
@@ -68,17 +69,16 @@ let parse_json s =
     if !pos = st then raise Exit;
     Jnum (int_of_string (String.sub s st (!pos - st)))
   in
-  let rec items : 'a. char -> (unit -> 'a) -> unit -> 'a list =
-    fun close item () ->
+  let rec items : 'a. char -> (unit -> 'a) -> 'a list =
+    fun close item ->
     if !pos >= n then raise Exit;
     if s.[!pos] = close then (incr pos; [])
     else begin
       let v = item () in
       skip ();
-      if !pos >= n then raise Exit;
-      if s.[!pos] = ',' then (incr pos; skip (); v :: items close item ())
-      else if s.[!pos] = close then (incr pos; [v])
-      else raise Exit
+      if !pos >= n || (s.[!pos] <> ',' && s.[!pos] <> close) then raise Exit;
+      if s.[!pos] = ',' then (incr pos; skip (); v :: items close item)
+      else (incr pos; [v])
     end
   and pair () =
     let k = (match value () with Jstr k -> k | _ -> raise Exit) in
@@ -90,8 +90,8 @@ let parse_json s =
     skip ();
     if !pos >= n then raise Exit;
     match s.[!pos] with
-    | '{' -> incr pos; skip (); Jobj (items '}' pair ())
-    | '[' -> incr pos; skip (); Jarr (items ']' value ())
+    | '{' -> incr pos; skip (); Jobj (items '}' pair)
+    | '[' -> incr pos; skip (); Jarr (items ']' value)
     | '"' -> str ()
     | '0'..'9' -> num ()
     | _ -> (* true/false: no semantic weight for bean; null never appears *)
@@ -109,8 +109,6 @@ module Scan (B : Kernel.BACKEND) = struct
   open Kernel (* Name, TypeError *)
   open K
 
-  let nat_cap = 200_000 (* bean desugars Nat literals to unary zero/succ chains *)
-
   type t =
     { names : (int, string) Hashtbl.t
     ; lvls : (int, B.level) Hashtbl.t
@@ -119,6 +117,8 @@ module Scan (B : Kernel.BACKEND) = struct
 
   let create () =
     let sc = { names = Hashtbl.create 64; lvls = Hashtbl.create 16; exprs = Hashtbl.create 256; env = K.Env.empty } in
+    (* Lean name id 0 = anonymous binder: referenced, never emitted as `in` *)
+    Hashtbl.replace sc.names 0 "";
     Hashtbl.replace sc.lvls 0 K.Level.zero; (* level 0 is implicit Zero *)
     sc
 
@@ -129,13 +129,10 @@ module Scan (B : Kernel.BACKEND) = struct
   (* {"in":N,"str":{pre,str}} | {"in":N,"num":{pre,i}}; pre 0 is anonymous *)
   let add_name sc id o =
     let pre, s =
-      match assoc "str" o with
-      | Some e -> (jnum (fld "pre" e), jstr (fld "str" e))
-      | None -> begin
-          match assoc "num" o with
-          | Some e -> (jnum (fld "pre" e), string_of_int (jnum (fld "i" e)))
-          | None -> raise (Scan "name entry without str/num")
-        end
+      match (assoc "str" o, assoc "num" o) with
+      | Some e, _ -> (jnum (fld "pre" e), jstr (fld "str" e))
+      | _, Some e -> (jnum (fld "pre" e), string_of_int (jnum (fld "i" e)))
+      | _ -> raise (Scan "name entry without str/num")
     in
     Hashtbl.replace sc.names id (if pre = 0 then s else get sc.names pre "name" ^ "." ^ s)
 
@@ -164,14 +161,10 @@ module Scan (B : Kernel.BACKEND) = struct
     let eb b k = get sc.exprs (jnum (fld k b)) "expr" in
     let binder mk b = mk (get sc.names (jnum (fld "name" b)) "name") (eb b "type") (eb b "body") in
     let natlit v =
-      let s = jstr v in
-      let c = (try int_of_string s with _ -> max_int) in (* Overflow -> too big *)
-      if c < 0 || c > nat_cap then
-        raise (Scan (Printf.sprintf "Nat literal %s exceeds bean's unary desugaring cap" s));
       if not (nat_gate sc) then raise (Scan "Nat literal before genuine Nat is in the environment");
-      let acc = ref (B.mk_const "Nat.zero" []) in
-      for _ = 1 to c do acc := B.mk_app (B.mk_const "Nat.succ" []) !acc done;
-      !acc
+      match B.mk_nat_lit (jstr v) with
+      | Some e -> e
+      | None -> raise (Scan "Nat literal outside bean's numeric claims (decimal, <= 10000 digits)")
     in
     let x =
       pick "unsupported expression key" o
@@ -186,13 +179,14 @@ module Scan (B : Kernel.BACKEND) = struct
         (* lean4export: proj struct = base expr id, typeName = structure name id *)
         ; ("proj", fun p -> B.mk_proj (get sc.names (jnum (fld "typeName" p)) "name") (jnum (fld "idx" p)) (eb p "struct"))
         ; ("natVal", natlit)
-        ; ("strVal", fun _ -> raise (Scan "String literals are outside bean's current claims")) ]
+        ; ("strVal", fun v ->
+             match B.mk_str_lit (jstr v) with
+             | Some e -> e
+             | None -> raise (Scan "String literal outside bean's claims")) ]
     in
     Hashtbl.replace sc.exprs id x
 
-  let levels_of sc o =
-    List.map (fun id -> get sc.names (jnum id) "name") (jarr (fld "levelParams" o))
-
+  let levels_of sc o = List.map (fun id -> get sc.names (jnum id) "name") (jarr (fld "levelParams" o))
   let unsafe o k = (match fld k o with Jstr "true" -> true | _ -> false)
 
   let add_decl sc n d =
@@ -213,8 +207,8 @@ module Scan (B : Kernel.BACKEND) = struct
       | "axiom" -> Decl.Axiom { levels; ty }
       | "thm" -> Decl.Theorem { levels; ty; body = value () }
       | _ ->
-          let opaque = (match assoc "hints" d with Some (Jstr h) -> String.equal h "opaque" | _ -> false) in
-          if opaque then Decl.Opaque { levels; ty; body = value () }
+          if (match assoc "hints" d with Some (Jstr h) -> String.equal h "opaque" | _ -> false)
+          then Decl.Opaque { levels; ty; body = value () }
           else Decl.Definition { levels; ty; body = value () }
     in
     add_decl sc name decl
@@ -224,13 +218,12 @@ module Scan (B : Kernel.BACKEND) = struct
     let types = jarr (fld "types" o) and ctors = jarr (fld "ctors" o) and recs = jarr (fld "recs" o) in
     let nm k j = get sc.names (jnum (fld k j)) "name" in
     List.iter (fun d -> if unsafe d "isUnsafe" then raise (Bad "unsafe declaration is rejected")) (types @ ctors @ recs);
-    List.iter
-      (fun r ->
-        (* declines: bean does not yet verify these (P2), never a trust *)
-        if jstr (fld "k" r) <> "false" then raise (Scan "K-style recursor rules (P2)");
-        if jnum (fld "numIndices" r) <> 0 then raise (Scan "index-aware recursors (P2)");
-        if jnum (fld "numMotives" r) <> 1 then raise (Scan "multi-motive recursors (P2)"))
-      recs;
+    (* declines: bean does not yet verify these, never a trust. K privileges
+       and index-awareness are DERIVED by the kernel (P2-C1), so export `k`/
+       `numIndices` no longer decline; mutual/multi-motive is C2, nested
+       elimination is C3. *)
+    List.iter (fun r -> if jnum (fld "numMotives" r) <> 1 then raise (Scan "multi-motive recursors (P2-C2)")) recs;
+    List.iter (fun t -> if jnum (fld "numNested" t) <> 0 then raise (Scan "nested inductive elimination (P2-C3)")) types;
     let items =
       List.map
         (fun t ->
@@ -244,22 +237,19 @@ module Scan (B : Kernel.BACKEND) = struct
                   Array.of_list
                     (List.filter (fun c -> fld "induct" c = fld "name" t) ctors
                      |> List.map (fun c ->
-                          { Decl.ctor_name = nm "name" c
-                          ; Decl.ctor_type = get sc.exprs (jnum (fld "type" c)) "expr"
-                          ; Decl.n_fields = jnum (fld "numFields" c) }))
-              ; is_prop = false
-              ; is_k_target = false (* the kernel derives all three; export flags ignored *)
-              ; subsingleton = false }) )
+                         { Decl.ctor_name = nm "name" c
+                         ; Decl.ctor_type = get sc.exprs (jnum (fld "type" c)) "expr"
+                         ; Decl.n_fields = jnum (fld "numFields" c) }))
+              ; is_prop = false; is_k_target = false; subsingleton = false; is_rec = false }) )
         types
       @ List.map
           (fun c ->
             ( nm "name" c
             , Decl.Constructor
-                { levels = levels_of sc c
-                ; ind = nm "induct" c
+                { levels = levels_of sc c; ind = nm "induct" c
                 ; ty = get sc.exprs (jnum (fld "type" c)) "expr"
                 ; n_fields = jnum (fld "numFields" c) }) )
-          ctors
+        ctors
       @ List.map
           (fun r ->
             let ind =
@@ -275,8 +265,8 @@ module Scan (B : Kernel.BACKEND) = struct
                 ; ty = get sc.exprs (jnum (fld "type" r)) "expr"
                 ; ind
                 ; n_params = jnum (fld "numParams" r) (* the kernel re-derives it *)
-                ; rec_fields = [||] } )) (* the kernel derives the recursive positions *)
-        recs
+                ; rec_fields = [||] }) ) (* the kernel derives the recursive positions *)
+      recs
     in
     List.iter (fun (n, _) -> if K.Env.lookup sc.env n <> None then raise (Bad ("duplicate declaration " ^ n))) items;
     sc.env <- K.add_block sc.env items
@@ -289,17 +279,17 @@ module Scan (B : Kernel.BACKEND) = struct
       | (Failure _ | Invalid_argument _) -> raise (Scan "malformed number")
     in
     match o with
-    | Jobj _ -> begin
-        match List.find_opt (fun k -> assoc k o <> None)
-                ["in"; "il"; "ie"; "axiom"; "def"; "thm"; "opaque"; "quot"; "inductive"; "meta"] with
-        | Some "in" -> add_name sc (jnum (fld "in" o)) o
-        | Some "il" -> add_level sc (jnum (fld "il" o)) o
-        | Some "ie" -> add_expr sc (jnum (fld "ie" o)) o
-        | Some ("axiom" | "def" | "thm" | "opaque" as k) -> handle_def sc k (Option.get (assoc k o))
-        | Some "quot" -> raise (Scan "quotients are not yet verified by bean (P2)")
-        | Some "inductive" -> handle_ind sc (Option.get (assoc "inductive" o))
-        | Some "meta" -> ()
-        | _ -> raise (Scan "unsupported line key")
-      end
+    | Jobj _ ->
+        pick "unsupported line key" o
+          [ ("in", fun v -> add_name sc (jnum v) o)
+          ; ("il", fun v -> add_level sc (jnum v) o)
+          ; ("ie", fun v -> add_expr sc (jnum v) o)
+          ; ("axiom", fun v -> handle_def sc "axiom" v)
+          ; ("def", fun v -> handle_def sc "def" v)
+          ; ("thm", fun v -> handle_def sc "thm" v)
+          ; ("opaque", fun v -> handle_def sc "opaque" v)
+          ; ("quot", fun _ -> raise (Scan "quotients are not yet verified by bean (P2)"))
+          ; ("inductive", fun v -> handle_ind sc v)
+          ; ("meta", fun _ -> ()) ]
     | _ -> raise (Scan "NDJSON line is not an object")
 end
