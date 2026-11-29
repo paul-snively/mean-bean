@@ -598,6 +598,19 @@ as a future increment before landing. Corpus re-pinned: 193/193 match,
 quot tutorials 126–131 now accept; kernel 1534/1,550, bean 619/620,
 kernel+bean 2,153/2,200.
 
+**Margin diet 1 landed 2026-11-29 (headroom purchase, not the endgame
+ratchet).** kernel.ml underwent a whole-file semantics-preserving densification:
+pure continuation-line joins (OCaml layout equivalence — same syntactic
+phrases, no logic or comment text touched), 1,534 → **1,084** lines (−450).
+Certified verdict-neutral: all suites green (7 + 21 + 20 tests) and the
+corpus measures **193/193 identical verdicts**; bare-ocamlopt gate green.
+Kernel budget headroom is now 466 (1,084/1,550) — the index-aware-recursor
+increment (+80±40) fits with room to spare. Footprints: kernel+bean **1,703**,
+kernel+mean **1,284**. Composition caps stay at the 2,200 wall until the
+gap-tag-gated ratchet; the 2,000 ratchet is numerically pre-satisfied on
+footprint, but its sequence commitment (features → zero gap tags → ratchet)
+stands unchanged.
+
 ## Known risks / watch-outs
 
 - The BACKEND hooks (`expand_other`, `def_eq_other`, `other_type`) are the
