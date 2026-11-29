@@ -19,7 +19,15 @@ reads the core machines at ~100–120 lines/hour and the periphery (JSON
 ingest, env/plumbing, smart constructors) at ~400/hour with the bean⇄mean
 differential and the 193-fixture corpus gate as evidence — roughly a
 working day end to end; past ~2,400 lines we stop calling full Lean-kernel
-work one-person-one-day, so 2,200 is *final*. Renegotiation record, in the
+work one-person-one-day, so 2,200 is *final as the audit ceiling*. The
+footprint target is smaller than the ceiling (owner commitment
+2026-11-28): once the acceptance claim is actually true — every good
+fixture accepted, zero declines, corpora gate green — measured diet
+commits ratchet both totals to **≤ 2,000 lines**; diet never precedes
+features. The headline that claim supports: a full Lean 4 kernel verifier
+under 2,000 lines, passing the entire Arena with no declines, auditable
+in a day — ~5–8× smaller than the reference C++ implementation (official
+kernel LOC to be measured before the number is printed). Renegotiation record, in the
 open: 1,500 (at P1 completion 2026-11-27) → 1,600 (2026-11-28: the
 acceptance claim is fixed — **every good Arena fixture accepted, zero
 policy declines** ("otherwise, what exactly are we claiming?") — and
@@ -478,6 +486,21 @@ owner decision: (a), at 2,200 per verifier with the claim restated as
 unchanged. The held C1+C-lit commit lands with the index-aware-recursor
 increment under these caps, the corpus re-pin's tagged RED rows flipping in
 the same increment.
+
+**Diet-to-2,000 ratchet (owner commitment 2026-11-28).** Sequence: finish
+the roadmap under the 2,200 ceiling; when `corpora-check` is green with
+zero good-fixture declines and zero gap tags, land the diet commits and
+ratchet kernel+bean and kernel+mean to **≤ 2,000** (the kernel cap follows
+in step, to ~1,400). Diet never precedes features; verdict-neutral margin
+diets (e.g. the Str-token scanner swap) may slot mid-roadmap when a cap
+demands it — those are headroom purchases, not the ratchet. Two tight
+spots, flagged with numbers before landing either: (1) kernel headroom is
+148 against a roadmap priced +130–180 — single-path synthesis density is a
+binding craft requirement during the feature phase; (2) bean's own files
+have 12 lines of headroom (608/620) and the quot defusal lands partly in
+the scanner (+10–25 est.) — so either the Str-scanner diet (−~50) slots
+immediately before the quot increment, or bean's cap takes an explicit
+bump to ~650.
 
 Next milestone actions: increment C landed, and the wall moved to 1,600
 and then 2,200 the same day, so the *remaining* roadmap spends against the

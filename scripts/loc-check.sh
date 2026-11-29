@@ -26,7 +26,11 @@
 #     history 300 -> 450 -> 620, each an explicit recorded decision in
 #     PLAN.md, never a silent one).
 # The 2,200 total is the point past which "auditable in a day" gets
-# questionable — it is a hard ceiling, not a soft target. Audit tiers:
+# questionable — it is a hard ceiling, not a soft target. Post-Arena-
+# complete ratchet (owner 2026-11-28): when corpora-check is green with
+# zero good-fixture declines and zero gap tags, the diet commits land and
+# both footprints ratchet 2200 -> 2000. Until then 2200 is the mechanical
+# ceiling; diet never precedes features. Audit tiers:
 # bean = zero external TCB; mean = declared, pinned TCB (hc zarith yojson
 # domainslib — assumed working; the bean<->mean differential polices their
 # behavior). See PLAN.md "Goals".
