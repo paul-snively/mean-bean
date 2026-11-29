@@ -290,6 +290,100 @@ let iota_spot () =
   (* ... and is_def_eq sees it too *)
   assert (K.is_def_eq env0 (TB.mk_proj "Wrap" 0 w) zero)
 
+(* ---------- Quot fixture: the four reserved primitive constants ---------- *)
+(* Types in kernel application form — implicit binders explicit:
+   lift α β r f h q, ind α r motive h q. The h argument is a placeholder
+   (no Eq in this fixture), so the tests exercise iota shape, not h typing. *)
+let lv0 = [ TB.mk_succ_level (TB.mk_zero_level ()) ]  (* instantiate u := 1: carrier lives in Type, so proof irrelevance cannot mask stuck quotients *)
+let sort_u = TB.mk_sort (TB.mk_param_level "u")
+let a_ty = TB.mk_const "A" []
+let rel_ty t = TB.mk_pi "a" t sort0
+let quot_c ls t r = TB.mk_app (TB.mk_app (TB.mk_const "Quot" ls) t) r
+
+let ty_quot = TB.mk_pi "α" sort_u (TB.mk_pi "r" (rel_ty (TB.mk_bvar 0)) sort_u)
+let ty_mk =
+  TB.mk_pi "α" sort_u
+    (TB.mk_pi "r" (rel_ty (TB.mk_bvar 0))
+       (TB.mk_pi "a" (TB.mk_bvar 1) (quot_c [ TB.mk_param_level "u" ] (TB.mk_bvar 2) (TB.mk_bvar 1))))
+(* binder depths in ty_lift telescope: r's dom sees α=BVar1, β=BVar0;
+   x's codomain (under x) sees β=BVar2; q's dom sees α=BVar3, r=BVar1;
+   the result (under q) sees β=BVar3 *)
+let ty_lift =
+  TB.mk_pi "α" sort_u
+    (TB.mk_pi "β" sort_u
+       (TB.mk_pi "r" (rel_ty (TB.mk_bvar 1))
+          (TB.mk_pi "f" (TB.mk_pi "x" (TB.mk_bvar 2) (TB.mk_bvar 2))
+             (TB.mk_pi "h" sort0
+                (TB.mk_pi "q" (quot_c [ TB.mk_param_level "u" ] (TB.mk_bvar 4) (TB.mk_bvar 2))
+                   (TB.mk_bvar 4))))))
+let motive_ty_q =
+  TB.mk_pi "q" (quot_c [ TB.mk_param_level "u" ] (TB.mk_bvar 1) (TB.mk_bvar 0)) sort0
+let ty_ind =
+  TB.mk_pi "α" sort_u
+    (TB.mk_pi "r" (rel_ty (TB.mk_bvar 0))
+       (TB.mk_pi "motive" motive_ty_q
+          (TB.mk_pi "h" sort0
+             (TB.mk_pi "q" (quot_c [ TB.mk_param_level "u" ] (TB.mk_bvar 3) (TB.mk_bvar 2))
+                (TB.mk_app (TB.mk_bvar 2) (TB.mk_bvar 0))))))
+
+let env_q =
+  List.fold_left
+    (fun e (n, d) -> K.add_checked e n d)
+    E.empty
+    [ ("Quot", D.Quot { levels = [ "u" ]; ty = ty_quot })
+    ; ("Quot.mk", D.Quot { levels = [ "u" ]; ty = ty_mk })
+    ; ("Quot.lift", D.Quot { levels = [ "u" ]; ty = ty_lift })
+    ; ("Quot.ind", D.Quot { levels = [ "u" ]; ty = ty_ind })
+    ; ("A", D.Axiom { levels = []; ty = TB.mk_sort (TB.mk_succ_level (TB.mk_zero_level ())) })
+    ; ("R", D.Axiom { levels = []; ty = rel_ty a_ty })
+    ; ("H", D.Axiom { levels = []; ty = sort0 })
+    ; ( "fid"
+      , D.Definition { levels = []; ty = TB.mk_pi "x" a_ty a_ty; body = TB.mk_lam "x" a_ty (TB.mk_bvar 0) }
+      )
+    ; ("a0", D.Axiom { levels = []; ty = a_ty })
+    ; ( "Q"
+      , D.Axiom { levels = []; ty = quot_c lv0 a_ty (TB.mk_const "R" []) }
+      )
+    ]
+
+let mk_app_q =
+  List.fold_left TB.mk_app (TB.mk_const "Quot.mk" lv0) [ a_ty; TB.mk_const "R" []; TB.mk_const "a0" [] ]
+let lift_app q =
+  List.fold_left TB.mk_app (TB.mk_const "Quot.lift" lv0)
+    [ a_ty; a_ty; TB.mk_const "R" []; TB.mk_const "fid" []; TB.mk_const "H" []; q ]
+let ind_app m h q =
+  List.fold_left TB.mk_app (TB.mk_const "Quot.ind" lv0)
+    [ a_ty; TB.mk_const "R" []; m; h; q ]
+
+let quot_spot () =
+  (* Quot is stuck; mk builds a stuck quotient term; infer types mk fully *)
+  let qstuck = quot_c lv0 a_ty (TB.mk_const "R" []) in
+  assert (TB.expr_eq (K.whnf env_q qstuck) qstuck);
+  assert (K.is_def_eq env_q (K.infer env_q [] mk_app_q) qstuck);
+  (* iota (quot.h quot_reduce_rec): lift ... (mk _ _ a) ~> f a *)
+  assert (K.is_def_eq env_q (K.whnf env_q (lift_app mk_app_q))
+             (TB.mk_app (TB.mk_const "fid" []) (TB.mk_const "a0" [])));
+  (* iota: ind ... (mk _ _ a) ~> h a *)
+  assert (K.is_def_eq env_q
+             (K.whnf env_q (ind_app (TB.mk_lam "q" a_ty sort0) (TB.mk_const "H" []) mk_app_q))
+             (TB.mk_app (TB.mk_const "H" []) (TB.mk_const "a0" [])));
+  (* stuck quotient (axiom-headed, or mk at wrong arity): no iota *)
+  assert (not (K.is_def_eq env_q (lift_app (TB.mk_const "Q" []))
+                 (TB.mk_app (TB.mk_const "fid" []) (TB.mk_const "a0" []))));
+  let bad_mk = TB.mk_app (TB.mk_app (TB.mk_const "Quot.mk" lv0) a_ty) (TB.mk_const "R" []) in
+  assert (not (K.is_def_eq env_q (lift_app bad_mk) (TB.mk_app (TB.mk_const "fid" []) (TB.mk_const "a0" []))))
+
+let zeta_spot () =
+  (* Lean infer_let + whnf_fvar: a let-bound variable is a LOCAL DEF with its
+     value — under a binder it stays in the context and whnf zeta-expands it *)
+  assert (K.is_def_eq env0
+             (TB.mk_lam "x" nat (TB.mk_let "y" nat (TB.mk_bvar 0) (TB.mk_app succ_ (TB.mk_bvar 0))))
+             (TB.mk_lam "x" nat (TB.mk_app succ_ (TB.mk_bvar 0))));
+  (* the let variable infers at its declared type *)
+  assert (K.is_def_eq env0
+             (K.infer env0 [] (TB.mk_lam "x" nat (TB.mk_let "y" nat (TB.mk_bvar 0) (TB.mk_bvar 0))))
+             (TB.mk_pi "x" nat nat))
+
 let infer_accept () =
   let ty_of e = K.infer env0 [] e in
   let chk nm expect e =
@@ -521,6 +615,8 @@ let () =
     ; ( "kernel_spot"
       , [ Alcotest.test_case "whnf" `Quick whnf_spot
         ; Alcotest.test_case "iota" `Quick iota_spot
+        ; Alcotest.test_case "quot" `Quick quot_spot
+        ; Alcotest.test_case "zeta" `Quick zeta_spot
         ; Alcotest.test_case "eta" `Quick eta_spot
         ] )
     ; ( "infer"

@@ -3,7 +3,10 @@
 # footprint; a CI harness around bean).
 #
 # Every pinned Arena fixture must produce exactly its committed verdict from
-# tests/corpora/expected.tsv (accept/reject/decline, bean's 0/1/2 exit codes).
+# tests/corpora/expected.tsv (accept/reject/decline, bean's 0/1/2 exit codes;
+# a pinned `timeout` row records the honest measured outcome that bean
+# produced no verdict within the ulimit+timeout — slow is tolerated, a
+# non-verdict can never match accept).
 # A BAD fixture may only exit 0 when its line carries an explicit gap tag —
 # new bad-fixture accepts therefore always fail CI unless someone commits a
 # tagged known-gap entry, and good-fixture rejections likewise need a commit.

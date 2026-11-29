@@ -128,8 +128,7 @@ module Scan (B : Kernel.BACKEND) = struct
 
   (* {"in":N,"str":{pre,str}} | {"in":N,"num":{pre,i}}; pre 0 is anonymous *)
   let add_name sc id o =
-    let pre, s =
-      match (assoc "str" o, assoc "num" o) with
+    let pre, s = match (assoc "str" o, assoc "num" o) with
       | Some e, _ -> (jnum (fld "pre" e), jstr (fld "str" e))
       | _, Some e -> (jnum (fld "pre" e), string_of_int (jnum (fld "i" e)))
       | _ -> raise (Scan "name entry without str/num")
@@ -162,26 +161,22 @@ module Scan (B : Kernel.BACKEND) = struct
     let binder mk b = mk (get sc.names (jnum (fld "name" b)) "name") (eb b "type") (eb b "body") in
     let natlit v =
       if not (nat_gate sc) then raise (Scan "Nat literal before genuine Nat is in the environment");
-      match B.mk_nat_lit (jstr v) with
-      | Some e -> e
+      match B.mk_nat_lit (jstr v) with Some e -> e
       | None -> raise (Scan "Nat literal outside bean's numeric claims (decimal, <= 10000 digits)")
     in
     let x =
       pick "unsupported expression key" o
         [ ("bvar", fun v -> B.mk_bvar (jnum v))
         ; ("sort", fun v -> B.mk_sort (get sc.lvls (jnum v) "level"))
-        ; ("const", fun c ->
-             B.mk_const (get sc.names (jnum (fld "name" c)) "name")
-               (List.map (fun l -> get sc.lvls (jnum l) "level") (jarr (fld "us" c))))
+        ; ("const", fun c -> B.mk_const (get sc.names (jnum (fld "name" c)) "name")
+             (List.map (fun l -> get sc.lvls (jnum l) "level") (jarr (fld "us" c))))
         ; ("app", fun a -> B.mk_app (eb a "fn") (eb a "arg"))
         ; ("lam", binder B.mk_lam); ("forallE", binder B.mk_pi)
         ; ("letE", fun l -> B.mk_let (get sc.names (jnum (fld "name" l)) "name") (eb l "type") (eb l "value") (eb l "body"))
         (* lean4export: proj struct = base expr id, typeName = structure name id *)
         ; ("proj", fun p -> B.mk_proj (get sc.names (jnum (fld "typeName" p)) "name") (jnum (fld "idx" p)) (eb p "struct"))
         ; ("natVal", natlit)
-        ; ("strVal", fun v ->
-             match B.mk_str_lit (jstr v) with
-             | Some e -> e
+        ; ("strVal", fun v -> match B.mk_str_lit (jstr v) with Some e -> e
              | None -> raise (Scan "String literal outside bean's claims")) ]
     in
     Hashtbl.replace sc.exprs id x
@@ -189,15 +184,20 @@ module Scan (B : Kernel.BACKEND) = struct
   let levels_of sc o = List.map (fun id -> get sc.names (jnum id) "name") (jarr (fld "levelParams" o))
   let unsafe o k = (match fld k o with Jstr "true" -> true | _ -> false)
 
+  (* Lean reserves the primitive quot names once quot is initialized *)
+  let reserved n =
+    Name.equal n "Quot" || Name.equal n "Quot.mk" || Name.equal n "Quot.lift"
+    || Name.equal n "Quot.ind"
   let add_decl sc n d =
     if K.Env.lookup sc.env n <> None then raise (Bad ("duplicate declaration " ^ n));
+    if (match d with Decl.Quot _ -> false | _ -> reserved n) then
+      raise (Scan (n ^ " is reserved for the primitive quotient type"));
     sc.env <- K.add_checked sc.env n d
 
   let handle_def sc kind d =
     let name = get sc.names (jnum (fld "name" d)) "name" in
-    (match assoc "safety" d with
-     | Some s -> if jstr s <> "safe" then raise (Bad (Printf.sprintf "%s: '%s' safety is rejected" name (jstr s)))
-     | None -> ());
+    (match assoc "safety" d with Some s when jstr s <> "safe" ->
+        raise (Bad (Printf.sprintf "%s: '%s' safety is rejected" name (jstr s))) | _ -> ());
     if unsafe d "isUnsafe" then raise (Bad (name ^ ": unsafe declaration is rejected"));
     let levels = levels_of sc d in
     let ty = get sc.exprs (jnum (fld "type" d)) "expr" in
@@ -219,25 +219,21 @@ module Scan (B : Kernel.BACKEND) = struct
     let nm k j = get sc.names (jnum (fld k j)) "name" in
     List.iter (fun d -> if unsafe d "isUnsafe" then raise (Bad "unsafe declaration is rejected")) (types @ ctors @ recs);
     (* declines: bean does not yet verify these, never a trust. K privileges
-       and index-awareness are DERIVED by the kernel (P2-C1), so export `k`/
-       `numIndices` no longer decline; mutual/multi-motive is C2, nested
-       elimination is C3. *)
+       and index-awareness are DERIVED by the kernel; multi-motive is C2,
+       nested elimination is C3. *)
     List.iter (fun r -> if jnum (fld "numMotives" r) <> 1 then raise (Scan "multi-motive recursors (P2-C2)")) recs;
     List.iter (fun t -> if jnum (fld "numNested" t) <> 0 then raise (Scan "nested inductive elimination (P2-C3)")) types;
     let items =
       List.map
         (fun t ->
           ( nm "name" t
-          , Decl.Inductive
-              { ty = get sc.exprs (jnum (fld "type" t)) "expr"
+          , Decl.Inductive { ty = get sc.exprs (jnum (fld "type" t)) "expr"
               ; levels = levels_of sc t
               ; n_params = jnum (fld "numParams" t)
               ; n_indices = jnum (fld "numIndices" t)
               ; ctors =
-                  Array.of_list
-                    (List.filter (fun c -> fld "induct" c = fld "name" t) ctors
-                     |> List.map (fun c ->
-                         { Decl.ctor_name = nm "name" c
+                  Array.of_list (List.filter (fun c -> fld "induct" c = fld "name" t) ctors
+                     |> List.map (fun c -> { Decl.ctor_name = nm "name" c
                          ; Decl.ctor_type = get sc.exprs (jnum (fld "type" c)) "expr"
                          ; Decl.n_fields = jnum (fld "numFields" c) }))
               ; is_prop = false; is_k_target = false; subsingleton = false; is_rec = false }) )
@@ -252,9 +248,7 @@ module Scan (B : Kernel.BACKEND) = struct
         ctors
       @ List.map
           (fun r ->
-            let ind =
-              match jarr (fld "all" r) with
-              | x :: _ -> get sc.names (jnum x) "name"
+            let ind = match jarr (fld "all" r) with x :: _ -> get sc.names (jnum x) "name"
               | [] -> raise (Scan "recursor without inductive")
             in
             let name = nm "name" r in
@@ -273,9 +267,7 @@ module Scan (B : Kernel.BACKEND) = struct
 
   (* "meta" lines are ignored: the corpus is pinned by fixtures.lock *)
   let process sc line =
-    let o =
-      try parse_json line with
-      | Exit -> raise (Scan "malformed NDJSON line")
+    let o = try parse_json line with Exit -> raise (Scan "malformed NDJSON line")
       | (Failure _ | Invalid_argument _) -> raise (Scan "malformed number")
     in
     match o with
@@ -288,7 +280,22 @@ module Scan (B : Kernel.BACKEND) = struct
           ; ("def", fun v -> handle_def sc "def" v)
           ; ("thm", fun v -> handle_def sc "thm" v)
           ; ("opaque", fun v -> handle_def sc "opaque" v)
-          ; ("quot", fun _ -> raise (Scan "quotients are not yet verified by bean (P2)"))
+          ; ("quot", fun q ->
+              (* a quot record is one of the four PRIMITIVE quotient constants;
+                 Lean hardcodes their types and reduction — bean pins the names,
+                 re-type-checks the record's type, and re-derives iota kernel-side *)
+              let expect = match jstr (fld "kind" q) with
+                | "type" -> "Quot" | "ctor" -> "Quot.mk" | "lift" -> "Quot.lift"
+                | "ind" -> "Quot.ind" | _ -> raise (Scan "unknown quot kind")
+              in
+              let n = get sc.names (jnum (fld "name" q)) "name" in
+              if not (Name.equal n expect) then raise (Scan "quot constant with unexpected name");
+              if expect = "Quot" then begin
+                match K.Env.lookup sc.env "Eq" with
+                | Some (Decl.Inductive { ctors; _ }) when Array.length ctors = 1 -> ()
+                | _ -> raise (Scan "quotients require a genuine single-ctor Eq in the environment")
+              end;
+              add_decl sc n (Decl.Quot { levels = levels_of sc q; ty = get sc.exprs (jnum (fld "type" q)) "expr" }))
           ; ("inductive", fun v -> handle_ind sc v)
           ; ("meta", fun _ -> ()) ]
     | _ -> raise (Scan "NDJSON line is not an object")

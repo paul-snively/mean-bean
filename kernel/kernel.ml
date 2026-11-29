@@ -268,7 +268,18 @@ module Make (B : BACKEND) = struct
   (* the generation counter invalidates entries when the env changes, so a
      name redefinition can never serve a stale whnf (Env.add is the single
      mutation point; within a check_decl the env is fixed and the cache warm) *)
+  (* Ambient local context — the Lean m_lctx analog. infer arms set it before
+     whnf/is_def_eq touch open terms, so the eta/K/recover arms can infer
+     loose-BVar terms (112 eta, init-prelude Eq.rec under binders). Closed
+     callers keep it empty and see identical behavior to before. *)
+  let ambient_ctx = ref ([] : B.expr list)
+  let in_ctx ctx k =
+    let save = !ambient_ctx in
+    ambient_ctx := ctx;
+    Fun.protect ~finally:(fun () -> ambient_ctx := save) k
   let memo_gen = ref 0
+  (* memo verdicts are closed-term facts: whnf/is_def_eq cache only when the
+     ambient ctx is empty, so identity of the closed expr is the full key *)
   module WK = struct
     type t = int * B.expr
     let equal (g, a) (h, b) = g = h && same a b
@@ -299,15 +310,6 @@ module Make (B : BACKEND) = struct
         if DQ.length dmap > memo_cap then DQ.clear dmap;
         let r = f a b in DQ.replace dmap k r; r
 
-  (* Ambient local context — the Lean m_lctx analog. infer arms set it before
-     whnf/is_def_eq touch open terms, so the eta/K/recover arms can infer
-     loose-BVar terms (112 eta, init-prelude Eq.rec under binders). Closed
-     callers keep it empty and see identical behavior to before. *)
-  let ambient_ctx = ref ([] : B.expr list)
-  let in_ctx ctx k =
-    let save = !ambient_ctx in
-    ambient_ctx := ctx;
-    Fun.protect ~finally:(fun () -> ambient_ctx := save) k
   (* ---- declarations & environment ---- *)
   module Decl = struct
     type ctor = { ctor_name : name; ctor_type : B.expr; n_fields : int }
@@ -324,6 +326,10 @@ module Make (B : BACKEND) = struct
       ; rec_fields : int list array }
     type t =
       | Axiom of { levels : name list; ty : B.expr }
+      (* primitive quotient constants (Quot/Quot.mk/Quot.lift/Quot.ind) from
+         `quot` export records: type re-checked, no body; their iota is
+         re-derived kernel-side exactly like Lean's hardcoded quot.h rules *)
+      | Quot of { levels : name list; ty : B.expr }
       | Definition of { levels : name list; ty : B.expr; body : B.expr }
       (* opaque-hinted defs: value re-checked, defeq-transparent (export
          semantics, corpus-pinned); theorem bodies re-checked, never trusted *)
@@ -537,9 +543,29 @@ module Make (B : BACKEND) = struct
   (* Local context: innermost-first, entries are binder domains as written at
      their home depth — entry k sits k+1 binders above the use site, so lookups
      shift by k+1 (dependent domains make the shift observable in practice). *)
+  (* Lean whnf_fvar zeta-expansion: infer_let binds lets as local DEFS with
+     their value; bean encodes a let's ctx entry as a hidden `#zeta ty value`
+     marker — ctx_bvar serves the declared type, loop zeta-expands the value. *)
+  let zeta_marker ty v = B.mk_app (B.mk_app (B.mk_const "#zeta" []) ty) v
+  let as_zeta e =
+    match B.view e with
+    | B.App (f, v) -> begin
+        match B.view f with
+        | B.App (g, ty) -> begin
+            match B.view g with B.Const ("#zeta", []) -> Some (ty, v) | _ -> None
+          end
+        | _ -> None
+      end
+    | _ -> None
+  let zeta_bvar ctx k =
+    if k >= List.length ctx then None
+    else match as_zeta (shift_bvars (List.nth ctx k) (k + 1)) with
+    | Some (_, v) -> Some v | None -> None
   let ctx_bvar ctx k =
     if k < 0 || k >= List.length ctx then raise (TypeError "unbound de Bruijn index")
-    else shift_bvars (List.nth ctx k) (k + 1)
+    else
+      let e = shift_bvars (List.nth ctx k) (k + 1) in
+      match as_zeta e with Some (ty, _) -> ty | None -> e
   (* Per-call sharing memo, physically keyed: perf fixtures are doubling DAGs
      (inferring the tree is 2^depth, the DAG linear); interning binder cons
      cells makes physically equal contexts real (expr, ctx) memo hits. *)
@@ -610,6 +636,23 @@ module Make (B : BACKEND) = struct
         | _ -> None
       end
     | _ -> None
+  (* Lean quot.h quot_reduce_rec: `Quot.lift` (quotient at elim 5, function at
+     3) and `Quot.ind` (quotient at 4, function at 3) reduce when the WHNF'd
+     elim at the quotient position is exactly `Quot.mk` on three args: result
+     is the function applied to mk's last arg, re-applying elims beyond *)
+  and quot_reduce env n elims =
+    let k = if Name.equal n "Quot.lift" then 5 else if Name.equal n "Quot.ind" then 4 else 0 in
+    if k = 0 then None
+    else
+      match take_args k elims with
+      | Some (front, SArg q0 :: rest) -> begin
+          let mh, margs = peel (whnf env q0) in
+          match B.view mh with
+          | B.Const (m, _) when Name.equal m "Quot.mk" && all_args margs && List.length margs = 3 ->
+              Some (B.mk_app (List.nth front 3) (unarg (List.nth margs 2)), rest)
+          | _ -> None
+        end
+      | _ -> None
   (* Lean to_cnstr_when_K + mk_nullary_cnstr (DERIVED K-targets only): a stuck
      major of type `I ps ix` normalizes to the sole ctor applied to the FIRST
      nparams args of its type (args.shrink(nparams)) when the types match —
@@ -724,6 +767,11 @@ module Make (B : BACKEND) = struct
         | Some e' -> step_head env e' elims
         | None -> rebuild head elims
       end
+    | B.BVar k -> begin
+        match zeta_bvar !ambient_ctx k with
+        | Some v -> step_head env v elims
+        | None -> rebuild head elims
+      end
     | _ -> rebuild head elims
   (* the lookup-driven Const step: delta-unfold, ctor-proj iota, recursor
      iota, or stuck — everything the literal fold does not claim *)
@@ -746,11 +794,16 @@ module Make (B : BACKEND) = struct
         | Some (h', e') -> step_head env h' e'
         | None -> rebuild head elims
       end
+    | Some (Decl.Quot _) -> begin
+        match quot_reduce env n elims with
+        | Some (h', e') -> step_head env h' e'
+        | None -> rebuild head elims
+      end
     | Some _ | None -> rebuild head elims
 
-  (* memo only for closed terms: an open term's whnf is ctx-dependent, and the
-     identity-keyed memo cannot tell two ambient contexts apart *)
-  and whnf env e = if !ambient_ctx == [] then memo_whnf (whnf' env) e else whnf' env e
+  (* memo only for closed terms: an open term's whnf is ctx-dependent *)
+  and whnf env e =
+    if !ambient_ctx == [] then memo_whnf (whnf' env) e else whnf' env e
   (* whnf'd term must be a bare `Sort l` / bare function type (no pending elims) *)
   and as_whnf env e =
     match peel (whnf env e) with
@@ -803,7 +856,7 @@ module Make (B : BACKEND) = struct
               | Some (Decl.Axiom { levels; ty } | Decl.Definition { levels; ty; _ }
               | Decl.Opaque { levels; ty; _ } | Decl.Theorem { levels; ty; _ }
               | Decl.Constructor { levels; ty; _ } | Decl.Recursor { levels; ty; _ }
-              | Decl.Inductive { levels; ty; _ }) -> begin
+              | Decl.Quot { levels; ty; _ } | Decl.Inductive { levels; ty; _ }) -> begin
                   match instantiate_levels ty levels ls with
                   | Some ty' -> step is (ty' :: vals)
                   | None -> raise (TypeError "universe level arity mismatch")
@@ -858,7 +911,7 @@ module Make (B : BACKEND) = struct
           k1 (fun tv vs ->
             if not (in_ctx ctx (fun () -> is_def_eq env tv ty))
             then raise (TypeError "let value type mismatch")
-            else step (V (body, push ctx ty) :: KLet3 v :: is) vs)
+            else step (V (body, push ctx (zeta_marker ty v)) :: KLet3 v :: is) vs)
       | KLet3 v :: is -> k1 (fun tbody vs -> step is (subst_bvar0 tbody v :: vs))
       | KProj (sn, idx, base, ctx) :: is ->
           k1 (fun tbase vs ->
@@ -1367,6 +1420,7 @@ module Make (B : BACKEND) = struct
     in
     match d with
     | Decl.Axiom { levels; ty; _ } -> ignore (wf ty levels)
+    | Decl.Quot { levels; ty; _ } -> ignore (wf ty levels)
     | Decl.Constructor { levels; ind; ty; n_fields; _ } ->
         ignore (wf ty levels);
         (match Env.lookup env ind with

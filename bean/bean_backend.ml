@@ -208,12 +208,9 @@ module Bean_backend : Kernel.BACKEND = struct
     | "Nat.pow" | "Nat.gcd" | "Nat.mod" | "Nat.div" | "Nat.land" | "Nat.lor"
     | "Nat.xor" | "Nat.shiftLeft" | "Nat.shiftRight" -> true
     | _ -> false
-  let lit_of v =
-    let k = Nat.to_dec v in
-    hc k nl_t (Other (NatLit v))
+  let lit_of v = hc (Nat.to_dec v) nl_t (Other (NatLit v))
 
-  let as_nat e =
-    match e.view with
+  let as_nat e = match e.view with
     | Other (NatLit v) -> Some v
     | Const ("Nat.zero", []) -> Some [||] (* Lean is_nat_lit_ext *)
     | _ -> None
@@ -222,8 +219,7 @@ module Bean_backend : Kernel.BACKEND = struct
     match name, List.map as_nat args with
     | "Nat.succ", [ Some a ] -> N_val (lit_of (Nat.add a [| 1 |]))
     | op, [ Some a; Some b ] ->
-        if nat_unclaimed op then N_unclaimed
-        else
+        if nat_unclaimed op then N_unclaimed else
           (match op with
            | "Nat.add" -> N_val (lit_of (Nat.add a b))
            | "Nat.sub" -> N_val (lit_of (Nat.sub a b))
@@ -234,8 +230,7 @@ module Bean_backend : Kernel.BACKEND = struct
     | _ -> N_not_lit
 
   (* Lean is_def_eq_offset's zero/succ patterns (kernel pre-filters spines) *)
-  let offset v elims =
-    match v, elims with
+  let offset v elims = match v, elims with
     | Const ("Nat.zero", []), [] -> O_zero
     | Const ("Nat.succ", []), [ a ] -> O_pred a
     | Other (NatLit c), [] -> if Nat.is_zero c then O_zero else O_pred (lit_of (Nat.pred c))
@@ -258,8 +253,7 @@ module Bean_backend : Kernel.BACKEND = struct
           ((b land 0x7) lsl 18) lor ((Char.code s.[!i + 1] land 0x3F) lsl 12)
           lor ((Char.code s.[!i + 2] land 0x3F) lsl 6) lor (Char.code s.[!i + 3] land 0x3F), 4
       in
-      out := c :: !out;
-      i := !i + k
+      out := c :: !out; i := !i + k
     done;
     List.rev !out
   let str_chain s =
@@ -275,9 +269,8 @@ module Bean_backend : Kernel.BACKEND = struct
   let ctor_form o =
     match o with
     | NatLit c ->
-        Some (`Direct
-          (if Nat.is_zero c then mk_const "Nat.zero" []
-           else mk_app (mk_const "Nat.succ" []) (lit_of (Nat.pred c))))
+        Some (`Direct (if Nat.is_zero c then mk_const "Nat.zero" []
+          else mk_app (mk_const "Nat.succ" []) (lit_of (Nat.pred c))))
     | StrLit s -> Some (`Whnf (str_chain s))
 
   let mk_nat_lit s = Option.map (fun v -> lit_of v) (Nat.of_dec s)

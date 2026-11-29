@@ -571,6 +571,33 @@ against all 193 pinned fixtures and enforces the committed verdict table
 gap tag, so new unsound accepts and good-fixture regressions fail CI unless
 committed as tagged known gaps.
 
+**Increment 2 landed 2026-11-29 — quot defusal + Lean-faithful zeta.** The
+scanner accepts `quot` export records as the kernel's `Decl.Quot` kind,
+pinning the four reserved names (`Quot`, `Quot.mk`, `Quot.lift`,
+`Quot.ind` — a reserved-name guard refuses any ordinary decl claiming
+them) and re-type-checking each record's type; the kernel re-derives iota
+via `quot_reduce`, mirroring Lean 4.36 `quot.h` (`lift`/`ind` reduce only
+over a 3-arg `Quot.mk` at the quotient position). Lets now behave exactly
+as Lean's `infer_let` + `whnf_fvar`: a let-bound variable stays in the
+local context as a local DEF carrying its value (a `#zeta ty value` ctx
+sentinel) and whnf zeta-expands it — the correctness fix that carried
+fueled-chain through its 4387-line funext check. Unit coverage: a
+quot fixture environment self-validated through `add_checked` (carrier in
+Type, so proof irrelevance cannot mask stuck quotients) and a zeta spot
+suite. **Owner resource policy 2026-11-29:** bean stays auditable in an
+afternoon; slow or OOM at the limit is tolerated. All increment-2 perf
+experiments are therefore reverted — the lookup-shift cache, speculative
+congruence (measured regression: discarded-argument-match timed out with
+it), and open-context memo caching (OOM at 2 GB); the committed increment-1
+closed-term memo and per-call substitution sharing stay. fueled-chain was
+measured under unlimited RAM: still killed at 25 minutes — its final
+theorem is exponential reduction, not memory — so it is pinned honestly
+as a `timeout` row, tag `unbounded-reduction-(open);slow-ok`; its
+acceptance path is Lean-style lazy delta + open-context caching, priced
+as a future increment before landing. Corpus re-pinned: 193/193 match,
+quot tutorials 126–131 now accept; kernel 1534/1,550, bean 619/620,
+kernel+bean 2,153/2,200.
+
 ## Known risks / watch-outs
 
 - The BACKEND hooks (`expand_other`, `def_eq_other`, `other_type`) are the

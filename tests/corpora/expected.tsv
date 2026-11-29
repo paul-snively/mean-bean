@@ -13,7 +13,7 @@ good/perf/discarded-argument-match.ndjson	accept
 good/perf/discarded-argument.ndjson	accept	
 good/perf/folded-constant-first.ndjson	accept	
 good/perf/folded-constant-last.ndjson	accept	
-good/perf/fueled-chain.ndjson	decline	quotients-(P2)
+good/perf/fueled-chain.ndjson	timeout	unbounded-reduction-(open);slow-ok
 good/perf/grind-ring-5.ndjson	decline	index-aware-recursors-(open)
 good/perf/identical-nesting.ndjson	accept	
 good/perf/irrelevance-before-evaluation.ndjson	accept	
@@ -114,12 +114,12 @@ good/tutorial/121_rTreeRec.ndjson	accept
 good/tutorial/122_rtreeRecReduction.ndjson	accept	
 good/tutorial/123_accRecType.ndjson	decline	recursor-synthesis-(open)
 good/tutorial/124_accRecReduction.ndjson	decline	recursor-synthesis-(open)
-good/tutorial/126_quotMkType.ndjson	decline	quotients-(P2)
-good/tutorial/127_quotIndType.ndjson	decline	quotients-(P2)
-good/tutorial/128_quotLiftType.ndjson	decline	quotients-(P2)
-good/tutorial/129_quotSoundType.ndjson	decline	quotients-(P2)
-good/tutorial/130_quotLiftReduction.ndjson	decline	quotients-(P2)
-good/tutorial/131_quotIndReduction.ndjson	decline	quotients-(P2)
+good/tutorial/126_quotMkType.ndjson	accept	
+good/tutorial/127_quotIndType.ndjson	accept	
+good/tutorial/128_quotLiftType.ndjson	accept	
+good/tutorial/129_quotSoundType.ndjson	accept	
+good/tutorial/130_quotLiftReduction.ndjson	accept	
+good/tutorial/131_quotIndReduction.ndjson	accept	
 bad/bugs/constlevels.ndjson	reject	
 bad/bugs/ctor-num-fields.ndjson	reject	
 bad/bugs/k-rec-conv.ndjson	reject	
