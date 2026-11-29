@@ -663,6 +663,43 @@ diet-to-2,000 commitment are unchanged — the footprint (1,984) is now the
 binding kernel constraint. The stale "day-audit caps at ~2,400" phrasing is
 retired: 2,200 is the audit ceiling, full stop.
 
+**Increment 4 landed 2026-11-29 — nested (flat) recursors.** The kernel now
+handles Lean 4.36's flattened multi-motive recursors for nested inductives
+(`Lean.Syntax.rec/rec_1/rec_2` over the Syntax/Array/List block). Design:
+bean ingests each rule the export ships (major ctor, field count, closed
+RHS term) and the kernel *verifies* them exactly in the shape of Lean's
+post-add `check_recursors`: (1) the recursor type is well typed and its
+level-parameter list equals the derived eliminator list; (2) every
+computation rule is type-preserving — bean builds the unreduced application
+and the reduct (rule RHS instantiated at the recursor levels, applied to the
+telescope and the ctor's field vars; the ctor telescope opened at the levels
+the major domain shows) and requires defeq of their types. Iota reduction
+replicates `inductive_reduce_rec`: rule chosen by the major's ctor name, RHS
+applied to params+motives+minors then the ctor fields; mutual aux recursors
+are checked against the whole installed block (env1), mirroring
+add-then-check. A flat shape over an indexed main inductive stays a tagged
+decline. The rules are never trusted as data: bean's re-verification is
+strictly stronger than what the 4.36 binary itself performs.
+Certification note: while landing, a ground-truth scan caught four bad
+tutorial exports (054/057 non-positive, 117/118 reflexive-occurrence) that
+bean had been *declining* — bean now rejects them with Lean's own
+occurrence errors, and the derived-positivity guards match. Corpus
+re-pinned, all honest: `init-prelude` decline→**accept** (the 21.5k-line
+prelude verifies end-to-end in 0.75 s; the `ctorElim`/`ctorIdx` chain that
+needed flat iota now checks); `grind-ring-5` decline→**timeout** tagged
+`index-aware-recursors-(open);slow-ok` (semantics landed — bean grinds the
+ring grind time-bound; acceptance is a lazy-delta pricing perf increment);
+seven bad fixtures decline→**reject** (nested-unused-param,
+proj-of-imax-prop, extra-rec, 054, 057, 117, 118 — bean actively refutes
+each). All 193 fixtures match their pinned rows; four suites green
+(7+15+21+20); bare-ocamlopt gate green. Footprint after landing: kernel
+1,362 (cap 1,550), bean tier 760 (cap 760), kernel+bean 2,122 (wall 2,200,
+headroom 78), kernel+mean 1,564. Remaining gap tags:
+`infer-proj-prop-guard-(open)` (091 decline), `unbounded-reduction-(open);slow-ok`
+(fueled-chain), `index-aware-recursors-(open);slow-ok`
+(grind-ring-5), `bean-arith-slow-(open);slow-ok` (magma ×4) — the
+diet-to-2,000 ratchet stays gated on zeroing these.
+
 ## Known risks / watch-outs
 
 - The BACKEND hooks (`expand_other`, `def_eq_other`, `other_type`) are the
@@ -675,10 +712,10 @@ retired: 2,200 is the audit ceiling, full stop.
   (`reduce_nat_prim` was removed as kernel-dead; P4 re-adds it with its law).
 - Budget discipline has exactly one binding number: the kernel+bean
   footprint. With bean's tier at 760 (2026-11-29), the 2,200 wall caps
-  kernel at 2,200 − bean_measured — **216 lines of headroom today**
-  (kernel 1,240, bean 744) — tighter than kernel's own 1,550 sub-cap —
-  against a remaining roadmap priced +140–200 (Lean.Syntax nested
-  recursors, fueled-chain lazy-delta, 091/eta hardening). The margin is
+  kernel at 2,200 − bean_measured — **78 lines of headroom today**
+  (kernel 1,362, bean 760, post increment 4) — tighter than kernel's own
+  1,550 sub-cap — against a remaining roadmap priced +100–160
+  (fueled-chain lazy-delta, 091/eta hardening; nested recursors landed). The margin is
   thin *by design* — it is what keeps "auditable in a day" honest. The
   gap closes on craft, not features: Lean-style single-path recursor
   synthesis (rules and indices as data, not separate code paths), the

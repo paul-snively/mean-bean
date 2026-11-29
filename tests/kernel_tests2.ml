@@ -133,7 +133,8 @@ let env0 =
     ; ("Nat.zero", ctor [] "Nat" nat 0)
     ; ("Nat.succ", ctor [] "Nat" (TB.mk_pi "n" nat nat) 1)
     ; ( "Nat.rec"
-      , D.Recursor { levels = [ "u" ]; ind = "Nat"; n_params = 0; rec_fields = [| []; [ 0 ] |]; ty = rec_ty }
+      , D.Recursor { levels = [ "u" ]; ind = "Nat"; n_params = 0; rec_fields = [| []; [ 0 ] |]; ty = rec_ty
+        ; n_motives = 1; n_minors = 0; flat_rules = [||] }
       )
     ; ("post", D.Axiom { levels = []; ty = nat })
     ; ("Ax", D.Axiom { levels = [ "u" ]; ty = TB.mk_sort (TB.mk_param_level "u") })
@@ -445,11 +446,14 @@ let decl_reject () =
   bad "theorem proof mismatch"
     (D.Theorem { levels = []; ty = nat; body = TB.mk_app succ_ sort0 });
   bad "recursor without inductive"
-    (D.Recursor { levels = [ "u" ]; ind = "nope"; n_params = 0; rec_fields = [| |]; ty = rec_ty });
+    (D.Recursor { levels = [ "u" ]; ind = "nope"; n_params = 0; rec_fields = [| |]; ty = rec_ty
+         ; n_motives = 1; n_minors = 0; flat_rules = [||] });
   bad "recursor ctor mismatch"
-    (D.Recursor { levels = [ "u" ]; ind = "Nat"; n_params = 0; rec_fields = [| [] |]; ty = rec_ty });
+    (D.Recursor { levels = [ "u" ]; ind = "Nat"; n_params = 0; rec_fields = [| [] |]; ty = rec_ty
+         ; n_motives = 1; n_minors = 0; flat_rules = [||] });
   bad "recursive field out of range"
-    (D.Recursor { levels = [ "u" ]; ind = "Nat"; n_params = 0; rec_fields = [| [ 1 ]; [ 0 ] |]; ty = rec_ty });
+    (D.Recursor { levels = [ "u" ]; ind = "Nat"; n_params = 0; rec_fields = [| [ 1 ]; [ 0 ] |]; ty = rec_ty
+         ; n_motives = 1; n_minors = 0; flat_rules = [||] });
   bad "k-target outside Prop"
     (D.Inductive
        { ty = sort1

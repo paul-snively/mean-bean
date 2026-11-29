@@ -218,11 +218,8 @@ module Scan (B : Kernel.BACKEND) = struct
     let types = jarr (fld "types" o) and ctors = jarr (fld "ctors" o) and recs = jarr (fld "recs" o) in
     let nm k j = get sc.names (jnum (fld k j)) "name" in
     List.iter (fun d -> if unsafe d "isUnsafe" then raise (Bad "unsafe declaration is rejected")) (types @ ctors @ recs);
-    (* declines: bean does not yet verify these, never a trust. K privileges
-       and index-awareness are DERIVED by the kernel; multi-motive is C2,
-       nested elimination is C3. *)
-    List.iter (fun r -> if jnum (fld "numMotives" r) <> 1 then raise (Scan "multi-motive recursors (P2-C2)")) recs;
-    List.iter (fun t -> if jnum (fld "numNested" t) <> 0 then raise (Scan "nested inductive elimination (P2-C3)")) types;
+    (* K privileges, index-awareness and the FLAT (flattened multi-motive)
+       layout are all DERIVED by the kernel; nothing export-flagged is trusted. *)
     let items =
       List.map
         (fun t ->
@@ -252,14 +249,33 @@ module Scan (B : Kernel.BACKEND) = struct
               | [] -> raise (Scan "recursor without inductive")
             in
             let name = nm "name" r in
-            if not (Name.equal name (ind ^ ".rec")) then raise (Bad "recursor with an unexpected name");
+            let nmot = jnum (fld "numMotives" r) in (* kernel re-derives the shape *)
+            let pfx = ind ^ ".rec" in
+            (* flat shape: `I.rec` plus aux variants `I.rec_1`, `I.rec_2`, ... *)
+            let ok_name = Name.equal name pfx
+              || (String.starts_with ~prefix:pfx name
+                  && let s = String.sub name (String.length pfx) (String.length name - String.length pfx) in
+                     s = "" || String.length s > 1 && s.[0] = '_'
+                     && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub s 1 (String.length s - 1)))
+            in
+            if not (if nmot > 1 then ok_name else Name.equal name pfx) then
+              raise (Bad "recursor with an unexpected name");
+            (* flat exports carry computation rules (ctor, field count, closed
+               RHS); the kernel type-checks each one, never trusts it *)
+            let rules =
+              if nmot <= 1 then [||]
+              else Array.of_list (List.map (fun ru ->
+                ( nm "ctor" ru, jnum (fld "nfields" ru)
+                , get sc.exprs (jnum (fld "rhs" ru)) "expr" )) (jarr (fld "rules" r)))
+            in
             ( name
             , Decl.Recursor
                 { levels = levels_of sc r
                 ; ty = get sc.exprs (jnum (fld "type" r)) "expr"
                 ; ind
                 ; n_params = jnum (fld "numParams" r) (* the kernel re-derives it *)
-                ; rec_fields = [||] }) ) (* the kernel derives the recursive positions *)
+                ; rec_fields = [||] (* the kernel derives the recursive positions *)
+                ; n_motives = nmot; n_minors = 0; flat_rules = rules }) )
       recs
     in
     List.iter (fun (n, _) -> if K.Env.lookup sc.env n <> None then raise (Bad ("duplicate declaration " ^ n))) items;

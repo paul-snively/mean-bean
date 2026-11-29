@@ -254,7 +254,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       ; ctors : ctor array; is_prop : bool; is_k_target : bool
       ; subsingleton : bool; is_rec : bool }
     type rec_ = { levels : name list; ty : B.expr; ind : name; n_params : int
-      ; rec_fields : int list array }
+      ; rec_fields : int list array
+      (* flat (Lean-flattened) shape: n_motives motives and the exported
+         computation rules (major ctor, ctor field count, closed RHS) *)
+      ; n_motives : int; n_minors : int; flat_rules : (name * int * B.expr) array }
     type t =
       | Axiom of { levels : name list; ty : B.expr }
       (* primitive quotient constants (Quot/Quot.mk/Quot.lift/Quot.ind) from
@@ -360,6 +363,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       body
   let has_fvar e =
     try ignore (Subst.transform (function (B.FVar _, _) -> raise Exit | _ -> `Keep) e); false with Exit -> true
+  (* Lean has_loose_bvars: a BVar occurrence beyond the binder depth crossed *)
+  let has_loose_bvars e =
+    try ignore (Subst.transform (function (B.BVar k, d) when k >= d -> raise Exit | _ -> `Keep) e); false
+    with Exit -> true
 
   (* ---- helpers shared by reduction and inference ---- *)
 
@@ -590,6 +597,31 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       done;
       !res
     with TypeError _ -> None
+  (* Lean inductive_reduce_rec for the FLAT export: choose the computation rule
+     by the major's ctor name; instantiate the rule's closed RHS (it embeds the
+     recursive/nested re-calls) at the recursor's level args, apply
+     params+motives+minors, then the ctor's trailing field args, then re-apply
+     everything beyond the major *)
+  and flat_iota env _name ls (r : Decl.rec_) elims =
+    match take_args (r.n_params + r.n_motives + r.n_minors) elims with
+    | Some (front, SArg major :: rest) -> begin
+        let mh, melims = peel (whnf env major) in
+        match B.view mh with
+        | B.Const (c, _) when all_args melims -> begin
+            let j = ref (-1) in
+            Array.iteri (fun k (cn, _, _) -> if Name.equal cn c then j := k) r.flat_rules;
+            if !j < 0 then None else
+            let (_, nf, rhs) = r.flat_rules.(!j) in
+            match instantiate_levels rhs r.levels ls with
+            | None -> None (* Lean: level arity mismatch leaves it stuck *)
+            | Some rhs' ->
+                let margs = List.map unarg melims in
+                if nf > List.length margs then None
+                else Some (mk_apps rhs' (front @ drop_n (List.length margs - nf) margs), rest)
+          end
+        | _ -> None
+      end
+    | _ -> None
   (* every reduction's result must be re-peeled: its head may be an App/Proj node *)
   and step_head env e elims = let h, es = peel e in loop env h (es @ elims)
   and loop env head elims = match B.view head with
@@ -636,8 +668,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         | Some (h', e') -> step_head env h' e'
         | None -> rebuild head elims
       end
-    | Some (Decl.Recursor { ind; n_params; rec_fields; _ }) -> begin
-        match iota_rec env n ls ind n_params rec_fields elims with
+    | Some (Decl.Recursor r) -> begin
+        let red = if r.n_motives > 1 then flat_iota env n ls r elims
+          else iota_rec env n ls r.ind r.n_params r.rec_fields elims in
+        match red with
         | Some (h', e') -> step_head env h' e'
         | None -> rebuild head elims
       end
@@ -663,7 +697,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     let push ctx dom = match Intern.find intern (dom, ctx) with
       | c -> c
       | exception Not_found -> let c = dom :: ctx in Intern.add intern (dom, ctx) c; c in
-    let rec step instrs vals =
+  let rec step instrs vals =
       (* consume one value off the stack; `f` closes over the arm's own is *)
       let k1 f = match vals with x :: vs -> f x vs | _ -> assert false in
       match instrs with
@@ -972,9 +1006,27 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         | _ -> raise (TypeError "inductive type arity")
     in
     go 0 i.ty [] [] [] []
+  (* Lean is_nested_inductive_app (inductive436.cpp:1011): an occurrence `C Ds`
+     of a PREVIOUSLY declared inductive C is NESTED — legal, resolved by the
+     flattening machinery — iff C's parametric args Ds mention a type being
+     declared and carry no loose locals; anything else is a positivity violation *)
+  let nested_ind env name t = let h, es = peel t in
+    match B.view h with
+    | B.Const (c, _) -> not (Name.equal c name) && all_args es
+        && (match Env.lookup env c with
+            | Some (Decl.Inductive { n_params = np; _ }) ->
+                np <= List.length es
+                && (let args = List.map unarg (first_n np es) in
+                    if not (List.exists (fun a -> has_occ name a) args) then false
+                    else if List.exists has_loose_bvars args then
+                      raise (TypeError "nested inductive parameters cannot contain local variables")
+                    else true)
+            | _ -> false)
+    | _ -> false
   (* Lean check_positivity fused with is_rec_argument: returns true iff the
      field is structurally recursive (its fully-Pi-opened type is a valid
-     `I ps ix`); every other occurrence of a declared inductive is rejected *)
+     `I ps ix`) or a valid nested occurrence; every other occurrence of a
+     declared inductive is rejected *)
   let rec positivity env name np ni ivls ps t = let t = whnf env t in
     if not (has_occ name t)
     then false
@@ -982,7 +1034,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       | B.Pi (_, dom, cod) -> if has_occ name dom
           then raise (TypeError "constructor field has a non-positive occurrence")
           else positivity env name np ni ivls ps (subst_bvar0 cod (mk_fvar (fresh_id ()) "x" dom))
-      | _ -> if valid_ind env name np ni ivls ps t
+      | _ -> if valid_ind env name np ni ivls ps t || nested_ind env name t
           then true
           else raise (TypeError "constructor field has a non-valid occurrence")
   (* The ONE constructor of Inductive records (add_checked/add_block): every
@@ -1113,18 +1165,88 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       let t = B.mk_pi "motive" c_ty (abstract_fvar t (fv_id mot)) in
       List.fold_left (fun acc (d, v) -> B.mk_pi "p" d (abstract_fvar acc (fv_id v))) t
         (List.rev (List.combine pdoms ps)) in
-    { levels = rec_lvls; ty = rec_ty; ind; n_params = np; rec_fields = Array.map snd cinfo }
+    { levels = rec_lvls; ty = rec_ty; ind; n_params = np; rec_fields = Array.map snd cinfo
+    ; n_motives = 1; n_minors = 0; flat_rules = [||] }
+  (* Lean check_recursors (kernel/inductive.cpp @ v4.36, post add_inductive_fn):
+     (1) the recursor type is well typed; (2) EVERY computation rule is
+     type-preserving — reducing the recursor applied to a constructor yields a
+     reduct whose type is defeq to that of the unreduced application. bean
+     replicates both checks using the export's rule RHS as the reduct, so bean's
+     re-verification is strictly stronger than what Lean performs. A flat shape
+     over an indexed main inductive stays declined (open). *)
+  let derive_flat env n (r : Decl.rec_) (i : Decl.ind) =
+    if r.n_params <> i.n_params then raise (TypeError "recursor arity mismatch")
+    else if i.n_indices > 0 then raise (Declined
+      "flat recursor over an indexed inductive (bean cannot yet certify) (open)")
+    else if Array.length r.flat_rules = 0 then raise (TypeError "flat recursor without computation rules")
+    else begin
+      let _, ps, _, _, result = ind_telescope env i in
+      let rec_lvls = match eliminator env i result with
+        | `Zero -> i.levels
+        | `Param -> let nm = elim_param_name i.levels in nm :: i.levels in
+      if not (List.equal Name.equal rec_lvls r.levels) then
+        raise (TypeError "recursor level parameter mismatch")
+      else begin
+        check_levels r.ty r.levels;
+        ignore (infer env [] r.ty); (* Lean (1): the recursor type is well typed *)
+        let doms, _, _ = pi_chain env r.ty [] in
+        let nmin = List.length doms - i.n_params - r.n_motives - 1 in
+        if nmin < 0 then raise (TypeError "flat recursor telescope too short")
+        else begin
+          (* open the recursor telescope once: param slots take the inductive's
+             own param vars; motives and minors become FVars (shared lhs/reduct) *)
+          let e = ref r.ty and args = ref [] in
+          for k = 0 to i.n_params + r.n_motives + nmin - 1 do
+            let _, dom, cod = as_pi env !e in
+            let v = if k < i.n_params then List.nth ps k else mk_fvar (fresh_id ()) "m" dom in
+            args := !args @ [v]; e := subst_bvar0 cod v
+          done;
+          let lvls = List.map Level.param rec_lvls in
+          let mh, melims = peel (whnf env (List.nth doms (List.length doms - 1))) in
+          Array.iter (fun (cn, nf, rhs) ->
+            check_levels rhs r.levels;
+            match (B.view mh, Env.lookup env cn) with
+            | (B.Const (v, mls), Some (Decl.Constructor { ind = cind; ty = cty; levels = clv; _ }))
+                when all_args melims && Name.equal cind v
+                  && List.length mls = List.length clv -> begin
+                let vargs = List.map unarg melims in
+                (* open the ctor AT the levels its type was instantiated to in
+                   this block (the major domain shows them); the export's rule
+                   binder doms use those concrete levels *)
+                match instantiate_levels cty clv mls with
+                | None -> raise (TypeError "flat recursor constructor level mismatch")
+                | Some cty' ->
+                let _, _, flds = open_telescope env cty' vargs in
+                if List.length flds <> nf then raise (TypeError "flat recursor rule field mismatch")
+                else begin
+                  let intro = mk_apps (B.mk_const cn mls) (vargs @ List.map snd flds) in
+                  let lhs = mk_apps (B.mk_const n lvls) (!args @ [intro]) in
+                  match instantiate_levels rhs r.levels lvls with
+                  | None -> raise (TypeError "flat recursor level arity mismatch")
+                  | Some rhs' ->
+                      let reduct = mk_apps rhs' (!args @ List.map snd flds) in
+                      if not (is_def_eq env (infer env [] reduct) (infer env [] lhs)) then
+                        raise (TypeError
+                          ("flat recursor computation rule for '" ^ cn ^ "' is not type-preserving"))
+                end
+              end
+            | _ -> raise (TypeError "flat recursor rule outside the major constructor set")) r.flat_rules;
+          Decl.Recursor { r with n_minors = nmin; rec_fields = Array.make (Array.length i.ctors) [] }
+        end
+      end
+    end
   (* The gate for exported recursors, replacing any metadata check: rebuild the
      kernel's own recursor type and require is_def_eq against the export, plus
      the exact derived level-parameter list. The ONLY way a recursor enters. *)
-  let derive_recursor env d = match d with
+  let derive_recursor env n d = match d with
     | Decl.Recursor r -> begin match Env.lookup env r.ind with
-        | Some (Decl.Inductive i) -> let s = synth_recursor env r.ind i in
+        | Some (Decl.Inductive i) -> if r.n_motives > 1 then derive_flat env n r i
+          else begin let s = synth_recursor env r.ind i in
             if not (is_def_eq env s.ty r.ty) then raise (Declined
                 "recursor synthesis mismatch (bean cannot yet certify this variant) (open)")
             else if not (List.equal Name.equal s.levels r.levels) then
               raise (TypeError "recursor level parameter mismatch")
-            else Decl.Recursor s
+            else Decl.Recursor s end
         | _ -> raise (TypeError "recursor without inductive")
       end
     | _ -> d
@@ -1220,7 +1342,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         let d' = Decl.Inductive (derive_inductive env1 n i) in
         check_decl env1 d';
         Env.add env1 n d'
-    | Decl.Recursor _ -> let d' = derive_recursor env d in check_decl env d';
+    | Decl.Recursor _ -> let d' = derive_recursor env n d in check_decl env d';
         Env.add env n d'
     | _ -> check_decl env d; Env.add env n d
   (* Mutual block (lean4export emits types+ctors+recs together): insert all,
@@ -1229,7 +1351,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     let env1 = List.fold_left (fun e (n, d) -> Env.add e n d) env items in
     let env2 = List.fold_left (fun e (n, d) -> match d with
           | Decl.Inductive i -> Env.add e n (Decl.Inductive (derive_inductive e n i))
-          | Decl.Recursor _ -> Env.add e n (derive_recursor e d)
+          | Decl.Recursor _ -> Env.add e n (derive_recursor env1 n d)
           | _ -> e)
         env1 items in
     List.iter (fun (n, _) -> match Env.lookup env2 n with

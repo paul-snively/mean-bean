@@ -1,4 +1,4 @@
-good/init-prelude.ndjson	decline	index-aware-recursors-(open)
+good/init-prelude.ndjson	accept	
 good/corner-cases/proof-param-ok.ndjson	accept	
 good/other/level-index-out-of-order.ndjson	accept	
 good/other/nat-lit-add.ndjson	accept	
@@ -14,7 +14,7 @@ good/perf/discarded-argument.ndjson	accept
 good/perf/folded-constant-first.ndjson	accept	
 good/perf/folded-constant-last.ndjson	accept	
 good/perf/fueled-chain.ndjson	timeout	unbounded-reduction-(open);slow-ok
-good/perf/grind-ring-5.ndjson	decline	index-aware-recursors-(open)
+good/perf/grind-ring-5.ndjson	timeout	index-aware-recursors-(open);slow-ok
 good/perf/identical-nesting.ndjson	accept	
 good/perf/irrelevance-before-evaluation.ndjson	accept	
 good/perf/let-ladder.ndjson	accept	
@@ -129,16 +129,16 @@ bad/bugs/level-imax-leq.ndjson	decline
 bad/bugs/level-imax-normalization.ndjson	reject	
 bad/bugs/nat-rec-k-lie.ndjson	reject	
 bad/bugs/nat-rec-rules.ndjson	decline	
-bad/bugs/nested-unused-param.ndjson	decline	
+bad/bugs/nested-unused-param.ndjson	reject	
 bad/bugs/orphan-rec.ndjson	decline	
 bad/bugs/proj-non-structure.ndjson	reject	
-bad/bugs/proj-of-imax-prop.ndjson	decline	
+bad/bugs/proj-of-imax-prop.ndjson	reject	
 bad/bugs/proj-of-stuck-prop.ndjson	reject	
 bad/bugs/proj-of-subst-prop.ndjson	reject	
 bad/bugs/rec-k-lie.ndjson	reject	
 bad/bugs/rec-missing-ih.ndjson	reject	
 bad/bugs/rec-of-subst-prop.ndjson	reject	
-bad/other/extra-rec.ndjson	decline	
+bad/other/extra-rec.ndjson	reject	
 bad/other/nat-lit-add-bad.ndjson	reject	
 bad/other/orphan-ctor.ndjson	reject	
 bad/other/proj-of-prop.ndjson	reject	
@@ -159,9 +159,9 @@ bad/tutorial/050_inductWrongCtorParams.ndjson	decline
 bad/tutorial/051_inductWrongCtorResParams.ndjson	decline	
 bad/tutorial/052_inductWrongCtorResLevel.ndjson	decline	
 bad/tutorial/053_inductInIndex.ndjson	decline	
-bad/tutorial/054_indNeg.ndjson	decline	
+bad/tutorial/054_indNeg.ndjson	reject	
 bad/tutorial/056_reduceCtorType.mk.ndjson	decline	
-bad/tutorial/057_indNegReducible.ndjson	decline	
+bad/tutorial/057_indNegReducible.ndjson	reject	
 bad/tutorial/061_typeWithTooHighTypeField.mk.ndjson	decline	
 bad/tutorial/073_BogusRecursor.ndjson	decline	
 bad/tutorial/087_projOutOfRange.ndjson	reject	
@@ -178,8 +178,8 @@ bad/tutorial/105_proofIrrelevanceBad.ndjson	reject
 bad/tutorial/111_indexedUnitEta.ndjson	reject	
 bad/tutorial/113_indexedStructEta.ndjson	reject	
 bad/tutorial/116_funEtaBad.ndjson	reject	
-bad/tutorial/117_reflOccLeft.ndjson	decline	
-bad/tutorial/118_reflOccInIndex.ndjson	decline	
+bad/tutorial/117_reflOccLeft.ndjson	reject	
+bad/tutorial/118_reflOccInIndex.ndjson	reject	
 bad/tutorial/125_accRecNoEta.ndjson	reject	
 bad/tutorial/132_dup_defs.ndjson	reject	
 bad/tutorial/133_dup_ind_def.ndjson	reject	
