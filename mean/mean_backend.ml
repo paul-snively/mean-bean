@@ -126,8 +126,10 @@ module Mean_backend = struct
               | None -> raise (Kernel.Declined "Nat.pow exponent outside mean's claims"))
          | "Nat.shiftLeft" ->
              (match small_count b with Some k -> N_val (mk_nat (Z.shift_left a k)) | None -> N_unclaimed)
+         (* tc436:696 shifts unguarded; a shift by >= a's bit-length is 0 *)
          | "Nat.shiftRight" ->
-             (match small_count b with Some k -> N_val (mk_nat (Z.shift_right a k)) | None -> N_unclaimed)
+             if Z.leq (Z.of_int (Z.numbits a)) b then N_val (mk_nat Z.zero)
+             else N_val (mk_nat (Z.shift_right a (Z.to_int b)))
          | _ -> N_not_lit)
     | _ -> N_not_lit
 

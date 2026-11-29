@@ -109,6 +109,103 @@ module Bean_backend : Kernel.BACKEND = struct
 
     let pred a = sub a [| 1 |]
 
+    (* full verified arithmetic: div/mod (long division), gcd, pow, shifts,
+       bitwise — mirrors Lean's reduce_nat (type_checker.cpp) name for name *)
+    let mul_small a k =
+      let t = Array.make (Array.length a + 1) 0 and c = ref 0 in
+      for i = 0 to Array.length a - 1 do
+        let cur = a.(i) * k + !c in t.(i) <- cur mod base; c := cur / base
+      done;
+      t.(Array.length a) <- !c; norm t
+    let div_small a k =  (* single-limb divisor k > 0: short division *)
+      let q = Array.make (Array.length a) 0 and r = ref 0 in
+      for i = Array.length a - 1 downto 0 do
+        let cur = !r * base + a.(i) in q.(i) <- cur / k; r := cur mod k
+      done;
+      (norm q, norm [| !r |])
+    let le_mul b q rem =  (* b * q <= rem, comparing without extra limbs *)
+      let t = Array.make (Array.length b + 1) 0 and c = ref 0 in
+      for i = 0 to Array.length b - 1 do
+        let cur = b.(i) * q + !c in t.(i) <- cur mod base; c := cur / base
+      done;
+      t.(Array.length b) <- !c;
+      let k = ref (Array.length b + 1) in while !k > 1 && t.(!k - 1) = 0 do decr k done;
+      if !k <> Array.length rem then compare !k (Array.length rem) < 0
+      else begin
+        let s = ref 0 in
+        for i = !k - 1 downto 0 do if !s = 0 then s := compare t.(i) rem.(i) done; !s <= 0
+      end
+    let div_mod a b =  (* truncating quotient and remainder; the caller guards b = 0 *)
+      if Array.length b = 1 then div_small a b.(0)
+      else begin
+        let q = Array.make (Array.length a) 0 and rem = ref [||] in
+        for i = Array.length a - 1 downto 0 do
+          rem := add (mul_small !rem base) [| a.(i) |];  (* invariant: rem < b *)
+          let lo = ref 0 and hi = ref base in
+          while !hi - !lo > 1 do
+            let mid = (!lo + !hi) / 2 in if le_mul b mid !rem then lo := mid else hi := mid
+          done;
+          q.(i) <- !lo; rem := sub !rem (mul_small b !lo)
+        done;
+        (norm q, !rem)
+      end
+    let gcd a b =
+      let rec go x y = if Array.length y = 0 then x else go y (snd (div_mod x y)) in go a b
+    let pow_small a k =  (* binary exponentiation; caller bounds k *)
+      let r = ref [| 1 |] and bb = ref a and n = ref k in
+      while !n > 0 do
+        if !n land 1 = 1 then r := mul !r !bb;
+        n := !n lsr 1; if !n > 0 then bb := mul !bb !bb
+      done; !r
+    (* bitwise and shifts run through a little-endian 26-bit window (2^26 < base) *)
+    let b26 = 1 lsl 26
+    let to_bin a =
+      let out = ref [] and r = ref a in
+      while Array.length !r > 0 do
+        let q, rm = div_small !r b26 in
+        out := (if Array.length rm = 0 then 0 else rm.(0)) :: !out; r := q
+      done; List.rev !out
+    let of_bin l =
+      List.fold_left (fun acc k -> add (mul_small acc b26) [| k |]) [||] (List.rev l)
+    let bin_zip f a b =
+      let xa = Array.of_list (to_bin a) and xb = Array.of_list (to_bin b) in
+      let n = max (Array.length xa) (Array.length xb) in
+      let t = Array.make n 0 in
+      for i = 0 to n - 1 do
+        t.(i) <- f (if i < Array.length xa then xa.(i) else 0)
+                   (if i < Array.length xb then xb.(i) else 0)
+      done;
+      of_bin (Array.to_list t)
+    let logand a b = bin_zip (fun x y -> x land y) a b
+    let logor a b = bin_zip (fun x y -> x lor y) a b
+    let logxor a b = bin_zip (fun x y -> x lxor y) a b
+    let shift_left a k =
+      let b = Array.of_list (to_bin a) in
+      let n = Array.length b in
+      if n = 0 then [||]
+      else begin
+        let q = k / 26 and r = k mod 26 in
+        let t = Array.make (n + q + 1) 0 and carry = ref 0 in
+        for i = 0 to n - 1 do
+          t.(i + q) <- ((b.(i) lsl r) lor !carry) land (b26 - 1);
+          carry := (if r = 0 then 0 else b.(i) lsr (26 - r)) land (b26 - 1)
+        done;
+        t.(n + q) <- !carry; of_bin (Array.to_list t)
+      end
+    let shift_right a k =
+      let b = Array.of_list (to_bin a) in
+      let n = Array.length b in
+      let q = k / 26 and r = k mod 26 in
+      if q >= n then [||]
+      else begin
+        let t = Array.make (n - q) 0 in
+        for i = q to n - 1 do
+          let hi = if r = 0 || i + 1 >= n then 0 else (b.(i + 1) lsl (26 - r)) land (b26 - 1) in
+          t.(i - q) <- b.(i) lsr r lor hi
+        done;
+        of_bin (Array.to_list t)
+      end
+
     let to_dec a =
       if Array.length a = 0 then "0"
       else
@@ -191,11 +288,12 @@ module Bean_backend : Kernel.BACKEND = struct
   type nat_out = N_val of expr | N_not_lit | N_unclaimed
   type offset = O_zero | O_pred of expr | O_none
 
-  (* Lean's full reduce_nat name list gates the whnf seam; bean VERIFIES
-     succ/add/sub/mul/beq/ble with its own Nat module; applying any other
-     Lean Nat primitive to literals is DECLINED, never approximated.
-     Non-literal applications of unclaimed names fall through to ordinary
-     definition unfolding, exactly as in Lean. *)
+  (* Lean's full reduce_nat name list gates the whnf seam; bean VERIFIES all
+     fourteen primitives with its own Nat module. Guards mirror tc436: Nat.pow
+     and Nat.shiftLeft take small counts (> 10,000,000: DECLINED, never
+     approximated); Nat.shiftRight shifts unguarded (huge counts: exact 0);
+     Nat.div x 0 = Nat.mod x 0 = x. Non-literal applications fall through to
+     ordinary unfolding, as in Lean. *)
   let nat_arity n =
     match n with
     | "Nat.succ" -> Some 1
@@ -203,11 +301,24 @@ module Bean_backend : Kernel.BACKEND = struct
     | "Nat.beq" | "Nat.ble" | "Nat.land" | "Nat.lor" | "Nat.xor"
     | "Nat.shiftLeft" | "Nat.shiftRight" -> Some 2
     | _ -> None
-  let nat_unclaimed n =
-    match n with
-    | "Nat.pow" | "Nat.gcd" | "Nat.mod" | "Nat.div" | "Nat.land" | "Nat.lor"
-    | "Nat.xor" | "Nat.shiftLeft" | "Nat.shiftRight" -> true
-    | _ -> false
+  let small_count v = if Array.length v = 1 && v.(0) <= 10_000_000 then Some v.(0) else None
+  (* tc436:643/696: pow and shiftLeft are small_count-guarded, but
+     shiftRight shifts unguarded; any k that no addressable limb array can
+     hold bits for shifts to 0 — exact, O(1), verified against Lean 4.36 *)
+  let int_count v = match Array.length v with
+    | 0 -> Some 0
+    | 1 -> Some v.(0)
+    | 2 -> Some (v.(1) * Nat.base + v.(0))  (* < 10^18 < max_int *)
+    | _ -> None                             (* k >= 10^18 > bits of any a *)
+  (* bean's feasibility claims: every fold result must fit bean's claimed
+     numeral width (dec_cap digits — the same bound literal ingest uses).
+     Conservative digit estimates, so bean DECLINES instead of grinding. *)
+  let ndigits a = (Array.length a - 1) * 9 + String.length (string_of_int a.(Array.length a - 1))
+  let pow_ok a k =
+    Nat.is_zero a || Nat.cmp a [| 1 |] = 0
+    || (k <= 10_000_000 && k * ndigits a <= Nat.dec_cap)
+  let shift_left_ok a k =
+    Nat.is_zero a || (k <= 10_000_000 && 10 * ndigits a + 3 * k <= 10 * Nat.dec_cap)
   let lit_of v = hc (Nat.to_dec v) nl_t (Other (NatLit v))
 
   let as_nat e = match e.view with
@@ -219,14 +330,28 @@ module Bean_backend : Kernel.BACKEND = struct
     match name, List.map as_nat args with
     | "Nat.succ", [ Some a ] -> N_val (lit_of (Nat.add a [| 1 |]))
     | op, [ Some a; Some b ] ->
-        if nat_unclaimed op then N_unclaimed else
-          (match op with
-           | "Nat.add" -> N_val (lit_of (Nat.add a b))
-           | "Nat.sub" -> N_val (lit_of (Nat.sub a b))
-           | "Nat.mul" -> N_val (lit_of (Nat.mul a b))
-           | "Nat.beq" -> N_val (mk_bool (Nat.cmp a b = 0))
-           | "Nat.ble" -> N_val (mk_bool (Nat.cmp a b <= 0))
-           | _ -> N_not_lit)
+        (match op with
+         | "Nat.add" -> N_val (lit_of (Nat.add a b))
+         | "Nat.sub" -> N_val (lit_of (Nat.sub a b))
+         | "Nat.mul" -> N_val (lit_of (Nat.mul a b))
+         | "Nat.beq" -> N_val (mk_bool (Nat.cmp a b = 0))
+         | "Nat.ble" -> N_val (mk_bool (Nat.cmp a b <= 0))
+         | "Nat.gcd" -> N_val (lit_of (Nat.gcd a b))
+         | "Nat.div" when Nat.is_zero b -> N_val (lit_of a) (* Lean Nat.div x 0 = x *)
+         | "Nat.mod" when Nat.is_zero b -> N_val (lit_of a) (* Lean Nat.mod x 0 = x *)
+         | "Nat.div" -> N_val (lit_of (fst (Nat.div_mod a b)))
+         | "Nat.mod" -> N_val (lit_of (snd (Nat.div_mod a b)))
+         | "Nat.land" -> N_val (lit_of (Nat.logand a b))
+         | "Nat.lor" -> N_val (lit_of (Nat.logor a b))
+         | "Nat.xor" -> N_val (lit_of (Nat.logxor a b))
+         | "Nat.pow" -> (match small_count b with
+             | Some k when pow_ok a k -> N_val (lit_of (Nat.pow_small a k)) | _ -> N_unclaimed)
+         | "Nat.shiftLeft" -> (match small_count b with
+             | Some k when shift_left_ok a k -> N_val (lit_of (Nat.shift_left a k))
+             | _ -> N_unclaimed)
+         | "Nat.shiftRight" -> (match int_count b with
+             | Some k -> N_val (lit_of (Nat.shift_right a k)) | None -> N_val (lit_of [||]))
+         | _ -> N_not_lit)
     | _ -> N_not_lit
 
   (* Lean is_def_eq_offset's zero/succ patterns (kernel pre-filters spines) *)

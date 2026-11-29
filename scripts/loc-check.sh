@@ -20,11 +20,13 @@
 # (mechanical, same gate):
 #   - kernel.ml <= 1550
 #   - bean's own contribution stays tiny (the "bean" claim: a minimal
-#     Stdlib-only backend plugged into the shared kernel): bean files <= 620
-#     (measured 608 at the C-lit increment 2026-11-28: backend 266 +
-#     scanner 308 + driver 34; diet target 560 via a Str-token parser;
-#     history 300 -> 450 -> 620, each an explicit recorded decision in
-#     PLAN.md, never a silent one).
+#     Stdlib-only backend plugged into the shared kernel): bean files <= 760
+#     (measured 744 at the verified-Nat increment 2026-11-29: backend 408 +
+#     scanner 302 + driver 34; history 300 -> 450 -> 620 -> 760, the last
+#     bump 2026-11-29 by owner decision for bean's verified Nat arithmetic —
+#     div/mod/gcd/pow/bitwise/shift computed by bean's own decimal-limb Nat
+#     module; each step an explicit recorded decision in PLAN.md, never a
+#     silent one).
 # The 2,200 total is the point past which "auditable in a day" gets
 # questionable — it is a hard ceiling, not a soft target. Post-Arena-
 # complete ratchet (owner 2026-11-28): when corpora-check is green with
@@ -66,7 +68,7 @@ check() {
   fi
 }
 
-check "bean backend (bean_backend+bean_scanner+bean)" 620 bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml
+check "bean backend (bean_backend+bean_scanner+bean)" 760 bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml
 check "kernel (shared functor)" 1550 kernel/kernel.ml
 check "bean footprint (kernel+bean)" 2200 kernel/kernel.ml bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml
 check "mean footprint (kernel+mean)" 2200 kernel/kernel.ml mean/mean_backend.ml mean/mean.ml

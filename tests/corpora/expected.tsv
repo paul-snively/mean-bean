@@ -18,10 +18,10 @@ good/perf/grind-ring-5.ndjson	decline	index-aware-recursors-(open)
 good/perf/identical-nesting.ndjson	accept	
 good/perf/irrelevance-before-evaluation.ndjson	accept	
 good/perf/let-ladder.ndjson	accept	
-good/perf/magma-list-deep-n21.ndjson	decline	index-aware-recursors-(open)
-good/perf/magma-list-deep-n36.ndjson	decline	index-aware-recursors-(open);lean-OOMs-4GB
-good/perf/magma-list-pair-n21.ndjson	decline	index-aware-recursors-(open);lean-bad_alloc
-good/perf/magma-list-pair-n7.ndjson	decline	index-aware-recursors-(open)
+good/perf/magma-list-deep-n21.ndjson	timeout	bean-arith-slow-(open);slow-ok
+good/perf/magma-list-deep-n36.ndjson	timeout	bean-arith-slow-(open);slow-ok;lean-OOMs-4GB
+good/perf/magma-list-pair-n21.ndjson	timeout	bean-arith-slow-(open);slow-ok;lean-bad_alloc
+good/perf/magma-list-pair-n7.ndjson	timeout	bean-arith-slow-(open);slow-ok
 good/perf/repeated-subproblem.ndjson	accept	
 good/perf/shared-subterm.ndjson	accept	
 good/perf/shift-cascade.ndjson	accept	
@@ -81,7 +81,7 @@ good/tutorial/071_rbTreeRef.ndjson	accept
 good/tutorial/072_boolPropRec.ndjson	accept	
 good/tutorial/074_existsRec.ndjson	accept	
 good/tutorial/075_typeSingletonRecReduction.ndjson	accept	
-good/tutorial/076_sortElimPropRec.ndjson	decline	recursor-synthesis-(open)
+good/tutorial/076_sortElimPropRec.ndjson	accept
 good/tutorial/077_sortElimProp2Rec.ndjson	accept	
 good/tutorial/078_boolRecEqns.ndjson	accept	
 good/tutorial/079_prodRecEqns.ndjson	accept	
@@ -112,8 +112,8 @@ good/tutorial/119_reduceCtorParamRefl.mk.ndjson	accept
 good/tutorial/120_reduceCtorParamRefl2.mk.ndjson	accept	
 good/tutorial/121_rTreeRec.ndjson	accept	
 good/tutorial/122_rtreeRecReduction.ndjson	accept	
-good/tutorial/123_accRecType.ndjson	decline	recursor-synthesis-(open)
-good/tutorial/124_accRecReduction.ndjson	decline	recursor-synthesis-(open)
+good/tutorial/123_accRecType.ndjson	accept
+good/tutorial/124_accRecReduction.ndjson	accept
 good/tutorial/126_quotMkType.ndjson	accept	
 good/tutorial/127_quotIndType.ndjson	accept	
 good/tutorial/128_quotLiftType.ndjson	accept	
@@ -133,11 +133,11 @@ bad/bugs/nested-unused-param.ndjson	decline
 bad/bugs/orphan-rec.ndjson	decline	
 bad/bugs/proj-non-structure.ndjson	reject	
 bad/bugs/proj-of-imax-prop.ndjson	decline	
-bad/bugs/proj-of-stuck-prop.ndjson	decline	
-bad/bugs/proj-of-subst-prop.ndjson	decline	
+bad/bugs/proj-of-stuck-prop.ndjson	reject	
+bad/bugs/proj-of-subst-prop.ndjson	reject	
 bad/bugs/rec-k-lie.ndjson	reject	
-bad/bugs/rec-missing-ih.ndjson	decline	
-bad/bugs/rec-of-subst-prop.ndjson	decline	
+bad/bugs/rec-missing-ih.ndjson	reject	
+bad/bugs/rec-of-subst-prop.ndjson	reject	
 bad/other/extra-rec.ndjson	decline	
 bad/other/nat-lit-add-bad.ndjson	reject	
 bad/other/orphan-ctor.ndjson	reject	
@@ -173,14 +173,14 @@ bad/tutorial/094_projProp6.ndjson	decline
 bad/tutorial/096_projIndexData.ndjson	reject	
 bad/tutorial/097_projIndexData2.ndjson	reject	
 bad/tutorial/100_ruleKbad.ndjson	reject	
-bad/tutorial/101_ruleKAcc.ndjson	decline	
+bad/tutorial/101_ruleKAcc.ndjson	reject	
 bad/tutorial/105_proofIrrelevanceBad.ndjson	reject	
 bad/tutorial/111_indexedUnitEta.ndjson	reject	
 bad/tutorial/113_indexedStructEta.ndjson	reject	
 bad/tutorial/116_funEtaBad.ndjson	reject	
 bad/tutorial/117_reflOccLeft.ndjson	decline	
 bad/tutorial/118_reflOccInIndex.ndjson	decline	
-bad/tutorial/125_accRecNoEta.ndjson	decline	
+bad/tutorial/125_accRecNoEta.ndjson	reject	
 bad/tutorial/132_dup_defs.ndjson	reject	
 bad/tutorial/133_dup_ind_def.ndjson	reject	
 bad/tutorial/134_dup_ctor_def.ndjson	reject	

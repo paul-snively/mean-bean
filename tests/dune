@@ -1,6 +1,6 @@
 (tests
- (names kernel_tests kernel_tests2 differential)
- (libraries kernel bean_backend mean_backend alcotest qcheck qcheck-alcotest))
+ (names kernel_tests kernel_tests2 differential nat_props)
+ (libraries kernel bean_backend mean_backend alcotest qcheck qcheck-alcotest zarith))
 
 (executable
  (name repro)
@@ -15,6 +15,11 @@
 (executable
  (name defdebug)
  (modules defdebug)
+ (libraries kernel bean_backend bean_scanner))
+
+(executable
+ (name diagrec)
+ (modules diagrec)
  (libraries kernel bean_backend bean_scanner))
 
 

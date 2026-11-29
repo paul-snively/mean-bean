@@ -10,7 +10,9 @@ Stdlib — 956 lines measured at P1 completion) instantiated twice. The audit
 promise, enforced by the LOC firewall, is two-tiered but bounded at the
 same line: **≤ 2,200 auditable lines per verifier** — kernel + bean ≤ 2,200,
 kernel + mean ≤ 2,200 — with composition caps that keep the number honest:
-`kernel.ml` ≤ 1,550, bean's own files ≤ 620 (diet target 560), and semantic
+`kernel.ml` ≤ 1,550, bean's own files ≤ 760 (bumped 620 → 760 on
+2026-11-29 for bean's verified Nat arithmetic — a recorded decision, and
+bean's diet still contributes to the 2,000 ratchet), and semantic
 core (whnf/infer/is_def_eq machines, ι/η/K, recursor synthesis + positivity,
 level algebra) ≤ 1,200. The reading claim is **"auditable in a day"**: one
 reviewer fluent in CIC and OCaml, working from the rule ledger (each kernel
@@ -43,10 +45,11 @@ features. Every line of both verifiers is audited; they differ in trust
 base, not in auditability:
 
 - **bean** — *bedrock tier*: kernel + bean ≤ 2,200 total, bean's own files
-  ≤ 620 (measured 608 at the C-lit increment 2026-11-28 — backend 266 +
-  hand-rolled Stdlib-only NDJSON scanner 308 + driver 34; diet target 560
-  via the Str-token parser; history 300 → 450 at 2026-11-27 → 620 with the
-  literal backend, each step a recorded decision, never a silent one),
+  ≤ 760 (measured 744 at the verified-Nat increment 2026-11-29 — backend
+  408 + hand-rolled Stdlib-only NDJSON scanner 302 + driver 34;
+  history 300 → 450 at 2026-11-27 → 620 with the literal backend → 760
+  2026-11-29 for the verified Nat module, each step a recorded decision,
+  never a silent one),
   **zero external TCB** (Stdlib only). Every line of kernel + bean is
   the audited object — the one-day cold-read artifact. Zero OPAM deps,
   compiles with bare `ocamlopt`, passes the entire Lean Kernel Arena suite
@@ -111,13 +114,13 @@ bean stays Stdlib-only via three independent CI locks:
    `(libraries)` (or only each other). Test stanzas are the only places
    qcheck/alcotest/crowbar (and mean's four libs) may appear.
 3. LOC budget test: `wc -l` kernel + bean files ≤ 2,200; kernel + mean files
-   ≤ 2,200 (the audit line); `kernel.ml` ≤ 1,550; bean's own files ≤ 620
+   ≤ 2,200 (the audit line); `kernel.ml` ≤ 1,550; bean's own files ≤ 760
    (renegotiated; see the bean tier note above). `tests/` is exempt from
    all budgets.
 
 Whitebox access without breaking bean's audit story: tests instantiate
 `Kernel.Make` with the bean backend (and mean backend) directly; bean
-stays one auditable unit (backend + scanner + driver, ≤ 620 lines).
+stays one auditable unit (backend + scanner + driver, ≤ 760 lines).
 
 ## Fixtures and upstream data (no git submodules)
 
@@ -152,7 +155,7 @@ Arena checker exit-code convention adopted by both bean and mean:
 sets up the endgame milestone of submitting bean and mean as Arena checkers
 upstream (`checkers/*.yaml`).
 
-## kernel.ml — the shared functor (hard cap: 1,550 = 2,200 − the bean tier's 620)
+## kernel.ml — the shared functor (hard cap: 1,550; measured kernel+bean ≤ 2,200 binds first once bean's tier budget passes 650 — bean's cap is 760 since 2026-11-29)
 
 Estimated ~610 at scaffold; measured 956 at P1 completion (the explicit
 machines + faithful `infer_proj`/`check_decl` were under-modeled). Component
@@ -616,6 +619,50 @@ gap-tag-gated ratchet; the 2,000 ratchet is numerically pre-satisfied on
 footprint, but its sequence commitment (features → zero gap tags → ratchet)
 stands unchanged.
 
+**Increment 3 landed 2026-11-29 — eliminator fix + verified Nat literals.**
+Two gap clusters closed, one kernel bug found and fixed. (1) The eliminator
+bug: `eliminator` compared ctor field types from the *caller's* telescope
+against a return application built from a *second, fresh* `ind_telescope`
+call — `same_var` is FVar-id identity, so the occurrence check always
+failed and Lean's universe rule was applied backwards (Acc's motive wrongly
+Prop-restricted, dropping its result level param). Fix: one consistent
+`open_telescope` inside `eliminator`; verified rule-for-rule against Lean
+4.36 (`init_elim_level`/`elim_only_at_universe_zero` + probe files, e.g.
+Acc's accessibility field canonicalizes into Prop via `imax(u,0)`). Tutorials
+**076_sortElimPropRec, 123_accRecType, 124_accRecReduction now accept** —
+Acc.rec iota reduction works kernel-side. The early decline gate on
+index-aware derived recursor exports (`below`/`brecAt`/`brecOn`) was removed:
+those exports now re-check as opaque theorems, soundly. (2) bean's Nat module
+grows verified arithmetic: long division (digit-by-digit binary search),
+gcd, binary-exponentiation pow, land/lor/xor and shifts through little-endian
+26-bit windows — the full `reduce_nat` name list, bean's own Stdlib limbs,
+guards mirroring tc436 (pow/shiftLeft counts ≤ 10,000,000; `Nat.div x 0 =
+Nat.mod x 0 = x`). Ground truth correction while landing: **shiftRight is
+unguarded in Lean 4.36** (`tc436:696` folds it with raw GMP; only pow and
+shiftLeft go through `get_count_arg`) — bean and mean now fold any literal
+count exactly (count ≥ a's bit-length → 0, O(1)), verified against the
+4.36 binary (`Nat.shiftRight 5 4136898559` = 0 instantly, 2^64 count = 0).
+bean's own feasibility guards (result width ≤ `dec_cap`) decline instead of
+grinding. Certification: new `tests/nat_props.ml` — bean ⇄ mean ⇄ zarith
+oracle differential over all fourteen primitives (random multi-limb decimals
++ spot battery on window edges, zero-divisor and 10,000,000 guard
+boundaries); the differential's `arith-anchor` re-pinned from a pinned
+decline to a pinned agreement on `Nat.div`. Corpus re-pinned: 076/123/124
+decline→**accept** (recursor-synthesis gap closed); six bad fixtures
+(projection-of-Prop ×2, rec-missing-ih, rec-of-subst-prop, 101_ruleKAcc,
+125_accRecNoEta) decline→**reject** — bean now actively refutes them, zero
+bad-fixture accepts; the four magma fixtures decline→**timeout** tagged
+`bean-arith-slow-(open);slow-ok`: their fold path is unblocked and bean
+grinds time-bound at 123–337 MB (decimal-limb arithmetic vs GMP; owner
+slow-ok policy — acceptance is a perf increment, not semantics). All 193
+fixtures match their pinned rows; four suites green (nat_props adds 15
+tests); bare-ocamlopt gate green. **Budget (owner decision 2026-11-29):**
+bean's tier cap bumps 620 → **760** (measured 744) with these numbers, the
+explicit recorded step in the open; the 2,200 footprint wall and the
+diet-to-2,000 commitment are unchanged — the footprint (1,984) is now the
+binding kernel constraint. The stale "day-audit caps at ~2,400" phrasing is
+retired: 2,200 is the audit ceiling, full stop.
+
 ## Known risks / watch-outs
 
 - The BACKEND hooks (`expand_other`, `def_eq_other`, `other_type`) are the
@@ -626,21 +673,23 @@ stands unchanged.
   minimal: every hook is a crack in the "performance engineering only" wall,
   and new hooks need an explicit differential law the day they're added
   (`reduce_nat_prim` was removed as kernel-dead; P4 re-adds it with its law).
-- Budget discipline has exactly one binding number: the kernel. The 2,200
-  wall minus the bean tier's 620-line budget caps `kernel.ml` at 1,550
-  (1402 measured at C-lit: ~148 lines to spend) against a remaining roadmap
-  priced +130–180 (index-aware recursors +80±40, corpus Quot +30–60,
-  091/eta hardening +20–40). The margin is thin *by design* — it is what
-  keeps "auditable in a day" honest. The gap closes on craft, not features:
-  Lean-style single-path recursor synthesis (rules and indices as data, not
-  separate code paths), the remaining diet (~70 lines down to the kernel
-  floor, including the Str-token scanner swap), and mean's scanner being
-  cheap (yojson ingest ≪ bean's hand-rolled parser). Renegotiating
-  *features* is off the table by owner decision (all good fixtures accepted,
-  no declines); the wall moved 1,600 → 2,200 on 2026-11-28 in the open and
-  is final — the day-long audit claim caps out at ~2,400 lines; if the
-  corpus gate shows the families overshooting anyway, the measured numbers
-  go back to the owner rather than a family quietly being dropped.
+- Budget discipline has exactly one binding number: the kernel+bean
+  footprint. With bean's tier at 760 (2026-11-29), the 2,200 wall caps
+  kernel at 2,200 − bean_measured — **216 lines of headroom today**
+  (kernel 1,240, bean 744) — tighter than kernel's own 1,550 sub-cap —
+  against a remaining roadmap priced +140–200 (Lean.Syntax nested
+  recursors, fueled-chain lazy-delta, 091/eta hardening). The margin is
+  thin *by design* — it is what keeps "auditable in a day" honest. The
+  gap closes on craft, not features: Lean-style single-path recursor
+  synthesis (rules and indices as data, not separate code paths), the
+  remaining kernel diet (~65 down to its ~1,175 floor), and mean's
+  scanner being cheap (yojson ingest ≪ bean's hand-rolled parser).
+  Renegotiating *features* is off the table by owner decision (all good
+  fixtures accepted, no declines); the wall moved 1,600 → 2,200 on
+  2026-11-28 in the open and is final, with the post-gap ratchet to
+  2,000 committed; if the corpus gate shows the families overshooting
+  anyway, the measured numbers go back to the owner rather than a family
+  quietly being dropped.
 - mean's `Z.t` literals mean Nat iota (`Nat.rec` on a literal major premise)
   and all Nat arithmetic must live inside `reduce_nat_prim`; the functor must
   stay literal-blind. Differential parity + dedicated Nat-lit properties are

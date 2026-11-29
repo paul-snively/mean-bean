@@ -408,11 +408,13 @@ let arith_spot () =
     (declined (fun () ->
         ignore (KB.whnf LB.env (List.fold_left BE.mk_app (BE.mk_const "Nat.pow" [])
           [ Option.get (BE.mk_nat_lit "2"); Option.get (BE.mk_nat_lit "100000000") ]))));
-  assert
-    (declined (fun () ->
-        ignore (KB.whnf LB.env (List.fold_left BE.mk_app (BE.mk_const "Nat.div" [])
-          [ Option.get (BE.mk_nat_lit "100000000000000000000"); Option.get (BE.mk_nat_lit "1000000007") ]))));
+  (* bean now verifies Nat.div with its own long division: agree, not decline *)
   let a = Z.of_string "100000000000000000000" and b = Z.of_string "1000000007" in
+  let pb =
+    KB.whnf LB.env (List.fold_left BE.mk_app (BE.mk_const "Nat.div" [])
+      [ Option.get (BE.mk_nat_lit "100000000000000000000"); Option.get (BE.mk_nat_lit "1000000007") ])
+  in
+  assert (KB.is_def_eq LB.env pb (Option.get (BE.mk_nat_lit (Z.to_string (Z.div a b)))));
   let pm =
     KM.whnf LM.env (List.fold_left ME.mk_app (ME.mk_const "Nat.div" [])
       [ Option.get (ME.mk_nat_lit "100000000000000000000"); Option.get (ME.mk_nat_lit "1000000007") ])

@@ -678,18 +678,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           | B.FVar (_, _, ty) -> step is (ty :: vals)
           | B.Sort l -> step is (B.mk_sort (Level.succ l) :: vals)
           | B.Const (n, ls) -> begin
-              (* Lean exports the derived recursors of INDEXED families (Nat.le.below,
-                 Nat.le.brecOn, ...) as opaque theorems whose motive telescope bean
-                 cannot yet verify. The verified fragment covers def-exported
-                 non-indexed variants (Nat.below/Nat.brecOn, certified in corpus);
-                 applications of the opaque ones DECLINE rather than falsely reject
-                 until the index-aware increment (PLAN.md gap). *)
-              (match Env.lookup env n with
-               | Some (Decl.Theorem _ | Decl.Opaque _)
-                   when Name.suffix n "below" || Name.suffix n "brecAt"
-                        || Name.suffix n "brecOn" ->
-                   raise (Declined "index-aware derived recursors are not yet verified by bean (open)")
-               | _ -> ());
+              (* Derived recursors of INDEXED families (below/brecAt/brecOn) are
+                 exported as theorems: re-checked at add, opaque during checking —
+                 exactly how Lean checks proofs that reference them (congruence +
+                 proof-irrelevance; the kernel never δ-unfolds a theorem). *)
               match Env.lookup env n with
               | Some (Decl.Axiom { levels; ty } | Decl.Definition { levels; ty; _ }
               | Decl.Opaque { levels; ty; _ } | Decl.Theorem { levels; ty; _ }
@@ -1014,17 +1006,19 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      a multi-ctor inductive predicate, or a single-ctor predicate whose data
      fields are recoverable from the return args (Coq's non-uniform params).
      Otherwise a fresh level param: u, u_1, u_2, ... avoiding the inductive's. *)
-  let eliminator env (i : Decl.ind) result cdatas = let nc = Array.length i.ctors in
+  let eliminator env (i : Decl.ind) result = let nc = Array.length i.ctors in
     if is_not_zero result || nc = 0
     then `Param
     else if nc > 1
     then `Zero
     else begin
       (* one constructor: every field whose type lives above Prop must occur
-         literally in the RETURN application (Lean's non-uniform-param check) *)
+         literally in the RETURN application (Lean's non-uniform-param check).
+         Lean shares ONE local-context telescope between the ctor fields and
+         the return application; FVar identity is meaningless across telescope
+         calls, so the fields here come from the same open_telescope as tail. *)
       let _, ps, _, _, _ = ind_telescope env i in
-      let _, _, flds = cdatas.(0) in
-      let tail, _, _ = open_telescope env i.ctors.(0).ctor_type ps in
+      let tail, _, flds = open_telescope env i.ctors.(0).ctor_type ps in
       let _, elims = peel (whnf env tail) in
       let args = if all_args elims then List.map unarg elims else [] in
       let ok = List.for_all (fun (dom, v) ->
@@ -1094,7 +1088,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     (* motive: its OWN index binders → its own major binder → Sort elim. The
        indices are re-bound (Lean re-opens them inside C's type), so C is self-
        contained apart from the still-open param vars. *)
-    let elim_z = eliminator env i result cdatas in
+    let elim_z = eliminator env i result in
     let elim_lv, rec_lvls = match elim_z with
       | `Zero -> (Level.zero, ivls)
       | `Param ->

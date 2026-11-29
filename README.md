@@ -80,7 +80,7 @@ ascend Ballmer's Peak should be able to serve as a de Bruijn auditor
 of this code. (The author's preferred Ballmer's Peak gear: Old
 Forester 1910 Old Fine Whiskey.) Concretely, that auditor can hold bean's entire
 trusted footprint — one `kernel.ml` file (910 lines today, capped ≤ 1,550)
-plus a ≤ 620-line Stdlib-only backend, scanner and driver — in their head
+plus a ≤ 760-line Stdlib-only backend, scanner and driver — in their head
 in a working day, using the rule ledger (every kernel rule names the Lean
 source line it mirrors, with a pinned test) and the differential/corpus
 gates as evidence for the mechanical periphery.
@@ -92,7 +92,7 @@ only performance engineering, and the bean⇄mean differential polices it.
 | | bean | mean |
 |---|---|---|
 | Trusted kernel | `kernel.ml` (910 lines today, hard-capped ≤ 1,550) | the *same* `kernel.ml` |
-| Backend/driver | budgeted ≤ 620 lines: plain ADTs, NDJSON scanner, **zero dependencies** (bare `ocamlopt`) | budgeted ~400–450 lines: hash-consing (`hc`), GMP naturals (`zarith`), streaming JSON (`yojson`), multicore (`domainslib`) |
+| Backend/driver | budgeted ≤ 760 lines: plain ADTs, NDJSON scanner, **zero dependencies** (bare `ocamlopt`) | budgeted ~400–450 lines: hash-consing (`hc`), GMP naturals (`zarith`), streaming JSON (`yojson`), multicore (`domainslib`) |
 | Trust base | OCaml Stdlib only | kernel + driver + pinned `tcb.lock` libraries (assumed working; behavior policed by the differential) |
 | Built for | an auditable reference oracle; targets the full [Lean Kernel Arena](https://arena.lean-lang.org) suite incl. every published exploit fixture | Mathlib- and RH-export scale: streams 17M-line NDJSON, ~1–2 GB RAM, all cores |
 
@@ -175,7 +175,7 @@ Exit codes follow the Arena checker convention:
   generated file; in-process parity of the two functor instances.
 - Crowbar fuzzing campaigns; every shrunk counterexample becomes a committed
   regression fixture. Test code has no line budget; the audited footprints
-  stay inside 2,200 lines, kernel ≤ 1,550, bean's own files ≤ 620
+  stay inside 2,200 lines, kernel ≤ 1,550, bean's own files ≤ 760
   (`scripts/loc-check.sh` enforces, CI runs it).
 
 ## Status
