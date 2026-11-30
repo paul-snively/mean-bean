@@ -663,47 +663,57 @@ diet-to-2,000 commitment are unchanged — the footprint (1,984) is now the
 binding kernel constraint. The stale "day-audit caps at ~2,400" phrasing is
 retired: 2,200 is the audit ceiling, full stop.
 
-**Increment 5 landed 2026-11-29 — defeq/memo performance (sound keys only).**
-Design: (1) bean's `expr` carries a per-node content `hash` (`view_hash`,
-exact past the arena cap, unlike the intern id); kernel identity/requeue uses
-it via `same` — zero `B.expr_eq` uses remain in the kernel. (2) Universal whnf
-memo keyed (env-gen, ctx content, term) with logical `ctx_equal` entry
-comparison — FVar ids are globally fresh, so id identity IS binder identity;
-a physical-only or `Obj.magic`-address ctx key was measured UNSOUND (freed
-cons cells get reallocated: 33M "hits" were false) and is banned. (3) Lean
-m_success/m_failure pair-verdict cache (both signs, complete runs only);
-(4) peel memo, whnf self-memo, global inferType cache, `memo_cap` 120k
-(full-clear, caches-never-truth). A lazy-delta decomposition attempt was
-built, measured, and FULLY REVERTED: it turned whnf-internal iota loops into
-decompose-external unfold/re-queue cycles (dqstep ≈ 4.1× iota; seven fast
-fixtures timed out) — the revert restored all seven (nat-lit-add 17 s → 0.00 s
-etc.). Lean-order proof-irrelevance now runs at the decompose entry
-(is_def_eq_proof_irrel). That exposed bean's relative-BVar weakness: a pair of
-ctx variables whose binder types re-relativize can close a dq→infer→dq loop
-that Lean's absolute FVars cannot — measured at init-prelude instTransEq_1
-(line 41336), recursion to depth ≥400k. Fix: open-PI-frame re-entry detection
-(content-keyed) + descent cap 2, plus Lean's scope_rec_depth guard (12k →
-honest Declined); both verdict-neutral — PI is an oracle-only shortcut, so
-skipping it can only turn a PI-solved pair into a structural one. A pair of
-distinct ctx variables is genuinely NOT defeq, so no Lean-faithful accept is
-lost; ground truth consulted (tc436 `is_def_eq_proof_irrel`, success-only
-top-level cache, `is_prop` via sort-normalization). Measured after landing:
-init-prelude accept 0.7 s / 106 MB; grind-ring-5 now DECLINES honestly at
-12.4 s / 380 MB (was timeout-at-OOM 2.5 GB: its failing KArg pair — a
-WellFounded.fixF/Acc telescope motive defeq — recurses past the depth guard;
-re-pinned timeout→**decline**, same `index-aware-recursors-(open);slow-ok`
-tag; the pair remains a genuine capability gap, memo-independent by RECHECK);
-fueled-chain OOM is gone (510 MB at the 300 s wall; still the
-`unbounded-reduction-(open);slow-ok` timeout pin); magma ×4 and 091 unchanged.
-All 193 fixtures match their pins; four suites green; bare-ocamlopt green.
-Footprint: kernel 1,440 (cap 1,550), bean 759 (cap 760), kernel+bean 2,199
-(wall 2,200, headroom 1), kernel+mean 1,642. bean's view_hash addition was
-paid for by a 16-line verdict-neutral comment diet; the kernel likewise
-condensed its memo-lore comments (the increment's real reasoning lives here).
-Remaining gap tags: `infer-proj-prop-guard-(open)` (091),
-`unbounded-reduction-(open);slow-ok` (fueled-chain),
-`index-aware-recursors-(open);slow-ok` (grind-ring-5 — now decline, acceptance
-still open), `bean-arith-slow-(open);slow-ok` (magma ×4).
+**Increment 5 landed 2026-11-29/30 — defeq/memo performance (sound keys, real
+hashing).** Design: (1) bean's `expr` carries a per-node content `hash`, exact
+past the intern cap; kernel identity/requeue uses it through `same` — no
+`B.expr_eq` use remains in the kernel. (2) Universal whnf / pair-verdict /
+inferType caches keyed (env-generation, ctx-content, terms), ctx entries
+compared by `ctx_equal`: FVar ids are globally fresh, so id identity IS binder
+identity. `Obj.magic`-address ctx keys were measured UNSOUND (freed cons cells
+get reallocated — 33M "hits" were false) and are banned; address-based hashing
+is allowed only for bucket distribution, never for equality. (3) Lean
+m_success/m_failure pair verdicts (both signs, complete runs only), peel memo,
+whnf self-memo, global infer cache; caps full-clear — caches, never truth. The
+lazy-delta decomposition experiment was built, measured and FULLY REVERTED: it
+turned whnf-internal iota loops into decompose-external unfold/re-queue cycles
+(dqstep 4.1× iota) and timed out seven fast fixtures.
+
+Proof irrelevance follows Lean's rule but stays the LAST RESORT of `decpose`'s
+fallback (structure-eta → unit-like → PI). Running it at the decompose entry, as
+Lean does, was measured and reverted: with relative BVars its descent into
+binder types re-relativizes into a `dq→infer→dq` loop (init-prelude
+`instTransEq_1`, line 41336: >400k frames, 2 GB). The guards stay and are
+verdict-neutral — open-PI-frame re-entry detection (content-keyed), a descent
+cap of 2, and Lean's `scope_rec_depth` analog (>12k frames → honest Declined):
+PI is an oracle-only shortcut, and two distinct ctx variables are genuinely not
+defeq.
+
+CI caught the perf bug that local 5.2 had masked (CI runs OCaml 5.4.0):
+`shared-subterm` 1.22 s → 26.7 s. Counting `same`-walk steps localized it —
+bean's `view_hash` combined child hashes by multiplication only (`17*f + a`),
+which clusters in Hashtbl buckets (low bits decide), so whnf-memo probes walked
+4.2M collision comparisons and 3.7B structural steps. An avalanche mixer
+(`hmix`) in `view_hash` plus xor-mixed memo keys restored 1.36 s. Side effect:
+grind-ring-5's `WellFounded.fixF`/`Acc` motive pair — which rejected, then
+declined — is now closed by proof irrelevance in the fallback, so bean verifies
+the whole 199k-line grind in 25 s / 0.9 GB on 5.2; on 5.4 it exceeds the 30 s
+gate, so the pin is the honest **timeout**, retagged
+`defeq-depth-slow-(open);slow-ok`: the semantics landed, only the time budget
+is open.
+
+Measured after landing: init-prelude accept 0.87 s / 97 MB; shared-subterm
+accept 1.36 s / 26 MB; beta-ladder 6.2 s; grind-ring-5 timeout at the gate
+(25 s / 0.9 GB on 5.2, 1.33 GB at 30 s on 5.4); fueled-chain timeout (510 MB at
+the 300 s wall, no OOM). Gate run on OCaml 5.4.0 — the CI compiler — before
+pushing: 4 suites (7+15+20+21), 193/193 pinned fixtures, bare-ocamlopt, LOC all
+green. Compiler discipline recorded: CI runs 5.4.0, a local 5.4.0 switch now
+exists, and verdict pins must hold there.
+Footprint: kernel 1,442 (cap 1,550), bean tier 758 (cap 760), kernel+bean 2,200
+(wall 2,200 — headroom 0), kernel+mean 1,644. Remaining gap tags:
+`infer-proj-prop-guard-(open)` (091 decline), `unbounded-reduction-(open);slow-ok`
+(fueled-chain), `defeq-depth-slow-(open);slow-ok` (grind-ring-5),
+`bean-arith-slow-(open);slow-ok` (magma ×4) — the diet-to-2,000 ratchet stays
+gated on zeroing these.
 
 **Increment 4 landed 2026-11-29 — nested (flat) recursors.** The kernel now
 handles Lean 4.36's flattened multi-motive recursors for nested inductives
@@ -754,8 +764,8 @@ diet-to-2,000 ratchet stays gated on zeroing these.
   (`reduce_nat_prim` was removed as kernel-dead; P4 re-adds it with its law).
 - Budget discipline has exactly one binding number: the kernel+bean
   footprint. With bean's tier at 760 (2026-11-29), the 2,200 wall caps
-  kernel at 2,200 − bean_measured — **1 line of headroom today**
-  (kernel 1,440, bean 759, post increment 5) — tighter than kernel's own
+  kernel at 2,200 − bean_measured — **0 lines of headroom today**
+  (kernel 1,442, bean 758, post increment 5) — tighter than kernel's own
   1,550 sub-cap — against a remaining roadmap priced +100–160
   (fueled-chain lazy-delta, 091/eta hardening; nested recursors landed). The margin is
   thin *by design* — it is what keeps "auditable in a day" honest. The

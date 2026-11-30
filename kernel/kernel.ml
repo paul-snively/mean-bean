@@ -211,22 +211,20 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   let in_ctx ctx k = let save = !ambient_ctx in ambient_ctx := ctx;
     Fun.protect ~finally:(fun () -> ambient_ctx := save) k
   let memo_gen = ref 0
-  (* Memo verdicts are (env-generation, ambient-ctx, terms) facts: a term's
-     whnf resolves loose BVars only through the ctx, FVar ids are globally
-     fresh (id identity IS binder identity), and Env.add is the single env
-     mutation — the generation counter alone keeps redefinitions from ever
-     serving a stale verdict. Keys carry a content hash of the ctx entries
-     and validate structurally (rebuilt cons cells are logically equal far
-     more often than physically); the retained list keeps its cells alive,
-     but correctness never relies on addresses. *)
+  (* Memo verdicts are (env-generation, ambient-ctx, terms) facts: loose BVars
+     resolve only through the ctx, FVar ids are globally fresh (id identity IS
+     binder identity), and Env.add is the only env mutation. Keys carry a ctx
+     content hash and validate structurally — rebuilt cons cells are logically
+     equal far more often than physically; retained lists keep cells alive, but
+     correctness never relies on addresses. *)
   let ctx_hash ctx = let h = ref 0 in
-    List.iter (fun e -> h := 31 * !h + (B.expr_hash e land 0x3fffffff)) ctx; !h land max_int
+    List.iter (fun e -> h := (!h * 1000003) lxor B.expr_hash e) ctx; !h land max_int
   let rec ctx_equal x y = match x, y with
     | [], [] -> true | (a::xs), (b::ys) -> same a b && ctx_equal xs ys | _ -> false
   module WK = struct type t = int * int * B.expr list * B.expr
     let equal (g, cx, x, a) (h, cy, y, b) =
       g = h && cx = cy && (x == y || ctx_equal x y) && same a b
-    let hash (g, cx, _, e) = 31 * (31 * (31 * g + cx) + B.expr_hash e)
+    let hash (g, cx, _, e) = ((g * 1000003) lxor (cx * 49157) lxor B.expr_hash e) land max_int
   end
   (* Lean m_success/m_failure: pair verdicts from COMPLETE runs only, both
      signs (a spec-congruence failure is never a verdict); a verdict is a
@@ -235,7 +233,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     let equal (g, i, j, cx, x, a, b) (h, k, l, cy, y, c, d) =
       g = h && i = k && j = l && cx = cy && (x == y || ctx_equal x y)
       && same a c && same b d
-    let hash (g, i, j, cx, _, _, _) = 31 * (31 * (31 * (31 * g + i) + j) + cx)
+    let hash (g, i, j, cx, _, _, _) =
+      ((g * 1000003) lxor (i * 49157) lxor (j * 7919) lxor cx) land max_int
   end
   module WH = Hashtbl.Make (WK)
   module DQ = Hashtbl.Make (DK)
@@ -503,7 +502,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   module InferH = Hashtbl.Make (struct type t = int * int * B.expr list * B.expr
     let equal (g, cx, x, a) (h, cy, y, b) =
       g = h && cx = cy && (x == y || ctx_equal x y) && a == b
-    let hash (g, cx, _, e) = 31 * (31 * (31 * g + cx) + B.expr_hash e)
+    let hash (g, cx, _, e) = ((g * 1000003) lxor (cx * 49157) lxor B.expr_hash e) land max_int
   end)
   let infer_p = InferH.create 4096
   (* Open proof-irrelevance frames, content-keyed. A pair whose TYPE
@@ -512,9 +511,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      PI" and falls to the structural arms — PI is an oracle-only shortcut, so
      skipping it never changes an accepted verdict, only a solved-by-PI one
      that would otherwise diverge. *)
-  (* Open PI frames: a type-comparison that re-enters the same frame (possible
-     for relative BVars, not for Lean's absolute FVars) is "not via PI" and
-     falls to the structural arms — PI is oracle-only, never weakens an accept. *)
+  (* Open PI frames: a type comparison that re-enters its own frame (possible
+     with relative BVars, not with Lean's absolute FVars) is "not via PI". *)
   let pi_open = ref ([] : (B.expr * B.expr * B.expr list) list)
   let pi_member l r cx = List.exists (fun (a, b, y) ->
       a == l && b == r && (y == cx || ctx_equal y cx)) !pi_open
@@ -871,7 +869,9 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       | _ -> false
     and decompose l r rest =
       (* l, r are whnf-normal: App/Proj structure sits in the elim stacks *)
-      if proof_irrel l r || bool_refl l r then loop rest
+      (* Lean's reflection shortcut is a cheap syntactic test, so it stays at
+         the entry; infer-based proof irrelevance is the last resort *)
+      if bool_refl l r then loop rest
       else begin let h1, s1 = peel l in
       let h2, s2 = peel r in
       match (B.view h1, B.view h2) with
@@ -890,7 +890,11 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       | _ ->
           (* Lean order at the stuck pair: congruence, then structure-eta;
              PI already ran at the decompose entry *)
+          (* congruence failure does not yet mean non-defeq: structure-eta,
+             unit-like, then proof-irrelevance (infer failure just means "not a
+             prop site we can certify") *)
           let fallback () = if eta_struct env l r || eta_struct env r l || unit_like env l r
+               || proof_irrel l r
             then loop rest
             else raise NotDefEq in
           if head_eq h1 h2 then
@@ -1409,12 +1413,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                      rf)
                  rec_fields
          | _ -> raise (TypeError "recursor without inductive"))
-  (* Checked add — the only way a Decl enters an Env and the only place derived
-     (never export-trusted) records are built. Ordinary decls check in an Env
-     WITHOUT themselves (a lone def/theorem can never reference itself — the
-     014_selfProof fixture pins this); only inductives and recursors use the
-     insert-first path (Lean's addInductive: ctors and derived records need
-     the inductive visible). *)
+  (* Checked add — the only way a Decl enters an Env, and the only place derived
+     (never export-trusted) records are built. Ordinary decls check WITHOUT
+     themselves (014_selfProof pins this); inductives/recursors use the
+     insert-first path (Lean's addInductive). *)
   let add_checked env n d = match d with
     | Decl.Inductive i -> let env1 = Env.add env n d in
         let d' = Decl.Inductive (derive_inductive env1 n i) in

@@ -1,10 +1,7 @@
 (* bean_backend.ml — the Stdlib-only hash-consing BACKEND instance of
-   Kernel.Make. Bean hides nothing from the kernel; Lean-native numerals and
-   string literals live in hidden Other nodes whose kernel semantics (whnf
-   fold, defeq offset, iota ctor-form) the backend supplies through the
-   BACKEND hooks. Nat arithmetic is a compact decimal-limb implementation,
-   policed against GMP by the bean<->mean differential.
-   Must build with bare ocamlopt, no findlib:
+   Kernel.Make: numerals/string literals live in hidden Other nodes whose kernel
+   semantics the backend supplies through the BACKEND hooks; Nat arithmetic is
+   decimal-limb, policed against GMP by the bean<->mean differential. Build:
      ocamlopt -O2 kernel/kernel.ml bean/bean_backend.ml bean/bean_scanner.ml
               bean/bean.ml -o bean *)
 
@@ -24,8 +21,7 @@ module Bean_backend : Kernel.BACKEND = struct
   let level_eq  (* only canonical levels stored (kernel smart constructors) *) (a : level) (b : level) = a = b
   let level_hash l = Hashtbl.hash l
 
-  (* Lean-native numerals: decimal limbs base 10^9, little-endian, empty = 0;
-     bean's claim is dec_cap digits, enforced at ingest — never silently) *)
+  (* numerals: decimal limbs base 10^9, little-endian, empty = 0; dec_cap at ingest *)
   module Nat = struct
     type t = int array
     let base = 1_000_000_000
@@ -104,8 +100,7 @@ module Bean_backend : Kernel.BACKEND = struct
 
     let pred a = sub a [| 1 |]
 
-    (* full verified arithmetic: div/mod (long division), gcd, pow, shifts,
-       bitwise — mirrors Lean's reduce_nat (type_checker.cpp) name for name *)
+    (* div/mod/gcd/pow/shifts/bitwise — mirrors Lean's reduce_nat name for name *)
     let mul_small a k =
       let t = Array.make (Array.length a + 1) 0 and c = ref 0 in
       for i = 0 to Array.length a - 1 do
@@ -216,9 +211,8 @@ module Bean_backend : Kernel.BACKEND = struct
 
   type opaque = NatLit of Nat.t | StrLit of string
 
-  (* Hash-consing: ONE canonical instance per distinct structure, so structural
-     equality is physical (==) and the kernel's memos hit O(1); without it a
-     Lean arena DAG re-expands exponentially. Keys are child ids. *)
+  (* Hash-consing: ONE canonical node per distinct structure, so structural
+     equality is physical (==); without it a Lean arena DAG re-expands. *)
   type expr = { id : int; hash : int; view : view }
   and view =
       BVar of int
@@ -234,22 +228,27 @@ module Bean_backend : Kernel.BACKEND = struct
   let view e = e.view
 
   let stamp = ref 0
-  (* interning is a perf device, not semantics: past the cap new nodes are
-     non-canonical — identity fast paths only weaken (the kernel falls back to
-     structural checks) and intermediates stay GC-able: arena growth is bounded *)
+  (* interning is perf, not semantics: past the cap nodes are non-canonical,
+     so identity fast paths only weaken (the kernel re-checks structurally) *)
   let arena_cap = 1_000_000
-  (* content hash per node: unlike the intern id it stays exact past the cap *)
+  (* Content hash per node (exact past the intern cap) with an avalanche mixer:
+     equal structure implies equal hash, and buckets must not cluster — weak
+     mixing turns the kernel's memo probes into long collision chains. *)
+  let hmix a b =
+    let x = a * 0x2545F4914F6CDD1D + b in
+    let y = (x lxor (x lsr 30)) * 0x2127599BF4325C37 in
+    (y lxor (y lsr 28)) land max_int
   let view_hash v = match v with
-    | BVar i -> 1 + i
-    | FVar (i, _, t) -> 33 * i + t.hash
-    | Sort l -> 7 + Hashtbl.hash l
-    | Const (n, ls) -> Hashtbl.hash (n, ls)
-    | App (f, a) -> 17 * f.hash + a.hash
-    | Lam (_, t, b) -> 19 * t.hash + b.hash
-    | Pi (_, d, c) -> 23 * d.hash + c.hash
-    | Let (_, t, v, b) -> Hashtbl.hash [| t.hash; v.hash; b.hash |]
-    | Proj (n, i, e') -> 37 * e'.hash + Hashtbl.hash (n, i)
-    | Other o -> Hashtbl.hash o
+    | BVar i -> hmix 11 i
+    | FVar (i, _, t) -> hmix (hmix 13 i) t.hash
+    | Sort l -> hmix 17 (Hashtbl.hash l)
+    | Const (n, ls) -> hmix 19 (Hashtbl.hash (n, ls))
+    | App (f, a) -> hmix f.hash (hmix 23 a.hash)
+    | Lam (_, t, b) -> hmix (hmix 29 t.hash) b.hash
+    | Pi (_, d, c) -> hmix (hmix 31 d.hash) c.hash
+    | Let (_, t, v, b) -> hmix (hmix (hmix 37 t.hash) v.hash) b.hash
+    | Proj (n, i, e') -> hmix (hmix 41 e'.hash) (Hashtbl.hash (n, i))
+    | Other o -> hmix 43 (Hashtbl.hash o)
   let hc k tbl v =
     match Hashtbl.find tbl k with e -> e
     | exception Not_found ->
