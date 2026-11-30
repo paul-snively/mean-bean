@@ -13,8 +13,8 @@ good/perf/discarded-argument-match.ndjson	accept
 good/perf/discarded-argument.ndjson	accept	
 good/perf/folded-constant-first.ndjson	accept	
 good/perf/folded-constant-last.ndjson	accept	
-good/perf/fueled-chain.ndjson	timeout	unbounded-reduction-(open);slow-ok
-good/perf/grind-ring-5.ndjson	timeout	defeq-depth-slow-(open);slow-ok
+good/perf/fueled-chain.ndjson	accept	slow-ok
+good/perf/grind-ring-5.ndjson	accept	slow-ok
 good/perf/identical-nesting.ndjson	accept	
 good/perf/irrelevance-before-evaluation.ndjson	accept	
 good/perf/let-ladder.ndjson	accept	

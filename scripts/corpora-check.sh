@@ -11,6 +11,10 @@
 # new bad-fixture accepts therefore always fail CI unless someone commits a
 # tagged known-gap entry, and good-fixture rejections likewise need a commit.
 # Fixtures run under ulimit+timeout: untrusted terms must never freeze a box.
+# Two lanes (owner decision 2026-11-30): the default lane is 2 GB / 30 s; a
+# fixture tagged `slow-ok` is verified in the slow lane, 4 GB / 300 s — the
+# owner accepts verification inside that envelope, so no perf work is spent
+# shrinking fixtures that already verify there.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 BEAN=_build/default/bean/bean.exe
@@ -25,7 +29,11 @@ while IFS=$'\t' read -r rel want tag; do
   if [ ! -f "$f" ]; then
     echo "corpora-check: MISSING fixture $rel"; fails=$((fails+1)); continue
   fi
-  (ulimit -v 2000000; timeout 30 "$BEAN" "$f" >/dev/null 2>/dev/null); ec=$?
+  case "$tag" in
+    *slow-ok*) ulimit_v=4000000; wall=300 ;;
+    *)         ulimit_v=2000000; wall=30  ;;
+  esac
+  (ulimit -v $ulimit_v; timeout $wall "$BEAN" "$f" >/dev/null 2>/dev/null); ec=$?
   case $ec in
     0) got=accept ;;
     1) got=reject ;;

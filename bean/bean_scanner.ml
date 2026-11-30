@@ -35,17 +35,14 @@ let parse_json s =
     else if d > 64 && d < 71 then d - 55 else raise Exit
   in
   let str () =
-    if !pos >= n || s.[!pos] <> '"' then raise Exit;
-    incr pos;
+    if !pos >= n || s.[!pos] <> '"' then raise Exit; incr pos;
     let b = Buffer.create 16 in
     while !pos < n && s.[!pos] <> '"' do
-      let c = s.[!pos] in
-      incr pos;
+      let c = s.[!pos] in incr pos;
       if c <> '\\' then Buffer.add_char b c
       else begin
         if !pos >= n then raise Exit;
-        let e = s.[!pos] in
-        incr pos;
+        let e = s.[!pos] in incr pos;
         Buffer.add_char b
           (match e with
            | '"' | '\\' | '/' -> e
@@ -59,9 +56,7 @@ let parse_json s =
            | _ -> raise Exit)
       end
     done;
-    if !pos >= n then raise Exit;
-    incr pos;
-    Jstr (Buffer.contents b)
+    if !pos >= n then raise Exit; incr pos; Jstr (Buffer.contents b)
   in
   let num () =
     let st = !pos in
@@ -69,23 +64,19 @@ let parse_json s =
     if !pos = st then raise Exit;
     Jnum (int_of_string (String.sub s st (!pos - st)))
   in
-  let rec items : 'a. char -> (unit -> 'a) -> 'a list =
-    fun close item ->
+  let rec items : 'a. char -> (unit -> 'a) -> 'a list = fun close item ->
     if !pos >= n then raise Exit;
     if s.[!pos] = close then (incr pos; [])
     else begin
-      let v = item () in
-      skip ();
+      let v = item () in skip ();
       if !pos >= n || (s.[!pos] <> ',' && s.[!pos] <> close) then raise Exit;
       if s.[!pos] = ',' then (incr pos; skip (); v :: items close item)
       else (incr pos; [v])
     end
   and pair () =
     let k = (match value () with Jstr k -> k | _ -> raise Exit) in
-    skip ();
-    if !pos >= n || s.[!pos] <> ':' then raise Exit;
-    incr pos;
-    (k, value ())
+    skip (); if !pos >= n || s.[!pos] <> ':' then raise Exit;
+    incr pos; (k, value ())
   and value () =
     skip ();
     if !pos >= n then raise Exit;
@@ -185,9 +176,8 @@ module Scan (B : Kernel.BACKEND) = struct
   let unsafe o k = (match fld k o with Jstr "true" -> true | _ -> false)
 
   (* Lean reserves the primitive quot names once quot is initialized *)
-  let reserved n =
-    Name.equal n "Quot" || Name.equal n "Quot.mk" || Name.equal n "Quot.lift"
-    || Name.equal n "Quot.ind"
+  let reserved n = Name.equal n "Quot" || Name.equal n "Quot.mk"
+    || Name.equal n "Quot.lift" || Name.equal n "Quot.ind"
   let add_decl sc n d =
     if K.Env.lookup sc.env n <> None then raise (Bad ("duplicate declaration " ^ n));
     if (match d with Decl.Quot _ -> false | _ -> reserved n) then
@@ -202,14 +192,12 @@ module Scan (B : Kernel.BACKEND) = struct
     let levels = levels_of sc d in
     let ty = get sc.exprs (jnum (fld "type" d)) "expr" in
     let value () = get sc.exprs (jnum (fld "value" d)) "expr" in
-    let decl =
-      match kind with
+    let decl = match kind with
       | "axiom" -> Decl.Axiom { levels; ty }
       | "thm" -> Decl.Theorem { levels; ty; body = value () }
-      | _ ->
+      | _ -> let body = value () in
           if (match assoc "hints" d with Some (Jstr h) -> String.equal h "opaque" | _ -> false)
-          then Decl.Opaque { levels; ty; body = value () }
-          else Decl.Definition { levels; ty; body = value () }
+          then Decl.Opaque { levels; ty; body } else Decl.Definition { levels; ty; body }
     in
     add_decl sc name decl
 
@@ -221,62 +209,49 @@ module Scan (B : Kernel.BACKEND) = struct
     (* K privileges, index-awareness and the FLAT (flattened multi-motive)
        layout are all DERIVED by the kernel; nothing export-flagged is trusted. *)
     let items =
-      List.map
-        (fun t ->
-          ( nm "name" t
+      List.map (fun t -> ( nm "name" t
           , Decl.Inductive { ty = get sc.exprs (jnum (fld "type" t)) "expr"
-              ; levels = levels_of sc t
-              ; n_params = jnum (fld "numParams" t)
+              ; levels = levels_of sc t; n_params = jnum (fld "numParams" t)
               ; n_indices = jnum (fld "numIndices" t)
-              ; ctors =
-                  Array.of_list (List.filter (fun c -> fld "induct" c = fld "name" t) ctors
-                     |> List.map (fun c -> { Decl.ctor_name = nm "name" c
-                         ; Decl.ctor_type = get sc.exprs (jnum (fld "type" c)) "expr"
-                         ; Decl.n_fields = jnum (fld "numFields" c) }))
+              ; ctors = Array.of_list (List.filter (fun c -> fld "induct" c = fld "name" t) ctors
+                  |> List.map (fun c -> { Decl.ctor_name = nm "name" c
+                      ; Decl.ctor_type = get sc.exprs (jnum (fld "type" c)) "expr"
+                      ; Decl.n_fields = jnum (fld "numFields" c) }))
               ; is_prop = false; is_k_target = false; subsingleton = false; is_rec = false }) )
         types
-      @ List.map
-          (fun c ->
-            ( nm "name" c
-            , Decl.Constructor
-                { levels = levels_of sc c; ind = nm "induct" c
-                ; ty = get sc.exprs (jnum (fld "type" c)) "expr"
-                ; n_fields = jnum (fld "numFields" c) }) )
+      @ List.map (fun c -> ( nm "name" c
+          , Decl.Constructor { levels = levels_of sc c; ind = nm "induct" c
+              ; ty = get sc.exprs (jnum (fld "type" c)) "expr"
+              ; n_fields = jnum (fld "numFields" c) }) )
         ctors
-      @ List.map
-          (fun r ->
-            let ind = match jarr (fld "all" r) with x :: _ -> get sc.names (jnum x) "name"
-              | [] -> raise (Scan "recursor without inductive")
-            in
-            let name = nm "name" r in
-            let nmot = jnum (fld "numMotives" r) in (* kernel re-derives the shape *)
-            let pfx = ind ^ ".rec" in
-            (* flat shape: `I.rec` plus aux variants `I.rec_1`, `I.rec_2`, ... *)
-            let ok_name = Name.equal name pfx
-              || (String.starts_with ~prefix:pfx name
-                  && let s = String.sub name (String.length pfx) (String.length name - String.length pfx) in
-                     s = "" || String.length s > 1 && s.[0] = '_'
-                     && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub s 1 (String.length s - 1)))
-            in
-            if not (if nmot > 1 then ok_name else Name.equal name pfx) then
-              raise (Bad "recursor with an unexpected name");
-            (* flat exports carry computation rules (ctor, field count, closed
-               RHS); the kernel type-checks each one, never trusts it *)
-            let rules =
-              if nmot <= 1 then [||]
-              else Array.of_list (List.map (fun ru ->
-                ( nm "ctor" ru, jnum (fld "nfields" ru)
-                , get sc.exprs (jnum (fld "rhs" ru)) "expr" )) (jarr (fld "rules" r)))
-            in
-            ( name
-            , Decl.Recursor
-                { levels = levels_of sc r
-                ; ty = get sc.exprs (jnum (fld "type" r)) "expr"
-                ; ind
-                ; n_params = jnum (fld "numParams" r) (* the kernel re-derives it *)
-                ; rec_fields = [||] (* the kernel derives the recursive positions *)
-                ; n_motives = nmot; n_minors = 0; flat_rules = rules }) )
-      recs
+      @ List.map (fun r ->
+          let ind = match jarr (fld "all" r) with x :: _ -> get sc.names (jnum x) "name"
+            | [] -> raise (Scan "recursor without inductive") in
+          let name = nm "name" r and nmot = jnum (fld "numMotives" r) in
+          (* the kernel re-derives the recursor shape; flat shape: `I.rec` plus aux
+             variants `I.rec_1`, `I.rec_2`, ... *)
+          let pfx = ind ^ ".rec" in
+          let ok_name = Name.equal name pfx
+            || (String.starts_with ~prefix:pfx name
+                && let s = String.sub name (String.length pfx) (String.length name - String.length pfx) in
+                   s = "" || String.length s > 1 && s.[0] = '_'
+                   && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub s 1 (String.length s - 1)))
+          in
+          if not (if nmot > 1 then ok_name else Name.equal name pfx) then
+            raise (Bad "recursor with an unexpected name");
+          (* flat exports carry computation rules (ctor, field count, closed RHS);
+             the kernel type-checks each one, never trusts it *)
+          let rules = if nmot <= 1 then [||]
+            else Array.of_list (List.map (fun ru ->
+              ( nm "ctor" ru, jnum (fld "nfields" ru)
+              , get sc.exprs (jnum (fld "rhs" ru)) "expr" )) (jarr (fld "rules" r))) in
+          ( name
+          , Decl.Recursor { levels = levels_of sc r
+              ; ty = get sc.exprs (jnum (fld "type" r)) "expr"; ind
+              ; n_params = jnum (fld "numParams" r) (* the kernel re-derives it *)
+              ; rec_fields = [||] (* the kernel derives the recursive positions *)
+              ; n_motives = nmot; n_minors = 0; flat_rules = rules }) )
+        recs
     in
     List.iter (fun (n, _) -> if K.Env.lookup sc.env n <> None then raise (Bad ("duplicate declaration " ^ n))) items;
     sc.env <- K.add_block sc.env items

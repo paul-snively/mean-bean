@@ -208,6 +208,11 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      whnf/is_def_eq touch open terms (112 eta, init-prelude Eq.rec under
      binders). Closed callers keep it empty. *)
   let ambient_ctx = ref ([] : B.expr list)
+  (* Lean whnfCore vs whnf: defeq normalizes with delta-free whnf_core and
+     unfolds only at stuck pairs (lazy_delta); delta_on selects the mode. *)
+  let delta_on = ref true
+  let with_delta b k = let s = !delta_on in delta_on := b;
+    Fun.protect ~finally:(fun () -> delta_on := s) k
   let in_ctx ctx k = let save = !ambient_ctx in ambient_ctx := ctx;
     Fun.protect ~finally:(fun () -> ambient_ctx := save) k
   let memo_gen = ref 0
@@ -252,13 +257,28 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     let k = (!memo_gen, cx, !ambient_ctx, e) in match WH.find wmap k with r -> r
     | exception Not_found -> if WH.length wmap > memo_cap then WH.clear wmap;
         let r = f e in WH.replace wmap k r; WH.replace wmap (!memo_gen, cx, !ambient_ctx, r) r; r
+  (* whnf_core memo is a separate table: delta-off results never mix with delta-on *)
+  let cmap = WH.create 1024
+  let memo_whnf_core f e = let cx = ctx_hash !ambient_ctx in
+    let k = (!memo_gen, cx, !ambient_ctx, e) in match WH.find cmap k with r -> r
+    | exception Not_found -> if WH.length cmap > memo_cap then WH.clear cmap;
+        let r = f e in WH.replace cmap k r; r
+  let ord_pair a b = let ha = B.expr_hash a and hb = B.expr_hash b in
+    if ha <= hb then (ha, hb, a, b) else (hb, ha, b, a)
+  let dq_key a b = let (i, j, ka, kb) = ord_pair a b in
+    (!memo_gen, i, j, ctx_hash !ambient_ctx, !ambient_ctx, ka, kb)
   let memo_def_eq f a b =
-    let ha = B.expr_hash a and hb = B.expr_hash b in
-    let (i, j, ka, kb) = if ha <= hb then (ha, hb, a, b) else (hb, ha, b, a) in
-    let k = (!memo_gen, i, j, ctx_hash !ambient_ctx, !ambient_ctx, ka, kb) in
+    let k = dq_key a b in
     match DQ.find dmap k with r -> r
     | exception Not_found -> if DQ.length dmap > memo_cap then DQ.clear dmap;
-        let r = f a b in DQ.replace dmap k r; r
+        let r = f a b in if r then DQ.replace dmap k r; r (* Lean m_success only *)
+  (* Lean m_failure (lazy_delta_reduction_step): an args-first attempt that failed
+     for this exact stuck pair is never retried. An ATTEMPT memo, never a verdict:
+     a cached `false` never answers a defeq query, it only skips the retry. *)
+  let fmap = DQ.create 4096
+  let failed_before a b = DQ.mem fmap (dq_key a b)
+  let cache_failure a b = if DQ.length fmap > memo_cap then DQ.clear fmap;
+    DQ.replace fmap (dq_key a b) ()
 
   (* ---- declarations & environment ---- *)
   module Decl = struct type ctor = { ctor_name : name; ctor_type : B.expr; n_fields : int }
@@ -636,8 +656,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           if is_ind && all_args es && List.length es >= npl then begin let elims =
               List.map (fun e -> SArg e) (params @ [motive] @ minors @ List.map unarg (drop_n npl es))
               @ [ SArg !app ] in
+            (* the wrapped elims are live terms with loose BVars: each field-spine
+               lambda added lifts them one slot, else outer refs land too low *)
             res := Some (List.fold_left2
-                   (fun acc id d -> B.mk_lam "y" d (abstract_fvar acc id))
+                   (fun acc id d -> B.mk_lam "y" d (abstract_fvar (shift_bvars acc 1) id))
                    (rebuild (B.mk_const name levels) elims) (List.rev !ids) (List.rev !doms))
           end
          end
@@ -705,9 +727,12 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   (* the lookup-driven Const step: delta-unfold, ctor-proj iota, recursor
      iota, or stuck — everything the literal fold does not claim *)
   and const_head env n ls head elims = match Env.lookup env n with
-    (* opaque-hinted defs unfold transparently: bodies kernel-checked, and
-       the betaReduction/defEqLambda good fixtures pin this semantics *)
-    | Some (Decl.Definition { levels; body; _ } | Decl.Opaque { levels; body; _ }) -> begin
+    (* def/opaque/THEOREM bodies unfold (Lean 4.36 has_value includes theorem
+       bodies; bean has already kernel-checked them): the betaReduction/
+       defEqLambda good fixtures pin this semantics. `when !delta_on` keeps
+       whnf_core delta-free, exactly as Lean's whnfCore *)
+    | Some (Decl.Definition { levels; body; _ } | Decl.Opaque { levels; body; _ }
+        | Decl.Theorem { levels; body; _ }) when !delta_on -> begin
         match instantiate_levels body levels ls with
         | Some body' -> step_head env body' elims
         | None -> rebuild head elims (* arity mismatch: stuck *)
@@ -730,7 +755,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     | Some _ | None -> rebuild head elims
 
   (* memo only for closed terms: an open term's whnf is ctx-dependent *)
-  and whnf env e = memo_whnf (whnf' env) e
+  and whnf env e = with_delta true (fun () -> memo_whnf (whnf' env) e)
+  and whnf_core env e = with_delta false (fun () -> memo_whnf_core (whnf' env) e)
   (* whnf'd term must be a bare `Sort l` / bare function type (no pending elims) *)
   and as_whnf env e = match peel (whnf env e) with
     | h, [] -> B.view h
@@ -836,10 +862,40 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       | [] -> true
       | (l, r) :: rest ->
         if same l r then loop rest
-          else begin let l' = whnf env l in let r' = whnf env r in
+          else begin let l' = whnf_core env l in let r' = whnf_core env r in
             if not (same l l') || not (same r r') then loop ((l', r') :: rest)
-            else decompose l' r' rest
+            else lazy_delta l' r' rest
           end
+    (* Lean def_eq.cpp has_value: a Const spine head with a body (def/opaque/
+       theorem) is unfoldable. bean stores no hints, so every such head has one. *)
+    and dval env n ls = match Env.lookup env n with
+      | Some (Decl.Definition { levels; body; _ } | Decl.Opaque { levels; body; _ }
+          | Decl.Theorem { levels; body; _ }) -> instantiate_levels body levels ls
+      | _ -> None
+    and lazy_delta l r rest =
+      (* Lean def_eq.cpp lazy_delta_reduction: unfold a side whose spine head has a
+         value (ties: left, Lean's >=); same name + equal spine length: compare the
+         spine args first, on failure unfold both (Lean's undo). Neither side:
+         decompose (congruence, eta, unit-like, proof-irrelevance). *)
+      let hl, sl = peel l in let hr, sr = peel r in
+      let value h es = match B.view h with
+        | B.Const (n, ls) -> begin match dval env n ls with
+            | Some b -> Some (n, List.fold_left (fun e k -> match k with
+                | SArg a -> B.mk_app e a
+                | SProj (sn, i) -> B.mk_proj sn i e) b es)
+            | None -> None end
+        | _ -> None in
+      match (value hl sl, value hr sr) with
+      | None, None -> decompose l r rest
+      | Some (_, l'), None -> loop ((l', r) :: rest)
+      | None, Some (_, r') -> loop ((l, r') :: rest)
+      | Some (n1, l'), Some (n2, r') ->
+          if not (Name.equal n1 n2) || List.length sl <> List.length sr
+          then loop ((l', r) :: rest)
+          else if failed_before l r then loop ((l', r') :: rest)
+          else if head_eq hl hr && (try loop (zip_elims sl sr) with NotDefEq -> false)
+          then loop rest
+          else begin cache_failure l r; loop ((l', r') :: rest) end
     and pi_depth = ref 0
     and proof_irrel l r =
       (* Lean is_def_eq_proof_irrel at the entry: if l's type is a Prop, the
@@ -875,10 +931,16 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       else begin let h1, s1 = peel l in
       let h2, s2 = peel r in
       match (B.view h1, B.view h2) with
-      | (B.Lam (_, d1, b1), B.Lam (_, d2, b2))
-      | (B.Pi (_, d1, b1), B.Pi (_, d2, b2)) ->
+      | (B.Lam (_, d1, b1), B.Lam (_, d2, b2)) ->
           (* Lean is_def_eq_binding: same fresh id opens both sides — alpha via
-             rigid locally-nameless vars *)
+             rigid locally-nameless vars. Lambda binder DOMAINS are not compared:
+             def_eq.cpp pushes the domain pair only for Pi (a lambda annotation is
+             not part of the term's value) *)
+          let f = fresh_id () in
+          loop
+            ((subst_bvar0 b1 (mk_fvar f "e" d1), subst_bvar0 b2 (mk_fvar f "e" d2))
+            :: zip_elims s1 s2 @ rest)
+      | (B.Pi (_, d1, b1), B.Pi (_, d2, b2)) ->
           let f = fresh_id () in
           loop
             ((d1, d2) :: (subst_bvar0 b1 (mk_fvar f "e" d1), subst_bvar0 b2 (mk_fvar f "e" d2))

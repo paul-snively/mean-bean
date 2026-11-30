@@ -715,6 +715,105 @@ Footprint: kernel 1,442 (cap 1,550), bean tier 758 (cap 760), kernel+bean 2,200
 `bean-arith-slow-(open);slow-ok` (magma ×4) — the diet-to-2,000 ratchet stays
 gated on zeroing these.
 
+**Scope + deep-n21 ruling (owner, 2026-11-30, measured).** "Done" now includes
+P5 torture and Upstream (draft Arena checker YAMLs; publishing upstream needs
+explicit owner sign-off). The deep-n21 question was decided by re-running the
+bundled leanchecker (official sweep envelope ulimit -v 4000000): `magma-list-
+deep-n21` **accepts in 2.49 s / 580 MB** — Lean does not time out, so deep-n21
+IS an in-scope bean gap and bean-arith capability work on it is the one
+sanctioned perf carve-out (bean must verify it inside its 4 GB / 300 s lane,
+Stdlib-only). `magma-list-pair-n21` and `magma-list-deep-n36` both end in
+`std::bad_alloc` (exit 134) under the same 4 GB envelope — leanchecker itself
+cannot verify them, so their `beyond-harness` tags are confirmed and they stay
+outside the acceptance promise. (A ulimit-free probe showed pair-n21 at 23.3 s /
+3.75 GB RSS but >4 GB virtual: the bad_alloc is envelope-accurate, not a
+capability claim about leanchecker unconstrained.) The slow-lane re-pinning and
+the `/usr/bin/time %x` signal-death measurement bug are recorded in the
+increment-6 errata below.
+
+**Errata (2026-11-30, honest re-measurement on 5.4).** Today's "verifies with
+room" numbers (grind 25 s / 0.9 GB, grind 94.8 s / 2.7 GB, fueled 156 s /
+3.2 GB, magma pair-n7 61.7 s / 2.7 GB) were contaminated reads: those runs hit
+their ulimit and died by SIGABRT while `/usr/bin/time -f %x` reported 0.
+Re-measured with process exit codes only (300 s wall): fueled-chain ACCEPTS
+in 259 s (peak 4.39 GB — outside the 4 GB envelope, so it remains a tagged
+timeout at the gate); grind-ring-5 **REJECTS in 174 s / 3.36 GB — "argument
+type mismatch" at fixture line 153225, the `fixF_eq` theorem
+(WellFounded.fixF / Acc.intro / Acc.inv motive pair) that leanchecker accepts
+(exit 0, re-measured)**: a false REJECT on a good fixture, previously masked
+because bean aborted below the memory wall before ever reaching it. magma
+pair-n7 TIMEOUT (300 s, 6.9 GB); pair-n21 timeout at 10.1 GB (lean bad_alloc
+✓ beyond-harness); deep-n21 timeout (300 s, 758 MB — purely time-bound).
+Consequence: grind is moved back to the fast lane (pinned `timeout`, retagged
+`defeq-motive-reject-(open)` — the gap is now a defeq-completeness gap, not a
+speed gap), and fixing the 153225 motive pair is the correctness item; no
+good fixture may sit pinned as a wrong reject.
+
+**Increment 7 landed 2026-11-30 — Lean-faithful lazy-δ defeq: the grind-ring-5 false
+reject is fixed, two gap tags closed.**
+
+Ground truth first. Lean 4's defeq lives in `src/kernel/type_checker.cpp` (there is
+no `def_eq.cpp`; that shorthand in earlier notes was a mis-citation), and
+`is_def_eq_core` runs in this order: `quick_is_def_eq` (structural, plus the
+`succeeded_before` cache) → Bool.true reflection → **`whnf_core` (δ-free)** on both
+sides → proof irrelevance → `lazy_delta_reduction` → bare same-Const / same-FVar →
+proj-pair → re-whnf with projection reduction → congruence → eta-expansion /
+eta-struct → string-lit → unit-like. bean had been whnf'ing every defeq pair with
+full δ; that is not Lean's algorithm, and it is why the `fixF_eq` motive pair at
+grind-ring-5 line 153225 was unreachable (the errata above: bean REJECTed a good
+fixture).
+
+Landed kernel changes. (1) `whnf_core` = δ-free whnf — a `delta_on` flag with
+`with_delta`, and its own memo table `cmap` so δ-on/δ-off results never mix — while
+`whnf` keeps δ. (2) The defeq loop normalizes with `whnf_core` and unfolds only
+through `lazy_delta`: one-sided unfold when a spine head has a value
+(def/opaque/**theorem**; ties unfold left, Lean's `>=`), same name + equal spine
+length → compare the spine args first and unfold *both* on failure (Lean's undo),
+neither side → `decompose`. (3) Lean's `m_failure` attempt-memo
+(`failed_before`/`cache_failure` over `fmap`): an args-first attempt that already
+failed for this exact stuck pair is never retried. Lean added exactly this for
+"expensive_term =?= instFoo.1 a" style pairs; without it bean re-ran the args-first
+search 21,100 times across only 25 distinct pairs on `discarded-argument-match` and
+timed out at 300 s with an 18 MB footprint. `memo_def_eq` now caches *successes
+only* at the entry, as Lean does (`m_success`): bean's earlier top-level caching of
+`false` was Lean-unfaithful and did not fix the blowup (measured variant). (4)
+`decompose` no longer compares **lambda** binder domains — Lean's `is_def_eq_binding`
+pushes a domain pair only for Pi, a lambda annotation is not part of the term's
+value. (5) `rec_ih` (iota recursive-argument construction) shifts loose BVars when
+it wraps the recursor's live elims under a ctor field's own spine lambdas
+(`abstract_fvar (shift_bvars acc 1)`); without the lift every outer reference landed
+two slots low and the zipped `Acc.rec` arguments compared `b5` against `b3`. (4)+(5)
+are the binder skew that produced the 153225 reject.
+
+Found with the scratch probe kit (`/tmp/opencode/probe_build`): an isolated harness
+running `is_def_eq` on the exact argument pair from the export's own value node
+(~6 s per run), a head/spine decision log (`LD-*`, `LP`, `PRE`), raw push-time pair
+dumps, and whnf step markers (`STEP-{BETA,ZETA,DELTA,IOTA,CTOR}`).
+
+Measured on OCaml 5.4.0 (CI compiler), process exit codes only, `ulimit -v 4000000`
+with a 300 s wall: **grind-ring-5 accepts in 43.5 s / 1,997 MB** (leanchecker ground
+truth 4.80 s / 270 MB); **fueled-chain accepts in 174.7 s / 2.77 GB**;
+discarded-argument-match accept 5.8 s / 31 MB — that fixture had become a >300 s
+timeout the moment lazy-δ landed *without* the `m_failure` memo, which is exactly
+what the corpus gate caught before shipping. 193/193 pins match, 4 suites green,
+bare-ocamlopt green; no good fixture's honest verdict got worse anywhere.
+
+Owner rulings closing this increment (2026-11-30): `grind-ring-5` and
+`fueled-chain` are re-pinned **accept** in the slow lane (`slow-ok` — grind needs
+44 s against the 30 s default lane, peak 1.997 GB) and their gap tags
+`defeq-motive-reject-(open)` and `unbounded-reduction-(open)` are CLOSED. Bean
+still cannot finish grind inside the default 30 s lane: the pin records the lane,
+not the semantics. Remaining bean gap tags: `bean-arith-slow-(open);slow-ok`
+(magma-list-deep-n21, magma-list-pair-n7); `magma-list-pair-n21` /
+`magma-list-deep-n36` stay `beyond-harness` (leanchecker itself bad_allocs at 4 GB).
+
+Footprint: kernel 1,504 (cap 1,550; +62 for V7), bean tier 692 (cap 760; −66 of
+verdict-neutral diet in bean_backend/bean_scanner — formatting-only compaction of
+the Nat limb module, the hash-cons table declarations, the NDJSON parser and the
+inductive-block mapping, re-verified against all 193 pins and the four suites),
+kernel+bean 2,196 (wall 2,200), kernel+mean 1,706. The diet-to-2,000 ratchet stays
+gated on the remaining gap tags.
+
 **Increment 6 landed 2026-11-30 — `infer_proj` Prop-field guard: gap tag closed.**
 The parked representation question resolved cleanly. Lean gates the skipped-field
 check on `has_loose_bvars(binding_body(r))` (tc.cpp:251), and in Lean's kernel
@@ -834,5 +933,9 @@ diet-to-2,000 ratchet stays gated on zeroing these.
 - Arena contract: `Init.Prelude` decls, when present, come from official
   releases — bean must resolve `Nat/Char/List/String/Eq` dynamically from the
   stream, never hardcode indices.
-- Lean 4 theorems are opaque during checking: δ-unfolding restricted to
-  defs/abbrevs in the single transparency mode.
+- Transparency (amended 2026-11-30 against Lean 4.36.0 ground truth): theorem
+  bodies are unfoldable during checking — `has_value()` counted `is_theorem()`
+  until lean4#14896 (merged 2026-11-23) — so bean's δ covers def/opaque/theorem
+  alike (bean has kernel-checked every body it unfolds). Defeq does it *lazily*:
+  `whnf_core` (δ-free) at every pair, δ only at stuck pairs. The previous line,
+  "Lean 4 theorems are opaque during checking", was simply wrong for 4.36.0.
