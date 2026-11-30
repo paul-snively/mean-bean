@@ -182,14 +182,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   let fresh_id () = incr fresh_ctr; !fresh_ctr
   let mk_fvar id name ty = B.mk_fvar id name ty
 
-  (* whnf/is_def_eq memoization for CLOSED terms. Lean memoizes per checking
-     invocation; without it perf/shared-subterm explodes exponentially (every
-     Arena entrant under 1 s; bean ran >300 s). Sound across a whole run: a
-     closed expr's whnf/defeq depends only on the constants it mentions, and
-     those are all checked before any declaration mentioning them can be.
-     Callers gate open terms out (they are env/ctx dependent). `same` walks an
-     explicit stack so deep terms never recurse; hidden Other nodes compare by
-     literal semantics. *)
+  (* `same` is cap-safe structural equality on an explicit stack; hidden Other
+     nodes compare by literal semantics. *)
   let rec same_pair st = match st with
     | [] -> true
     | (x, y) :: tl -> if x == y then same_pair tl
@@ -210,37 +204,60 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           | B.Other o1, B.Other o2 -> B.def_eq_other o1 o2 && same_pair tl
           | _ -> false
   let same a b = same_pair [ (a, b) ]
-  (* the generation counter invalidates entries when the env changes, so a
-     name redefinition can never serve a stale whnf (Env.add is the single
-     mutation point; within a check_decl the env is fixed and the cache warm) *)
-  (* Ambient local context — the Lean m_lctx analog. infer arms set it before
-     whnf/is_def_eq touch open terms, so the eta/K/recover arms can infer
-     loose-BVar terms (112 eta, init-prelude Eq.rec under binders). Closed
-     callers keep it empty and see identical behavior to before. *)
+  (* Ambient local context — the Lean m_lctx analog: infer arms set it before
+     whnf/is_def_eq touch open terms (112 eta, init-prelude Eq.rec under
+     binders). Closed callers keep it empty. *)
   let ambient_ctx = ref ([] : B.expr list)
   let in_ctx ctx k = let save = !ambient_ctx in ambient_ctx := ctx;
     Fun.protect ~finally:(fun () -> ambient_ctx := save) k
   let memo_gen = ref 0
-  (* memo verdicts are closed-term facts: whnf/is_def_eq cache only when the
-     ambient ctx is empty, so identity of the closed expr is the full key *)
-  module WK = struct type t = int * B.expr let equal (g, a) (h, b) = g = h && same a b
-    let hash (g, e) = 31 * g + B.expr_hash e
+  (* Memo verdicts are (env-generation, ambient-ctx, terms) facts: a term's
+     whnf resolves loose BVars only through the ctx, FVar ids are globally
+     fresh (id identity IS binder identity), and Env.add is the single env
+     mutation — the generation counter alone keeps redefinitions from ever
+     serving a stale verdict. Keys carry a content hash of the ctx entries
+     and validate structurally (rebuilt cons cells are logically equal far
+     more often than physically); the retained list keeps its cells alive,
+     but correctness never relies on addresses. *)
+  let ctx_hash ctx = let h = ref 0 in
+    List.iter (fun e -> h := 31 * !h + (B.expr_hash e land 0x3fffffff)) ctx; !h land max_int
+  let rec ctx_equal x y = match x, y with
+    | [], [] -> true | (a::xs), (b::ys) -> same a b && ctx_equal xs ys | _ -> false
+  module WK = struct type t = int * int * B.expr list * B.expr
+    let equal (g, cx, x, a) (h, cy, y, b) =
+      g = h && cx = cy && (x == y || ctx_equal x y) && same a b
+    let hash (g, cx, _, e) = 31 * (31 * (31 * g + cx) + B.expr_hash e)
   end
-  module DK = struct type t = int * B.expr * B.expr
-    let equal (g, a, b) (h, c, d) = g = h && same a c && same b d
-    let hash (g, a, b) = 31 * (31 * g + B.expr_hash a) + B.expr_hash b
+  (* Lean m_success/m_failure: pair verdicts from COMPLETE runs only, both
+     signs (a spec-congruence failure is never a verdict); a verdict is a
+     function of (env-gen, ctx, terms), so it is cached under that key. *)
+  module DK = struct type t = int * int * int * int * B.expr list * B.expr * B.expr
+    let equal (g, i, j, cx, x, a, b) (h, k, l, cy, y, c, d) =
+      g = h && i = k && j = l && cx = cy && (x == y || ctx_equal x y)
+      && same a c && same b d
+    let hash (g, i, j, cx, _, _, _) = 31 * (31 * (31 * (31 * g + i) + j) + cx)
   end
   module WH = Hashtbl.Make (WK)
   module DQ = Hashtbl.Make (DK)
   let wmap = WH.create 1024
-  let dmap = DQ.create 1024
+  let dmap = DQ.create 4096
   (* caches, not truth: full-clear on overflow keeps the live set bounded
      (a cached whnf tree stays reachable; clearing only costs recompute) *)
-  let memo_cap = 300_000
-  let memo_whnf f e = let k = (!memo_gen, e) in match WH.find wmap k with r -> r
+  let memo_cap = 120_000
+  (* Lean scope_rec_depth: a depth cap turns stack exhaustion into Declined. *)
+  let rec_depth = ref 0
+  let enter () = incr rec_depth;
+    if !rec_depth > 12000 then
+      (decr rec_depth; raise (Declined "recursion depth exceeded (bean limit) (open)"))
+  let memo_whnf f e = let cx = ctx_hash !ambient_ctx in
+    let k = (!memo_gen, cx, !ambient_ctx, e) in match WH.find wmap k with r -> r
     | exception Not_found -> if WH.length wmap > memo_cap then WH.clear wmap;
-        let r = f e in WH.replace wmap k r; r
-  let memo_def_eq f a b = let k = (!memo_gen, a, b) in match DQ.find dmap k with r -> r
+        let r = f e in WH.replace wmap k r; WH.replace wmap (!memo_gen, cx, !ambient_ctx, r) r; r
+  let memo_def_eq f a b =
+    let ha = B.expr_hash a and hb = B.expr_hash b in
+    let (i, j, ka, kb) = if ha <= hb then (ha, hb, a, b) else (hb, ha, b, a) in
+    let k = (!memo_gen, i, j, ctx_hash !ambient_ctx, !ambient_ctx, ka, kb) in
+    match DQ.find dmap k with r -> r
     | exception Not_found -> if DQ.length dmap > memo_cap then DQ.clear dmap;
         let r = f a b in DQ.replace dmap k r; r
 
@@ -391,11 +408,24 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      beta/zeta/delta/iota continue the same loop. Recursor iota is the only
      recursive call, bounded by nested recursor-majors, not term size. *)
   type elim = SArg of B.expr | SProj of name * int
-  let peel e = let rec go e acc = match B.view e with
-      | B.App (f, a) -> go f (SArg a :: acc)
-      | B.Proj (n, i, b) -> go b (SProj (n, i) :: acc)
-      | _ -> (e, acc) in
-    go e []
+  (* peel is a pure function of the immutable node; interning makes spine
+     nodes physical, so the memo hits on every re-peel of the same spine
+     (the defeq loop peels shared spines millions of times) *)
+  module PeelH = Hashtbl.Make (struct type t = B.expr
+    let equal (x : t) (y : t) = x == y
+    let hash e = (Obj.magic (Obj.repr e) : int) lsr 3
+  end)
+  let peel_p = PeelH.create 4096
+  let peel e = match PeelH.find peel_p e with r -> r
+    | exception Not_found -> begin
+        let rec go e acc = match B.view e with
+          | B.App (f, a) -> go f (SArg a :: acc)
+          | B.Proj (n, i, b) -> go b (SProj (n, i) :: acc)
+          | _ -> (e, acc) in
+        let r = go e [] in
+        if PeelH.length peel_p > 200_000 then PeelH.clear peel_p;
+        PeelH.replace peel_p e r; r
+      end
   let rebuild head elims = List.fold_left (fun h k ->
         match k with SArg a -> B.mk_app h a | SProj (n, i) -> B.mk_proj n i h)
       head elims
@@ -469,10 +499,30 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   end
   module Memo = Hashtbl.Make (PtrKey)
   module Intern = Hashtbl.Make (PtrKey)
+  (* Lean's inferType cache; content ctx keys (alpha-opening rebuilds cells). *)
+  module InferH = Hashtbl.Make (struct type t = int * int * B.expr list * B.expr
+    let equal (g, cx, x, a) (h, cy, y, b) =
+      g = h && cx = cy && (x == y || ctx_equal x y) && a == b
+    let hash (g, cx, _, e) = 31 * (31 * (31 * g + cx) + B.expr_hash e)
+  end)
+  let infer_p = InferH.create 4096
+  (* Open proof-irrelevance frames, content-keyed. A pair whose TYPE
+     comparison re-enters the same PI frame (relative-BVar re-relativization
+     can close such a loop where Lean's absolute FVars cannot) gets "not via
+     PI" and falls to the structural arms — PI is an oracle-only shortcut, so
+     skipping it never changes an accepted verdict, only a solved-by-PI one
+     that would otherwise diverge. *)
+  (* Open PI frames: a type-comparison that re-enters the same frame (possible
+     for relative BVars, not for Lean's absolute FVars) is "not via PI" and
+     falls to the structural arms — PI is oracle-only, never weakens an accept. *)
+  let pi_open = ref ([] : (B.expr * B.expr * B.expr list) list)
+  let pi_member l r cx = List.exists (fun (a, b, y) ->
+      a == l && b == r && (y == cx || ctx_equal y cx)) !pi_open
   (* Lean inductive_reduce_rec: `rec ps motive minors ix major` reduces to
      minor_j fields (rec ps motive minors ix_j (field_j xs))… — K-targets first
      collapse a stuck major to the nullary ctor, structures eta-expand. *)
-  let rec whnf' env e = let head, elims = peel e in loop env head elims
+  let rec whnf' env e =
+    let head, elims = peel e in loop env head elims
   and iota_rec env name levels ind _n_params rec_fields elims =
     match Env.lookup env ind with
     | Some (Decl.Inductive { n_params = np; n_indices = ni; ctors; is_k_target; _ }) -> begin
@@ -682,7 +732,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     | Some _ | None -> rebuild head elims
 
   (* memo only for closed terms: an open term's whnf is ctx-dependent *)
-  and whnf env e = if !ambient_ctx == [] then memo_whnf (whnf' env) e else whnf' env e
+  and whnf env e = memo_whnf (whnf' env) e
   (* whnf'd term must be a bare `Sort l` / bare function type (no pending elims) *)
   and as_whnf env e = match peel (whnf env e) with
     | h, [] -> B.view h
@@ -693,7 +743,14 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     | _ -> raise (TypeError "expected a function type")
   (* ---- is_def_eq (worklist, Lean-style): rigid FVars — distinct ids never
      unify; alpha = opening both sides with the *same* fresh id. No metas. ---- *)
-  and infer env ctx0 e0 = let memo = Memo.create 256 in let intern = Intern.create 64 in
+  and infer env ctx0 e0 = enter ();
+    Fun.protect ~finally:(fun () -> decr rec_depth) (fun () ->
+    let ck = (!memo_gen, ctx_hash ctx0, ctx0, e0) in
+    match InferH.find infer_p ck with
+    | t -> t
+    | exception Not_found ->
+      if InferH.length infer_p > memo_cap then InferH.clear infer_p;
+      let memo = Memo.create 256 in let intern = Intern.create 64 in
     let push ctx dom = match Intern.find intern (dom, ctx) with
       | c -> c
       | exception Not_found -> let c = dom :: ctx in Intern.add intern (dom, ctx) c; c in
@@ -771,23 +828,51 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       | KLet3 v :: is -> k1 (fun tbody vs -> step is (subst_bvar0 tbody v :: vs))
       | KProj (sn, idx, base, ctx) :: is -> k1 (fun tbase vs ->
             step is (in_ctx ctx (fun () -> infer_proj env ctx sn idx base tbase) :: vs)) in
-    step [ V (e0, ctx0) ] []
+      let r = step [ V (e0, ctx0) ] [] in InferH.replace infer_p ck r; r)
   (* Lean is_prop: the inferred sort level normalizes to zero *)
   and is_prop env ctx e = Level.is_zero (as_sort env (infer env ctx e))
-  (* Lean 4.29 is_def_eq_proof_irrel: if the LEFT side's inferred type is a
-     prop, the pair is defeq exactly when their types are. Placed on failure
-     recovery: congruence success already implies defeq, same verdict, cheaper. *)
-  and is_def_eq env a b = let rec loop pending = match pending with
+  (* Lean's defeq algorithm: whnf/re-queue loop, then decompose (PI first). *)
+  and is_def_eq env a b = enter ();
+    Fun.protect ~finally:(fun () -> decr rec_depth) (fun () ->
+    let rec loop pending = match pending with
       | [] -> true
-      | (l, r) :: rest -> if B.expr_eq l r then loop rest
+      | (l, r) :: rest ->
+        if same l r then loop rest
           else begin let l' = whnf env l in let r' = whnf env r in
-            if not (B.expr_eq l l') || not (B.expr_eq r r') then loop ((l', r') :: rest)
+            if not (same l l') || not (same r r') then loop ((l', r') :: rest)
             else decompose l' r' rest
           end
+    and pi_depth = ref 0
+    and proof_irrel l r =
+      (* Lean is_def_eq_proof_irrel at the entry: if l's type is a Prop, the
+         pair is defeq exactly when their types are — proof structure is never
+         compared. PI descent is capped (depth 2 + open-frame re-entry). *)
+      let openf () = pi_open := (l, r, !ambient_ctx) :: !pi_open in
+      if !pi_depth >= 2 || pi_member l r !ambient_ctx
+      then false
+      else begin
+        openf ();
+        Fun.protect ~finally:(fun () -> pi_open := List.tl !pi_open) (fun () ->
+      try let tl = infer env !ambient_ctx l in
+        if not (is_prop env !ambient_ctx tl) then false
+        else (incr pi_depth;
+          Fun.protect ~finally:(fun () -> decr pi_depth)
+            (fun () -> is_def_eq env tl (infer env !ambient_ctx r)))
+      with TypeError _ -> false) end
+    and bool_refl l r =
+      (* Lean reflection: closed t vs Bool.true is decided by whnf head. *)
+      match B.view r with
+      | B.Const (n, []) when Name.equal n "Bool.true" ->
+          not (has_loose_bvars l) &&
+          (match peel (whnf env l) with
+           | (h, []) -> (match B.view h with
+               | B.Const (m, []) -> Name.equal m "Bool.true" | _ -> false)
+           | _ -> false)
+      | _ -> false
     and decompose l r rest =
-      (* l, r are whnf-normal: their heads are stuck; App/Proj structure sits
-         in the elimination stacks *)
-      let h1, s1 = peel l in
+      (* l, r are whnf-normal: App/Proj structure sits in the elim stacks *)
+      if proof_irrel l r || bool_refl l r then loop rest
+      else begin let h1, s1 = peel l in
       let h2, s2 = peel r in
       match (B.view h1, B.view h2) with
       | (B.Lam (_, d1, b1), B.Lam (_, d2, b2))
@@ -803,18 +888,11 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       | _, B.Lam (_, d, b) when s2 = [] ->
           let f = fresh_id () in loop ((B.mk_app l (mk_fvar f "e" d), subst_bvar0 b (mk_fvar f "e" d)) :: rest)
       | _ ->
-          (* infer failure = not (yet provable) a prop site: NotDefEq keeps
-             is_def_eq total on unchecked pairs (kernel callers feed checked terms) *)
-          let recover () = try let tl = infer env !ambient_ctx l in
-              if is_prop env !ambient_ctx tl && is_def_eq env tl (infer env !ambient_ctx r)
-              then loop rest
-              else raise NotDefEq
-            with TypeError _ -> raise NotDefEq in
-          (* Lean order at the stuck-pair site: congruence, then the structure-
-             eta rules, then proof irrelevance (our recover) *)
+          (* Lean order at the stuck pair: congruence, then structure-eta;
+             PI already ran at the decompose entry *)
           let fallback () = if eta_struct env l r || eta_struct env r l || unit_like env l r
             then loop rest
-            else recover () in
+            else raise NotDefEq in
           if head_eq h1 h2 then
             (try loop (zip_elims s1 s2 @ rest) with NotDefEq -> fallback ())
           else if all_args s1 && all_args s2
@@ -830,7 +908,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
             | (B.O_pred a, B.O_pred b) -> loop ((a, b) :: rest)
             | _ -> fallback ()
           end
-          else fallback ()
+          else fallback () end
     and eta_struct env l r =
       (* Lean try_eta_struct_core: r fully applied `mk params fields` over a
          structure-like inductive (1 ctor, 0 indices, non-recursive — the
@@ -885,7 +963,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         (List.combine s1 s2) in
     (* defeq memo also only for closed pairs under an empty ambient ctx *)
     let run a b = try loop [ (a, b) ] with NotDefEq -> false in
-    if !ambient_ctx == [] then memo_def_eq run a b else run a b
+    memo_def_eq run a b)
   (* Lean infer_proj faithfully: base whnf's to `I args` (single-ctor inductive,
      args = params ++ indices); the field type is the ctor telescope with params
      substituted and earlier fields instantiated by their projections. *)

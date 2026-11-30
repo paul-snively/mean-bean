@@ -21,7 +21,8 @@ let () =
   (* tail-recursive line loop: no stack growth on 17M-line exports *)
   let rec loop () =
     match input_line ic with
-    | line -> incr lineno; if line <> "" then S.process sc line; loop ()
+    | line -> incr lineno;
+        if line <> "" then S.process sc line; loop ()
     | exception End_of_file -> ()
   in
   (try

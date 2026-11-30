@@ -9,9 +9,7 @@
               bean/bean.ml -o bean *)
 
 module Bean_backend : Kernel.BACKEND = struct
-  (* bean's level/level_view are the canonical self-referential variants,
-     level_view is identity; levels are canonicalized by the kernel's Level
-     smart constructors, so structural equality decides level equality *)
+  (* canonical self-referential level variants; level_view is identity *)
   type level_view =
     | LZero | LSucc of level_view | LMax of level_view * level_view
     | LParam of Kernel.Name.t | LIMax of level_view * level_view
@@ -23,13 +21,10 @@ module Bean_backend : Kernel.BACKEND = struct
   let mk_param_level p = LParam p
   let mk_imax_level a b = LIMax (a, b)
 
-  (* bean stores only canonical levels (kernel smart constructors at ingest),
-     so structural equality decides level equality *)
-  let level_eq (a : level) (b : level) = a = b
+  let level_eq  (* only canonical levels stored (kernel smart constructors) *) (a : level) (b : level) = a = b
   let level_hash l = Hashtbl.hash l
 
-  (* Lean-native numerals: decimal limbs, base 10^9, little-endian, empty = 0;
-     schoolbook arithmetic, Stdlib-only (Lean's own cap is 128 MB of digits;
+  (* Lean-native numerals: decimal limbs base 10^9, little-endian, empty = 0;
      bean's claim is dec_cap digits, enforced at ingest — never silently) *)
   module Nat = struct
     type t = int array
@@ -221,12 +216,10 @@ module Bean_backend : Kernel.BACKEND = struct
 
   type opaque = NatLit of Nat.t | StrLit of string
 
-  (* Hash-consing: smart constructors return ONE canonical instance per distinct
-     structure, so structural equality is physical (==), identity is an int id,
-     and the kernel's memos hit O(1). Without it a Lean arena DAG's sharing
-     re-expands into an exponential tree (shared-subterm: bean >300 s). Keys
-     are child ids: O(1) insert/lookup; terms immutable, binders cosmetic. *)
-  type expr = { id : int; view : view }
+  (* Hash-consing: ONE canonical instance per distinct structure, so structural
+     equality is physical (==) and the kernel's memos hit O(1); without it a
+     Lean arena DAG re-expands exponentially. Keys are child ids. *)
+  type expr = { id : int; hash : int; view : view }
   and view =
       BVar of int
     | FVar of int * Kernel.Name.t * expr
@@ -245,10 +238,22 @@ module Bean_backend : Kernel.BACKEND = struct
      non-canonical — identity fast paths only weaken (the kernel falls back to
      structural checks) and intermediates stay GC-able: arena growth is bounded *)
   let arena_cap = 1_000_000
+  (* content hash per node: unlike the intern id it stays exact past the cap *)
+  let view_hash v = match v with
+    | BVar i -> 1 + i
+    | FVar (i, _, t) -> 33 * i + t.hash
+    | Sort l -> 7 + Hashtbl.hash l
+    | Const (n, ls) -> Hashtbl.hash (n, ls)
+    | App (f, a) -> 17 * f.hash + a.hash
+    | Lam (_, t, b) -> 19 * t.hash + b.hash
+    | Pi (_, d, c) -> 23 * d.hash + c.hash
+    | Let (_, t, v, b) -> Hashtbl.hash [| t.hash; v.hash; b.hash |]
+    | Proj (n, i, e') -> 37 * e'.hash + Hashtbl.hash (n, i)
+    | Other o -> Hashtbl.hash o
   let hc k tbl v =
     match Hashtbl.find tbl k with e -> e
     | exception Not_found ->
-        let e = { id = (incr stamp; !stamp); view = v } in
+        let e = { id = (incr stamp; !stamp); hash = view_hash v; view = v } in
         if Hashtbl.length tbl < arena_cap then Hashtbl.add tbl k e; e
   let bv_t = Hashtbl.create 64
   let fv_t = Hashtbl.create 64
@@ -272,10 +277,9 @@ module Bean_backend : Kernel.BACKEND = struct
   let mk_proj n i e' = hc (n, i, e'.id) pj_t (Proj (n, i, e'))
 
   let expr_eq (a : expr) (b : expr) = a.id = b.id
-  let expr_hash e = e.id
+  let expr_hash e = e.hash
 
-  (* hidden-node equality/typing: literals are rigid (Lean whnf `case Lit:
-     return e`, so expand_other is None), inferred as their own type *)
+  (* literals are rigid (Lean whnf returns Lit as-is), typed as their own type *)
   let def_eq_other o1 o2 =
     match (o1, o2) with
     | NatLit a, NatLit b -> Nat.cmp a b = 0
@@ -288,12 +292,10 @@ module Bean_backend : Kernel.BACKEND = struct
   type nat_out = N_val of expr | N_not_lit | N_unclaimed
   type offset = O_zero | O_pred of expr | O_none
 
-  (* Lean's full reduce_nat name list gates the whnf seam; bean VERIFIES all
-     fourteen primitives with its own Nat module. Guards mirror tc436: Nat.pow
-     and Nat.shiftLeft take small counts (> 10,000,000: DECLINED, never
-     approximated); Nat.shiftRight shifts unguarded (huge counts: exact 0);
-     Nat.div x 0 = Nat.mod x 0 = x. Non-literal applications fall through to
-     ordinary unfolding, as in Lean. *)
+  (* Lean's reduce_nat name list gates the whnf seam; bean VERIFIES all
+     fourteen primitives. Guards mirror tc436: pow/shiftLeft take small counts
+     (> 10,000,000: DECLINED, never approximated); shiftRight unguarded (huge
+     k: exact 0); Nat.div x 0 = Nat.mod x 0 = x. Non-literals fall through. *)
   let nat_arity n =
     match n with
     | "Nat.succ" -> Some 1
@@ -302,17 +304,14 @@ module Bean_backend : Kernel.BACKEND = struct
     | "Nat.shiftLeft" | "Nat.shiftRight" -> Some 2
     | _ -> None
   let small_count v = if Array.length v = 1 && v.(0) <= 10_000_000 then Some v.(0) else None
-  (* tc436:643/696: pow and shiftLeft are small_count-guarded, but
-     shiftRight shifts unguarded; any k that no addressable limb array can
-     hold bits for shifts to 0 — exact, O(1), verified against Lean 4.36 *)
+  (* tc436:643/696: shiftRight unguarded; k beyond any limb array: exact 0 *)
   let int_count v = match Array.length v with
     | 0 -> Some 0
     | 1 -> Some v.(0)
     | 2 -> Some (v.(1) * Nat.base + v.(0))  (* < 10^18 < max_int *)
     | _ -> None                             (* k >= 10^18 > bits of any a *)
-  (* bean's feasibility claims: every fold result must fit bean's claimed
-     numeral width (dec_cap digits — the same bound literal ingest uses).
-     Conservative digit estimates, so bean DECLINES instead of grinding. *)
+  (* feasibility: fold results must fit dec_cap digits (same bound as literal
+     ingest); conservative estimates, so bean DECLINES instead of grinding *)
   let ndigits a = (Array.length a - 1) * 9 + String.length (string_of_int a.(Array.length a - 1))
   let pow_ok a k =
     Nat.is_zero a || Nat.cmp a [| 1 |] = 0
@@ -382,8 +381,7 @@ module Bean_backend : Kernel.BACKEND = struct
     done;
     List.rev !out
   let str_chain s =
-    (* induct436.cpp: r = mk_app(g_list_cons_char, mk_app(g_char_of_nat, lit), r),
-       g_list_cons_char = List.cons.{0} Char, base = List.nil Char *)
+    (* induct436.cpp: cons of Char.ofNat lit, base List.nil Char *)
     let cons c r =
       mk_app (mk_app (mk_app (mk_const "List.cons" [ LZero ]) (mk_const "Char" []))
         (mk_app (mk_const "Char.ofNat" []) (lit_of (Nat.of_int c)))) r

@@ -663,6 +663,48 @@ diet-to-2,000 commitment are unchanged — the footprint (1,984) is now the
 binding kernel constraint. The stale "day-audit caps at ~2,400" phrasing is
 retired: 2,200 is the audit ceiling, full stop.
 
+**Increment 5 landed 2026-11-29 — defeq/memo performance (sound keys only).**
+Design: (1) bean's `expr` carries a per-node content `hash` (`view_hash`,
+exact past the arena cap, unlike the intern id); kernel identity/requeue uses
+it via `same` — zero `B.expr_eq` uses remain in the kernel. (2) Universal whnf
+memo keyed (env-gen, ctx content, term) with logical `ctx_equal` entry
+comparison — FVar ids are globally fresh, so id identity IS binder identity;
+a physical-only or `Obj.magic`-address ctx key was measured UNSOUND (freed
+cons cells get reallocated: 33M "hits" were false) and is banned. (3) Lean
+m_success/m_failure pair-verdict cache (both signs, complete runs only);
+(4) peel memo, whnf self-memo, global inferType cache, `memo_cap` 120k
+(full-clear, caches-never-truth). A lazy-delta decomposition attempt was
+built, measured, and FULLY REVERTED: it turned whnf-internal iota loops into
+decompose-external unfold/re-queue cycles (dqstep ≈ 4.1× iota; seven fast
+fixtures timed out) — the revert restored all seven (nat-lit-add 17 s → 0.00 s
+etc.). Lean-order proof-irrelevance now runs at the decompose entry
+(is_def_eq_proof_irrel). That exposed bean's relative-BVar weakness: a pair of
+ctx variables whose binder types re-relativize can close a dq→infer→dq loop
+that Lean's absolute FVars cannot — measured at init-prelude instTransEq_1
+(line 41336), recursion to depth ≥400k. Fix: open-PI-frame re-entry detection
+(content-keyed) + descent cap 2, plus Lean's scope_rec_depth guard (12k →
+honest Declined); both verdict-neutral — PI is an oracle-only shortcut, so
+skipping it can only turn a PI-solved pair into a structural one. A pair of
+distinct ctx variables is genuinely NOT defeq, so no Lean-faithful accept is
+lost; ground truth consulted (tc436 `is_def_eq_proof_irrel`, success-only
+top-level cache, `is_prop` via sort-normalization). Measured after landing:
+init-prelude accept 0.7 s / 106 MB; grind-ring-5 now DECLINES honestly at
+12.4 s / 380 MB (was timeout-at-OOM 2.5 GB: its failing KArg pair — a
+WellFounded.fixF/Acc telescope motive defeq — recurses past the depth guard;
+re-pinned timeout→**decline**, same `index-aware-recursors-(open);slow-ok`
+tag; the pair remains a genuine capability gap, memo-independent by RECHECK);
+fueled-chain OOM is gone (510 MB at the 300 s wall; still the
+`unbounded-reduction-(open);slow-ok` timeout pin); magma ×4 and 091 unchanged.
+All 193 fixtures match their pins; four suites green; bare-ocamlopt green.
+Footprint: kernel 1,440 (cap 1,550), bean 759 (cap 760), kernel+bean 2,199
+(wall 2,200, headroom 1), kernel+mean 1,642. bean's view_hash addition was
+paid for by a 16-line verdict-neutral comment diet; the kernel likewise
+condensed its memo-lore comments (the increment's real reasoning lives here).
+Remaining gap tags: `infer-proj-prop-guard-(open)` (091),
+`unbounded-reduction-(open);slow-ok` (fueled-chain),
+`index-aware-recursors-(open);slow-ok` (grind-ring-5 — now decline, acceptance
+still open), `bean-arith-slow-(open);slow-ok` (magma ×4).
+
 **Increment 4 landed 2026-11-29 — nested (flat) recursors.** The kernel now
 handles Lean 4.36's flattened multi-motive recursors for nested inductives
 (`Lean.Syntax.rec/rec_1/rec_2` over the Syntax/Array/List block). Design:
@@ -712,8 +754,8 @@ diet-to-2,000 ratchet stays gated on zeroing these.
   (`reduce_nat_prim` was removed as kernel-dead; P4 re-adds it with its law).
 - Budget discipline has exactly one binding number: the kernel+bean
   footprint. With bean's tier at 760 (2026-11-29), the 2,200 wall caps
-  kernel at 2,200 − bean_measured — **78 lines of headroom today**
-  (kernel 1,362, bean 760, post increment 4) — tighter than kernel's own
+  kernel at 2,200 − bean_measured — **1 line of headroom today**
+  (kernel 1,440, bean 759, post increment 5) — tighter than kernel's own
   1,550 sub-cap — against a remaining roadmap priced +100–160
   (fueled-chain lazy-delta, 091/eta hardening; nested recursors landed). The margin is
   thin *by design* — it is what keeps "auditable in a day" honest. The
@@ -733,8 +775,11 @@ diet-to-2,000 ratchet stays gated on zeroing these.
   the certification mechanism.
 - `hc` intern tables across domains: reader-thread interning + per-domain tag
   ranges (mean-but-tiny.md) rather than a shared weak table.
-- Positive-only `is_def_eq` caching keyed on closed terms only; anything with
-  FVars must key alongside the FVar context or skip the cache.
+- Memo caches are content-keyed, both signs, full-clear on overflow: the
+  sound key is (env-gen, ctx-content, terms) — FVar ids are globally fresh,
+  so ctx entries compare by `ctx_equal`; `Obj.magic`-derived address keys are
+  UNSOUND (measured: freed cons cells get reallocated and served false hits)
+  and must never return.
 - Arena contract: `Init.Prelude` decls, when present, come from official
   releases — bean must resolve `Nat/Char/List/String/Eq` dynamically from the
   stream, never hardcode indices.
