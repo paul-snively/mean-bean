@@ -990,12 +990,12 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                 for i = 0 to n_params - 1 do let _, _, cod = as_pi env !r in
                   r := subst_bvar0 cod (List.nth args i)
                 done;
-                (* Lean instantiates EVERY peeled field with its projection:
-                   skipping unmentioned fields leaves later field types over-anchored
-                   (And.right infers `a` not `b`). *)
+                (* Lean instantiates EVERY peeled field with its projection (And.right infers
+                   `a` not `b`), and gates each field check on has_loose_bvars of the codomain
+                   (tc.cpp:251): ALL Lean locals are de Bruijn, so bean checks loose BVars OR FVars. *)
                 for i = 0 to idx - 1 do let _, dom, cod = as_pi env !r in
-                  if prop_ty && not (is_prop env ctx dom) then
-                    raise (Declined "Prop structure field guard is conservative in bean (open)");
+                  if prop_ty && (has_loose_bvars cod || has_fvar cod) && not (is_prop env ctx dom) then
+                    raise (TypeError "invalid projection");
                   r := subst_bvar0 cod (B.mk_proj sn i base)
                 done;
                 let _, dom, _ = as_pi env !r in

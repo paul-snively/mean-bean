@@ -93,7 +93,7 @@ good/tutorial/084_Prod.snd.ndjson	accept
 good/tutorial/085_PProd.snd.ndjson	accept	
 good/tutorial/086_PSigma.snd.ndjson	accept	
 good/tutorial/089_projProp1.ndjson	accept	
-good/tutorial/091_projProp3.ndjson	decline	infer-proj-prop-guard-(open)
+good/tutorial/091_projProp3.ndjson	accept	
 good/tutorial/095_projDataIndexRec.ndjson	accept	
 good/tutorial/098_projRed.ndjson	accept	
 good/tutorial/099_ruleK.ndjson	accept	
@@ -167,9 +167,9 @@ bad/tutorial/073_BogusRecursor.ndjson	decline
 bad/tutorial/087_projOutOfRange.ndjson	reject	
 bad/tutorial/088_projNotStruct.ndjson	reject	
 bad/tutorial/090_projProp2.ndjson	reject	
-bad/tutorial/092_projProp4.ndjson	decline	
-bad/tutorial/093_projProp5.ndjson	decline	
-bad/tutorial/094_projProp6.ndjson	decline	
+bad/tutorial/092_projProp4.ndjson	reject	
+bad/tutorial/093_projProp5.ndjson	reject	
+bad/tutorial/094_projProp6.ndjson	reject	
 bad/tutorial/096_projIndexData.ndjson	reject	
 bad/tutorial/097_projIndexData2.ndjson	reject	
 bad/tutorial/100_ruleKbad.ndjson	reject	

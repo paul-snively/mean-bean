@@ -715,6 +715,27 @@ Footprint: kernel 1,442 (cap 1,550), bean tier 758 (cap 760), kernel+bean 2,200
 `bean-arith-slow-(open);slow-ok` (magma ×4) — the diet-to-2,000 ratchet stays
 gated on zeroing these.
 
+**Increment 6 landed 2026-11-30 — `infer_proj` Prop-field guard: gap tag closed.**
+The parked representation question resolved cleanly. Lean gates the skipped-field
+check on `has_loose_bvars(binding_body(r))` (tc.cpp:251), and in Lean's kernel
+*every* local reference is a de Bruijn index — telescope binders AND local-context
+variables. bean splits those into relative BVars (telescope) and absolute FVars
+(context), so the faithful bean predicate is `has_loose_bvars cod || has_fvar cod`.
+The earlier parked faithful attempt tested only loose BVars — that was the entire
+`098_projRed` regression: after param instantiation its field types reference
+context variables, which bean carries as FVars. With the faithful guard the
+conservative `Declined` is gone and the arm raises Lean's `invalid_proj` (`TypeError`)
+only when Lean does: `091_projProp3` **accepts**; `089/098` unchanged; the tutorial
+counterexamples `092/093/094_projProp` — previously honest `decline`s — are now
+actively **reject**ed (re-pinned, stronger and matching leanchecker). All eight proj-Prop
+fixtures (089–094, proj-of-imax/stuck/subst-prop, proj-of-prop) agree with Lean.
+Verified on OCaml 5.4 (CI compiler): kernel 1,442 (guard paid for by comment
+compression — net zero), bean tier 758, kernel+bean 2,200 (headroom 0),
+kernel+mean 1,644; 4 suites, 193/193 pinned fixtures, bare-ocamlopt. Remaining bean
+gap tags: **3 tags / 4 rows** — `unbounded-reduction-(open);slow-ok` (fueled-chain,
+needs ~5.2x), `defeq-depth-slow-(open);slow-ok` (grind-ring-5, ~3.2x),
+`bean-arith-slow-(open);slow-ok` (magma deep-n21, pair-n7 ~2.1x).
+
 **Gate policy decision (owner, 2026-11-30, measured).** The corpora gate stays
 2 GB / 30 s. Fixtures that Lean 4.36's own `leanchecker` cannot verify at 4 GB
 are outside the acceptance promise: `magma-list-deep-n36` (OOM at 4 GB) and
