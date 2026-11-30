@@ -715,6 +715,26 @@ Footprint: kernel 1,442 (cap 1,550), bean tier 758 (cap 760), kernel+bean 2,200
 `bean-arith-slow-(open);slow-ok` (magma ×4) — the diet-to-2,000 ratchet stays
 gated on zeroing these.
 
+**Gate policy decision (owner, 2026-11-30, measured).** The corpora gate stays
+2 GB / 30 s. Fixtures that Lean 4.36's own `leanchecker` cannot verify at 4 GB
+are outside the acceptance promise: `magma-list-deep-n36` (OOM at 4 GB) and
+`magma-list-pair-n21` (bad_alloc) — measured earlier and recorded in this file —
+are retagged `beyond-harness-(…)` and no longer count as bean gap tags, while
+their pinned verdict stays the honest measured one (`timeout`). Measured with
+room on OCaml 5.4 (3–3.5 GB, longer walls), which is why these are budget gaps
+and not capability gaps: grind-ring-5 **accepts in 94.8 s / 2.7 GB**,
+fueled-chain **156 s / 3.2 GB**, magma-list-pair-n7 **61.7 s / 2.7 GB**, while
+magma-list-deep-n21 is still unfinished at 400 s / 1.3 GB and 091_projProp3
+declines in 0.00 s (a guard, not time). Remaining bean gap tags: 4 tags / 5
+rows — `infer-proj-prop-guard-(open)` (091), `unbounded-reduction-(open);slow-ok`
+(fueled-chain), `defeq-depth-slow-(open);slow-ok` (grind-ring-5),
+`bean-arith-slow-(open);slow-ok` (magma deep-n21, pair-n7). Closing them under
+the unchanged gate means real speed factors: grind ≈ 3.2×, fueled-chain ≈ 5.2×,
+magma pair-n7 ≈ 2.1×, plus the 091 guard, whose faithful form is *not* a quick
+patch (see the parked `infer_proj` loose-bvar finding: Lean's guard shape
+regressed `098_projRed`, so bean's ctor-telescope representation disagrees with
+Lean's somewhere and must be reconciled, not bolted on).
+
 **Increment 4 landed 2026-11-29 — nested (flat) recursors.** The kernel now
 handles Lean 4.36's flattened multi-motive recursors for nested inductives
 (`Lean.Syntax.rec/rec_1/rec_2` over the Syntax/Array/List block). Design:
