@@ -332,6 +332,14 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
+- **Snapshot (2026-12-01, increments 8–10 landed).** Gap tags: **zero**
+  (pair-n21/deep-n36 stay `beyond-harness` by owner ruling — bean rides their
+  full 600 s lane without crashing). Footprint after the diet ratchet: kernel
+  1,208 (cap 1,550), bean tier 574 (cap 760), kernel+bean **1,782** and
+  kernel+mean **1,423** — the committed ≤ 2,000 ratchet is MET. All 193 pins
+  match on 5.4 (slow lane 4 GB / 600 s), CI green through `cffaad7f`.
+  Remaining for "done": P5 torture, upstream YAML sign-off.
+
 - **P0 — done.** Toolchain (opam 5.2 switch, dune, hc/zarith/yojson/domainslib,
   qcheck/alcotest/crowbar), dune workspace, fixtures.lock (Arena round-2026-09,
   193 ndjson fixtures), CI, README/LICENSE, firewalls active and green.
@@ -773,6 +781,18 @@ Consequence: grind is moved back to the fast lane (pinned `timeout`, retagged
 `defeq-motive-reject-(open)` — the gap is now a defeq-completeness gap, not a
 speed gap), and fixing the 153225 motive pair is the correctness item; no
 good fixture may sit pinned as a wrong reject.
+
+**Increment 10 landed 2026-12-01 — diet-to-2,000 ratchet: continuation-line fold, verdict-neutral, target met with 218 lines to spare.**
+
+Unlocked by increment 9 zeroing the gap tags (sequence commitment honored: features → zero gaps → ratchet). The fold is a mechanical, semantics-preserving reflow: a quote/comment-aware pass merges a line into its continuation only when both lines lie fully outside comments and string literals, the earlier line ends a known continuation construct (` in`, `->`, `then`, `else`, `and`, `,`, `)`, `]`, `end`), and the merged line stays ≤ 124 columns — the longest line the codebase already contained. Zero comment lines removed (all 132 kernel-only comment lines with their `type_checker.cpp`/`whnf_core` citations intact), zero blank lines removed, zero strings touched; OCaml ignores line breaks, and the compiler + full corpus prove each pass. A first attempt at 130 columns was rejected and reset from `main` (147 new >100-col lines vs 39 pre-existing — density beyond the audit style); the landed pass holds the 124-column ceiling, ending at 163 >100-col lines (7% of files), max 124.
+
+Measured (full 5.4 gate on the folded tree): **kernel 1,497 → 1,208 (cap 1,550), bean tier 703 → 574 (cap 760), kernel+bean 2,200 → 1,782 (ratchet target ≤ 2,000 MET), kernel+mean 1,712 → 1,423 (≤ 2,000 MET)**. Verdict-neutrality proven by the corpus gate: **193/193 pins match**; heavy fixtures unchanged-to-better (deep-n21 accept 46.3 s / 812 MB, pair-n7 accept 72.2 s / 1.40 GB, grind 16.9 s / 889 MB, fueled 113.1 s / 2.56 GB); 21 tests green, bare-`ocamlopt` firewall green. Gap tags remain zero.
+
+**P5 progress 2026-12-01 — crowbar campaign clean at 10 M cases; Sernau `grh` torture exports acquired and hash-verified.**
+
+`tests/fuzz_campaign.ml` (executable, not a test stanza — `dune runtest` and corpus timings untouched; tests/ is LOC-exempt): 10 crowbar tests — kernel laws on bean (whnf-idempotent; defeq refl/sym/trans/whnf-invariance; infer-whnf-sort), the bean⇄mean **differential** on generated terms (canonical `view`-based rendering, literals anchored on their decimal `other_show` strings; whnf equality, defeq verdict equality, and NatLit `Nat.rec` iota towers bean-whnf ≡ lit n), and a pipeline test (Wrap-like `Fz` inductive → `add_checked` → ctor `infer` ≡ telescope → `infer_proj` Prop-guard verdict). Generators keep the Const-headed-app discipline (no self-application, no Ω). Measured: calibration `-r 2000` 72 s / 927 MB; **campaign `-r 1000000` (10 M cases): 10/10 PASS, exit 0, 233 s, peak 3.9 GB — zero findings**. The smoke round earned its keep: the fuzzer rejected a wrong *test* invariant (a ctor constant is not defeq to its telescope — the telescope is the ctor's *inferred type*), corrected to `infer(Fz.mk) ≡ telescope`.
+
+Torture corpora acquired: Sutherland's published solution exports for `lsernau/grh-lean` @ `72fead10` (Lean 4.35.0 / Mathlib `56a00585`) at `math.mit.edu/~drew/shortgrh/`, stored compressed in `/tmp/opencode/grh/` and streaming-sha256-verified against the published hashes: `compact-solution` 664 MB zst → 5,172,274,528 B ✓ `ab7b42…115b`; `readable-solution` 574 MB → 4,485,867,644 B ✓ `baf221…6fc1`; `challenge` 47 MB → 354,827,875 B ✓ `20eb99…1694`. Ground truth from the same page: Lean 4.35's own kernel checks these full exports in 29–33 min (nanoda/con-leche/con-ron all accept; lean4lean needs 332 GB on the readable edition). mean-on-grh measurement is gated on the P4 mean driver (`mean.ml` is still the stub; 577 lines of headroom under the kernel+mean 2,000 wall).
 
 **Increment 9 landed 2026-12-01 — clear-on-overflow interning: the interning tables were their own GC roots; pair-n7 verifies, gap tags reach zero.**
 

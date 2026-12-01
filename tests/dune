@@ -23,3 +23,8 @@
  (libraries kernel bean_backend bean_scanner))
 
 
+
+(executable
+ (name fuzz_campaign)
+ (modules fuzz_campaign)
+ (libraries kernel bean_backend mean_backend crowbar))
