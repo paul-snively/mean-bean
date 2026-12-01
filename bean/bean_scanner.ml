@@ -28,13 +28,10 @@ let pick msg o cases =
 
 let parse_json s =
   let n = String.length s and pos = ref 0 in
-  let skip () = while !pos < n && (s.[!pos] = ' ' || s.[!pos] = '\t') do incr pos done in
-  let hex c =
-    let d = Char.code c in
-    if d > 47 && d < 58 then d - 48 else if d > 96 && d < 103 then d - 87
+  let skip () = while !pos < n && (s.[!pos] = ' ' || s.[!pos] = '\t') do incr pos done in let hex c =
+    let d = Char.code c in if d > 47 && d < 58 then d - 48 else if d > 96 && d < 103 then d - 87
     else if d > 64 && d < 71 then d - 55 else raise Exit
-  in
-  let str () =
+  in let str () =
     if !pos >= n || s.[!pos] <> '"' then raise Exit; incr pos;
     let b = Buffer.create 16 in
     while !pos < n && s.[!pos] <> '"' do
@@ -84,20 +81,15 @@ let parse_json s =
     | '{' -> incr pos; skip (); Jobj (items '}' pair)
     | '[' -> incr pos; skip (); Jarr (items ']' value)
     | '"' -> str ()
-    | '0'..'9' -> num ()
-    | _ -> (* true/false: no semantic weight for bean; null never appears *)
+    | '0'..'9' -> num () | _ -> (* true/false: no semantic weight for bean; null never appears *)
         if !pos + 4 <= n && String.sub s !pos 4 = "true" then (pos := !pos + 4; Jstr "true")
-        else if !pos + 5 <= n && String.sub s !pos 5 = "false" then (pos := !pos + 5; Jstr "false")
-        else raise Exit
-  in
-  let v = value () in
-  skip ();
+        else if !pos + 5 <= n && String.sub s !pos 5 = "false" then (pos := !pos + 5; Jstr "false") else raise Exit
+  in let v = value () in skip ();
   if !pos <> n then raise Exit;
   v
 
 module Scan (B : Kernel.BACKEND) = struct
-  module K = Kernel.Make (B)
-  open Kernel (* Name, TypeError *)
+  module K = Kernel.Make (B) open Kernel (* Name, TypeError *)
   open K
 
   type t =
@@ -122,22 +114,18 @@ module Scan (B : Kernel.BACKEND) = struct
     let pre, s = match (assoc "str" o, assoc "num" o) with
       | Some e, _ -> (jnum (fld "pre" e), jstr (fld "str" e))
       | _, Some e -> (jnum (fld "pre" e), string_of_int (jnum (fld "i" e)))
-      | _ -> raise (Scan "name entry without str/num")
-    in
+      | _ -> raise (Scan "name entry without str/num") in
     Hashtbl.replace sc.names id (if pre = 0 then s else get sc.names pre "name" ^ "." ^ s)
 
   let add_level sc id o =
     let pair mk v =
       match jarr v with
       | [a; b] -> mk (get sc.lvls (jnum a) "level") (get sc.lvls (jnum b) "level")
-      | _ -> raise (Scan "level pair expected")
-    in
-    let l =
+      | _ -> raise (Scan "level pair expected") in let l =
       pick "unsupported level key" o
         [ ("succ", fun v -> K.Level.succ (get sc.lvls (jnum v) "level"))
         ; ("param", fun v -> K.Level.param (get sc.names (jnum v) "name"))
-        ; ("max", pair K.Level.max); ("imax", pair K.Level.imax) ]
-    in
+        ; ("max", pair K.Level.max); ("imax", pair K.Level.imax) ] in
     Hashtbl.replace sc.lvls id l (* smart constructors keep every stored level canonical *)
 
   (* Nat desugars only after genuine Nat/zero/succ are in the env (checked) *)
@@ -149,16 +137,12 @@ module Scan (B : Kernel.BACKEND) = struct
 
   let add_expr sc id o =
     let eb b k = get sc.exprs (jnum (fld k b)) "expr" in
-    let binder mk b = mk (get sc.names (jnum (fld "name" b)) "name") (eb b "type") (eb b "body") in
-    let natlit v =
+    let binder mk b = mk (get sc.names (jnum (fld "name" b)) "name") (eb b "type") (eb b "body") in let natlit v =
       if not (nat_gate sc) then raise (Scan "Nat literal before genuine Nat is in the environment");
       match B.mk_nat_lit (jstr v) with Some e -> e
-      | None -> raise (Scan "Nat literal outside bean's numeric claims (decimal, <= 10000 digits)")
-    in
-    let x =
+      | None -> raise (Scan "Nat literal outside bean's numeric claims (decimal, <= 10000 digits)") in let x =
       pick "unsupported expression key" o
-        [ ("bvar", fun v -> B.mk_bvar (jnum v))
-        ; ("sort", fun v -> B.mk_sort (get sc.lvls (jnum v) "level"))
+        [ ("bvar", fun v -> B.mk_bvar (jnum v)) ; ("sort", fun v -> B.mk_sort (get sc.lvls (jnum v) "level"))
         ; ("const", fun c -> B.mk_const (get sc.names (jnum (fld "name" c)) "name")
              (List.map (fun l -> get sc.lvls (jnum l) "level") (jarr (fld "us" c))))
         ; ("app", fun a -> B.mk_app (eb a "fn") (eb a "arg"))
@@ -166,11 +150,8 @@ module Scan (B : Kernel.BACKEND) = struct
         ; ("letE", fun l -> B.mk_let (get sc.names (jnum (fld "name" l)) "name") (eb l "type") (eb l "value") (eb l "body"))
         (* lean4export: proj struct = base expr id, typeName = structure name id *)
         ; ("proj", fun p -> B.mk_proj (get sc.names (jnum (fld "typeName" p)) "name") (jnum (fld "idx" p)) (eb p "struct"))
-        ; ("natVal", natlit)
-        ; ("strVal", fun v -> match B.mk_str_lit (jstr v) with Some e -> e
-             | None -> raise (Scan "String literal outside bean's claims")) ]
-    in
-    Hashtbl.replace sc.exprs id x
+        ; ("natVal", natlit) ; ("strVal", fun v -> match B.mk_str_lit (jstr v) with Some e -> e
+             | None -> raise (Scan "String literal outside bean's claims")) ] in Hashtbl.replace sc.exprs id x
 
   let levels_of sc o = List.map (fun id -> get sc.names (jnum id) "name") (jarr (fld "levelParams" o))
   let unsafe o k = (match fld k o with Jstr "true" -> true | _ -> false)
@@ -185,21 +166,17 @@ module Scan (B : Kernel.BACKEND) = struct
     sc.env <- K.add_checked sc.env n d
 
   let handle_def sc kind d =
-    let name = get sc.names (jnum (fld "name" d)) "name" in
-    (match assoc "safety" d with Some s when jstr s <> "safe" ->
+    let name = get sc.names (jnum (fld "name" d)) "name" in (match assoc "safety" d with Some s when jstr s <> "safe" ->
         raise (Bad (Printf.sprintf "%s: '%s' safety is rejected" name (jstr s))) | _ -> ());
     if unsafe d "isUnsafe" then raise (Bad (name ^ ": unsafe declaration is rejected"));
-    let levels = levels_of sc d in
-    let ty = get sc.exprs (jnum (fld "type" d)) "expr" in
-    let value () = get sc.exprs (jnum (fld "value" d)) "expr" in
-    let decl = match kind with
+    let levels = levels_of sc d in let ty = get sc.exprs (jnum (fld "type" d)) "expr" in
+    let value () = get sc.exprs (jnum (fld "value" d)) "expr" in let decl = match kind with
       | "axiom" -> Decl.Axiom { levels; ty }
       | "thm" -> Decl.Theorem { levels; ty; body = value () }
       | _ -> let body = value () in
           if (match assoc "hints" d with Some (Jstr h) -> String.equal h "opaque" | _ -> false)
           then Decl.Opaque { levels; ty; body } else Decl.Definition { levels; ty; body }
-    in
-    add_decl sc name decl
+    in add_decl sc name decl
 
   (* an "inductive" line is a whole mutual/nested block: types+ctors+recs *)
   let handle_ind sc o =
@@ -217,77 +194,57 @@ module Scan (B : Kernel.BACKEND) = struct
                   |> List.map (fun c -> { Decl.ctor_name = nm "name" c
                       ; Decl.ctor_type = get sc.exprs (jnum (fld "type" c)) "expr"
                       ; Decl.n_fields = jnum (fld "numFields" c) }))
-              ; is_prop = false; is_k_target = false; subsingleton = false; is_rec = false }) )
-        types
+              ; is_prop = false; is_k_target = false; subsingleton = false; is_rec = false }) ) types
       @ List.map (fun c -> ( nm "name" c
           , Decl.Constructor { levels = levels_of sc c; ind = nm "induct" c
               ; ty = get sc.exprs (jnum (fld "type" c)) "expr"
-              ; n_fields = jnum (fld "numFields" c) }) )
-        ctors
-      @ List.map (fun r ->
-          let ind = match jarr (fld "all" r) with x :: _ -> get sc.names (jnum x) "name"
+              ; n_fields = jnum (fld "numFields" c) }) ) ctors
+      @ List.map (fun r -> let ind = match jarr (fld "all" r) with x :: _ -> get sc.names (jnum x) "name"
             | [] -> raise (Scan "recursor without inductive") in
           let name = nm "name" r and nmot = jnum (fld "numMotives" r) in
           (* the kernel re-derives the recursor shape; flat shape: `I.rec` plus aux
              variants `I.rec_1`, `I.rec_2`, ... *)
-          let pfx = ind ^ ".rec" in
-          let ok_name = Name.equal name pfx
+          let pfx = ind ^ ".rec" in let ok_name = Name.equal name pfx
             || (String.starts_with ~prefix:pfx name
                 && let s = String.sub name (String.length pfx) (String.length name - String.length pfx) in
                    s = "" || String.length s > 1 && s.[0] = '_'
-                   && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub s 1 (String.length s - 1)))
-          in
+                   && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub s 1 (String.length s - 1))) in
           if not (if nmot > 1 then ok_name else Name.equal name pfx) then
             raise (Bad "recursor with an unexpected name");
           (* flat exports carry computation rules (ctor, field count, closed RHS);
              the kernel type-checks each one, never trusts it *)
-          let rules = if nmot <= 1 then [||]
-            else Array.of_list (List.map (fun ru ->
+          let rules = if nmot <= 1 then [||] else Array.of_list (List.map (fun ru ->
               ( nm "ctor" ru, jnum (fld "nfields" ru)
-              , get sc.exprs (jnum (fld "rhs" ru)) "expr" )) (jarr (fld "rules" r))) in
-          ( name
+              , get sc.exprs (jnum (fld "rhs" ru)) "expr" )) (jarr (fld "rules" r))) in ( name
           , Decl.Recursor { levels = levels_of sc r
               ; ty = get sc.exprs (jnum (fld "type" r)) "expr"; ind
               ; n_params = jnum (fld "numParams" r) (* the kernel re-derives it *)
               ; rec_fields = [||] (* the kernel derives the recursive positions *)
-              ; n_motives = nmot; n_minors = 0; flat_rules = rules }) )
-        recs
-    in
-    List.iter (fun (n, _) -> if K.Env.lookup sc.env n <> None then raise (Bad ("duplicate declaration " ^ n))) items;
+              ; n_motives = nmot; n_minors = 0; flat_rules = rules }) ) recs
+    in List.iter (fun (n, _) -> if K.Env.lookup sc.env n <> None then raise (Bad ("duplicate declaration " ^ n))) items;
     sc.env <- K.add_block sc.env items
 
   (* "meta" lines are ignored: the corpus is pinned by fixtures.lock *)
   let process sc line =
     let o = try parse_json line with Exit -> raise (Scan "malformed NDJSON line")
-      | (Failure _ | Invalid_argument _) -> raise (Scan "malformed number")
-    in
-    match o with
-    | Jobj _ ->
-        pick "unsupported line key" o
-          [ ("in", fun v -> add_name sc (jnum v) o)
-          ; ("il", fun v -> add_level sc (jnum v) o)
-          ; ("ie", fun v -> add_expr sc (jnum v) o)
-          ; ("axiom", fun v -> handle_def sc "axiom" v)
-          ; ("def", fun v -> handle_def sc "def" v)
-          ; ("thm", fun v -> handle_def sc "thm" v)
-          ; ("opaque", fun v -> handle_def sc "opaque" v)
-          ; ("quot", fun q ->
+      | (Failure _ | Invalid_argument _) -> raise (Scan "malformed number") in match o with
+    | Jobj _ -> pick "unsupported line key" o
+          [ ("in", fun v -> add_name sc (jnum v) o) ; ("il", fun v -> add_level sc (jnum v) o)
+          ; ("ie", fun v -> add_expr sc (jnum v) o) ; ("axiom", fun v -> handle_def sc "axiom" v)
+          ; ("def", fun v -> handle_def sc "def" v) ; ("thm", fun v -> handle_def sc "thm" v)
+          ; ("opaque", fun v -> handle_def sc "opaque" v) ; ("quot", fun q ->
               (* a quot record is one of the four PRIMITIVE quotient constants;
                  Lean hardcodes their types and reduction — bean pins the names,
                  re-type-checks the record's type, and re-derives iota kernel-side *)
               let expect = match jstr (fld "kind" q) with
                 | "type" -> "Quot" | "ctor" -> "Quot.mk" | "lift" -> "Quot.lift"
-                | "ind" -> "Quot.ind" | _ -> raise (Scan "unknown quot kind")
-              in
+                | "ind" -> "Quot.ind" | _ -> raise (Scan "unknown quot kind") in
               let n = get sc.names (jnum (fld "name" q)) "name" in
               if not (Name.equal n expect) then raise (Scan "quot constant with unexpected name");
               if expect = "Quot" then begin
                 match K.Env.lookup sc.env "Eq" with
                 | Some (Decl.Inductive { ctors; _ }) when Array.length ctors = 1 -> ()
-                | _ -> raise (Scan "quotients require a genuine single-ctor Eq in the environment")
-              end;
+                | _ -> raise (Scan "quotients require a genuine single-ctor Eq in the environment") end;
               add_decl sc n (Decl.Quot { levels = levels_of sc q; ty = get sc.exprs (jnum (fld "type" q)) "expr" }))
-          ; ("inductive", fun v -> handle_ind sc v)
-          ; ("meta", fun _ -> ()) ]
-    | _ -> raise (Scan "NDJSON line is not an object")
-end
+          ; ("inductive", fun v -> handle_ind sc v) ; ("meta", fun _ -> ()) ]
+    | _ -> raise (Scan "NDJSON line is not an object") end

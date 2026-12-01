@@ -14,8 +14,7 @@ module Bean_backend : Kernel.BACKEND = struct
   let level_view l = l
   let mk_zero_level () = LZero
   let mk_succ_level l = LSucc l
-  let mk_max_level a b = LMax (a, b)
-  let mk_param_level p = LParam p
+  let mk_max_level a b = LMax (a, b) let mk_param_level p = LParam p
   let mk_imax_level a b = LIMax (a, b)
 
   let level_eq  (* only canonical levels stored (kernel smart constructors) *) (a : level) (b : level) = a = b
@@ -27,60 +26,43 @@ module Bean_backend : Kernel.BACKEND = struct
     let base = 1_000_000_000
     let dec_cap = 10_000
 
-    let norm a = let k = ref (Array.length a) in
-      while !k > 0 && a.(!k - 1) = 0 do decr k done;
+    let norm a = let k = ref (Array.length a) in while !k > 0 && a.(!k - 1) = 0 do decr k done;
       if !k = Array.length a then a else Array.sub a 0 !k
 
     let of_dec s =
       let n = String.length s in
       if n = 0 || n > dec_cap || not (String.for_all (fun c -> c >= '0' && c <= '9') s) then None
       else begin
-        let st = ref 0 in
-        while !st < n - 1 && s.[!st] = '0' do incr st done;
-        let a = Array.make ((n - !st + 8) / 9) 0 and pos = ref n in
-        for i = 0 to Array.length a - 1 do
+        let st = ref 0 in while !st < n - 1 && s.[!st] = '0' do incr st done;
+        let a = Array.make ((n - !st + 8) / 9) 0 and pos = ref n in for i = 0 to Array.length a - 1 do
           let len = min 9 (!pos - !st) in
           a.(i) <- int_of_string (String.sub s (!pos - len) len); pos := !pos - len
-        done; Some (norm a)
-      end
+        done; Some (norm a) end
 
-    let of_int v = norm [| v |]
-    let is_zero a = Array.length a = 0
+    let of_int v = norm [| v |] let is_zero a = Array.length a = 0
 
     let cmp a b =
-      if Array.length a <> Array.length b then compare (Array.length a) (Array.length b)
-      else begin let r = ref 0 in
+      if Array.length a <> Array.length b then compare (Array.length a) (Array.length b) else begin let r = ref 0 in
         for i = Array.length a - 1 downto 0 do if !r = 0 then r := compare a.(i) b.(i) done; !r end
 
     let add a b =
-      let k = max (Array.length a) (Array.length b) in
-      let t = Array.make (k + 1) 0 and c = ref 0 in
-      for i = 0 to k do
+      let k = max (Array.length a) (Array.length b) in let t = Array.make (k + 1) 0 and c = ref 0 in for i = 0 to k do
         let s = !c + (if i < Array.length a then a.(i) else 0)
-                + (if i < Array.length b then b.(i) else 0) in
-        t.(i) <- s mod base; c := s / base
+                + (if i < Array.length b then b.(i) else 0) in t.(i) <- s mod base; c := s / base
       done; norm t
 
     (* Lean Nat.sub truncates at zero *)
     let sub a b =
-      if cmp a b < 0 then [||]
-      else begin
-        let k = Array.length a in
-        let t = Array.make k 0 and br = ref 0 in
-        for i = 0 to k - 1 do
+      if cmp a b < 0 then [||] else begin
+        let k = Array.length a in let t = Array.make k 0 and br = ref 0 in for i = 0 to k - 1 do
           let d = a.(i) - (if i < Array.length b then b.(i) else 0) - !br in
-          if d < 0 then (t.(i) <- d + base; br := 1) else (t.(i) <- d; br := 0)
-        done; norm t
+          if d < 0 then (t.(i) <- d + base; br := 1) else (t.(i) <- d; br := 0) done; norm t
       end
 
     let mul a b =
-      let na = Array.length a and nb = Array.length b in
-      if na = 0 || nb = 0 then [||]
-      else begin
-        let t = Array.make (na + nb) 0 in
-        for i = 0 to na - 1 do
-          let car = ref 0 in
-          for j = 0 to nb - 1 do
+      let na = Array.length a and nb = Array.length b in if na = 0 || nb = 0 then [||] else begin
+        let t = Array.make (na + nb) 0 in for i = 0 to na - 1 do
+          let car = ref 0 in for j = 0 to nb - 1 do
             let cur = t.(i + j) + a.(i) * b.(j) + !car in t.(i + j) <- cur mod base; car := cur / base
           done; t.(i + nb) <- t.(i + nb) + !car
         done; norm t
@@ -90,18 +72,14 @@ module Bean_backend : Kernel.BACKEND = struct
 
     (* div/mod/gcd/pow/shifts/bitwise — mirrors Lean's reduce_nat name for name *)
     let mul_small a k =
-      let t = Array.make (Array.length a + 1) 0 and c = ref 0 in
-      for i = 0 to Array.length a - 1 do
+      let t = Array.make (Array.length a + 1) 0 and c = ref 0 in for i = 0 to Array.length a - 1 do
         let cur = a.(i) * k + !c in t.(i) <- cur mod base; c := cur / base
       done; t.(Array.length a) <- !c; norm t
     let div_small a k =  (* single-limb divisor k > 0: short division *)
-      let q = Array.make (Array.length a) 0 and r = ref 0 in
-      for i = Array.length a - 1 downto 0 do
+      let q = Array.make (Array.length a) 0 and r = ref 0 in for i = Array.length a - 1 downto 0 do
         let cur = !r * base + a.(i) in q.(i) <- cur / k; r := cur mod k
-      done; (norm q, norm [| !r |])
-    let le_mul b q rem =  (* b * q <= rem, comparing without extra limbs *)
-      let t = Array.make (Array.length b + 1) 0 and c = ref 0 in
-      for i = 0 to Array.length b - 1 do
+      done; (norm q, norm [| !r |]) let le_mul b q rem =  (* b * q <= rem, comparing without extra limbs *)
+      let t = Array.make (Array.length b + 1) 0 and c = ref 0 in for i = 0 to Array.length b - 1 do
         let cur = b.(i) * q + !c in t.(i) <- cur mod base; c := cur / base
       done; t.(Array.length b) <- !c;
       let k = ref (Array.length b + 1) in while !k > 1 && t.(!k - 1) = 0 do decr k done;
@@ -109,78 +87,54 @@ module Bean_backend : Kernel.BACKEND = struct
       else begin let s = ref 0 in
         for i = !k - 1 downto 0 do if !s = 0 then s := compare t.(i) rem.(i) done; !s <= 0 end
     let div_mod a b =  (* truncating quotient and remainder; the caller guards b = 0 *)
-      if Array.length b = 1 then div_small a b.(0)
-      else begin
-        let q = Array.make (Array.length a) 0 and rem = ref [||] in
-        for i = Array.length a - 1 downto 0 do
+      if Array.length b = 1 then div_small a b.(0) else begin
+        let q = Array.make (Array.length a) 0 and rem = ref [||] in for i = Array.length a - 1 downto 0 do
           rem := add (mul_small !rem base) [| a.(i) |];  (* invariant: rem < b *)
-          let lo = ref 0 and hi = ref base in
-          while !hi - !lo > 1 do
+          let lo = ref 0 and hi = ref base in while !hi - !lo > 1 do
             let mid = (!lo + !hi) / 2 in if le_mul b mid !rem then lo := mid else hi := mid
-          done; q.(i) <- !lo; rem := sub !rem (mul_small b !lo)
-        done; (norm q, !rem)
-      end
-    let gcd a b =
+          done; q.(i) <- !lo; rem := sub !rem (mul_small b !lo) done; (norm q, !rem) end let gcd a b =
       let rec go x y = if Array.length y = 0 then x else go y (snd (div_mod x y)) in go a b
     let pow_small a k =  (* binary exponentiation; caller bounds k *)
-      let r = ref [| 1 |] and bb = ref a and n = ref k in
-      while !n > 0 do
+      let r = ref [| 1 |] and bb = ref a and n = ref k in while !n > 0 do
         if !n land 1 = 1 then r := mul !r !bb;
         n := !n lsr 1; if !n > 0 then bb := mul !bb !bb
       done; !r
     (* bitwise and shifts run through a little-endian 26-bit window (2^26 < base) *)
     let b26 = 1 lsl 26
     let to_bin a =
-      let out = ref [] and r = ref a in
-      while Array.length !r > 0 do
-        let q, rm = div_small !r b26 in
-        out := (if Array.length rm = 0 then 0 else rm.(0)) :: !out; r := q
+      let out = ref [] and r = ref a in while Array.length !r > 0 do
+        let q, rm = div_small !r b26 in out := (if Array.length rm = 0 then 0 else rm.(0)) :: !out; r := q
       done; List.rev !out
     let of_bin l =
-      List.fold_left (fun acc k -> add (mul_small acc b26) [| k |]) [||] (List.rev l)
-    let bin_zip f a b =
+      List.fold_left (fun acc k -> add (mul_small acc b26) [| k |]) [||] (List.rev l) let bin_zip f a b =
       let xa = Array.of_list (to_bin a) and xb = Array.of_list (to_bin b) in
-      let n = max (Array.length xa) (Array.length xb) in
-      let t = Array.make n 0 in
-      for i = 0 to n - 1 do
+      let n = max (Array.length xa) (Array.length xb) in let t = Array.make n 0 in for i = 0 to n - 1 do
         t.(i) <- f (if i < Array.length xa then xa.(i) else 0)
-                   (if i < Array.length xb then xb.(i) else 0)
-      done; of_bin (Array.to_list t)
+                   (if i < Array.length xb then xb.(i) else 0) done; of_bin (Array.to_list t)
     let logand a b = bin_zip (fun x y -> x land y) a b
     let logor a b = bin_zip (fun x y -> x lor y) a b
     let logxor a b = bin_zip (fun x y -> x lxor y) a b
     let shift_left a k =
-      let b = Array.of_list (to_bin a) in
-      if Array.length b = 0 then [||]
-      else begin
+      let b = Array.of_list (to_bin a) in if Array.length b = 0 then [||] else begin
         let n = Array.length b and q = k / 26 and r = k mod 26 in
-        let t = Array.make (n + q + 1) 0 and carry = ref 0 in
-        for i = 0 to n - 1 do
+        let t = Array.make (n + q + 1) 0 and carry = ref 0 in for i = 0 to n - 1 do
           t.(i + q) <- ((b.(i) lsl r) lor !carry) land (b26 - 1);
           carry := (if r = 0 then 0 else b.(i) lsr (26 - r)) land (b26 - 1)
-        done; t.(n + q) <- !carry; of_bin (Array.to_list t)
-      end
-    let shift_right a k =
-      let b = Array.of_list (to_bin a) in
-      let n = Array.length b and q = k / 26 and r = k mod 26 in
-      if q >= n then [||]
-      else begin
-        let t = Array.make (n - q) 0 in
-        for i = q to n - 1 do
+        done; t.(n + q) <- !carry; of_bin (Array.to_list t) end let shift_right a k =
+      let b = Array.of_list (to_bin a) in let n = Array.length b and q = k / 26 and r = k mod 26 in
+      if q >= n then [||] else begin
+        let t = Array.make (n - q) 0 in for i = q to n - 1 do
           let hi = if r = 0 || i + 1 >= n then 0 else (b.(i + 1) lsl (26 - r)) land (b26 - 1) in
           t.(i - q) <- b.(i) lsr r lor hi
-        done; of_bin (Array.to_list t)
-      end
+        done; of_bin (Array.to_list t) end
 
     let to_dec a =
       if Array.length a = 0 then "0"
       else begin let b = Buffer.create (9 * Array.length a) in
         Buffer.add_string b (string_of_int a.(Array.length a - 1));
         for i = Array.length a - 2 downto 0 do
-          let d = string_of_int a.(i) in
-          Buffer.add_string b (String.make (9 - String.length d) '0' ^ d)
-        done; Buffer.contents b end
-  end
+          let d = string_of_int a.(i) in Buffer.add_string b (String.make (9 - String.length d) '0' ^ d)
+        done; Buffer.contents b end end
 
   type opaque = NatLit of Nat.t | StrLit of string
 
@@ -212,42 +166,32 @@ module Bean_backend : Kernel.BACKEND = struct
      equal structure implies equal hash, and buckets must not cluster — weak
      mixing turns the kernel's memo probes into long collision chains. *)
   let hmix a b =
-    let x = a * 0x2545F4914F6CDD1D + b in
-    let y = (x lxor (x lsr 30)) * 0x2127599BF4325C37 in
+    let x = a * 0x2545F4914F6CDD1D + b in let y = (x lxor (x lsr 30)) * 0x2127599BF4325C37 in
     (y lxor (y lsr 28)) land max_int
   let view_hash v = match v with
     | BVar i -> hmix 11 i
     | FVar (i, _, t) -> hmix (hmix 13 i) t.hash
-    | Sort l -> hmix 17 (Hashtbl.hash l)
-    | Const (n, ls) -> hmix 19 (Hashtbl.hash (n, ls))
-    | App (f, a) -> hmix f.hash (hmix 23 a.hash)
-    | Lam (_, t, b) -> hmix (hmix 29 t.hash) b.hash
+    | Sort l -> hmix 17 (Hashtbl.hash l) | Const (n, ls) -> hmix 19 (Hashtbl.hash (n, ls))
+    | App (f, a) -> hmix f.hash (hmix 23 a.hash) | Lam (_, t, b) -> hmix (hmix 29 t.hash) b.hash
     | Pi (_, d, c) -> hmix (hmix 31 d.hash) c.hash
     | Let (_, t, v, b) -> hmix (hmix (hmix 37 t.hash) v.hash) b.hash
-    | Proj (n, i, e') -> hmix (hmix 41 e'.hash) (Hashtbl.hash (n, i))
-    | Other o -> hmix 43 (Hashtbl.hash o)
+    | Proj (n, i, e') -> hmix (hmix 41 e'.hash) (Hashtbl.hash (n, i)) | Other o -> hmix 43 (Hashtbl.hash o)
   let flags_of v = match v with
-    | BVar _ -> (false, false) | FVar _ -> (true, true)
-    | Sort _ | Const _ | Other _ -> (true, false)
+    | BVar _ -> (false, false) | FVar _ -> (true, true) | Sort _ | Const _ | Other _ -> (true, false)
     | App (f, a) | Lam (_, f, a) | Pi (_, f, a) -> (f.closed && a.closed, f.fvars || a.fvars)
     | Proj (_, _, f) -> (f.closed, f.fvars)
-    | Let (_, f, g, h) -> (f.closed && g.closed && h.closed, f.fvars || g.fvars || h.fvars)
-  let hc k tbl v =
+    | Let (_, f, g, h) -> (f.closed && g.closed && h.closed, f.fvars || g.fvars || h.fvars) let hc k tbl v =
     match Hashtbl.find tbl k with e -> e
-    | exception Not_found ->
-        let cl, fv = flags_of v in
+    | exception Not_found -> let cl, fv = flags_of v in
         let e = { id = (incr stamp; !stamp); hash = view_hash v; closed = cl; fvars = fv; view = v } in
         (if Hashtbl.length tbl >= arena_cap then Hashtbl.clear tbl); Hashtbl.add tbl k e; e
   let bv_t = Hashtbl.create 64 and fv_t = Hashtbl.create 64 and so_t = Hashtbl.create 64
   and sl_t = Hashtbl.create 64 and cn_t = Hashtbl.create 1024 and lm_t = Hashtbl.create 1024
   and pi_t = Hashtbl.create 1024 and nl_t = Hashtbl.create 1024 and lt_t = Hashtbl.create 256
   and pj_t = Hashtbl.create 256 and ap_t = Hashtbl.create 4096
-  let mk_bvar i = hc i bv_t (BVar i)
-  let mk_fvar i n t = hc (i, t.id) fv_t (FVar (i, n, t))
-  let mk_sort l = hc l so_t (Sort l)
-  let mk_const n ls = hc (n, ls) cn_t (Const (n, ls))
-  let mk_app f a = hc (f.id, a.id) ap_t (App (f, a))
-  let mk_lam _ t b = hc (t.id, b.id) lm_t (Lam ("x", t, b))
+  let mk_bvar i = hc i bv_t (BVar i) let mk_fvar i n t = hc (i, t.id) fv_t (FVar (i, n, t))
+  let mk_sort l = hc l so_t (Sort l) let mk_const n ls = hc (n, ls) cn_t (Const (n, ls))
+  let mk_app f a = hc (f.id, a.id) ap_t (App (f, a)) let mk_lam _ t b = hc (t.id, b.id) lm_t (Lam ("x", t, b))
   let mk_pi _ d c = hc (d.id, c.id) pi_t (Pi ("x", d, c))
   let mk_let _ t v b = hc (t.id, v.id, b.id) lt_t (Let ("x", t, v, b))
   let mk_proj n i e' = hc (n, i, e'.id) pj_t (Proj (n, i, e'))
@@ -283,16 +227,13 @@ module Bean_backend : Kernel.BACKEND = struct
   (* tc436:643/696: shiftRight unguarded; k beyond any limb array: exact 0 *)
   let int_count v = match Array.length v with
     | 0 -> Some 0
-    | 1 -> Some v.(0)
-    | 2 -> Some (v.(1) * Nat.base + v.(0))  (* < 10^18 < max_int *)
+    | 1 -> Some v.(0) | 2 -> Some (v.(1) * Nat.base + v.(0))  (* < 10^18 < max_int *)
     | _ -> None                             (* k >= 10^18 > bits of any a *)
   (* feasibility: fold results must fit dec_cap digits (same bound as literal
      ingest); conservative estimates, so bean DECLINES instead of grinding *)
-  let ndigits a = (Array.length a - 1) * 9 + String.length (string_of_int a.(Array.length a - 1))
-  let pow_ok a k =
+  let ndigits a = (Array.length a - 1) * 9 + String.length (string_of_int a.(Array.length a - 1)) let pow_ok a k =
     Nat.is_zero a || Nat.cmp a [| 1 |] = 0
-    || (k <= 10_000_000 && k * ndigits a <= Nat.dec_cap)
-  let shift_left_ok a k =
+    || (k <= 10_000_000 && k * ndigits a <= Nat.dec_cap) let shift_left_ok a k =
     Nat.is_zero a || (k <= 10_000_000 && 10 * ndigits a + 3 * k <= 10 * Nat.dec_cap)
   let lit_of v = hc (Nat.to_dec v) nl_t (Other (NatLit v))
 
@@ -300,49 +241,35 @@ module Bean_backend : Kernel.BACKEND = struct
     | Other (NatLit v) -> Some v
     | Const ("Nat.zero", []) -> Some [||] (* Lean is_nat_lit_ext *)
     | _ -> None
-  let mk_bool b = mk_const (if b then "Bool.true" else "Bool.false") []
-  let nat_fold name args =
+  let mk_bool b = mk_const (if b then "Bool.true" else "Bool.false") [] let nat_fold name args =
     match name, List.map as_nat args with
-    | "Nat.succ", [ Some a ] -> N_val (lit_of (Nat.add a [| 1 |]))
-    | op, [ Some a; Some b ] ->
-        (match op with
-         | "Nat.add" -> N_val (lit_of (Nat.add a b))
-         | "Nat.sub" -> N_val (lit_of (Nat.sub a b))
-         | "Nat.mul" -> N_val (lit_of (Nat.mul a b))
-         | "Nat.beq" -> N_val (mk_bool (Nat.cmp a b = 0))
-         | "Nat.ble" -> N_val (mk_bool (Nat.cmp a b <= 0))
-         | "Nat.gcd" -> N_val (lit_of (Nat.gcd a b))
+    | "Nat.succ", [ Some a ] -> N_val (lit_of (Nat.add a [| 1 |])) | op, [ Some a; Some b ] -> (match op with
+         | "Nat.add" -> N_val (lit_of (Nat.add a b)) | "Nat.sub" -> N_val (lit_of (Nat.sub a b))
+         | "Nat.mul" -> N_val (lit_of (Nat.mul a b)) | "Nat.beq" -> N_val (mk_bool (Nat.cmp a b = 0))
+         | "Nat.ble" -> N_val (mk_bool (Nat.cmp a b <= 0)) | "Nat.gcd" -> N_val (lit_of (Nat.gcd a b))
          | "Nat.div" when Nat.is_zero b -> N_val (lit_of a) (* Lean Nat.div x 0 = x *)
          | "Nat.mod" when Nat.is_zero b -> N_val (lit_of a) (* Lean Nat.mod x 0 = x *)
          | "Nat.div" -> N_val (lit_of (fst (Nat.div_mod a b)))
-         | "Nat.mod" -> N_val (lit_of (snd (Nat.div_mod a b)))
-         | "Nat.land" -> N_val (lit_of (Nat.logand a b))
-         | "Nat.lor" -> N_val (lit_of (Nat.logor a b))
-         | "Nat.xor" -> N_val (lit_of (Nat.logxor a b))
+         | "Nat.mod" -> N_val (lit_of (snd (Nat.div_mod a b))) | "Nat.land" -> N_val (lit_of (Nat.logand a b))
+         | "Nat.lor" -> N_val (lit_of (Nat.logor a b)) | "Nat.xor" -> N_val (lit_of (Nat.logxor a b))
          | "Nat.pow" -> (match small_count b with
              | Some k when pow_ok a k -> N_val (lit_of (Nat.pow_small a k)) | _ -> N_unclaimed)
          | "Nat.shiftLeft" -> (match small_count b with
-             | Some k when shift_left_ok a k -> N_val (lit_of (Nat.shift_left a k))
-             | _ -> N_unclaimed)
+             | Some k when shift_left_ok a k -> N_val (lit_of (Nat.shift_left a k)) | _ -> N_unclaimed)
          | "Nat.shiftRight" -> (match int_count b with
-             | Some k -> N_val (lit_of (Nat.shift_right a k)) | None -> N_val (lit_of [||]))
-         | _ -> N_not_lit)
+             | Some k -> N_val (lit_of (Nat.shift_right a k)) | None -> N_val (lit_of [||])) | _ -> N_not_lit)
     | _ -> N_not_lit
 
   (* Lean is_def_eq_offset's zero/succ patterns (kernel pre-filters spines) *)
   let offset v elims = match v, elims with
     | Const ("Nat.zero", []), [] -> O_zero
     | Const ("Nat.succ", []), [ a ] -> O_pred a
-    | Other (NatLit c), [] -> if Nat.is_zero c then O_zero else O_pred (lit_of (Nat.pred c))
-    | _ -> O_none
+    | Other (NatLit c), [] -> if Nat.is_zero c then O_zero else O_pred (lit_of (Nat.pred c)) | _ -> O_none
 
   (* Lean nat_lit_to_constructor / string_lit_to_constructor (inductive.cpp) *)
   let utf8_codes s =
-    let n = String.length s and out = ref [] and i = ref 0 in
-    while !i < n do
-      let b = Char.code s.[!i] in
-      let u j = Char.code s.[!i + j] land 0x3F in
-      let c, k =
+    let n = String.length s and out = ref [] and i = ref 0 in while !i < n do
+      let b = Char.code s.[!i] in let u j = Char.code s.[!i + j] land 0x3F in let c, k =
         if b < 0x80 then b, 1
         else if b < 0xE0 then ((b land 0x1F) lsl 6) lor (u 1), 2
         else if b < 0xF0 then ((b land 0xF) lsl 12) lor ((u 1) lsl 6) lor (u 2), 3
@@ -354,22 +281,16 @@ module Bean_backend : Kernel.BACKEND = struct
     let cons c r =
       mk_app (mk_app (mk_app (mk_const "List.cons" [ LZero ]) (mk_const "Char" []))
         (mk_app (mk_const "Char.ofNat" []) (lit_of (Nat.of_int c)))) r
-    in
-    let r = ref (mk_app (mk_const "List.nil" [ LZero ]) (mk_const "Char" [])) in
+    in let r = ref (mk_app (mk_const "List.nil" [ LZero ]) (mk_const "Char" [])) in
     List.iter (fun c -> r := cons c !r) (List.rev (utf8_codes s));
     mk_app (mk_const "String.ofList" []) !r
   let ctor_form o =
     match o with
-    | NatLit c ->
-        Some (`Direct (if Nat.is_zero c then mk_const "Nat.zero" []
-          else mk_app (mk_const "Nat.succ" []) (lit_of (Nat.pred c))))
-    | StrLit s -> Some (`Whnf (str_chain s))
+    | NatLit c -> Some (`Direct (if Nat.is_zero c then mk_const "Nat.zero" []
+          else mk_app (mk_const "Nat.succ" []) (lit_of (Nat.pred c)))) | StrLit s -> Some (`Whnf (str_chain s))
 
-  let mk_nat_lit s = Option.map (fun v -> lit_of v) (Nat.of_dec s)
-  let mk_str_lit s =
+  let mk_nat_lit s = Option.map (fun v -> lit_of v) (Nat.of_dec s) let mk_str_lit s =
     if String.length s > 1_000_000 then None else Some (hc s sl_t (Other (StrLit s)))
 
   let other_show = function
-    | NatLit v -> Some (`Nat (Nat.to_dec v))
-    | StrLit s -> Some (`Str s)
-end
+    | NatLit v -> Some (`Nat (Nat.to_dec v)) | StrLit s -> Some (`Str s) end
