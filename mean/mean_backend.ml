@@ -63,6 +63,19 @@ module Mean_backend = struct
      the mean scanner will use in P3/P4 *)
   let mk_nat (z : Z.t) : expr = Other (NatLit z)
 
+  (* flags recomputed on demand: mean's flat view nodes carry no cache yet (P4) *)
+  let rec node_closed = function
+    | BVar _ -> false
+    | FVar _ | Sort _ | Const _ | Other _ -> true
+    | App (f, a) | Lam (_, f, a) | Pi (_, f, a) -> node_closed f && node_closed a
+    | Proj (_, _, f) -> node_closed f
+    | Let (_, f, g, h) -> node_closed f && node_closed g && node_closed h
+  let rec node_has_fvar = function
+    | FVar _ -> true
+    | BVar _ | Sort _ | Const _ | Other _ -> false
+    | App (f, a) | Lam (_, f, a) | Pi (_, f, a) -> node_has_fvar f || node_has_fvar a
+    | Proj (_, _, f) -> node_has_fvar f
+    | Let (_, f, g, h) -> node_has_fvar f || node_has_fvar g || node_has_fvar h
   let expr_eq (a : expr) (b : expr) = a = b
   let expr_hash (e : expr) = Hashtbl.hash e
 

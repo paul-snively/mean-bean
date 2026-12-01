@@ -12,9 +12,12 @@
 # tagged known-gap entry, and good-fixture rejections likewise need a commit.
 # Fixtures run under ulimit+timeout: untrusted terms must never freeze a box.
 # Two lanes (owner decision 2026-11-30): the default lane is 2 GB / 30 s; a
-# fixture tagged `slow-ok` is verified in the slow lane, 4 GB / 300 s — the
+# fixture tagged `slow-ok` is verified in the slow lane, 4 GB / 600 s — the
 # owner accepts verification inside that envelope, so no perf work is spent
-# shrinking fixtures that already verify there.
+# shrinking fixtures that already verify there. (Wall raised 300 -> 600 s by
+# owner decision 2026-12-01: fueled-chain accepts in 175 s on the local box but
+# exceeds 300 s on CI's 2-vCPU ubuntu-latest runner; the 4 GB ceiling is
+# unchanged, and raising a wall is an owner call, never an agent's.)
 set -u
 cd "$(dirname "$0")/.." || exit 1
 BEAN=_build/default/bean/bean.exe
@@ -30,10 +33,14 @@ while IFS=$'\t' read -r rel want tag; do
     echo "corpora-check: MISSING fixture $rel"; fails=$((fails+1)); continue
   fi
   case "$tag" in
-    *slow-ok*) ulimit_v=4000000; wall=300 ;;
+    *slow-ok*) ulimit_v=4000000; wall=600 ;;
     *)         ulimit_v=2000000; wall=30  ;;
   esac
-  (ulimit -v $ulimit_v; timeout $wall "$BEAN" "$f" >/dev/null 2>/dev/null); ec=$?
+  tfile=$(mktemp); t0=$SECONDS
+  (ulimit -v $ulimit_v
+   /usr/bin/time -f "wall=%e peak=%MkB" timeout $wall "$BEAN" "$f" >/dev/null 2>"$tfile")
+  ec=$?
+  el=$((SECONDS - t0))
   case $ec in
     0) got=accept ;;
     1) got=reject ;;
@@ -47,6 +54,12 @@ while IFS=$'\t' read -r rel want tag; do
     echo "corpora-check: BAD fixture accepted without gap tag: $rel"
     fails=$((fails+1))
   fi
+  # slow-lane fixtures report their measured wall and peak: the numbers a pin is
+  # based on must be visible in the gate output, not only in a private log.
+  case "$tag" in
+    *slow-ok*) echo "corpora-check: $rel got=$got ${el}s $(tail -1 "$tfile")" ;;
+  esac
+  rm -f "$tfile"
 done < "$TABLE"
 
 listed=$(cut -f1 "$TABLE" | sort)

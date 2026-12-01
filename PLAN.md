@@ -731,6 +731,25 @@ capability claim about leanchecker unconstrained.) The slow-lane re-pinning and
 the `/usr/bin/time %x` signal-death measurement bug are recorded in the
 increment-6 errata below.
 
+**Owner decisions (2026-12-01, measured).** (1) The slow lane's wall is raised
+300 s → 600 s (4 GB ceiling unchanged): fueled-chain accepts in 158–172 s locally
+but exceeded 300 s on CI's 2-vCPU runner — a wall raise is an owner call, and
+`scripts/corpora-check.sh` now prints each slow-lane fixture's measured wall and
+peak inside the gate output, so a pin's basis is visible in CI. (2) Ground-truth
+protocol erratum: leanchecker must be invoked as `leanchecker --from-export
+FILE`; runs without the flag are invalid, and under `ulimit -v 4000000` some
+fixtures end `failed to create thread: Resource temporarily unavailable` (also
+exit 134) — an envelope artifact distinguishable from a true `std::bad_alloc`
+only by the message text. Re-confirmed with the correct invocation: pair-n7
+**accepts in 420 MB**, pair-n21 `std::bad_alloc`, deep-n36 `INTERNAL PANIC: out
+of memory` (rc 1) — pair-n21/deep-n36 `beyond-harness` tags stand, pair-n7 does
+not belong in that family. (3) `magma-list-deep-n21` re-pinned **accept**
+(bean 70 s / 1.43 GB in lane; see increment 8) and its `bean-arith-slow-(open)`
+gap tag is CLOSED there. (4) `magma-list-pair-n7` is the one remaining bean gap
+(leanchecker accepts 420 MB / ~6 s; bean allocation-crashes at 3.74 GB / 56 s);
+a bean memory-capability increment is sanctioned for it: diagnose allocations
+first, Stdlib-only, verdict-neutral, kernel LOC paid.
+
 **Errata (2026-11-30, honest re-measurement on 5.4).** Today's "verifies with
 room" numbers (grind 25 s / 0.9 GB, grind 94.8 s / 2.7 GB, fueled 156 s /
 3.2 GB, magma pair-n7 61.7 s / 2.7 GB) were contaminated reads: those runs hit
@@ -748,6 +767,22 @@ Consequence: grind is moved back to the fast lane (pinned `timeout`, retagged
 `defeq-motive-reject-(open)` — the gap is now a defeq-completeness gap, not a
 speed gap), and fixing the 153225 motive pair is the correctness item; no
 good fixture may sit pinned as a wrong reject.
+
+**Increment 8 landed 2026-12-01 — cached node flags + skip-closed substitution: the sanctioned perf gap (deep-n21) closes.**
+
+Where the time actually went (measured, then confirmed — the queue's premise was wrong). The planned fix for `magma-list-deep-n21` was big-int arithmetic; the first instrumented probe disproved that. bean ingests the fixture's 21,627 prefix lines in 0.25 s; the whole budget is the FINAL definition (a countermodel proof built from `intro`/`And.left`/`congrArg` over `GetElem?.getElem!` chains, DAG 1,111 nodes / depth 443, max Nat literal 2^32). Nat counters after 60 s read add=293 mul=43 cmp=11,994 with **max_limbs=3** — there is no big-integer arithmetic at all. Head-attribution counters (scratch kernel: a ring stack of started whnf evaluations with their head const + spine length, step counts split by phase, growth-rate ladder at 30/60/90 s) put ~429,000 beta steps, 99.8% of them inside the **defeq phase**, rooted at full-δ `whnf` on `GetElem?.getElem!/8`, `Fin.val/2`, `HAdd.hAdd/6`, `Nat.rec/7` — bean type-checking a proof whose `Bool.true`-reflection pairs must be fully reduced. Lean runs the SAME full reduction (tc.cpp: `(!has_fvar t || eager_reduce) && s = Bool.true` → `whnf(t)`) and finishes the fixture in 2.49 s: the gap was bean's constant factors, not its algorithm.
+
+The two constant factors, both fixed. (1) `Subst.transform` descended into EVERY compound node even when a subtree contained no BVar at all, and `shift_bvars` re-copied whole closed argument trees at every beta occurrence — so each beta step paid O(subtree). Lean skips exactly this with cached per-node flags (`hasLooseBVars` in the kernel expr header). (2) `bool_refl` guarded with `has_loose_bvars` where Lean guards `!has_fvar`: bean fully reduced pairs Lean never reduces.
+
+Landed. bean's hash-consed expr nodes carry two cached flags computed in the constructor: `closed` = contains no BVar node (conservative — a `Lam` over its own BVar still counts open, so a bvar-targeted walker may always skip the subtree; sound because the bvar-targeted visitors never descend into `FVar` type fields) and `fvars` = contains an FVar node (exact). `Subst.transform` gained `?(skip_closed = false)`, enabled for the three bvar-targeted walkers (`shift_bvars`, `subst_bvar0`, `has_loose_bvars`); the kernel's `has_fvar` is now the O(1) flag; `bool_refl`'s guard became Lean's: `!has_loose_bvars && !has_fvar`. `mean_backend` grows the two accessors (recomputed on demand until P4's arena gives it cached headers). No semantics changed beyond the `bool_refl` guard — and that guard only removes reductions Lean also refuses.
+
+Measured (OCaml 5.4.0, bare bean, exit codes from shell/timeout, corpora-check slow lane 4 GB / 600 s): **magma-list-deep-n21 ACCEPT in 70.1 s / 1,427 MB** (previously: no verdict in 600 s; leanchecker control re-confirmed accept, 588 MB). The fix also sped the other heavy fixtures: grind-ring-5 accept 23.3 s / 1,644 MB (was 43.5 s / 1,999 MB), fueled-chain accept 158.2 s / 2,720 MB (was 172 s / 2,746 MB). pair-n7/pair-n21 unchanged (both allocation-crash at ~3.74 GB — pair-n21 is beyond-harness; pair-n7 is the sanctioned next increment). 193/193 pins match; 21 tests green; bare ocamlopt green.
+
+Owner rulings in this increment (full text in the owner-decisions paragraph above): slow lane 300 → 600 s; deep-n21 re-pinned accept with its `bean-arith-slow-(open)` tag CLOSED; pair-n7 memory increment sanctioned; pair-n21 / deep-n36 `beyond-harness` re-confirmed with corrected `--from-export` ground truth.
+
+Also landed: OOM can no longer masquerade as a verdict. Near the 4 GB wall the pair fixtures were a lottery: either SIGABRT (exit 134, gate-classified `timeout` — the pinned truth) or OCaml raising `Out_of_memory` uncaught → exit 2, which both the gate and the Arena convention read as **declined** — a false verdict claim. bean's driver now catches `Out_of_memory`, reports `bean: out of memory (crash class, not a verdict)` and exits 3; the crash paths classify as `timeout`/`error` in both harnesses, never as `decline`. (Measured pair rows after the change: `rc=134` — crash class, pins hold.)
+
+Footprint: kernel 1,497 (cap 1,550), bean tier 703 (cap 760), kernel+bean **2,200** (wall exact: +19 fix lines paid by 19 lines of verdict-neutral comment compression in the kernel, incl. fixing stale `def_eq.cpp` citations to `type_checker.cpp`), kernel+mean 1,712. Remaining gap tags: `bean-arith-slow-(open)` on `magma-list-pair-n7` only. The diet-to-2,000 ratchet stays gated on it.
 
 **Increment 7 landed 2026-11-30 — Lean-faithful lazy-δ defeq: the grind-ring-5 false
 reject is fixed, two gap tags closed.**

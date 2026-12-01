@@ -148,6 +148,8 @@ module type BACKEND = sig include LEVEL_OPS type expr
   val mk_proj : Name.t -> int -> expr -> expr
   val expr_eq : expr -> expr -> bool
   val expr_hash : expr -> int
+  (* cached flags: node_closed = no BVar node inside (skip bvar-targeted walks *)
+  val node_closed : expr -> bool val node_has_fvar : expr -> bool
   (* hidden-node equality/typing (mean: Z.equal/Nat); kernel stays literal-blind *)
   val def_eq_other : opaque -> opaque -> bool
   val other_type : opaque -> expr option
@@ -245,8 +247,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   module DQ = Hashtbl.Make (DK)
   let wmap = WH.create 1024
   let dmap = DQ.create 4096
-  (* caches, not truth: full-clear on overflow keeps the live set bounded
-     (a cached whnf tree stays reachable; clearing only costs recompute) *)
+  (* caches, not truth: full-clear on overflow bounds the live set (costs recompute) *)
   let memo_cap = 120_000
   (* Lean scope_rec_depth: a depth cap turns stack exhaustion into Declined. *)
   let rec_depth = ref 0
@@ -272,9 +273,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     match DQ.find dmap k with r -> r
     | exception Not_found -> if DQ.length dmap > memo_cap then DQ.clear dmap;
         let r = f a b in if r then DQ.replace dmap k r; r (* Lean m_success only *)
-  (* Lean m_failure (lazy_delta_reduction_step): an args-first attempt that failed
-     for this exact stuck pair is never retried. An ATTEMPT memo, never a verdict:
-     a cached `false` never answers a defeq query, it only skips the retry. *)
+  (* Lean m_failure (type_checker.cpp): a failed args-first attempt for this exact
+     stuck pair is never retried. ATTEMPT memo only — it never answers a defeq query *)
   let fmap = DQ.create 4096
   let failed_before a b = DQ.mem fmap (dq_key a b)
   let cache_failure a b = if DQ.length fmap > memo_cap then DQ.clear fmap;
@@ -336,7 +336,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     type instr =
       | Visit of B.expr * int | VisitR of B.expr * int | KStore of B.expr * int
       | BApp | BLam of name | BPi of name | BLet of name | BProj of name * int
-    let transform (f : B.view * int -> res) body = let memo = Tbl.create 32 in
+    let transform ?(skip_closed = false) (f : B.view * int -> res) body =
+      let memo = Tbl.create 32 in
       let rec step instrs vals = match instrs with
         | [] -> (match vals with [ r ] -> r | _ -> assert false)
         | Visit (e, d) :: is -> begin match B.view e with
@@ -344,9 +345,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                 match f (leaf, d) with `Repl r -> step is (r :: vals) | `Keep -> step is (e :: vals)
               end
             | (B.App _ | B.Lam _ | B.Pi _ | B.Let _ | B.Proj _) -> begin
-                match Tbl.find_opt memo (e, d) with
-                | Some r -> step is (r :: vals)
-                | None -> step (VisitR (e, d) :: KStore (e, d) :: is) vals
+                if skip_closed && B.node_closed e then step is (e :: vals)
+                else match Tbl.find_opt memo (e, d) with
+                  | Some r -> step is (r :: vals)
+                  | None -> step (VisitR (e, d) :: KStore (e, d) :: is) vals
               end
           end
         | VisitR (e, d) :: is -> begin match B.view e with
@@ -380,8 +382,9 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      outer refs (k > d → k-1). shift_bvars lifts FREE indices only: k >= d are
      outer refs; internal ones (k < d) never move (defEqLambda fixture). *)
   let shift_bvars e n = if n = 0 then e
-    else Subst.transform (function (B.BVar k, d) when k >= d -> `Repl (B.mk_bvar (k + n)) | _ -> `Keep) e
-  let subst_bvar0 body replacement = Subst.transform (function
+    else Subst.transform ~skip_closed:true
+      (function (B.BVar k, d) when k >= d -> `Repl (B.mk_bvar (k + n)) | _ -> `Keep) e
+  let subst_bvar0 body replacement = Subst.transform ~skip_closed:true (function
         | (B.BVar k, d) -> if k = d then `Repl (shift_bvars replacement d)
             else if k > d then `Repl (B.mk_bvar (k - 1))
             else `Keep
@@ -397,11 +400,11 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         | (B.Const (n, ls), _) -> `Repl (B.mk_const n (List.map sp ls))
         | _ -> `Keep)
       body
-  let has_fvar e =
-    try ignore (Subst.transform (function (B.FVar _, _) -> raise Exit | _ -> `Keep) e); false with Exit -> true
+  let has_fvar e = B.node_has_fvar e
   (* Lean has_loose_bvars: a BVar occurrence beyond the binder depth crossed *)
   let has_loose_bvars e =
-    try ignore (Subst.transform (function (B.BVar k, d) when k >= d -> raise Exit | _ -> `Keep) e); false
+    try ignore (Subst.transform ~skip_closed:true
+      (function (B.BVar k, d) when k >= d -> raise Exit | _ -> `Keep) e); false
     with Exit -> true
 
   (* ---- helpers shared by reduction and inference ---- *)
@@ -633,9 +636,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           with TypeError _ -> m)
       end
     | _ -> m
-  (* Lean mk_rec_rules IH: rebuild field p's type by walking the ctor telescope
-     with the actual arguments; the recursive call re-applies the recursor with
-     the indices that type determines, under lambdas for the field's own spine *)
+  (* Lean mk_rec_rules IH: rebuild field p's type by walking the ctor telescope;
+     the recursive call re-applies the recursor at the indices that type determines *)
   and rec_ih env ind ct name levels motive minors params fields p = try
       let res = ref None in
       let r = ref ct.ctor_type in
@@ -724,13 +726,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         | None -> rebuild head elims
       end
     | _ -> rebuild head elims
-  (* the lookup-driven Const step: delta-unfold, ctor-proj iota, recursor
-     iota, or stuck — everything the literal fold does not claim *)
+  (* the lookup-driven Const step: delta-unfold, ctor-proj iota, recursor iota, or stuck *)
   and const_head env n ls head elims = match Env.lookup env n with
-    (* def/opaque/THEOREM bodies unfold (Lean 4.36 has_value includes theorem
-       bodies; bean has already kernel-checked them): the betaReduction/
-       defEqLambda good fixtures pin this semantics. `when !delta_on` keeps
-       whnf_core delta-free, exactly as Lean's whnfCore *)
+    (* def/opaque/THEOREM bodies unfold (Lean 4.36 has_value includes theorems;
+       betaReduction/defEqLambda pin this); !delta_on keeps whnf_core whnfCore-faithful *)
     | Some (Decl.Definition { levels; body; _ } | Decl.Opaque { levels; body; _ }
         | Decl.Theorem { levels; body; _ }) when !delta_on -> begin
         match instantiate_levels body levels ls with
@@ -855,7 +854,6 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       let r = step [ V (e0, ctx0) ] [] in InferH.replace infer_p ck r; r)
   (* Lean is_prop: the inferred sort level normalizes to zero *)
   and is_prop env ctx e = Level.is_zero (as_sort env (infer env ctx e))
-  (* Lean's defeq algorithm: whnf/re-queue loop, then decompose (PI first). *)
   and is_def_eq env a b = enter ();
     Fun.protect ~finally:(fun () -> decr rec_depth) (fun () ->
     let rec loop pending = match pending with
@@ -866,17 +864,15 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
             if not (same l l') || not (same r r') then loop ((l', r') :: rest)
             else lazy_delta l' r' rest
           end
-    (* Lean def_eq.cpp has_value: a Const spine head with a body (def/opaque/
-       theorem) is unfoldable. bean stores no hints, so every such head has one. *)
+    (* Lean has_value (type_checker.cpp): def/opaque/theorem heads are unfoldable;
+       bean stores no hints, so every such head has a body. *)
     and dval env n ls = match Env.lookup env n with
       | Some (Decl.Definition { levels; body; _ } | Decl.Opaque { levels; body; _ }
           | Decl.Theorem { levels; body; _ }) -> instantiate_levels body levels ls
       | _ -> None
     and lazy_delta l r rest =
-      (* Lean def_eq.cpp lazy_delta_reduction: unfold a side whose spine head has a
-         value (ties: left, Lean's >=); same name + equal spine length: compare the
-         spine args first, on failure unfold both (Lean's undo). Neither side:
-         decompose (congruence, eta, unit-like, proof-irrelevance). *)
+      (* Lean type_checker.cpp lazy_delta_reduction: unfold a valued side (ties:
+         left); same head+len: args first, on failure unfold both (Lean's undo) *)
       let hl, sl = peel l in let hr, sr = peel r in
       let value h es = match B.view h with
         | B.Const (n, ls) -> begin match dval env n ls with
@@ -917,7 +913,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       (* Lean reflection: closed t vs Bool.true is decided by whnf head. *)
       match B.view r with
       | B.Const (n, []) when Name.equal n "Bool.true" ->
-          not (has_loose_bvars l) &&
+          (* Lean is_def_eq_core: (!has_fvar t || eager_reduce) && s = Bool.true *)
+          not (has_loose_bvars l) && not (has_fvar l) &&
           (match peel (whnf env l) with
            | (h, []) -> (match B.view h with
                | B.Const (m, []) -> Name.equal m "Bool.true" | _ -> false)
@@ -950,11 +947,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       | _, B.Lam (_, d, b) when s2 = [] ->
           let f = fresh_id () in loop ((B.mk_app l (mk_fvar f "e" d), subst_bvar0 b (mk_fvar f "e" d)) :: rest)
       | _ ->
-          (* Lean order at the stuck pair: congruence, then structure-eta;
-             PI already ran at the decompose entry *)
-          (* congruence failure does not yet mean non-defeq: structure-eta,
-             unit-like, then proof-irrelevance (infer failure just means "not a
-             prop site we can certify") *)
+          (* Lean order at the stuck pair: congruence first; failure is not yet
+             non-defeq — try structure-eta, unit-like, proof-irrelevance *)
           let fallback () = if eta_struct env l r || eta_struct env r l || unit_like env l r
                || proof_irrel l r
             then loop rest
@@ -1030,9 +1024,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     (* defeq memo also only for closed pairs under an empty ambient ctx *)
     let run a b = try loop [ (a, b) ] with NotDefEq -> false in
     memo_def_eq run a b)
-  (* Lean infer_proj faithfully: base whnf's to `I args` (single-ctor inductive,
-     args = params ++ indices); the field type is the ctor telescope with params
-     substituted and earlier fields instantiated by their projections. *)
+  (* Lean infer_proj faithfully: base whnf's to `I args`; field type = ctor
+     telescope with params and earlier fields instantiated by projections *)
   and infer_proj env ctx sn idx base tbase = let ty = whnf env tbase in
     let h, elims = peel ty in
     match (B.view h, Env.lookup env sn) with

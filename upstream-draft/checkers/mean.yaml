@@ -1,0 +1,26 @@
+# DRAFT — placeholder for lean-kernel-arena (checkers/mean.yaml).
+# NOT PUBLISHED, and NOT YET SUBMITTABLE: mean's audited backend core
+# (mean_backend.ml, the Kernel.Make instantiation over Zarith literals) exists
+# and is exercised by the differential suite, but mean's driver is still the P4
+# stub — the streaming ingest, segmented arena and Domainslib scheduler have not
+# landed. `disable: true` keeps the arena from building or running it.
+description: |
+  **mean** — the scalable sibling of `bean`: the *same* 1,504-line shared
+  `Kernel.Make` functor instantiated over a hardware-arithmetic backend
+  (Zarith `Z.t` numerals kept as hidden `Other` nodes, so the kernel stays
+  literal-blind), plus a segmented expression arena, streaming NDJSON ingest and
+  a Domainslib dependency-DAG scheduler, aimed at 17M-line exports (~1–2 GB).
+  bean⇄mean differential tests police the two backends against each other, so
+  mean's GMP/zarith/hc/domainslib TCB is measured rather than assumed.
+
+  Status: backend core landed early and is differentially certified; the driver
+  (P4) is unfinished, so this entrant is disabled until mean can actually run a
+  stream end to end.
+language: ocaml
+url: https://github.com/paul-snively/mean-bean
+ref: main
+rev: 6dfeb8c560eaf3667a94552c84d267f054e60fd3
+disable: true
+build: |
+  eval $(opam env) && dune build mean/mean.exe
+run: ./_build/default/mean/mean.exe "$IN"

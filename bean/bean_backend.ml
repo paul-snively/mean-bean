@@ -186,7 +186,7 @@ module Bean_backend : Kernel.BACKEND = struct
 
   (* Hash-consing: ONE canonical node per distinct structure, so structural
      equality is physical (==); without it a Lean arena DAG re-expands. *)
-  type expr = { id : int; hash : int; view : view }
+  type expr = { id : int; hash : int; closed : bool; fvars : bool; view : view }
   and view =
       BVar of int
     | FVar of int * Kernel.Name.t * expr
@@ -199,6 +199,10 @@ module Bean_backend : Kernel.BACKEND = struct
     | Proj of Kernel.Name.t * int * expr
     | Other of opaque
   let view e = e.view
+  (* cached node flags: closed = contains no BVar node (Lean HAS_LOOSE_BVARS analogue,
+     conservative — lets bvar-targeted walks skip the subtree); fvars = has an FVar *)
+  let node_closed e = e.closed
+  let node_has_fvar e = e.fvars
 
   let stamp = ref 0
   (* interning is perf, not semantics: past the cap nodes are non-canonical,
@@ -222,10 +226,17 @@ module Bean_backend : Kernel.BACKEND = struct
     | Let (_, t, v, b) -> hmix (hmix (hmix 37 t.hash) v.hash) b.hash
     | Proj (n, i, e') -> hmix (hmix 41 e'.hash) (Hashtbl.hash (n, i))
     | Other o -> hmix 43 (Hashtbl.hash o)
+  let flags_of v = match v with
+    | BVar _ -> (false, false) | FVar _ -> (true, true)
+    | Sort _ | Const _ | Other _ -> (true, false)
+    | App (f, a) | Lam (_, f, a) | Pi (_, f, a) -> (f.closed && a.closed, f.fvars || a.fvars)
+    | Proj (_, _, f) -> (f.closed, f.fvars)
+    | Let (_, f, g, h) -> (f.closed && g.closed && h.closed, f.fvars || g.fvars || h.fvars)
   let hc k tbl v =
     match Hashtbl.find tbl k with e -> e
     | exception Not_found ->
-        let e = { id = (incr stamp; !stamp); hash = view_hash v; view = v } in
+        let cl, fv = flags_of v in
+        let e = { id = (incr stamp; !stamp); hash = view_hash v; closed = cl; fvars = fv; view = v } in
         if Hashtbl.length tbl < arena_cap then Hashtbl.add tbl k e; e
   let bv_t = Hashtbl.create 64 and fv_t = Hashtbl.create 64 and so_t = Hashtbl.create 64
   and sl_t = Hashtbl.create 64 and cn_t = Hashtbl.create 1024 and lm_t = Hashtbl.create 1024

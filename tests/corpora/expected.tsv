@@ -18,7 +18,7 @@ good/perf/grind-ring-5.ndjson	accept	slow-ok
 good/perf/identical-nesting.ndjson	accept	
 good/perf/irrelevance-before-evaluation.ndjson	accept	
 good/perf/let-ladder.ndjson	accept	
-good/perf/magma-list-deep-n21.ndjson	timeout	bean-arith-slow-(open);slow-ok
+good/perf/magma-list-deep-n21.ndjson	accept	slow-ok
 good/perf/magma-list-deep-n36.ndjson	timeout	beyond-harness-(lean-4.36-OOMs-at-4GB);slow-ok
 good/perf/magma-list-pair-n21.ndjson	timeout	beyond-harness-(lean-4.36-bad_alloc);slow-ok
 good/perf/magma-list-pair-n7.ndjson	timeout	bean-arith-slow-(open);slow-ok
