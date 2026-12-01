@@ -764,6 +764,16 @@ as-pinned (`timeout` + `beyond-harness`): under the clear-on-overflow fix they
 no longer crash but ride their full 600 s lane (2.22 / 1.76 GB), and leanchecker
 still cannot verify them at 4 GB. The diet-to-2,000 ratchet is unlocked.
 
+**Owner decision (2026-12-01, mean performance mandate).** Performance engineering
+on **mean** is sanctioned up to whatever its library choices (zarith, hc, domainslib,
+yojson, Bigarray, …) can accomplish **within the 2,000-line kernel+mean budget** —
+mean is meant to be the small, fast, industrial-strength verifier, ideally in the
+top percentile of the Arena. bean deliberately got far more performance engineering
+than intended (shared kernel; the Arena stresses as much as it validates); staying
+inside the budget with bean's 1,782-line footprint vindicates de Bruijn's "audit in
+a day" claim, and that is the standard mean is held to. bean's own walls
+(Stdlib-only, bare `ocamlopt`, 1,550 / 760 / 2,000) are untouched by this ruling.
+
 **Errata (2026-11-30, honest re-measurement on 5.4).** Today's "verifies with
 room" numbers (grind 25 s / 0.9 GB, grind 94.8 s / 2.7 GB, fueled 156 s /
 3.2 GB, magma pair-n7 61.7 s / 2.7 GB) were contaminated reads: those runs hit
@@ -787,6 +797,12 @@ good fixture may sit pinned as a wrong reject.
 Unlocked by increment 9 zeroing the gap tags (sequence commitment honored: features → zero gaps → ratchet). The fold is a mechanical, semantics-preserving reflow: a quote/comment-aware pass merges a line into its continuation only when both lines lie fully outside comments and string literals, the earlier line ends a known continuation construct (` in`, `->`, `then`, `else`, `and`, `,`, `)`, `]`, `end`), and the merged line stays ≤ 124 columns — the longest line the codebase already contained. Zero comment lines removed (all 132 kernel-only comment lines with their `type_checker.cpp`/`whnf_core` citations intact), zero blank lines removed, zero strings touched; OCaml ignores line breaks, and the compiler + full corpus prove each pass. A first attempt at 130 columns was rejected and reset from `main` (147 new >100-col lines vs 39 pre-existing — density beyond the audit style); the landed pass holds the 124-column ceiling, ending at 163 >100-col lines (7% of files), max 124.
 
 Measured (full 5.4 gate on the folded tree): **kernel 1,497 → 1,208 (cap 1,550), bean tier 703 → 574 (cap 760), kernel+bean 2,200 → 1,782 (ratchet target ≤ 2,000 MET), kernel+mean 1,712 → 1,423 (≤ 2,000 MET)**. Verdict-neutrality proven by the corpus gate: **193/193 pins match**; heavy fixtures unchanged-to-better (deep-n21 accept 46.3 s / 812 MB, pair-n7 accept 72.2 s / 1.40 GB, grind 16.9 s / 889 MB, fueled 113.1 s / 2.56 GB); 21 tests green, bare-`ocamlopt` firewall green. Gap tags remain zero.
+
+**Increment 11 landed 2026-12-01 — P4 mean driver: streaming mean_scanner + hash-consed mean_backend; mean reproduces all 193 bean pins; first grh contact found a real divergence.**
+
+`mean/mean_scanner.ml` (295 lines): lean4export 3.1.0 ingest for the mean leg — same derive-don't-trust grammar as bean_scanner (Unicode-escape decline identical to bean), but **growable dense id-indexed tables with sentinel dummies**, because grh-compact carries ~93M expr fragments with dense, topologically-ordered ids. `mean/mean.ml` (32 lines): streaming driver, Arena exit-code convention (OOM ⇒ crash-class 3). `mean/mean_backend.ml` (231 lines): the decisive change — bean's node machinery ported verbatim (id-keyed `hc` tables, clear-on-overflow at the 1M intern cap, avalanche content hash, cached `closed`/`fvars` flags), keeping Zarith literal semantics. Without hash-consing mean v0 failed **every** perf fixture (church-numerals: 9.8 KB, bean 0.08 s accept, mean 30 s timeout at 12 MB peak — an arena DAG re-expands without canonical sharing); with it mean is par with bean.
+
+Measured (5.4): **mean corpus sweep 193/193, zero divergences** from bean pins in the exact gate lanes (deep-n21 47.5 s, grind 17.3 s, fueled 121 s / 2.57 GB, pair-n7 70.6 s, all reject/decline codes identical). Bean gate unchanged green: 193/193, 21 tests, bare ocamlopt; **kernel+mean 1,766 ≤ 2,000 ratchet** (bean footprint 1,782). First mean contact with `grh-compact` (4 GB/600 s): **rc=1 reject "argument type mismatch" at line 84,681** — mean's kernel rejects a declaration (`List.getElem?_eq_some_iff._f`, a Mathlib abbrev) that Lean 4.35's leanchecker accepted in the full-export run (2101 s / 7.3 GB). A genuine semantic divergence, not a resource outcome — under investigation as the first grh torture finding; also measured: leanchecker 4.36 itself OOMs on grh-compact inside the 4 GB envelope (rc=1 "INTERNAL PANIC: out of memory" at 50 s), so the whole 4.5–5.2 GB export class sits beyond the official sweep envelope for Lean's checker as well.
 
 **P5 progress 2026-12-01 — crowbar campaign clean at 10 M cases; Sernau `grh` torture exports acquired and hash-verified.**
 

@@ -1,25 +1,25 @@
-(* mean_backend.ml — Mean_backend v0 for Kernel.Make: the *scalable* backend's
+(* mean_backend.ml — Mean_backend for Kernel.Make: the scalable backend's
    semantic core. Closed Nat literals live in hidden `Other` nodes carrying
    Zarith Z.t values, so the kernel functor stays literal-blind (kernel.ml
-   design note); everything else is plain-ADT for now.
+   design note).
 
-   Literal transparency in P1 is by EXPANSION: whnf unfolds a NatLit into the
-   equivalent zero/succ chain (expand_other below). P4 replaces expansion with
-   native literal-aware rules (offset arithmetic in the reduction machine,
-   gated Nat primops, hash-consed exprs, per-env memo tables, segmented
-   arena) — tests/differential.ml locks semantic equivalence across the swap.
+   P4: nodes are hash-consed exactly as bean's — ONE canonical node per
+   distinct structure, id-keyed equality — because a Lean export is an arena
+   DAG and a plain ADT re-expands it on every rebuild (measured: mean v0
+   timed out on church-numerals at 12 MB peak where bean accepts in 0.08 s:
+   no sharing, exponential beta duplication). Zarith literals keep mean's
+   arith claims exact; the differential suite polices this backend against
+   bean on every literal it touches.
 
    Honest-gate note (edge-case ledger "Nat spoofing"): `other_type` reports
-   literals as `Nat` by name. That is sound only for backends whose ingest has
-   verified a genuine Nat in the environment; mean's scanner carries that gate
-   in P4. In P1 the literals here are built only by trusted test code. *)
+   literals as `Nat` by name. That is sound only because mean_scanner gates
+   literal desugaring on a genuine, kernel-checked Nat in the environment. *)
 
 (* no `: Kernel.BACKEND` ascription: mean exposes mk_nat beyond the functor
    interface (kernel instantiation checks compatibility structurally) *)
 module Mean_backend = struct
-  (* plain-ADT levels for v0; hc-interned levels land with P4. mean's levels
-     and exprs ARE their own view variants (structural manifest match), so
-     level_view/view are identities *)
+  (* plain-ADT levels: small, canonical by construction (smart constructors
+     normalize); id-keyed intern lands only if profiles demand it *)
   type level_view =
     | LZero | LSucc of level_view | LMax of level_view * level_view
     | LParam of Kernel.Name.t | LIMax of level_view * level_view
@@ -35,54 +35,81 @@ module Mean_backend = struct
 
   type opaque = NatLit of Z.t | StrLit of string
 
-  type view =
-    | BVar of int
-    | FVar of int * Kernel.Name.t * view
+  (* Hash-consing (P4): canonical node per structure; id-keyed equality and
+     an exact content hash with an avalanche mixer — weak mixing turns the
+     kernel's memo probes into long collision chains. *)
+  type expr = { id : int; hash : int; closed : bool; fvars : bool; view : view }
+  and view =
+      BVar of int
+    | FVar of int * Kernel.Name.t * expr
     | Sort of level
     | Const of Kernel.Name.t * level list
-    | App of view * view
-    | Lam of Kernel.Name.t * view * view
-    | Pi of Kernel.Name.t * view * view
-    | Let of Kernel.Name.t * view * view * view
-    | Proj of Kernel.Name.t * int * view
+    | App of expr * expr
+    | Lam of Kernel.Name.t * expr * expr
+    | Pi of Kernel.Name.t * expr * expr
+    | Let of Kernel.Name.t * expr * expr * expr
+    | Proj of Kernel.Name.t * int * expr
     | Other of opaque
-  type expr = view
-  let view e = e
+  let view e = e.view
+  (* cached node flags: closed = no BVar (Lean HAS_LOOSE_BVARS analogue);
+     fvars = has an FVar — guards bvar-targeted walks and the bool_refl path *)
+  let node_closed e = e.closed
+  let node_has_fvar e = e.fvars
 
-  let mk_bvar i = BVar i
-  let mk_fvar i n t = FVar (i, n, t)
-  let mk_sort l = Sort l
-  let mk_const n ls = Const (n, ls)
-  let mk_app f a = App (f, a)
-  let mk_lam n t b = Lam (n, t, b)
-  let mk_pi n d c = Pi (n, d, c)
-  let mk_let n t v b = Let (n, t, v, b)
-  let mk_proj n i e' = Proj (n, i, e')
+  let stamp = ref 0
+  (* interning is perf, not semantics: at the cap the table resets — released
+     nodes are garbage, stale ids only weaken identity paths (kernel rechecks) *)
+  let arena_cap = 1_000_000
+  let hmix a b =
+    let x = a * 0x2545F4914F6CDD1D + b in
+    let y = (x lxor (x lsr 30)) * 0x2127599BF4325C37 in
+    (y lxor (y lsr 28)) land max_int
+  let view_hash v = match v with
+    | BVar i -> hmix 11 i
+    | FVar (i, _, t) -> hmix (hmix 13 i) t.hash
+    | Sort l -> hmix 17 (Hashtbl.hash l)
+    | Const (n, ls) -> hmix 19 (Hashtbl.hash (n, ls))
+    | App (f, a) -> hmix f.hash (hmix 23 a.hash)
+    | Lam (_, t, b) -> hmix (hmix 29 t.hash) b.hash
+    | Pi (_, d, c) -> hmix (hmix 31 d.hash) c.hash
+    | Let (_, t, v, b) -> hmix (hmix (hmix 37 t.hash) v.hash) b.hash
+    | Proj (n, i, e') -> hmix (hmix 41 e'.hash) (Hashtbl.hash (n, i))
+    | Other o -> hmix 43 (Hashtbl.hash o)
+  let flags_of v = match v with
+    | BVar _ -> (false, false) | FVar _ -> (true, true)
+    | Sort _ | Const _ | Other _ -> (true, false)
+    | App (f, a) | Lam (_, f, a) | Pi (_, f, a) -> (f.closed && a.closed, f.fvars || a.fvars)
+    | Proj (_, _, f) -> (f.closed, f.fvars)
+    | Let (_, f, g, h) -> (f.closed && g.closed && h.closed, f.fvars || g.fvars || h.fvars)
+  let hc k tbl v =
+    match Hashtbl.find tbl k with e -> e
+    | exception Not_found ->
+        let cl, fv = flags_of v in
+        let e = { id = (incr stamp; !stamp); hash = view_hash v; closed = cl; fvars = fv; view = v } in
+        (if Hashtbl.length tbl >= arena_cap then Hashtbl.clear tbl); Hashtbl.add tbl k e; e
+  let bv_t = Hashtbl.create 64 and fv_t = Hashtbl.create 64 and so_t = Hashtbl.create 64
+  and sl_t = Hashtbl.create 64 and cn_t = Hashtbl.create 1024 and lm_t = Hashtbl.create 1024
+  and pi_t = Hashtbl.create 1024 and nl_t = Hashtbl.create 1024 and lt_t = Hashtbl.create 256
+  and pj_t = Hashtbl.create 256 and ap_t = Hashtbl.create 4096
+  let mk_bvar i = hc i bv_t (BVar i)
+  let mk_fvar i n t = hc (i, t.id) fv_t (FVar (i, n, t))
+  let mk_sort l = hc l so_t (Sort l)
+  let mk_const n ls = hc (n, ls) cn_t (Const (n, ls))
+  let mk_app f a = hc (f.id, a.id) ap_t (App (f, a))
+  let mk_lam _ t b = hc (t.id, b.id) lm_t (Lam ("x", t, b))
+  let mk_pi _ d c = hc (d.id, c.id) pi_t (Pi ("x", d, c))
+  let mk_let _ t v b = hc (t.id, v.id, b.id) lt_t (Let ("x", t, v, b))
+  let mk_proj n i e' = hc (n, i, e'.id) pj_t (Proj (n, i, e'))
+
+  let expr_eq (a : expr) (b : expr) = a.id = b.id
+  let expr_hash e = e.hash
 
   (* backend-extension (not part of BACKEND): the literal smart constructor
-     the mean scanner will use in P3/P4 *)
-  let mk_nat (z : Z.t) : expr = Other (NatLit z)
-
-  (* flags recomputed on demand: mean's flat view nodes carry no cache yet (P4) *)
-  let rec node_closed = function
-    | BVar _ -> false
-    | FVar _ | Sort _ | Const _ | Other _ -> true
-    | App (f, a) | Lam (_, f, a) | Pi (_, f, a) -> node_closed f && node_closed a
-    | Proj (_, _, f) -> node_closed f
-    | Let (_, f, g, h) -> node_closed f && node_closed g && node_closed h
-  let rec node_has_fvar = function
-    | FVar _ -> true
-    | BVar _ | Sort _ | Const _ | Other _ -> false
-    | App (f, a) | Lam (_, f, a) | Pi (_, f, a) -> node_has_fvar f || node_has_fvar a
-    | Proj (_, _, f) -> node_has_fvar f
-    | Let (_, f, g, h) -> node_has_fvar f || node_has_fvar g || node_has_fvar h
-  let expr_eq (a : expr) (b : expr) = a = b
-  let expr_hash (e : expr) = Hashtbl.hash e
+     the mean scanner uses *)
+  let mk_nat (z : Z.t) : expr = hc (Z.to_string z) nl_t (Other (NatLit z))
 
   (* literals are rigid (Lean whnf `case Lit: return e`); the kernel drives
-     them through the nat_fold/offset/ctor_form hooks below. bean implements
-     the same hooks with its Stdlib decimal-limb Nat module; the differential
-     polices bean's arithmetic against this Zarith (GMP) implementation *)
+     them through the nat_fold/offset/ctor_form hooks below *)
   let def_eq_other o1 o2 =
     match (o1, o2) with
     | NatLit a, NatLit b -> Z.equal a b
@@ -106,13 +133,13 @@ module Mean_backend = struct
     | "Nat.shiftLeft" | "Nat.shiftRight" -> Some 2
     | _ -> None
   let as_nat e =
-    match e with
+    match e.view with
     | Other (NatLit v) -> Some v
     | Const ("Nat.zero", []) -> Some Z.zero (* Lean is_nat_lit_ext *)
     | _ -> None
   let small_count z =
     if Z.sign z >= 0 && Z.leq z (Z.of_int 10_000_000) then Some (Z.to_int z) else None
-  let mk_bool b = Const ((if b then "Bool.true" else "Bool.false"), [])
+  let mk_bool b = mk_const (if b then "Bool.true" else "Bool.false") []
   let nat_fold name args =
     match name, List.map as_nat args with
     | "Nat.succ", [ Some a ] -> N_val (mk_nat (Z.succ a))
@@ -196,7 +223,8 @@ module Mean_backend = struct
        && String.for_all (fun c -> c >= '0' && c <= '9') s
     then Some (mk_nat (Z.of_string s))
     else None
-  let mk_str_lit s = if String.length s <= 128_000_000 then Some (Other (StrLit s)) else None
+  let mk_str_lit s =
+    if String.length s <= 128_000_000 then Some (hc s sl_t (Other (StrLit s))) else None
   let other_show = function
     | NatLit v -> Some (`Nat (Z.to_string v))
     | StrLit s -> Some (`Str s)
