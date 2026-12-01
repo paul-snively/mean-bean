@@ -163,7 +163,7 @@ module Scan (B : Kernel.BACKEND) = struct
     if K.Env.lookup sc.env n <> None then raise (Bad ("duplicate declaration " ^ n));
     if (match d with Decl.Quot _ -> false | _ -> reserved n) then
       raise (Scan (n ^ " is reserved for the primitive quotient type"));
-    sc.env <- K.add_checked sc.env n d
+    sc.env <- (B.set_scan_stamp (-1); let e = K.add_checked sc.env n d in B.set_scan_stamp 1; e)
 
   let handle_def sc kind d =
     let name = get sc.names (jnum (fld "name" d)) "name" in (match assoc "safety" d with Some s when jstr s <> "safe" ->
@@ -225,7 +225,9 @@ module Scan (B : Kernel.BACKEND) = struct
     sc.env <- K.add_block sc.env items
 
   (* "meta" lines are ignored: the corpus is pinned by fixtures.lock *)
-  let process sc line =
+  let process sc line = B.set_scan_stamp 1;
+    (* export materialization window: nodes interned during ingest are scan-born;
+       add_decl clears the stamp around the kernel's check phase *)
     let o = try parse_json line with Exit -> raise (Scan "malformed NDJSON line")
       | (Failure _ | Invalid_argument _) -> raise (Scan "malformed number") in match o with
     | Jobj _ -> pick "unsupported line key" o

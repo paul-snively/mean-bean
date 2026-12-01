@@ -38,7 +38,7 @@ module Mean_backend = struct
   (* Hash-consing (P4): canonical node per structure; id-keyed equality and
      an exact content hash with an avalanche mixer — weak mixing turns the
      kernel's memo probes into long collision chains. *)
-  type expr = { id : int; hash : int; closed : bool; fvars : bool; view : view }
+  type expr = { id : int; hash : int; closed : bool; fvars : bool; frag : int; view : view }
   and view =
       BVar of int
     | FVar of int * Kernel.Name.t * expr
@@ -55,6 +55,10 @@ module Mean_backend = struct
      fvars = has an FVar — guards bvar-targeted walks and the bool_refl path *)
   let node_closed e = e.closed
   let node_has_fvar e = e.fvars
+  (* scan-born-ness: see BACKEND contract; scanner brackets export materialization *)
+  let scan_stamp = ref (-1)
+  let set_scan_stamp i = scan_stamp := i
+  let node_frag e = e.frag
 
   let stamp = ref 0
   (* interning is perf, not semantics: at the cap the table resets — released
@@ -82,11 +86,14 @@ module Mean_backend = struct
     | Proj (_, _, f) -> (f.closed, f.fvars)
     | Let (_, f, g, h) -> (f.closed && g.closed && h.closed, f.fvars || g.fvars || h.fvars)
   let hc k tbl v =
-    match Hashtbl.find tbl k with e -> e
+    (* world split: scanner-born export nodes and kernel-born products never
+       merge — physical identity (expr_eq is id-based) must carry the era *)
+    match Hashtbl.find tbl (!scan_stamp >= 0, k) with e -> e
     | exception Not_found ->
         let cl, fv = flags_of v in
-        let e = { id = (incr stamp; !stamp); hash = view_hash v; closed = cl; fvars = fv; view = v } in
-        (if Hashtbl.length tbl >= arena_cap then Hashtbl.clear tbl); Hashtbl.add tbl k e; e
+        let e = { id = (incr stamp; !stamp); hash = view_hash v; closed = cl; fvars = fv;
+          frag = !scan_stamp; view = v } in
+        (if Hashtbl.length tbl >= arena_cap then Hashtbl.clear tbl); Hashtbl.add tbl (!scan_stamp >= 0, k) e; e
   let bv_t = Hashtbl.create 64 and fv_t = Hashtbl.create 64 and so_t = Hashtbl.create 64
   and sl_t = Hashtbl.create 64 and cn_t = Hashtbl.create 1024 and lm_t = Hashtbl.create 1024
   and pi_t = Hashtbl.create 1024 and nl_t = Hashtbl.create 1024 and lt_t = Hashtbl.create 256

@@ -202,7 +202,7 @@ module Scan (B : Kernel.BACKEND) = struct
     if K.Env.lookup sc.env n <> None then raise (Bad ("duplicate declaration " ^ n));
     if (match d with Decl.Quot _ -> false | _ -> reserved n) then
       raise (Scan (n ^ " is reserved for the primitive quotient type"));
-    sc.env <- K.add_checked sc.env n d
+    sc.env <- (B.set_scan_stamp (-1); let e = K.add_checked sc.env n d in B.set_scan_stamp 1; e)
 
   let handle_def sc kind d =
     let name = Names.get sc.names (jnum (fld "name" d)) "name" in
@@ -262,12 +262,13 @@ module Scan (B : Kernel.BACKEND) = struct
               ; rec_fields = [||] (* the kernel derives the recursive positions *)
               ; n_motives = nmot; n_minors = 0; flat_rules = rules }) ) recs
     in List.iter (fun (n, _) -> if K.Env.lookup sc.env n <> None then raise (Bad ("duplicate declaration " ^ n))) items;
-    sc.env <- K.add_block sc.env items
+    sc.env <- (B.set_scan_stamp (-1); let e = K.add_block sc.env items in B.set_scan_stamp 1; e)
 
   (* "meta" lines are ignored: corpora are pinned by fixtures.lock; the grh
      exports' meta records Lean 4.35.0 while our ground truth is 4.36 — the
      kernel's own rules are version-stable across this gap (diff-verified). *)
-  let process sc line =
+  let process sc line = B.set_scan_stamp 1;
+    (* export materialization window; add_decl/add_block clear around checks *)
     let o = try parse_json line with Exit -> raise (Scan "malformed NDJSON line")
       | (Failure _ | Invalid_argument _) -> raise (Scan "malformed number") in
     match o with

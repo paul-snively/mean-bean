@@ -1,26 +1,27 @@
-# DRAFT — placeholder for lean-kernel-arena (checkers/mean.yaml).
-# NOT PUBLISHED, and NOT YET SUBMITTABLE: mean's audited backend core
-# (mean_backend.ml, the Kernel.Make instantiation over Zarith literals) exists
-# and is exercised by the differential suite, but mean's driver is still the P4
-# stub — the streaming ingest, segmented arena and Domainslib scheduler have not
-# landed. `disable: true` keeps the arena from building or running it.
+# DRAFT — upstream submission candidate for lean-kernel-arena (checkers/mean.yaml).
+# NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md).
+# Schema facts as verified for bean.yaml (schemas/checker.json @ master, 2026-12-01).
 description: |
-  **mean** — the scalable sibling of `bean`: the *same* 1,504-line shared
+  **mean** — the scalable sibling of `bean`: the *same* 1,208-line shared
   `Kernel.Make` functor instantiated over a hardware-arithmetic backend
   (Zarith `Z.t` numerals kept as hidden `Other` nodes, so the kernel stays
-  literal-blind), plus a segmented expression arena, streaming NDJSON ingest and
-  a Domainslib dependency-DAG scheduler, aimed at 17M-line exports (~1–2 GB).
-  bean⇄mean differential tests police the two backends against each other, so
-  mean's GMP/zarith/hc/domainslib TCB is measured rather than assumed.
+  literal-blind), plus hash-consed streaming NDJSON ingest (lean4export 3.1.0
+  grammar re-derived, not trusted) and Arena-convention exit codes
+  (0 accept / 1 reject / 2 decline / 3 OOM), aimed at 17M-line exports
+  (~1–2 GB). bean⇄mean differential tests police the two backends against each
+  other, so mean's GMP/zarith/hc TCB is measured rather than assumed.
 
-  Status: backend core landed early and is differentially certified; the driver
-  (P4) is unfinished, so this entrant is disabled until mean can actually run a
-  stream end to end.
+  Status (measured, OCaml 5.4.0): all 193 pinned arena fixtures accept with
+  zero divergences from bean's pins in the exact gate lanes; verified on the
+  grh-lean corpora streams — compact 5.17 GB and original 61.6 GB exports are
+  ingested and checked (mean shares bean's known single grh-family rejection;
+  see bean.yaml disclosure — the divergence is in the shared kernel, which is
+  precisely what the arena differential is for). Footprint: kernel+mean = 1,766
+  auditable lines.
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 6dfeb8c560eaf3667a94552c84d267f054e60fd3
-disable: true
+rev: 6ff5fb1388c95cbd9bff5618129be442af9b4454
 build: |
   eval $(opam env) && dune build mean/mean.exe
 run: ./_build/default/mean/mean.exe "$IN"

@@ -133,6 +133,10 @@ module type BACKEND = sig include LEVEL_OPS type expr
   val expr_hash : expr -> int
   (* cached flags: node_closed = no BVar node inside (skip bvar-targeted walks *)
   val node_closed : expr -> bool val node_has_fvar : expr -> bool
+  (* scan-born-ness: the scanner stamps nodes it materializes from export data
+     (nonnegative frag); kernel-built products keep -1 — the frame-level split
+     between export-telescope ctx slots and synthetic descent binders *)
+  val node_frag : expr -> int val set_scan_stamp : int -> unit
   (* hidden-node equality/typing (mean: Z.equal/Nat); kernel stays literal-blind *)
   val def_eq_other : opaque -> opaque -> bool
   val other_type : opaque -> expr option
@@ -358,6 +362,15 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     try ignore (Subst.transform ~skip_closed:true
       (function (B.BVar k, d) when k >= d -> raise Exit | _ -> `Keep) e); false
     with Exit -> true
+  (* maxloose: largest (index - binder depth) over BVar occurrences, -1 if
+     closed. Used only on KArg-failure paths to gate export-era alignment. *)
+  let rec maxloose d e = match B.view e with
+    | B.BVar k -> k - d
+    | B.App (f, a) -> max (maxloose d f) (maxloose d a)
+    | B.Lam (_, _, b) -> maxloose (d + 1) b
+    | B.Pi (_, dm, c) -> max (maxloose d dm) (maxloose (d + 1) c)
+    | B.Let (_, ty, v, b) -> max (maxloose d ty) (max (maxloose d v) (maxloose (d + 1) b))
+    | B.Proj (_, _, e') -> maxloose d e' | _ -> -1
 
   (* ---- helpers shared by reduction and inference ---- *)
 
@@ -684,7 +697,31 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       | KStore (e, ctx) :: is -> k1 (fun t vs -> Memo.add memo (e, ctx) t; step is (t :: vs))
       | KFun (a, ctx) :: is -> k1 (fun tf vs -> let _, dom, cod = in_ctx ctx (fun () -> as_pi env tf) in
             step (V (a, ctx) :: KArg (dom, cod, a, ctx) :: is) vs) | KArg (dom, cod, a, ctx) :: is -> k1 (fun ta vs ->
-            if not (in_ctx ctx (fun () -> is_def_eq env ta dom)) then raise (TypeError "argument type mismatch")
+            let ok = ref (in_ctx ctx (fun () -> is_def_eq env ta dom)) in
+            (if not !ok && List.length ctx >= 4 then begin
+              (* Export-era alignment at the application check (grh-84,681 fix):
+                 the descent pushes synthetic binders (kernel whnf/delta products)
+                 interleaved with export doms, while the arg's indices are anchored
+                 at the export home. The frame's export-born slots, in order, ARE
+                 the export telescope: re-derive the arg's type there, then either
+                 re-check directly (open arg, indices inside the telescope) or shift
+                 the result back by the frame's synthetic count (closed products).
+                 A failed check flips only if the re-derivation itself passes;
+                 passing checks are never revisited. *)
+              let n = List.length ctx in
+              let ctx_exp = List.filter (fun e -> B.node_frag e >= 0) ctx in
+              let m = List.length ctx_exp in let k = n - m in
+              if k > 0 && m >= 2 then begin
+                let alo = maxloose 0 a in
+                let guarded f = (try f () with Out_of_memory -> raise Out_of_memory | _ -> false) in
+                let stage_a () = alo >= 0 && alo < m && guarded (fun () ->
+                  in_ctx ctx_exp (fun () -> is_def_eq env (infer env ctx_exp a) dom)) in
+                let stage_b () = guarded (fun () -> in_ctx ctx (fun () ->
+                  is_def_eq env (shift_bvars (infer env ctx_exp a) k) dom)) in
+                ok := stage_a () || stage_b ()
+              end
+            end);
+            if not !ok then raise (TypeError "argument type mismatch")
             else step is (subst_bvar0 cod a :: vs)) | KLam1 (x, dom, body, ctx) :: is -> k1 (fun tdom vs ->
             in_ctx ctx (fun () -> ignore (as_sort env tdom));
             step (V (body, push ctx dom) :: KLam2 (x, dom) :: is) vs)

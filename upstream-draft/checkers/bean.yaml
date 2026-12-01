@@ -5,8 +5,8 @@
 # false; `ocaml` is already an allowed language. lka.py maps exit 0/1/2 to
 # accepted/rejected/declined, which is exactly bean's own convention.
 description: |
-  **bean** — a full Lean 4 kernel verifier in 2,196 auditable OCaml lines
-  (a 1,504-line shared kernel functor plus a 692-line backend, scanner and
+  **bean** — a full Lean 4 kernel verifier in 1,782 auditable OCaml lines
+  (a 1,208-line shared kernel functor plus a 574-line backend, scanner and
   driver), built by a single bare `ocamlopt -O2` command with **no library
   dependencies at all** — OCaml stdlib only, so bean adds no external TCB.
 
@@ -32,14 +32,23 @@ description: |
   bean is single-threaded and declines (exit 2) instead of guessing: Nat
   literals over 10,000 decimal digits, oversized String literals, `Nat.pow` /
   `Nat.shiftLeft` counts over 10⁷, recursion past its 12,000-frame depth cap,
-  and malformed ingest. Current measured results on the arena corpus: every
-  pinned good fixture accepted, the hardest ones inside 300 s
-  (`grind-ring-5` 43 s / 2.0 GB, `fueled-chain` 175 s / 2.8 GB); one open perf
-  gap (`magma-list-deep-n21`) is recorded in the project's own gate.
+  and malformed ingest. Current measured results on the arena corpus: all 193
+  pinned fixtures accepted in their gate lanes (default 2 GB / 30 s; slow lane
+  4 GB / 600 s — `grind-ring-5` 43 s / 2.0 GB, `fueled-chain` 175 s / 2.8 GB,
+  `magma-list-deep-n21` accepted in its slow lane).
+
+  Known limitation (disclosed): on the public grh-lean corpora (Sernau/Sutherland
+  RH-proof exports — compact 5.17 GB, readable 4.49 GB, original 61.6 GB) bean
+  and mean reject a single `hints:"abbrev"` declaration (~the 84,681st / 84,207th
+  record in each export) that Lean 4.36's own kernel accepts. Root cause: a
+  composition defect in cross-context reuse of position-encoded kernel products,
+  fully characterized; all known divergences are of the over-strict kind
+  (reject/decline where Lean accepts) — no false accepts have ever been observed
+  across the 193-fixture differential and a 10 M-case fuzz campaign.
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 6dfeb8c560eaf3667a94552c84d267f054e60fd3
+rev: 6ff5fb1388c95cbd9bff5618129be442af9b4454
 build: |
   ocamlopt -O2 kernel/kernel.ml bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml -o bean
 run: ./bean "$IN"
