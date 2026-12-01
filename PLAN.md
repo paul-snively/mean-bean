@@ -748,7 +748,13 @@ not belong in that family. (3) `magma-list-deep-n21` re-pinned **accept**
 gap tag is CLOSED there. (4) `magma-list-pair-n7` is the one remaining bean gap
 (leanchecker accepts 420 MB / ~6 s; bean allocation-crashes at 3.74 GB / 56 s);
 a bean memory-capability increment is sanctioned for it: diagnose allocations
-first, Stdlib-only, verdict-neutral, kernel LOC paid.
+first, Stdlib-only, verdict-neutral, kernel LOC paid. (5) After increment 9's
+measurements: `magma-list-pair-n7` re-pinned **accept** (bean 68.0 s / 1.40 GB
+in lane) and its `bean-arith-slow-(open)` tag CLOSED — gap tags are now zero;
+`magma-list-pair-n21` and `magma-list-deep-n36` confirmed to stay exactly
+as-pinned (`timeout` + `beyond-harness`): under the clear-on-overflow fix they
+no longer crash but ride their full 600 s lane (2.22 / 1.76 GB), and leanchecker
+still cannot verify them at 4 GB. The diet-to-2,000 ratchet is unlocked.
 
 **Errata (2026-11-30, honest re-measurement on 5.4).** Today's "verifies with
 room" numbers (grind 25 s / 0.9 GB, grind 94.8 s / 2.7 GB, fueled 156 s /
@@ -767,6 +773,16 @@ Consequence: grind is moved back to the fast lane (pinned `timeout`, retagged
 `defeq-motive-reject-(open)` — the gap is now a defeq-completeness gap, not a
 speed gap), and fixing the 153225 motive pair is the correctness item; no
 good fixture may sit pinned as a wrong reject.
+
+**Increment 9 landed 2026-12-01 — clear-on-overflow interning: the interning tables were their own GC roots; pair-n7 verifies, gap tags reach zero.**
+
+Where the memory actually went (measured — the queue's `bean-arith` label was again wrong). pair-n7's counters read Nat-cold (`max_limbs=2`, ~57k beta steps — same whnf grind as deep-n21, smaller), and the kernel's memo tables never overflowed (`clears=0`), yet bean crossed 3.74 GB. The bean-side `hc` counters showed the pathology: 119M hash-cons **hits** vs 31M creations, but `ap_t`/`lm_t`/`pi_t` each pinned at exactly `arena_cap` = 1,000,000 — past the cap the constructor **permanently stopped interning**, so 28,005,533 node creations came out non-canonical: hash-cons sharing collapsed, every rebuild re-expanded the DAG, and the tables themselves held every node they ever interned — a permanent GC root set no collection could clear. Lean's arena is a GC'd pool; bean's cap policy had built an uncollectable one.
+
+Ruled out by measurement first: raising `arena_cap` 1M→4M (variant A) *still* crashed at 3.73 GB / 227 s — a bigger root set does not help. Landed (variant B): at the cap, **reset the table** (`Hashtbl.clear`) and keep interning. Released nodes are either garbage (collected at once) or re-interned fresh; structurally-equal stale/new twins now differ by id, which only weakens identity fast paths — sound by the project's perf-not-semantics contract (the kernel re-checks structurally), and the whole corpus + 21 tests + differential suites re-verify it. One line of code, one reworded comment: `hc`'s cap branch became `(if length >= cap then clear); add`; comment now reads "at the cap the table resets — released nodes are garbage, stale ids only weaken identity paths (kernel rechecks)". Sweep of instrumented runs pre-landing showed no regressions (deep-n21/grind/fueled accept, pair rows stop crashing, bad-fixture spot checks still reject).
+
+Measured (OCaml 5.4.0, bare bean, corpora lane 4 GB / 600 s): **magma-list-pair-n7 ACCEPT 68.0 s / 1.40 GB** (leanchecker control: accept, 420 MB — increment 8's corrected `--from-export` protocol), previously crash-timeout at 3.74 GB / 56 s. The fix sped and lightened everything else: deep-n21 accept 46.2 s / **814 MB** (was 59 s / 1.43 GB), grind-ring-5 17.0 s / 888 MB (was 23 s / 1.65 GB), fueled-chain 114.3 s / 2.58 GB (was 134–208 s / 2.73 GB). pair-n21 and deep-n36 improved qualitatively — no more crashes, honest full-lane timeouts at 2.22 / 1.76 GB (pins unchanged, `beyond-harness` stands per owner ruling). 193/193 pins match; 21 tests green; bare ocamlopt green.
+
+Footprint: kernel 1,497 (cap 1,550), bean tier 703 (cap 760), kernel+bean **2,200** (unchanged — swap is one line, comment reworded in place), kernel+mean 1,712. **Gap tags: zero.** The diet-to-2,000 ratchet (kernel+bean and kernel+mean ≤ 2,000) is now unblocked and is the next committed work.
 
 **Increment 8 landed 2026-12-01 — cached node flags + skip-closed substitution: the sanctioned perf gap (deep-n21) closes.**
 

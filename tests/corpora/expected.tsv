@@ -21,7 +21,7 @@ good/perf/let-ladder.ndjson	accept
 good/perf/magma-list-deep-n21.ndjson	accept	slow-ok
 good/perf/magma-list-deep-n36.ndjson	timeout	beyond-harness-(lean-4.36-OOMs-at-4GB);slow-ok
 good/perf/magma-list-pair-n21.ndjson	timeout	beyond-harness-(lean-4.36-bad_alloc);slow-ok
-good/perf/magma-list-pair-n7.ndjson	timeout	bean-arith-slow-(open);slow-ok
+good/perf/magma-list-pair-n7.ndjson	accept	slow-ok
 good/perf/repeated-subproblem.ndjson	accept	
 good/perf/shared-subterm.ndjson	accept	
 good/perf/shift-cascade.ndjson	accept	

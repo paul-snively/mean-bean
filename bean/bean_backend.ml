@@ -205,8 +205,8 @@ module Bean_backend : Kernel.BACKEND = struct
   let node_has_fvar e = e.fvars
 
   let stamp = ref 0
-  (* interning is perf, not semantics: past the cap nodes are non-canonical,
-     so identity fast paths only weaken (the kernel re-checks structurally) *)
+  (* interning is perf, not semantics: at the cap the table resets — released
+     nodes are garbage, stale ids only weaken identity paths (kernel rechecks) *)
   let arena_cap = 1_000_000
   (* Content hash per node (exact past the intern cap) with an avalanche mixer:
      equal structure implies equal hash, and buckets must not cluster — weak
@@ -237,7 +237,7 @@ module Bean_backend : Kernel.BACKEND = struct
     | exception Not_found ->
         let cl, fv = flags_of v in
         let e = { id = (incr stamp; !stamp); hash = view_hash v; closed = cl; fvars = fv; view = v } in
-        if Hashtbl.length tbl < arena_cap then Hashtbl.add tbl k e; e
+        (if Hashtbl.length tbl >= arena_cap then Hashtbl.clear tbl); Hashtbl.add tbl k e; e
   let bv_t = Hashtbl.create 64 and fv_t = Hashtbl.create 64 and so_t = Hashtbl.create 64
   and sl_t = Hashtbl.create 64 and cn_t = Hashtbl.create 1024 and lm_t = Hashtbl.create 1024
   and pi_t = Hashtbl.create 1024 and nl_t = Hashtbl.create 1024 and lt_t = Hashtbl.create 256
