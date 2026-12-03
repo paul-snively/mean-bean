@@ -11,10 +11,11 @@ open QCheck2
 
 (* ---------- printing (for counterexample triage) ---------- *)
 
-let string_of_level l =
+let rec string_of_level l =
   let open K.Level in
   let sa a =
-    let k = match a.kind with AZero -> "0" | AParam p -> p in
+    let k = match a.kind with AZero -> "0" | AParam p -> p | AImax (u, v) ->
+      "imax(" ^ string_of_level u ^ ", " ^ string_of_level v ^ ")" in
     if a.shift = 0 then k else "S^" ^ string_of_int a.shift ^ " " ^ k
   in
   String.concat " | " (List.map sa (atomize l))

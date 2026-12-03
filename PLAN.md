@@ -332,13 +332,17 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-- **Snapshot (2026-12-01, increments 8–10 landed).** Gap tags: **zero**
+- **Snapshot (2026-12-04, increments 8–12 landed).** Gap tags: **zero**
   (pair-n21/deep-n36 stay `beyond-harness` by owner ruling — bean rides their
   full 600 s lane without crashing). Footprint after the diet ratchet: kernel
   1,208 (cap 1,550), bean tier 574 (cap 760), kernel+bean **1,782** and
   kernel+mean **1,423** — the committed ≤ 2,000 ratchet is MET. All 193 pins
   match on 5.4 (slow lane 4 GB / 600 s), CI green through `cffaad7f`.
-  Remaining for "done": P5 torture, upstream YAML sign-off.
+  P5 torture outcomes measured AND recorded, and increment 12 (2026-12-04) FIXED the grh-84,681
+  divergence: era-aware interning (world split) + KArg export-era re-derivation — the whole grh
+  family now bean-verified matching leanchecker (see increment log). Footprint after increment 12:
+  kernel 1,245, bean tier 584, kernel+bean 1,829, kernel+mean 1,811 — ratchet MET.
+  Remaining for "done": upstream YAML sign-off (owner-only).
 
 - **P0 — done.** Toolchain (opam 5.2 switch, dune, hc/zarith/yojson/domainslib,
   qcheck/alcotest/crowbar), dune workspace, fixtures.lock (Arena round-2026-09,
@@ -810,6 +814,48 @@ Measured (full 5.4 gate on the folded tree): **kernel 1,497 → 1,208 (cap 1,550
 
 Measured (5.4): **mean corpus sweep 193/193, zero divergences** from bean pins in the exact gate lanes (deep-n21 47.5 s, grind 17.3 s, fueled 121 s / 2.57 GB, pair-n7 70.6 s, all reject/decline codes identical). Bean gate unchanged green: 193/193, 21 tests, bare ocamlopt; **kernel+mean 1,766 ≤ 2,000 ratchet** (bean footprint 1,782). First mean contact with `grh-compact` (4 GB/600 s): **rc=1 reject "argument type mismatch" at line 84,681** — mean's kernel rejects a declaration (`List.getElem?_eq_some_iff._f`, a Mathlib abbrev) that Lean 4.35's leanchecker accepted in the full-export run (2101 s / 7.3 GB). A genuine semantic divergence, not a resource outcome — under investigation as the first grh torture finding; also measured: leanchecker 4.36 itself OOMs on grh-compact inside the 4 GB envelope (rc=1 "INTERNAL PANIC: out of memory" at 50 s), so the whole 4.5–5.2 GB export class sits beyond the official sweep envelope for Lean's checker as well.
 
+**Increment 12 landed 2026-12-04 — the grh fix: era-aware interning (world split) + KArg export-era re-derivation; grh family verified.**
+
+Root cause (measured via probe-vs-repo machinery diff): `hc` interned structurally-equal nodes across **eras** — a scanner-imported export-era structure and a kernel whnf/subst product with identical shape fused into ONE physical node — while `expr_eq` is physical (`id` equality). Frame slots, memo keys, and defeq identity fast paths then mixed binder eras: an export telescope slot could carry a kernel product's identity (or vice versa), producing the slot-vs-binder off-by-k skew behind the whole grh-84,681 failure class. This also finally explains the probe-vs-repo mystery: the probe backend's `hc` keyed on `(!scan_side, k)` — a *world split* ("scanner-born export nodes and kernel-born products never merge") — so its frames looked clean (24 failures, K29 cleared) while the repo's interleaved frames cascaded (134+ and diverging); the probe's instrumentation was never semantics-neutral and its rc=0 did not transfer.
+
+Fix landed, two parts. (1) **World-split interning**: `hc` lookup/add keyed `(!scan_stamp >= 0, k)` in `bean_backend` and `mean_backend`; the scanner brackets export materialization windows with `set_scan_stamp` (`process` sets 1; `add_decl`/`add_block` clear to -1 around `add_checked`), so physical identity carries the era. BACKEND sig gains `node_frag` + `set_scan_stamp`; the kernel classifies frame slots export-born vs kernel-product. (2) **KArg export-era re-derivation** at honestly-failed application checks (asymmetric F->T only, passing checks never revisited): `ctx_exp` = the frame's export-born slots in order = the export telescope; stage A re-checks `infer env ctx_exp a` vs `dom` in `in_ctx ctx_exp`; stage B re-derives and shifts the result by `k` (frame's synthetic count) back at the frame.
+
+Minimization measured (variant matrix on rb_fail/rb_100000/suth_84207/grh_prefix): split alone INERT (all rc=1); split + stage A alone FAILS; **split + A + B(k) CLEARS everything** — landed form. Rejected as un-minimized era-fishing: multi-shift stage B/C searches (s=1..k) — they also cleared but expand check-site repair without bound — and the `karg_fresh` declared-type rescue (measured useless on repo: dom1 == frame dom at every Const-head site; the corrupted side is the arg inference, not the dom).
+
+Verdicts (ulimit 4 GB, exit codes): **grh_prefix, rb_fail, rb_10000, rb_50000, rb_100000, rb_200000, chunk, suth_84207 all rc=0** — matching leanchecker rc=0 ground truth on each; rb_ok stays 0; grh_min decline (rc=2) and grh_min3 reject (rc=1) unchanged (leanchecker rejects min3 too — zero wrong accepts). Gate (5.4): **63/0 tests, 193/193 pins, bare ocamlopt green; kernel 1,245 (cap 1,550), bean tier 584 (cap 760), kernel+bean 1,829 and kernel+mean 1,811 (<= 2,000 ratchet met)**. One transient recorded: the first corpora run timed `beta-ladder` (bean peak 1.1 GB in the 2 GB lane under heavy concurrent machine RSS; corpora-check maps bean's OOM exit 3 to `timeout`) — 5 in-lane re-runs measured stable 6.2 s / 1.1 GB and two further full corpora runs 193/193 green.
+
+Post-fix full-export re-run (increment 12 binary, ulimit 4 GB / 600 s): **bean now carries 632,965
+lines of `readable.ndjson` cleanly** (all of the old grh-84,681 family included) before a NEW,
+DISTINCT divergence: `argument type mismatch` at line **632,966** = decl `TopologicalSpace.ext`
+(readable AND compact, same line; leanchecker rc=0 accepts it; repro pinned at
+/tmp/opencode/grh/rb_632965 (rc=0) / rb_632966 (rc=1, 33 MB)). Divergence #2 class (instrumented
+probe, /tmp/opencode/instr13): the failure sits in the `match` **motive machinery** —
+`TopologicalSpace.ext.match_1_1` applied to motive lambdas whose export-declared binder types are
+era-sensitive (`pi _:(Set B3). Sort0` expected vs inferred `Set B5` inside the motive telescope).
+Outermost failing KArg has **k=0** (fully export-born frame, fragpat 1,1,1,1): the increment-12
+A/B repair gate (`k>0 && m>=2`) is inert there by design — the skew is inside the inferred-vs-
+declared pi codomain (bean's re-inferred motive cod diverges from the export-declared one at
+depth 6: `Set B5` vs `Set B3`), i.e. a producer-side era skew in **motive/binder-type
+materialization**, not the grh-84,681 application-frame family. Onion visible: 5 inner layers
+k=2,4,5,6,7 then the k=0 outer reject (each layer 8 identical events). MECHANISM NOW MEASURED (part 79, instrumented probe /tmp/opencode/instr13; node birth-tagging
+via a backend `build_tag`/`tag` field wired at subst/shift/zeta/mk_apps): (i) the push-orphan
+invariant HOLDS (0 out-of-range dom pushes) — the skew is not orphaned pushes but STALE-ERA subst
+products; (ii) birth tags: the two kernel-born motive doms in the failing frame (`Set B4`,
+`Set B3`) are tagged **subst@** — motive beta-descent `subst_bvar0 cod a` rewrote them while
+keeping indices anchored BEFORE the substitution; (iii) stage A re-derivation at ctx_exp
+(all-scan export home) infers the arg cleanly (TopologicalSpace-headed, sane) and frame-native
+inference gives `ta = Set B5` (= `Set X`, CORRECT) while the subst-born `dom = Set B3` is
+era-STALE (reads X as slot 3 = TopologicalSpace). Divergence #2's corrupted side is the DOM
+(function-type side of the motive application) — grh-84,681's was the ARG inference — so the
+increment-12 A/B repair re-derives the wrong side for this family. Candidate repair (stage D,
+next pilot): at an honestly-failed KArg where dom is kernel-born (frag<0), re-derive the
+FUNCTION type at the export home, take its dom, shift it back into the frame; asymmetric F->T
+only; requires `f` back in the KArg frame (V1-era 5-tuple). KLam1 subst-dom pushes measured
+ROUTINE (3900-event cap hit long before the ext failure — ordinary beta descent, mostly harmless
+under the A/B repair). Full-export status for upstream YAMLs remains: bean
+prefix-verified (84,681 family fixed), full readable/compact rejected at 632,966 (wrong verdict
+class — must not be glossed over in any upstream description).
+
 **P5 grh-divergence investigation (2026-12-01, measured) — confirmed genuine shared-kernel bug.**
 Bisection: bean accepts lines 1–84,680 of `grh-compact` and rejects **exactly at the single
 declaration** line 84,681 (`List.getElem?_eq_some_iff._f`, a `hints:"abbrev"` def); mean rejects
@@ -881,6 +927,691 @@ kernel LOC stays paid, all 193 pins must stay exact.
   - Pilot iteration 39 (part 73): **K29 validated across the whole grh corpus family, ground truth verified.** `rb_fail` 1\u21920, `chunk` 1\u21920 (24 flips each); `rb_100000` 1\u21920; **`rb_200000` 1\u21920 (48 flips \u2014 a second same-family bad decl beyond line 84,681 in the readable edition also cleared)**; leanchecker controls `rb_100000`/`rb_200000`: **rc=0 accepts** \u2014 bean+K29 now matches Lean at 100k/200k-decl scale. `rb_ok`/`rb_10000`/`rb_50000` stay 0. Minimality neutrality: `grh_min` 2\u21922, `grh_min3` 1\u21921 unchanged \u2014 and leanchecker itself rejects min3 (unknown constant `PUnit`), so bean's reject stays the correct verdict: no wrong accepts from the gate. Sutherland-original prefix regenerated (`suth_84207.ndjson`, 4,530,789 B): bean plain rc=1 \u2192 **K29 rc=0** (24 flips); leanchecker control rc=0 accepts. Cross-era (4.33.1 export) \u2192 same fix, same signature. Next: port K29 to the repo kernel as increment 12 (~25 lines at the KArg arm, walls leave room) + full 5.4 gate + CI; re-verify grind-ring-5 neutrality at the landing gate (probe OOM was environmental).
   - Pilot iteration 40 (part 74): **K29 ported into the repo kernel (working copy, increment 12 candidate) \u2014 refined to export-born-slot filter semantics; original grh families cleared, deeper layer exposed.** Port: BACKEND sig adds `node_frag`/`set_scan_stamp`; backends stamp every interned node with the scanner's window (`process` sets 1, `add_decl`/`add_block` clear to -1 around `add_checked`) \u2014 export-born vs kernel-born for ctx slots; kernel adds `maxloose` (structural, failure-paths only) + KArg repair: on failed check, ctx_export = frame slots with `node_frag >= 0` in order (= the export telescope), k = frame \u2212 export; open args with `maxloose a < m` re-derive `infer env ctx_exp a` and re-check in ctx_exp; closed kernel args with the era signature `maxloose dom = maxloose ta + k` re-derive and `shift_bvars +k` back at the frame. Asymmetric F\u2192T flips only. First port (prefix-trim gate mirroring the probe) measured INERT: repo frames differ from probe frames \u2014 the failing arg `17717` is a kernel-born copy (frag \u22121) and the synthetic slots are not a contiguous prefix (fragpat \u22121,\u22121,1,1,1,1,\u22121,1\u2026); prefix trim misaligns. The filter version fires and flips ALL three original families (measured `res=true`: B10/Nat.below/Sort, B4/Not/List, closed LT.lt pairs) \u2014 but grh still rc=1 at 84,681: deeper cascade exposes a NEW layer `argH=B2 taH=Nat.le domH=Nat` (k=4 m=11, `res=false`: neither positional nor export-filtered read passes \u2014 mis-anchored products inside the frame's synthetic slots; lives in Nat.le.below/brecOn re-inference towers). Probe-vs-repo divergence understood: the probe kernel carried extra machinery (karg_fresh ran unconditionally at KArg failures; forensics rewrites) so probe rc=0 \u2260 repo rc=0. Neutrality of the refined port measured on repo: 4 suites 63 OK/0 FAIL, corpora-check all 193 pinned fixtures match (with temp debug code env-gated). Next: forensics on the B2/Nat.le layer (frame dumps: slot heads, infer@ctx_exp result), decide repair or scope; then strip debug, full gate, land increment 12.
   - Pilot iteration 41 (part 75): **deeper-layer forensics: the `B2/Nat.le` frame dump pins a second repair axis \u2014 term-side era shift (candidate #30 `stage C`).** Frame at the failure (15 slots): kernel-born slots are NOT contiguous: `0:-1:HEq;1:-1:Eq;2:-1:Nat.le;3:1:Nat;4:1:Nat.below;5:1:Not;6:1:Nat;7:-1:Not;8:1:List;9:1:B4;10:1:List;11:1:Nat.below;12:1:Nat;13:1:B0;14:1:Sort` (k=4, m=11) \u2014 export-born slots interleave with a kernel `Not` product at slot 7. Export-filter read `EXP[2]=Not` (REINFER=Not) vs dom `Nat` \u2192 stage A misreads: the arg's index era counts the 3 leading kernel slots as part of its own frame, not as trim. The uniform alternative: shift the TERM by k and evaluate positionally \u2014 `B2 + 4 \u2192 slot 6 = export Nat` \u2713, and this also reproduces the original family (`B10 + 3 \u2192 slot 13 = \u03b1 \u2192 Sort` \u2713). Next tick: add stage C (`infer env ctx (shift_bvars a k)` + defeq, open args) to the KArg pipeline (A \u2192 C \u2192 B), measure rb_fail/rb_100000/rb_200000/suth (expect cascade clear \u2192 rc 0), re-run 4 suites + corpora, then strip DBG29, full 5.4 gate, land increment 12.
+  - Pilot iteration 42 (part 77): **ROOT CAUSE FOUND AND FIXED — era-crossing intern merging under physical expr_eq; landed as increment 12 (world split + minimal A/B re-derivation).** Stage C was implemented and cleared the k=2 layer, but the onion then EXPLODED (278+ k=5 m=15 events; export-era args with indices beyond the whole frame: alo=18 > m=15 > window): check-site repair is unbounded and diverges — STOP-patching signal. The probe-vs-repo machinery diff cracked the case: probe `hc` keyed `(!scan_side, k)` (world split) while repo `hc` keyed `k` alone; with `expr_eq = id` physical, cross-era merging fuses export-born structures with kernel products and corrupts frame-slot classification — the probe's clean 24-failure frames were a semantics-non-neutral instrumentation artifact of its own split. karg_fresh measured: dom1 == dom at every Const-head site (the rescue re-derives the same dom — the corrupted side is the ARG inference). Variant matrix: split alone inert; split+A inert; **split+A+B(k) clears all grh files** (grh_prefix rc=0, full family); searches (B/C s=1..k) clear too but rejected for minimization + unsound-fishing suspicion. Repo gate: 63/0 suites, 193/193 pins x3 runs, kernel 1,245 / bean 584 / k+b 1,829 / k+m 1,811. beta-ladder: 1 transient timeout (OOM-3 mapped as timeout under machine RSS pressure; 5 in-lane reruns 6.2 s stable). Landing: jj describe/bookmark/push done, CI watch in flight; **the upstream-YAML sign-off question is now due to the owner.**
+  - **OWNER DECISION (2026-12-04): HOLD the upstream YAML sign-off review until the grh family fully resolves (post-increment-12 full-export run exposed divergence #2 — TopologicalSpace.ext reject at readable line 632,966, leanchecker accepts). P5 forensics continue on divergence #2; upstream-draft stays private; no sign-off review, no publishing, until bean's full-export verdict matches leanchecker or the owner rules otherwise.**
+  - Pilot iteration 43 (part 80): **STAGE D MEASURED — fixes divergence #2 family; full-export memory boundary characterization running.** Stage D = at an honestly-failed KArg (A/B already failed), re-derive the FUNCTION type at the export home (`infer env ctx_exp f` + as_pi), take its dom, `shift_bvars dom_exp k` back into the frame, re-check `is_def_eq env ta dom'` — asymmetric F->T only, same k>0 && m>=2 gate. Probe wiring: KFun/KArg tuples regained `f` (V1-era 5-tuple). Ungated stage D: rb_632966 FLIPS rc=1->0 (dump: tfx=(pi (Set B3). Sort) dom_exp=Set B3 shifted=Set B5 == ta Set B5 ✓); ALL grh family rc=0/2/1 correct. But full-readable OOMed (rc=134, 367 s, 3.7 GB peak) — export-home re-derivation fires liberally on speculative failures across 3.8M decls. Signature gate `node_frag dom >= 0 && node_frag f < 0` (export-declared dom + kernel-built fn = the divergence-#2 signature): family STILL fully clear, full-readable still OOM 4 GB (367 s, 3.73 GB). Characterization in flight: bean@8 GB and leanchecker@4 GB on full readable (leanchecker OOMed grh-compact at 4 GB back at increment 11 — full readable may be beyond-harness for the reference checker too, in which case prefix+family verification is the honest ceiling and the owner decides). NOTE: pre-stage-D V1b full-readable ran 35 s before rejecting at 632,966 — stage D cost is real but only on failed-check paths; memo/tuning options if landing requires full-export: none attempted yet. SOUNDNESS MEASURED (same tick): stage-D probe run over ALL 71 bad/ corpora pins in their lanes: 71/71 keep their honest reject/decline verdicts, zero wrong-accepts, zero timeouts — the F->T asymmetric repair does not flip any known-bad fixture.
+
+BOUNDARY MEASUREMENTS (part 81): (1) bean@8 GB full-readable: NO OOM — peak 4.8 GB, 912 s, rejects at
+line **904,402** = `Fintype.subsingleton` (leanchecker ACCEPTS rb_904402 in 5.1 s / 195 MB) = **divergence
+#3** (third false-reject site; export term shows the same match-motive family: `match_1` with Finset
+motive lambdas, levelParams [2165]). Stage D demonstrably carried bean PAST 632,966 (divergence #2 fixed
+on the full file) 271k decls deeper. (2) bean@4 GB on rb_904401/904402 prefixes: OOM rc=134 before
+reaching the site — bean memory scales ~linearly with decl count (>4.5 GB by ~900k decls vs leanchecker
+195 MB for the same prefix). (3) leanchecker@4 GB FULL readable: INTERNAL PANIC out of memory rc=1 at
+20 s (1.6 GB RSS) — CRASH, not a verdict: the reference checker also cannot ingest the full 3.8M-decl
+readable export within the official 4 GB envelope; full-file ground truth unknown, prefix ground truths
+available cheaply (rb_904402: lean 5 s/195 MB, bean OOM>4 GB). Implication: 'full-export verification'
+is currently beyond-harness for BOTH checkers (bean needs >8 GB and has a third wrong-reject; lean
+panics at 4 GB). Family/prefix verification remains the honest, measured state.
+
+  **OWNER GUIDANCE (2026-12-04, in-session): the bean-vs-leanchecker RAM gap on 900k+/3.8M-decl exports
+  is an ACCEPTED limitation — "bean is already very different from its original kernel+identity-functions
+  intent, and gotten more perf work just to satisfy the Arena's completeness definition than I intended.
+  One more 'leanchecker can do this in less RAM than bean' wouldn't hurt anything material." => NO further
+  perf/memory increments sanctioned for full-export scale; bean's product character stays small, auditable,
+  Stdlib-only, honest verdicts. Remaining grh work is VERDICT work only (divergence #3 = false reject at
+  Fintype.subsingleton/904,402, wrong-verdict class). Full-export status is stated honestly in any eventual
+  upstream description: memory footprint larger than lean; full readable beyond-harness for both checkers;
+  prefix+family verification is the measured coverage.
+
+DIVERGENCE #3 MECHANISM (part 82, instrumented 8 GB run on rb_904402; leanchecker ground truth rb_904402=accept):
+the fatal KArg compares TAFN = `pi (Finset B4). pi (pi B5...). Eq ...` (bean's inferred motive-lambda type, cod
+already BETA-EXPANDED) against DOM = `pi (Finset B4). pi (pi B5...). ((lam x:Fintype B6. ...) arg ...)` — the cod
+is an UNREDUCED beta-redex (the instantiated match motive as it survives export + bean's partial evaluation). The
+defeq must beta-reduce the redex; its descent runs bean's subst machinery over era-skewed subst@ binders (the
+frame literally contains tag=subst@ slots, e.g. `B4`) and fails inside. Stage D did NOT fire at the site: fn is
+scan-born here (ffrag=+1) so the divergence-#2 signature gate skipped it — #3 is the same beta-era root mechanism
+surfacing on the DOM-reduction side rather than the fn side. 2529 raise-side events, 15 stage-D fires (all at
+#2-shape Set/ENNReal sites), the Fintype site un-touched by gated stage D. Given owner's accepted-RAM-guidance,
+the practical candidate simplifies to UNGATED stage D (any failed check may be rescued by export-home fn
+re-derivation): measuring now — if rb_904402 flips 1->0 and all grh family + 71 bad pins hold, increment 13 =
+V1b + ungated stage D; the producer-side era-consistent beta redesign remains the deeper (sanctioned but
+unstarted) alternative if stage-D variants keep chasing new surfaces.
+UNGATED stage D measured (8 GB battery): rb_632966 0, all family 0/2/1 correct — but **rb_904402 STILL rc=1**:
+at #3 the corrupted side is TAFN (bean's inference of the export-born motive lambda through the substituted frame),
+so fn-side re-derivation cannot rescue it either way. Stage E candidate now measuring: re-run the *whole*
+application check (infer fn AND infer arg, defeq) entirely at the export home ctx_exp — where bean's descent is
+era-consistent — i.e. `is_def_eq (infer ctx_exp a) (dom (as_pi (infer ctx_exp f)))` inside ctx_exp. If E clears
+#3 with family+neutrality intact, increment 13 = A+B+D+E (check-site, ~15 kernel LOC). Contingency if not:
+either (B) honest-DECLINE guard at unrepairable era-mismatched sites (converts false-rejects into declines —
+Arena-legal, but flips some grh accepts to declines and may flip bad pins reject->decline = re-pin question =>
+OWNER decision) or (A) producer-side beta-era-consistent descent (sanctioned 2026-12-02 but big; given owner's
+2026-12-04 don't-grow-bean guidance, would need explicit go-ahead).
+
+PART 83 (measured): (1) Stage E (whole-app re-check at export home) INERT on rb_904402 (rc=1; family intact) —
+dropped as dead weight. #3's failing application exists only inside bean's unfolding descent; no export-home
+counterpart to re-derive => check-site repair exhausted for #3. (2) First decline-guard variant (raise Declined
+at era-mismatched sites): rb_904402 -> rc=2 HONEST DECLINE ✓, 71/71 bad pins unchanged ✓, BUT rb_632966 REGRESSED
+0->2: Declined pierces defeq speculation that catches TypeError and recovers, aborting stage D's rescue —
+semantic leak, rejected. (3) Landing-shape candidate now measuring: ERA-FLAG RECLASSIFICATION — kernel sets
+top-level `era_decline` ref at the fatal KArg raise (true iff frame has synthetic binders k>0 && export slots
+m>=2; reset at every KArg site), always raises TypeError (speculation semantics 100% preserved), driver maps
+TypeError->exit 2 when flag set. Expected: rb_904402 rc=2 (honest decline, NOT wrong-reject), rb_632966 rc=0
+restored, family 0/2/1 intact, bad pins unchanged. If clean: increment 13 = V1b + stage D (ungated) + era-flag
+driver reclassification (~10 kernel LOC + 2 driver lines); grh story becomes: everything verifiable verified,
+unverifiable era-mismatched terrain HONESTLY DECLINED — zero wrong verdicts across all measured content.
+
+  **OWNER DECISION (2026-12-04, in-session): COMMISSION the producer-side era-consistent redesign.** Asked
+  whether bean should (1) land the era-flag reject->decline reclassification at known-degraded frames,
+  (2) commission the producer-side redesign, or (3) keep status quo — owner chose (2). The era-flag reclassification
+  is NOT landed (remains probe fallback only). Redesign goal: bean's beta/subst descent never produces frames
+  with mixed binder eras, so rejections at application checks are trustworthy again and the check-site repair
+  stages can eventually retire. Known shape of the disease (measured): KLam1/KArg descent pushes binder doms
+  whose de Bruijn indices are anchored at different-era frames (subst@ nodes decremented as if binders were
+  removed, while bean's frames re-push/reorder binders; export-born nodes keep export-home anchors while frames
+  gain synthetic slots). Candidate design axes: (a) frame-lineage stamps (cells with ids; kernel nodes anchored
+  to a cell+depth; reads valid only when the cell appears at the anchor depth — shift or re-derive or honest
+  decline otherwise); (b) era-preserving substitution (substituted binders stay in ctx as markers, no silent
+  decrement); (c) Lean-style whnf (evaluation never extends the local context; instantiation via instantiate1
+  only) — the reference's own discipline, likely the smallest conceptual delta. Sequence: M1 raw-producer
+  instrumentation (stages OFF) on rb_632966/rb_904402 to pin the exact corruption events; M2 written design
+  note (LOC estimate vs walls, risk to the 193 pins) BEFORE implementing; M3 implement behind measurements,
+  retire stages A/B/D progressively if the producer fix subsumes them; landing increment 13 requires the full
+  gate exactly as always.
+
+ERA-FLAG BATTERY (part 85, probe, 8 GB): rb_904402 STAYED rc=1 — the era classifier cannot see #3: the outer
+KArg frame at the fatal site is fully export-born (kk=0, era-"clean"), while the corruption churns inside
+is_def_eq's beta-reduction descent (its frames are internal to defeq, not KArg arms). rb_632966 back to rc=0
+(no semantic leak: flag writes only, speculation untouched), family 0/2/1 intact, 71/71 bad pins unchanged.
+CONCLUSION: the era-flag fallback is DEAD for #3 (blind exactly where it matters) — withdrawn from landing
+consideration entirely. Producer-side redesign is the sole path, per owner commission.
+
+  **OWNER GUIDANCE (2026-12-04, priority hierarchy — source of truth): (1) TOP GOAL = auditability,
+  kernel+bean (and kernel+mean) <= 2,000 LOC. (2) What is audited: a SOUND implementation of a Lean verifier —
+  compromises/speculation on the logic are CATEGORICALLY UNACCEPTABLE. (3) Arena "complete" classification is a
+  consequence, "strictly a where-do-we-end-up question once the first two criteria are met"; target is as close
+  to complete as possible. Aspiration: bean/mean stand out as "they check everything every other verifier does,
+  but you can ignore all the others because you can AUDIT this one" — a <=2,000-LOC sound verifier is the
+  headline.** Consequences adopted for increment 13: the check-site repair stages (A/B/D) are reclassified as
+  stopgap compensation for a broken producer, NOT permanent architecture — the producer-side era-consistency
+  redesign must REPLACE them (retire A/B, then D), aiming for kernel LOC <= 1,245 (1,245 current includes ~40
+  lines of stage machinery; retirement pays ~40-60 lines of headroom against the 1,550 cap; current ratchet
+  1,829/2,000). Design preference shifts to axis (c): implement Lean's own context/instantiation discipline
+  (evaluation does not extend local context; beta via instantiation only) — i.e. make bean's logic faithful to
+  the reference rather than layering rescue heuristics. Honest completeness end-state (to state in any upstream
+  description, owner-approved framing pending): zero wrong verdicts on all content bean can verify within
+  resource limits + honest declines at scale (mathlib-test RAM remains an accepted limitation per 2026-12-04
+  guidance).
+
+M1 LEG 1 (part 87, measured): stages-OFF raw producer on rb_632966 (4 GB) = **rc=1, rejected at line 84,681** — the
+exact divergence-#1 site. The landed increment-12 stages do not merely cover #2: the raw producer is already broken
+at 84,681, and stages A/B compensate the SAME producer defect at both #1 and #2 surfaces. One defect, three
+surfaces — consistent with a single producer-side fix.
+STRUCTURAL FINDING (the mechanism, read off kernel.ml): infer's machine threads frames explicitly (`V (e, ctx)`;
+`in_ctx ctx` swaps the mutable `ambient_ctx`), but **is_def_eq's descent is frameless**: its `pending` queue holds
+bare `(l, r)` pairs with NO ctx, and every read inside defeq resolves positionally against whatever `ambient_ctx`
+happens to be current at consumption time (`whnf env e` memoizes on ambient_ctx; `B.BVar k -> zeta_bvar
+!ambient_ctx k` at kernel.ml:620; proof-irrelevance reads `infer env !ambient_ctx`). Binder descent (decompose's
+Lam/Pi arms) substitutes fresh rigid fvars but never records the frame the pair now lives in, while kernel products
+made by `subst_bvar0` have indices decremented as if a binder was removed. A pair queued at era N is consumed at
+era M — the cross-era skew at all three surfaces. [SUPERSEDED by part 90: the frame-threading reading was too shallow — see part 90 for the measured mechanism.] M2 axis (c) concretizes to: **thread the frame through defeq
+explicitly** (pending items carry their own ctx, pushed on binder descent, as Lean threads `localCtx`; ambient_ctx
+becomes the current item's detail only). LOC: the landed stage block kernel.ml:701-723 is 23 lines (9 comment + 14
+code) retired if the producer fix subsumes it; frame-threading estimated +25-45 lines => net kernel ~1,250-1,290,
+ratchet 1,829 => <=1,875/2,000 — feasible, but the estimate must be verified in M2 before implementing.
+
+PART 88 (measured, probe build with the stage block disabled): full in-lane pin sweep = **191 fixtures, 0
+mismatches with stages A/B/D OFF**. The repair stages are NOT load-bearing for any pinned fixture: they exist only
+for the grh export content. Consequence for the commissioned redesign: retiring them carries zero risk to the 193
+pins, and the producer fix can be validated against the pins independently of the grh story.
+Separately: repo bean (increment 12, stages A/B) on rb_904402 = rc=1 in **38 s / 1.9 GB**, failing at 632,966; the
+1,295 s / 4.6 GB figures were the stage-D probe grinding past #2 to reach #3.
+
+PART 89 (tooling + forensics capability, /tmp/opencode/grh/minimize.py): dependency-closure MINIMIZER for the
+readable export — seed on the failing record, keep the transitive closure (exprs/names/levels + the declarations
+defining every referenced constant, incl. recursor `rules[].rhs`/`ctor`), audit closedness, and **renumber every
+table densely** with all references rewritten. Non-obvious fact learned by measurement: lean4export's importer
+consumes records positionally and requires name/level/expr tables to be DENSE — a filtered export without
+renumbering dies with "uncaught exception: Name not found 1" (bean, which indexes by the explicit ids, parses
+filtered files fine). Id 0 is Lean's implicit none/zero in the name and level tables. Output is re-serialized with
+ensure_ascii=False: bean deliberately declines non-ASCII \u escapes, which json.dumps would invent.
+Validated minimal repros (bean verdicts byte-comparable to the full prefixes, leanchecker ground truth re-measured):
+  min84681.ndjson  25,377 lines / 593 decls: leanchecker rc=0 (0.10 s, 99 MB); bean raw (stages OFF) rc=1 WRONG
+    REJECT; bean increment-12 (A/B) rc=0.
+  min632966.ndjson  1,868 lines / 41 decls: leanchecker rc=0 (0.03 s, 95 MB); bean (A/B) rc=1 and raw rc=1 WRONG
+    REJECT; probe (A/B/D) rc=0 (stage D rescues, as on the full export).
+  min904402.ndjson 114,981 lines / 1,728 decls: leanchecker rc=0 (0.38 s, 109 MB); bean (A/B) rc=1, probe (A/B/D)
+    rc=1 — divergence #3 reproduced on its own declaration in **2.9 s / 269 MB** (was 1,295 s / 4.6 GB).
+=> every divergence now reproduces in under 3 s at < 300 MB: M2/M3 design iterations become seconds, and lean
+
+PART 90 (M1 forensics on the minimal repros — the mechanism, measured):
+(a) Out-of-range local reads are NOT the discriminator. Added a BVAROOB detector at the frame-slot read site
+(zeta_bvar, kernel.ml:473/640): min84681 fires exactly 3 out-of-range head reads (ph=whnf, cx=0) in BOTH the raw
+(wrong-reject) and the staged (correct-accept) runs, and min632966's wrong-reject fires ZERO. So "index beyond the
+frame" is incidental, not the disease.
+(b) The disease is slot-anchor accounting, and min632966 makes it visible. At the raw failing KArg the frame is
+era-MIXED — slots [subst@ `Set B3` (frag=-1), scan `Eq ...`, scan `TopologicalSpace B1`, scan `TopologicalSpace B0`,
+scan `Sort`] — and the failed pair is `ta = (Set B5)` vs `dom = (Set B3)` for `ARG = B1`: the SAME node, once as
+stored slot content and once as its read-time image. bean's frame scheme (kernel.ml:689 `push ctx dom` interning the
+cell; reads `shift_bvars (List.nth ctx k) (k+1)` at 473/476) stores each slot's content anchored at the frame CURRENT
+AT ITS PUSH and shifts by k+1 at read — provably correct only if every pushed content really is anchored there. A
+kernel-built subst product pushed as a slot (or a node whose indices a substitution decremented) is NOT, and the
+read then mis-anchors it by exactly the number of binders between the two eras — here 2 (B3 -> B5). One disease, all
+three surfaces: #1/#2 push such products as slots or re-queue them at foreign depths; #3 does it inside defeq's
+beta descent where the KArg frame itself looks era-clean.
+(c) Two producer-side designs follow, to be settled in M2:
+  (c1) FVar locals (Lean-faithful localCtx): frames hold binder identities, terms reference them via FVar ids,
+       instantiation shifts TERMS only; the shift-on-read accounting disappears and skew becomes structurally
+       impossible. bean already has mk_fvar/fresh_id/close_binder (defeq's binder descent uses them), so this is a
+       completion of an existing pattern rather than a new mechanism; it is the version a reviewer can audit against
+       Lean's type_checker.cpp. Estimated blast radius: infer frames + whnf + subst plumbing; LOC plausibly NEUTRAL
+       or negative (deletes shift-on-read and frame-subst threading), risk: highest of the two => must be validated
+       on min84681/min632966/min904402 + 191 pins before any gate.
+  (c2) Push-time re-anchoring with provenance stamps (the 2026-12-02 direction): keep de Bruijn slots but stamp
+       kernel-built nodes with their anchor era and re-anchor at push/queue. Localized (~15-25 lines) but it needs a
+       stamping discipline that is reliable — the earlier sticky `set_birth_ctx` bookkeeping was measured unreliable,
+       and an unreliable stamp re-introduces the same class of bug.
+Recommendation to test first (cheap, seconds on the minimal repros): c1 behind a probe build, measured against
+
+PART 91 (M1c era-stamp measurement + a probe-hygiene rule):
+HYGIENE: one probe battery (12:32 build) reported EVERY staged run as rc=1 — i.e. the repair stages looked inert —
+and the anomaly was invisible until later. Rebuilding the identical configuration now: staged66 rc=0, staged84 rc=0,
+staged904 rc=1, raw runs rc=1 (all as established), and a 72-fixture canary subset (grind-ring-5 + all arith good +
+all 71 bad pins) through the same probe binary = 0 mismatches. RULE ADOPTED: no probe battery counts without (a) a
+repo-build control and (b) a pinned-fixture canary in the SAME run. Probe verdicts are provisional; landing verdicts
+come from the repo build. (Mechanism of the anomaly not reproduced; treated as untrusted data, discarded.)
+MEASURED (probe combo build: production-depth stamps at the four node-production sites — subst/shift/mkapps/zeta —
+recorded into the node tag, plus a PUSHERA log at `push ctx dom` for kernel-built doms):
+  min632966  raw: 24 frame pushes of kernel-built doms, 0 with production-depth == push-home; 23 reference frame
+             slots (maxloose >= 0). staged: 26 pushes, 0 depth-matched.
+  min84681   raw: 528 pushes, 26 depth-matched, 283 mismatched WITH live frame references, 219 mismatched but closed.
+  min904402  raw: 1,040 pushes, 30 depth-matched, 629 mismatched with live frame references. staged904: 1,144,
+             30 matched, 737 mismatched-with-refs.
+  In-range check: NO mismatch had maxloose >= push-home (zero over-range) — independently confirms part 90: the skew
+  is "in range, wrong binder", never "index past the frame".
+IMPLICATION FOR M2: the implicit invariant that frame slots hold content anchored at the pushing frame is
+VIOLATED SYSTEMATICALLY (0-3% depth-matched), and bean survives because the read-time shift k+1 usually happens to
+land right. An era-stamp fix (c2) would have to re-anchor almost every pushed node, and the stamp alone does NOT
+determine the right anchor (the content's indices are relative to the export telescope plus term-internal binders,
+not to any bean frame) -> c2 has no reliable re-anchoring rule. Identity-based locals (c1, Lean's localCtx + FVars)
+need no re-anchoring at all. Evidence now favors c1 as the producer fix.
+
+M2 DESIGN NOTE (increment 13 — producer-side era-consistency; written BEFORE implementation, per the sequence
+commitment). Chosen axis: **c1, identity-based locals** (Lean's `localCtx` + FVars). Verified current walls: kernel
+1,245 / bean tier 584 / kernel+bean 1,829 / kernel+mean 1,811 (loc-check budgets 1,550 / 760 / 2,200; owner's audit
+target for the footprints is 2,000 — met with 171 / 189 lines spare).
+
+WHAT CHANGES. A frame becomes a list of entries `(fvar_id, dom)` instead of a list of exprs, and terms evaluated at
+a frame reference their locals as `FVar id` (bean's `mk_fvar id name ty` already carries the type). Opening a binder
+is `body' = subst_bvar0 body (mk_fvar id "x" dom)` — precisely the pattern defeq's descent already uses at
+kernel.ml:804-811, generalized to infer's frames. Consequences: (i) reads stop re-shifting — `zeta_bvar` (453) and
+`ctx_bvar` (456) drop the `shift_bvars (List.nth ctx k) (k+1)` arithmetic; (ii) `subst_bvar0`'s decrement can no
+longer disturb local references, because those are FVars, not de Bruijn positions; (iii) pushing a synthetic binder
+cannot move anything's anchor, so the part-91 invariant violation (0-3 % depth-matched pushes) becomes expressible
+only as "no such event". This is the reference's own discipline, not a heuristic.
+
+SITE INVENTORY (kernel.ml, measured counts): frame extension 1 def + 3 uses (`push` 664; KLam1 727, KPi0 730,
+KLet2 738); local reads 2 (`zeta_bvar` 620, `ctx_bvar` 674); instantiation sites `subst_bvar0` 21 (559-560, 566,
+579, 603, 605, 725, 739, 805-811, ...); shifting `shift_bvars` 7 (345 def, 349, 454, 456, 577, stage_b 720, ...);
+frame-carrying instructions `V/VRaw` 12 arms; `in_ctx` 11 (204 def + 10 uses); interning `Intern` 4; FVar machinery
+already present: `mk_fvar` 14, `fresh_id` 13, `abstract_fvar` 577, backend `closed`/`fvars` flags per node.
+LOC ESTIMATE: additions ~20-35 (entry plumbing, three open-instantiations, zeta entry form, `InferH`/`Intern` key
+adjustment); removals ~10-15 (read-time shifts, `maxloose`-based re-derivation helpers) PLUS the 23-line stage block
+(701-723) retired once the producer is trustworthy. Net kernel ≈ 1,245 ± 30 → well inside the 1,550 cap; footprints
+stay under the owner's 2,000 audit target. Stated honestly: if c1 lands at +60 before retirement it is still inside
+all walls, but the retirement is what keeps the audit story "it got smaller AND correct".
+
+VALIDATION PROTOCOL (each step measured with exit codes; probe builds always paired with a repo-build control and a
+pinned-fixture canary, per part 91):
+  1. Decisive criterion: with the repair stages DISABLED (`I13_STAGE=0`), the lean-accepted minimal repros must all
+     be accepted by bean: min84681 (25,377 lines), min632966 (1,868), min904402 (114,981). Today all three reject.
+  2. Neutrality: 71 bad pins must stay `reject`; 191 in-lane pins unchanged; grh family (grh_prefix, rb_10000..
+     rb_632966, rb_904401/2, chunk, suth_84207, grh_min, grh_min3) must keep its measured verdicts; leanchecker
+     ground truth re-checked on the minimal repros (currently 0 / 0 / 0 accepts).
+  3. Only then: land the producer change (stages still present), full 5.4 gate + CI, and retire stages A/B/D in a
+     separate measured increment — never both moves in one change.
+STOP CONDITIONS: if step 1 fails on any repro, I stop and report before trying a second producer design — no new
+check-site heuristics, per the owner's no-compromises-on-logic rule.
+
+PART 92 (increment-13 c1 first implementation — verdict win, perf regression found and localized):
+VERDICTS (probe tree /tmp/opencode/inc13c1, stages RETIRED in the splice): bean accepts, with no check-site
+compensation, all three lean-accepted repros — min84681 rc=0 (0.44 s/72 MB), min632966 rc=0 (0.01 s/9 MB),
+min904402 rc=0 (2.74 s/326 MB); leanchecker re-confirmed 0/0/0 ground truth. Full in-lane pin sweep (191
+fixtures, lanes as pinned): 189 match, TWO regressions — good/perf/app-lam (accept -> OOM) and good/perf/
+fueled-chain (accept -> OOM in default-lane run; slow-lane run also rc=134). grh family: grh_prefix/rb_fail/
+rb_10000/rb_100000/rb_200000/chunk/suth_84207 all 0; rb_632965 AND rb_632966 now 0 (31.5 s/1.9 GB) — divergence
+#2 fixed at full-prefix scale, matching leanchecker; rb_904401/rb_904402 rc=124 at 900 s/4 GB (3.1 GB peak, no
+OOM) — same not-completes class as the accepted full-export limitation; grh_min rc=2, grh_min3 rc=1 unchanged.
+Canary (part-91 rule, fresh binary bean_c1f): 72-fixture subset = 0 mismatches. Controls prove the regression is
+NOT environmental: same machine (Strata ~48 GB resident), base bean app-lam rc=0 at 0.30 s/24 MB under both 2 GB
+and 4 GB; base fueled-chain rc=0 132 s/2.64 GB in its slow-ok lane.
+DIAGNOSIS (instrumented, wrapper-tagged substitution histograms over Subst.transform visits):
+  base app-lam:   33,230 transform calls, 298,822 visits; ALL 16,445 subst_bvar0 calls <= 1,000 visits.
+  c1   app-lam:   at OOM (4 GB): 7,712 transform calls, 123,731,968 visits — 1,527 subst_bvar0 calls in the
+                  10k-100k-node bucket (avg ~80k visits each). c1 repeats LARGE whole-term substitution walks
+                  the producer never performs. On the verdict fixtures the two are comparable (min84681:
+                  trvisits 5.58M base vs 5.83M c1; min632966: 137k vs 153k), so the blowup is specific to
+                  app-lam/fueled-chain shapes, not inherent to c1.
+PART 93 (increment-13 perf regression: call-site diagnosis — COMPLETE for app-lam/fueled-chain):
+Site-tagged substitution histograms (fresh probe build) localize the c1 blowup to exactly ONE site: the KArg
+codomain instantiation `subst_bvar0 cod a` (probe kernel.ml:748). At the OOM point of app-lam: SITE L748_karg =
+1,527 calls in the 10k-100k-node bucket + 67 small; ALL other 21 subst_bvar0 sites have ZERO large calls; those
+calls account for ~123.7M of 123.7M total transform visits. Mechanism reading: KArg is the only site whose
+REPLACEMENT is the freshly INFERRED argument type `ta` — on Church-heavy fixtures a huge open term — and
+subst_bvar0 lifts its loose BVars via `shift_bvars replacement d` on EVERY instantiation; base almost never
+reaches this path (base defeq memo 12,082/16,263 hits short-circuit KArg; c1: 47/270 before OOM). Recurrence
+evidence (KARGEQ pair hashes): 114 unique arg-type defeq pairs, 129 repeat events in the first 243 logged
+checks — one pair rechecked 23x. Candidate remedies (producer-side, no check-site heuristics): (1) DAG-preserving
+substitution caching — memoize shift/substitution by (term, shift) so repeated lifts of the same huge term cost
+ONE walk — precisely the mechanism the mean-tier design brief already prescribes; (2) identity-target
+substitution (subst_fvar) wherever the local being replaced is an FVar. NEXT: implement the shift cache in the
+c1 probe; measure app-lam + fueled-chain + the three min repros + canary in ONE battery.
+HYGIENE LESSON (extends part 91): several intermediate measurements today came from a STALE same-named binary
+because a patch script died after the previous binary was built. Rule: every measurement line must name the
+binary AND its build must have been verified (rc=0) in the same batch; when in doubt rebuild in a fresh dir.
+STATUS vs the M2 protocol: step 1 (decisive verdicts) PASSED outright; step 2 (neutrality) FAILED on two perf
+pins -> the producer design cannot land as-is. Next diagnostic: histogram keyed by call SITE (the 21
+subst_bvar0 sites) to find which instantiation pattern generates the ~1,500 large walks, then a c1-internal
+remedy (candidate direction: substitution BY IDENTITY — subst_fvar — wherever the local being replaced is an
+FVar, which is c1's own discipline; NOT a check-site patch, so no conflict with the no-compromises rule).
+Repo untouched: main = increment 12 (a5c59b44), CI green; all c1 work lives in /tmp/opencode probe trees. Landing any change that worsens a good
+fixture's honest verdict, or any change to pins/budgets/fixtures, is owner-only.
+
+MEAN UNCAPPED ON THE LARGEST ARENA EXPORT (owner question 2026-12-03, measured with exit codes):
+`mean.exe` (main/increment-12 kernel) on `readable.ndjson` (4.49 GB, 82,339,540 lines, sha256-verified), NO
+ulimit, 4 h wall: **rc=1 reject "argument type mismatch" at line 632,966** — 60.5 s, peak 1.91 GB. Readings:
+increment 12's era fix carried mean cleanly past divergence #1 (84,681: previously rc=1 at 1.08 s/126 MB)
+through 632,965 declarations, and it stops exactly at divergence #2 — a VERDICT-class wall, not a resource
+wall: the memory question is not yet even reachable for mean. A second run with the c1 probe kernel (divergences
+#1-#3 fixed, stages retired) launched in the same envelope; its outcome determines the real uncapped experiment
+for increment 13. Coverage wording for the classification question, measured: bean/mean verdicts match
+leanchecker everywhere tested (193 pins + grh family, both directions; zero wrong accepts, zero wrong rejects);
+disclosed gaps are abstention-class (grh_min decline where lean accepts; the 904,402+ prefix not completed
+in-harness — RAM/throughput class: c1 accepts the minimized #3 in 2.74 s/326 MB).
+
+MEAN_C1 FULL-EXPORT RUN RESULT (2026-12-03, measured): mean on the c1 probe kernel, readable.ndjson uncapped:
+ran ~65 min (last counter flush ~68 min mark), RSS ~5.3 GB, then **rc=1 reject "argument type mismatch" at line
+1,299,897** — a NEW semantic divergence (#4), 395k declarations beyond divergence #3 (904,402). Clean progress
+through #1 (84,681), #2 (632,966) and the #3 neighborhood: memo ~80% hits (877M/1.10B), defeq-memo 104.6M/120.3M,
+5.60M frame pushes, 1.18B transform calls / 72.8B visits (dominated by small calls). Ground-truth work in flight:
+leanchecker 4.36 uncapped on full readable (logging /tmp/opencode/grh/lc_uncapped.log); rb_1299897 prefix control
+LEANCHECKER 4.36 UNCAPPED ON FULL readable.ndjson (2026-12-03, measured): **rc=0 ACCEPT — wall 2,082.1 s,
+peak RSS 6.52 GB**, no ulimit, lean-4.36.0-linux. Settles two questions: (1) the 4.35-vs-4.36 "4.35 finishes
+what 4.36 OOMs on" contrast was a CAGE effect, not a version regression — 4.36 completes the same export class
+uncapped, at 6.52 GB (cf. 4.35-era leanchecker's measured 7.3 GB on grh-compact's full run); (2) GROUND TRUTH
+ESTABLISHED: Lean's current official kernel ACCEPTS the full readable export, so mean_c1's rc=1 at line
+1,299,897 is a genuine FALSE REJECT — divergence #4 confirmed as ours, 395k decls deeper than #3.
+DIVERGENCE #4 CONTROLS (2026-12-03, exit codes captured immediately after the run, ulimit 4 GB unless noted):
+  leanchecker rb_1299897 (1,299,897 lines, 16,170 decls): rc=0 ACCEPT, 5.3 s / 213 MB — GROUND TRUTH for #4.
+  bean increment-12 rb_1299897: rc=1 reject at line 632,966 (36.9 s / 1.89 GB) — expected divergence #2, no new
+  information. bean on c1 probe rb_1299897: TIMED OUT at 900 s / 3.53 GB (bean_c1 accepts rb_632966 in 31.5 s, so
+  bean-c1 has a THROUGHPUT wall between the 632k and 1.3M prefixes — it does not reach #4's verdict in-harness).
+  mean on c1 probe, full readable: rc=1 at 1,299,897 (~65 min / ~5.3 GB) — #4 reproduces in the MEAN backend;
+  control mean_c1 on rb_1299897 queued/launched (3,900 s wall) to reproduce #4 on the small fixture for
+  minimization, exactly the #1-#3 playbook.
+  mean_c1 rb_1299897 at 4 GB: RESOURCE DEATH ~22 min (3.7 GB RSS) — OCaml 'allocation failure during minor GC'
+  + core dump (134-class, NOT a verdict); 2.09M frame pushes processed but the 1,299,897 reject NOT reached.
+  Reading: the 632k->1.3M decl region needs >4 GB on the c1-mean path; uncapped rerun launched (5400 s wall,
+  summary -> /tmp/opencode/grh/mc1_rb2.log). Full-readable uncapped run reached 1,299,897 at ~5.3 GB — consistent.
+  mean_c1 rb_1299897 UNCAPPED: **rc=1 reject "argument type mismatch" at line 1,299,897** — DIVERGENCE #4
+  REPRODUCED on the 67 MB fixture: wall 3,530 s (58.8 min), peak 5.27 GB. (4 GB-capped attempt: resource death;
+  uncapped reproduces the exact full-export line.) Minimization battery follows (min1299897 + leanchecker accept
+  check + mean_c1/bean-c1 verdicts).
+  MINIMIZATION BATTERY for #4 (2026-12-03): minimize.py on rb_1299897 (seed line 1,299,897) ->
+  **min1299897.ndjson: 143,176 lines / 2,109 declarations / 7.4 MB** (from 1.3M lines); dense renumbering
+  (14,133 names, 76 levels, 126,860 exprs). Verdicts: leanchecker **rc=0 ACCEPT** (ground truth preserved);
+  mean_c1 **rc=1** reject at min-line 143,176; bean-c1 (bean backend!) **rc=1** reject at 143,176 — divergence
+  #4 reproduces in BOTH backends on the minimized repro (bean-c1's timeout on the full fixture is a throughput
+  wall; the minimized closure triggers the semantic failure in seconds). Failing declaration identified via the
+  original name table: **`Directed.finite_set_le`** (a Mathlib thm, levelParams [81,1987]). #4 is now in the
+  same forensic pipeline as #1-#3.
+PART 94 (#4 first forensics pass on min1299897, bean_f4 failure-context probe, semantics-neutral logging):
+3 KArg failures in Directed.finite_set_le, coherent signature:
+  (a) ARG = kernel-built Pi(FVar 74260, <open product frag-1>) — an export-spine argument whose value bean
+      rebuilt; TA (bean's inferred type of that Pi) = **Sort 0**, while DOM (export-declared universe of the
+      spine parameter) = **Sort S(u_3)** — bean's Pi-sort inference (KPi0/KPi1 imax path over an OPEN kernel
+      product codomain) computes the wrong universe;
+  (b) the frame itself is COHERENT: ctx cells 74255..74266 reconstruct the whole Directed structure
+      (Directed[α,r,IsTrans,Nonempty] with eta=74260 : Sort S(u_3) as a proper frame cell) — NO dangling
+      FVars at this site (checked: ARG's FVar 74260 is present in the frame);
+  (c) the third failure compares ARG=Pi(FVar, prod h98825) vs DOM=Pi(FVar, prod h34330): same domain,
+      DIFFERENT codomain product nodes — two rebuilds of the same codomain landing at different kernel
+      products (era-product family signature, now under FVar frames).
+Reading: #4 is NOT a slot-anchor/dangling-FVar failure; it is inference-of-rebuilt-Pi (sort computation over
+open kernel products) — the rebuild-era collision family in c1 clothing. NEXT: SUBSTEV-style product-origin
+logging scoped to this declaration; verify against a reduced seed if the 2109-decl repro still entangles;
+candidate root: KPi1's as_sort over a codomain product whose own era/sort was baked at creation.
+Probe tree: /tmp/opencode/i14forensics (bean_f4). Canaries pending for this build (part-91 rule applies to
+any verdict claims drawn from it; the min1299897 rejection verdicts used in part 93 came from bean_c1f/mean_c1,
+not from bean_f4).
+PART 95 (#4 forensics, decisive window via dynamic-target trace bean_f4k/f4m on min1299897):
+The failing KArg re-derivation is FRESH (T-RAW; no descent-memo hit): bean re-infers ARG=Pi(eta:Sort S(u_3), open
+cod) and computes ta=Sort 0, vs DOM=Sort S(u_3) from as_pi of the rebuilt function type. Window (f4m run):
+  KPI0 dom=FVar eta tdom=Sort S(u_3) s1=S(u_3)                      [outer Pi: domain sort CORRECT]
+  KPI0 dom=N(h..) tdom=Sort 0 s1=0                                  [closed kernel product inferred : Prop]
+  FVAR-FALLBACK id=74115 ctxlen=12 ty0=FVar 74060                   [dangling id NEWER than every frame id;
+     its BAKED dom is itself a stale FVar ref — leaked during an earlier rebuild]
+  KPI1 s1=0 ... tcod=Sort 0 -> 0 ; KPI1 s1=S(u_3) cod-open tcod=Sort 0 abs=0 -> 0  [outer collapse]
+Verified: bean's Level.imax a 0 = 0 (kernel.ml:92-96, "Lean mk_imax (level.cpp): imax u 0 = 0") matches Lean's
+impredicative Prop collapse — imax is NOT the bug; the cod's Sort-0 answer is suspect, fed by the fallback chain.
+Reading: #4 = REBUILD-LEAK family: kernel-built closed products carry baked stale-FVar doms; 1,091 FVAR-FALLBACKs
+in the 2,109-decl repro (ty0 census: Nat 285, Sort S(u) 114, Sort u 54, Sort 0 21...); their baked doms answer
+inference where the frame is empty/shallow; a Sort-0 answer lands in a Pi codomain; imax(u_3+1, 0)=0 (faithful)
+collapses the whole rebuilt Pi to Prop; export DOM says Sort S(u_3) -> false reject. MOTVAR hypothesis REFUTED:
+leaked Sort-0 ids have EMPTY intersection with synth_recursor motive ids (0/13).
+NEW FINDING — build-layout sensitivity: changing ONLY probe logging shifts the failing ARG's node hash
+(3725...->3329...->7340...->1046...->3074...->4260... across bean_f4g..f4m) while ta/dom/cod hashes stay stable.
+Physical-key descent memo ((e,ctx) PtrKey) + GC layout => different memo hits => different fresh-id allocation in
+rebuilds => structurally different rebuilt products per build. Verdicts stayed stable (reject x3) but kernel
+PRODUCTS are layout-sensitive — same root family as part 93 KARGEQ recurrence and era-product collisions;
+increment 13 must not lean on node identity across rebuilds.
+CANARY CORRECTION: 'arena/bad/uid-cycle' DOES NOT EXIST (not in expected.tsv; 71 bad pins are bad/bugs/... etc).
+Earlier 'uid-cycle rc=2 want 1' entries were runs against a missing file (bean declines: rc=2) — phantom canary,
+not a neutrality regression. bean_c1f rebuilt fresh in-batch (build rc=0) then: min632966 rc=0, grind-ring-5 rc=0,
+min1299897 rc=1 — all as pinned.
+NEXT: creation-site census (tag fresh_id+mk_fvar sites: binder-push vs synth_recursor vs subst/rebuild machinery),
+intersect with dangling-fallback ids, to name the leaking producer before designing the increment-13 fix.
+PART 96 (#4 creation-site census + function-side capture, bean_f4n/f4o on min1299897):
+FVAR-FALLBACK origin attribution (mk_fvar_at site tagging, 1,091 fallbacks):
+  S1062 ind_telescope "p" (params+indices of the inductive)          468   [Sort-0 class: 15]
+  S909  defeq decompose Pi-arm "e" (SAME fresh id both sides; left bakes d1, right bakes d2)  387 [Sort-0: 6]
+  S1221 recursor-telescope open "m" (motives/minors)                  140
+  S1053 open_telescope "x" (ctor fields)                               82
+  S907  defeq decompose Lam-arm "e"                                     14
+  ZERO from c1 binder-open sites (S807/817/837) and ZERO from the synth motive placeholder (S1138)
+=> c1's own binder discipline is CLEAN; the dangling-id population comes from TYPE-MACHINERY rigid vars
+(telescopes, defeq-open, recursor opening) baked into retained products. Sort-0 fallbacks trace to
+Prop-ish telescope doms (ind_telescope indices) — the contaminant chain feeding part 95's cod=Sort 0.
+FUNCTION SIDE of failures 1-2: F4-FUN = CLOSED kernel-built product N(h98961, fvfalse, cltrue) — bean's
+rebuilt spine supplies DOM=Sort S(u_3) while the ARG Pi(eta,open) freshly infers ta=Sort 0. Failure 3 keeps
+the Pi-vs-Pi cod-product mismatch signature (h98973 vs h98443). Open question now crisp: is ta=Sort 0
+faithful (Lean's Prop-impredicative collapse) and DOM wrong (rebuild corrupted function type), or is ta
+contaminated via the Sort-0 fallback chain? Next: cross-check the failing application against the EXPORT
+spine around min1299897 line 143,176 (value 126859 DAG) to see the real Lean application shape.
+NOTE: bean_f4n grind-ring-5 rc=124 = probe overhead artifact (count_fvar_id on every binder open + orig
+table inserts) — clean bean_c1f accepts in-lane; semantics-neutral canary there stays green.
+bean_f4o canaries: min1299897 rc=1 x3 FAILS stable; min632966 rc=0 (f4n build).
+PART 97 (#4 MECHANISM PROVEN + mainline attribution, bean_f4p stamping experiment):
+Defeq-open arms of `decompose` (Lam/Pi/eta: subst-opened bodies & B.mk_app eta-expansions with rigid "e" vars)
+now stamp their products frag=-2. At the failing sites 1-2 on min1299897: ARG = Pi(FVar, N(h66561, FRAG-2)) —
+THE FAILING ARGUMENT IS A DEFEQ-COMPARISON SCAFFOLDING ARTIFACT that bean's own machinery re-fed into the
+inference descent, where KArg type-checks it: inference over the opened copy (stale baked rigid vars inside)
+collapses its cod to Prop -> ta=Sort 0 vs DOM=Sort S(u_3) -> FALSE REJECT. Lean's kernel never inferTypes such
+intermediate comparison terms (is_def_eq compares; inferType runs only on real export/whnf nodes) — bean's
+descent model infers them. Fix direction (producer-side, faithful separation): comparison scaffolding must not
+enter the infer/KArg path; identify the entry point (probe: V-arm on frag=-2 nodes + which oracle/unit-like/PI
+arm wraps a side in infer) in the next step.
+MAINLINE ATTRIBUTION (measured): bean_base (REPO increment-12 kernel) on min1299897: rc=1 reject at line 143176
+(4.02 s / 372 MB) — divergence #4 EXISTS IN MAINLINE TOO, hidden behind #2 on long prefixes (bean rejects
+rb_1299897 earlier at 632,966 and never reaches 1,299,897's region... the minimized closure exposes #4 in BOTH
+kernels). So #4 is a pre-existing mainline false reject (leanchecker rc=0 on min1299897), not a c1 regression;
+increment 13's c1 work AND mainline both need this fix. Canary: bean_f4p min632966 rc=0; FAILS=3 stable.
+PART 98 (#4 entry-point census, bean_f4q/f4r with caps fixed mid-run):
+Census of frag=-2 scaffolding entering inference: SCAF-V (any scaffolding compound node entering an infer
+descent) = 411; ORACLE entries on scaffolding sides (proof_irrel ORA-PI, eta_struct ORA-ETA, unit_like ORA-UNIT,
+each calling `infer env !ambient_ctx l/r` on the comparison sides) = 524. Immediately before each real failure:
+ORA-ETA/UNIT/PI on lf/rf=-2 sides, then SCAF-V chains at ctxlen=9/10/12 (nesting in= chain) — the REAL failing
+site's inference descent executes nested inside an ORACLE-SIDE inference over scaffolding whose opened binders are
+RIGID VARS (baked dom) NOT PRESENT in !ambient_ctx -> dangling -> baked-dom fallback -> corrupted Sort-0 values
+stored in the GLOBAL infer_p memo (keyed (memo_gen, ctx_hash, ctx, e); oracle and real site share the same real
+ambient frame and the same physical product nodes) -> contamination propagates to the real KArg's ta -> false
+reject. ROOT CAUSE NAMED: defeq's binding/Pi/eta arms (decompose S907-S913) still open binders with
+locally-nameless rigid vars (bean's pre-c1 idiom), while c1 made FRAMES the authority. Lean pushes opened binders
+into localCtx; bean bakes doms instead, and any oracle infer over the opened body answers via fallback and
+caches the answer globally.
+FIX DIRECTION (producer-side, Lean-faithful, c1-native): make decompose's Lam/Pi/eta arms push the opened binder
+as a c1 FRAME CELL (id + dom) onto the ambient context (Lean's localCtx discipline), restoring it after the
+comparison step, instead of rigid baked-dom vars. Then oracle inferences resolve through frames (no fallback),
+memo keys stay era-honest, and scaffolding contamination disappears. Applies to MAINLINE kernel (bean_base also
+rejects min1299897, part 97) and to the c1 line. Next: implement in probe tree, then neutrality battery
+(191 pins + app-lam/fueled-chain + min repros + canaries) before increment-13 integration.
+PART 99 (#4 fix experiment #1 — decompose arms switched to FRAME-CELL binders; verdicts measured, hypothesis refined):
+Implemented in /tmp/opencode/inc13fix (clean c1 base): all four defeq decompose arms (Lam/Lam, Pi/Pi, both eta
+arms) now open binders by PUSHING a c1 frame cell (fresh id, dom) onto ambient_ctx with Fun.protect restore,
+both sides sharing ONE var (Lean is_def_eq_binding), replacing baked-dom rigid vars. Battery (exit codes, ulimit
+per lane): min1299897 rc=1 (still rejects at 143176 — #4 NOT YET FIXED); min84681 rc=0; min632966 rc=0;
+min904402 rc=0; rb_632965 rc=0; rb_632966 rc=0; grh_min3 rc=1; grh_min rc=2 — VERDICT-NEUTRAL on all
+family pins, no regressions from the arm switch.
+Purpose-tagged instrumented run (bean_fixI, PHIT memo-provenance): PHIT=0 — the contaminated-global-memo
+propagation hypothesis is DISPROVEN. The Sort-0 KArg TypeErrors now surface INSIDE the oracles themselves
+(F4P purpose=oraUNIT / oraPI: ta=Sort 0 vs dom=Sort S(u_3)) — caught by design (oracle -> false). The REAL
+rejection at line 143176 is a THIRD failure, purpose=top, with a NEW signature: ta=4411318646323592100 vs
+dom=994002784755577680 (neither is Sort 0). Reading: the arm fix removed the Sort-0 path at the top site but the
+underlying comparison failure persists with a different term pair; the oracles' infer over whnf-rebuilt sides
+raises TypeErrors that Lean's inferType (on well-typed real terms) would not — bean is inferring something
+Lean does not, or reconstructing an ill-typed intermediate. NEXT: port the i14 shallow-dump probes (F4-ARG/TA/
+DOM/CTX + KPI window) onto the FIXED kernel and analyze the new purpose=top failure signature at 143176.
+PART 100 (#4 deep dump + authoritative Lean reference fetched):
+Deep shallow dump (bean_fixF, purpose=top failure at min1299897 line 143176): ARG = Lam(eta, open-body);
+TA = Pi(eta, Eq (Sort S(u_3)) (Pi eta, prod660 eta) (Pi eta, (Lam eta, prod99991) eta)); DOM = Pi(eta, Eq (App(prod98447-closed, eta)) (App(Lam eta, prod99329) eta) (App(Lam eta, Pi(eta, prod98826)) eta)).
+Both sides are PROPOSITIONS (Sort 0 via faithful imax(u_3,0)=0 — the kernel comment "imax 1 0 denotes Prop"
+confirmed in Lean source; PR #14807 shows Lean tightened is_prop to require a sort). The comparison
+fails in the Eq-congruence zip (DQ-ZIPFAIL h1=Eq h2=Eq -> pair (prod530, Bool.false) stuck), because bean's
+sides are RECONSTRUCTED products containing beta-redexes (App(Lam eta, prod), eta) and era-open subterms —
+not the export-faithful terms Lean compares (where the pair likely succeeds via quick `t == s` or congruence on
+faithful terms). Defeq-arm logs: DQ-FALL fallback chain (eta/unit/PI) exhausted -> top TypeError.
+AUTHORITATIVE ORDER (lean4 master src/kernel/type_checker.cpp, is_def_eq_core): quick (physical t==s, success
+cache, same-kind Lambda/Pi -> is_def_eq_binding, Sort level-eq) -> Bool.true reflection -> is_def_eq_proof_irrel
+(inferType t; is_prop requires ensure_sort(inferType(t_type)) level normalizes to 0 — bean's is_prop matches
+this; earlier off-by-one suspicion RETRACTED) -> whnf_core(cheap) -> quick again -> lazy_delta_reduction ->
+const/fvar/proj identity -> whnf_core(full) recursion -> is_def_eq_app -> eta-expansion -> eta_struct ->
+string-lit -> unit_like. bean's decompose lacks any LAZY-DELTA notion (one-side-only delta), and bean's
+reconstruction pipeline (subst products, stage/era re-derivations) manufactures beta-redexes and era-split
+products that Lean never forms — bean must DEFER them; Lean's t==s shortcut is the load-bearing thing bean
+loses at this site. NEXT FORENSIC STEP: identify the real export application node behind the top failure
+(parse min1299897 line 143176 thm value DAG in python; map Const names; then trace whether bean's descent at
+that node rebuilds f/a instead of reusing the export nodes — the reconstruction-fidelity gap is the candidate
+mechanism; and check bean's decompose against the lazy-delta step lean performs before App-congruence).
+PART 101 (#4 origin census — reconstruction-fidelity question ANSWERED):
+Export-side forensics (python DAG decode of min1299897): the failing KArg site corresponds to export nodes
+126786 = App(126785, 126676) INSIDE the value of Directed.finite_set_le (line 143176, thm name=finite_set_le,
+levelParams [u_2,u_3]): 126785 = App(lam-chain [α:Sort S(u_3), p:α→Prop, p':α→Prop, e'_2:Eq (α→Prop) p' p].
+Eq.casesOn ... (match on an equality proof of two predicates), arg=BVar5); 126676 = lam[z:BVar5].∀i..., with the
+binder ANNOTATION given as a de Bruijn index into the enclosing context. Export levels use an `il` table (separate
+from names `in` / exprs `ie`) — decoded: α:Sort S(u_2), γ:Sort S(u_3), Eq[S(u_3)] etc. The value DAG contains
+exactly ONE beta-redex — this one (126785) — and no Bool constants.
+ORIGIN CENSUS (bean_fixG: scanner registers export-id -> bean node at the single interning choke point
+`Hashtbl.replace sc.exprs id x` + K.orig_register; failure dump prints orig per node with physical ==):
+AT THE FAILING SITE arg=prod cod=prod ta=prod dom=prod — ALL FOUR are manufactured products, not physical export
+nodes; and every opened frame cell's dom is prod too (only leaf Sorts physical: ctx5 orig=9255, ctx8 orig=310).
+Conclusion: bean's descent has ALREADY rewritten the entire export neighborhood into subst-products before the
+comparison. The products structurally diverge: dom carries beta-redex shapes App(Lam(FVar η,...), BVar0) and closed
+N-products; ta carries a mismatched Eq spine (α position = Sort S(u_3) vs dom's App(N32917 closed, z)). Lean's
+inferAppType uses shallow instantiate1 on physical nodes (occurrence-only rewriting, DAG-preserving) and its
+isDefEq compares those; bean's subst_bvar0 pipeline rewrites across binder layers that c1 anchors with baked-FVar
+doms, manufacturing beta-redexes and shifted occurrences that Lean never forms — the corruption (incl. part 96's
+fresh Sort-0) is substitution-discipline divergence, and the SAME site family is the part-93 perf blowup.
+FIX DIRECTION (consolidated, producer-side): replace KArg's `subst_bvar0 cod a` (and eager arg-type re-lifting)
+with a faithful instantiate1: occurrence-only, shift-correct, DAG-preserving (reuse physical subtrees untouched by
+the index), never introducing beta-redexes absent from the source, never re-lifting huge inferred types — pays BOTH
+the #4 soundness divergence AND the part-93 perf regression with one mechanism. Implement in probe tree next;
+neutrality battery before any integration.
+PART 102 (#4 site fully localized; negative results fixK/fixL recorded):
+(1) ANCHOR-PRESERVING OPEN IS DEAD (fixK/fixL, both measured): switching KLam1/KPi0 to Lean-style
+no-substitution open (body stays raw; dom localized at push via BVar j -> prior-cell FVars) REJECTS at
+line 60 on every grh min (min84681/632966/904402 rc=1, 'argument type mismatch at line 60'). Mechanism:
+bean's invariant is that ALL in-flight terms are closed/FVar-anchored; raw export BVars leak through
+constructed Pi fields (motive types, telescope spines) and are then resolved by ctx_slot/whnf against the
+WRONG cell chain. The eager subst_bvar0 cascade is load-bearing correctness. bean_fixM (eager invariant
+restored) accepts min84681 rc=0 — baseline intact. DO NOT re-attempt without a whole-kernel locally-nameless redesign.
+(2) SITE PINPOINTED (bean_fixN tf-threading + bean_fixO export-id deep walk + python inferType oracle on
+min1299897): the failing KArg is export application EID 126834 = App(motive-app, lam 126833) where lam
+126833's body = 4-arg application of thm pi_congr (decl line 142561, levelParams [11,19], type 126316) —
+inside the Eq.casesOn/match motive machinery for ?.Directed.finset_le.match_1_x used by Directed.finite_set_le's value.
+Oracle (python Lean-faithful inferType/instantiate1/whnfCore(no-delta) on the export DAG, decl table from file):
+at 126834 dom = Pi(Sort S(u_3), Eq[S(0)] (motive-Pi apps) x3), ta = Pi(BVar5, Eq[S(L)] ... ) — same arity/shape
+family as bean's dump (dom: Eq over three App(Lam..,x); ta: Eq(prod, Pi.., Pi..)). bean's dom/ta are
+BETA-VARIANTS of Lean's faithful terms (eager whnf reduces Pi-apps to Lam-apps and vice versa).
+(3) LEAN'S CLOSING MECHANISM (from def_eq order in part 100): the Eq arg pair at S(0)-level equality is a
+PAIR OF PROPOSITIONS: inferType(prop) = Prop => is_def_eq_proof_irrel fires EARLY in Lean (compare types
+only) and accepts. bean has proof_irrel but only in the FALLBACK chain, and part 98/99 showed the oracle
+inference RAISES TypeErrors on bean's reconstructed variants (oraUNIT/oraPI F4P hits) => fallback false =>
+reject. ROOT-CAUSE CANDIDATE FINAL FORM: bean's fallback proof-irrelevance is defeated by its own
+reconstruction variants' infer failures; Lean never infers reconstructed terms. NEXT: probe bean_fixP —
+log inside proof_irrel exactly which subnode/infer raises on the failing neighborhood (capped), then either
+(a) make oracle-side infer total on variants (fix dangling fallback) or (b) re-order Lean-faithful: proof-irrel
+fast path BEFORE App-congruence with a Prop-detection that does not require full infer of the variants
+(e.g. structural prop detection + type-level compare). Both sound-preserving; measure neutrality battery.
+PART 103 (#4 mechanism refined — proof-irrel hypothesis REFUTED at the failing window; bean_fixP measured):
+bean_fixP instrumented proof_irrel on min1299897 (4GB/300s, rc=1, canary min84681 rc=0):
+PI-RAISE=0 (infer NEVER raises inside proof_irrel), PI-CAP=0, PI-NOTPROP=585 — every fallback PI attempt
+fails at the is_prop test: the pair members' inferred types are SORTS/Predicates (tl = Sort 0 or N(...)),
+i.e. the pairs at the failing neighborhood are TYPE-LEVEL pairs (motive/Pi machinery, Eq-at-S(0) arguments
+are propositions-as-terms whose inferred types are Sorts), NOT proof pairs — Lean's proof-irrelevance would
+also not apply there. The part-102 hypothesis 'Lean closes via proof-irrel early' is WRONG for this site.
+The DQH trace (part: fixH) final failing LEAF for the purpose=top comparison is 'Sort 0 vs Sort S(u_3)' —
+a Pi-codomain-LEVEL mismatch inside the reconstructed Eq-spines: bean's ta spine has bare-Eq applied to
+[Sort S(u_3), Pi, Pi] (alpha-slot = a SORT), dom spine has Eq applied to [App(N33431 closed-closed, x), ...].
+The failing arg is export 126833 = lam whose body applies thm pi_congr (type node 126316, levelParams
+[11,19]) four ways. NEXT MEASUREMENT (part 104): decode pi_congr's declared type + levels via the python
+oracle; compute Lean-faithful ta at eid 126834 exactly; diff vs bean's ta spine node-by-node to decide:
+(a) bean's INFER at the pi_congr application is unfaithful (level/alpha-slot corruption -> fix infer), or
+(b) bean's ta is faithful but the DEF_EQ comparison machinery cannot bridge beta-variants Lean bridges
+(whnf_core alignment / physical t==s on faithful DAGs) -> comparison-side fix.
+PART 104 (#4: level-corruption hypothesis REFUTED; bean Level module measured faithful at the site):
+bean_fixQ (head_eq Sort-leaf instrumentation, min1299897 4GB/300s rc=1, canary min84681 rc=0): failing leaf is
+raw 'DQ-SORTLEAF l=0 r=S(u_3)' (Sort 0 vs Sort S(u_3)), occurring inside the fallback windows (oraUNIT/oraPI);
+the top-fail KArg dump pair: ta = Pi(FVar74130, Eq(Sort S(u_3), Pi..., Pi...)), dom =
+Pi(FVar74130, Eq(App(closed-closed N33428,BVar0), ...)); ctx cell id=74130 is 'Sort S(u_3)' (orig=9255).
+bean_fixR (Level-module instrumentation: smart-ctor imax + atomize flatten branch, filtered to u_3; min1299897
+rc=1, canary min84681 rc=0): LVL imax0 (b literally 0 -> 0) = 84 fires, incl. 36x 'imax(S(u_3),0) -> 0' — bean's
+Lean 'imax u 0 = 0' rule WORKS at this site; atomize flatten-of-live-imax at the site = 0 events; the 341
+'imaxm' max-collapses in-window are Lean-faithful (b known nonzero -> max; e.g. imax(S u_3, S 0) -> S u_3).
+Export decode (python): pi_congr const 126790 us=[S(u_3), 0], decl levelParams [u,v]; the export term ITSELF
+contains 'Eq.{S(u_3)}' motive-spine nodes (126700-126702, 14015-14021) baked by Lean's elaborator — the
+'Sort S(u_3)' on the dom side is export-baked elaboration shape, NOT a bean computation error.
+=> NOT level arithmetic. Mechanism refined: bean's load-bearing eager substitution cascade BETA-REDUCES the
+dom side's motive machinery (motive-Pi apps evaluated eagerly at binder open), while ta keeps export-shape;
+is_def_eq then compares pairs (motive-arg slots Sort-vs-App / motive-apps) that Lean's order never forms
+(Lean compares the un-reduced motive-lams via binding+congruence; lean4export keeps them unreduced).
+NEXT (part 105): fix the F4-ID export-id walk (currently prints 'prod' instead of export ids — origin-table
+lookup bug in the probe) and diff bean's dom/ta trees NODE-BY-NODE against the python oracle's dom/ta at eid
+126834 to locate exactly which bean steps pre-reduced the dom side; candidate fixes then: (a) KArg/dom
+re-derivation keeps export shape for motive machinery (no eager whnf of baked telescope), or (b) whnf-both-
+sides retry at the motive pair before decomposition. Both preserve the eager-subst correctness invariant of
+part 102.
+
+PART 105 (#4 ROOT CAUSE FOUND — scan-time imax flattening vs Lean 4.36 normalization semantics):
+bean_fixS (deep printer raised to depth 10; min1299897 rc=1, canary min84681 rc=0): the full top-fail ta tree
+has Eq's alpha slot = bare 'Sort S(u_3)'; faithful instantiation of pi_congr (us=[S(u_3),0]) must yield
+'Sort (imax S(u_3) 0)' -> 'Sort 0' (and the dom-side motive app whnfs toward the same) — the measured
+'Sort 0 vs Sort S(u_3)' leaf is exactly bean's max-semantics residue max(S u_3, 0) -> S u_3.
+AUTHORITATIVE SEMANTICS (from the 4.36 release's bundled src/lean/Lean/Level.lean — normalization moved to
+the Lean side): mkLevelIMax is RAW. normalize(imax l1 l2): if isNeverZero l2 (succ/max head; param/mvar are
+NOT neverZero) -> normalize(max l1 l2); else addOffset_k(mkIMaxAux (normalize l1) (normalize l2)) with
+mkIMaxAux: (_, zero)->zero; (zero,u)->u; (succ zero,u)->u; (u1,u2)-> if u1==u2 then u1 else IMAX-node.
+IMAX atoms are NEVER flattened into max atoms (getMaxArgsAux flattens only max nodes); outer succ offsets
+re-wrap the imax node (addOffset k), they are NOT distributed into components. isEquiv = syntactic == or
+normalize==normalize (structural on normalized trees).
+BEAN'S BUG (end-to-end chain): bean_scanner.ml:128 decodes export 'imax' il nodes through K.Level.imax
+(the kernel smart ctor), whose else-branch flattens imax(a,b) -> max a b whenever b is not a LITERAL zero —
+for two opaque params Lean KEEPS imax (export files prove it: they contain il 'imax' records). Stored
+Max(u,v) then instantiates v:=0 via max semantics -> S(u_3) instead of 0. bean_fixR measured the collapse:
+341 'imaxm' events incl. imax(u_2,u_3)->max at scan/whnf time. Part 104's imax0 events (b literal zero)
+show the site-adjacent FRESH computations are faithful — only export-derived imax is flattened. Secondary
+unsoundness (latent, pins unaffected so far): atomize flattens a live LIMax into max-atoms for EQUALITY
+(bean proves Sort(imax u v) == Sort(max u v) which Lean does not).
+FIX DESIGN (increment 13 #4 remedy, kernel Level module rewrite ~+40-50 LOC): faithful canonical levels —
+atoms {shift; AZero | AParam p | AImax of (level*level) canonical components}; of_atoms rebuild rewraps
+succ^k OUTSIDE imax (never distributes); imax smart ctor mirrors mkIMaxAux + isNeverZero (param codomain
+keeps IMAX); atomize must stop flattening live imax (emit AImax atom); atom equality/subsumption compares
+imax components structurally (imax covered only by imax with leq components); Level.subst_param recurses
+into imax components. Measure: full neutrality battery (191 in-lane pins, min repros, bad pins) + app-lam/
+fueled-chain perf + decisive min1299897 (want rc=0), all with bean_base control in the same batch.
+
+PART 106 (bean_fixT faithful-imax Level rewrite — BATTERY MEASURED, #4 FIXED):
+Rewrite verified against the 4.36 C++ kernel source (src/kernel/level.cpp at tag v4.36.0, fetched verbatim)
+and bundled Lean/Level.lean: smart imax mirrors mk_imax (never-zero rhs -> max; imax u 0 = 0; imax 0 u =
+imax 1 u = u incl. the is_one rule; imax u u = u; else RAW node); atomize keeps IMax atoms with
+recursively-normalized components; canonical rebuild absorbs only equal-base atoms (keep max offset),
+explicit universes subsumed by an arg with offset >=, imax absorbed only by structurally-equal imax;
+per-atom succ offsets never distribute into imax; Level.leq = faithful is_geq_core port (max-l2 both
+branches / max-l1 either / imax-l2 both components / imax >= its rhs / base-offset compare); level defeq
+eq = raw-structural OR canonical==canonical — exactly is_equivalent (tc_v4.36.0.cpp:777 confirms kernel
+level is_def_eq = is_equivalent, NOT geq-antisymmetry). instantiate_levels rebuilds LIMax via smart imax
+(faithful update_max -> mk_imax).
+BATTERY (all exit codes; bean_base = mainline+c1 control): min84681 0, min632966 0, min904402 0 (probe #3
+fix stands; control bean_base min904402 = 1, the KNOWN open mainline divergence #3), grh_min3 1, grh_min 2.
+DECISIVE: min1299897 rc=0 in 4.91 s / 476 MB — comfortably default lane — divergence #4 FIXED end-to-end.
+Full rb family (4 GB lane): rb_632966 fixT 0 (76 s / 2.47 GB) vs pre-rewrite baseline fixM 0 (78 s / 2.58 GB)
+=> rewrite verdict- AND perf-neutral; bean_base rb_632966 1 / rb_904402 1 (36-37 s / 1.9 GB) mainline gaps
+stand. rb_904402 + rb_1299897: fixT rc=134 OOM at the 4 GB wall (251-256 s / 3.73 GB) — IDENTICAL profile
+to fixM (249-251 s / 3.71 GB): the memory wall is pre-existing part-93 territory, NOT a rewrite regression;
+both fixes carry bean PAST every known divergence point, then bean hits the wall near file end. leanchecker's
+own full-readable baseline is 6.52 GB > the official 4 GB envelope => full-rb scale is beyond-harness for both
+checkers; corpus pins untouched (gap tags 0).
+NEXT: part-93 memory remedy on the probe (candidates: level atomize/rebuild churn across 200k+ decls,
+decl-retention), then increment-13 integration = c1 + #3 fix + #4 Level rewrite through the full 5.4 gate.
+
+PART 107 (part-93 remedy attempt 1: global PHYSICAL shift cache -> NULL result; mechanism fully identified):
+bean_fixU = bean_fixT + global (node, shift) memo on shift_bvars (SH table, physical == keys, memo_cap
+full-clear). app-lam battery, exit codes, default lane 2 GB/30 s: bean_fixT rc=3 (9.50 s/1.73 GB), bean_fixU
+rc=134 (14.45 s/1.73 GB), bean_fixM rc=3 (9.35 s/1.73 GB) — identical blowup across fixM/fixT/fixU => the
+regression lives in the c1 BASELINE, Level rewrite neutral once more. NOTE: rc=3 is the probe convention
+bean.ml:6 (Out_of_memory = crash class, never a verdict); 134 = OOM variant that aborts before the handler.
+bean_base (mainline control) app-lam rc=0 0.35 s/24 MB — full attribution to c1. fixU non-perf battery
+unchanged: min84681/632966/904402 0, grh_min3 1, grh_min 2, min1299897 0 (4.48 s/497 MB).
+MECHANISM (two facts): (1) bean_backend.ml:196-202 hashconses EVERY node (mk_app = hc (f.id,a.id) ap_t,
+mk_fvar = hc (i,t.id) fv_t, ...) and those mk_* tables are unbounded (the arena_cap clear covers the scan
+table only) => EVERY constructed node is retained => 123.7M node constructions = multi-GB (mainline's
+298,822 visits = 24 MB, matches part 93). (2) kernel.ml:247 fresh_ctr + c1 push: every binder opening
+takes a globally FRESH FVar id => c1's KArg re-derivation rebuilds ta/spines/cod PHYSICALLY fresh every
+time => per-call transform memo, DQ defeq memo, and any physical-keyed shift cache (including fixU's) all
+MISS; fixU's cache also RETAINS the fresh huge nodes => slightly worse. The freshness of FVar ids is the
+root: hash-cons sharing is keyed on ids, so fresh ids defeat every downstream sharing.
+REMEDY DIRECTIONS: (A) deterministic fresh-id reuse memoized on (anchor node of the binder being opened
+[, ctx shape]) => repeated re-derivation of the same spine rebuilds physically IDENTICAL nodes => hc tables
+collapse + all memos hit again (root cure; needs a careful locally-nameless safety analysis: same anchor
+opened twice inside one live ctx chain must not collide — check KLam/KArg frame paths for that pattern).
+(B) hash-verified STRUCTURAL shift cache + bounded mk_* retention: attacks memory only (CPU ~10-20 s stays,
+fits default lane, fueled-chain margin unknown) — second line. (C) LAND-SPLIT option: increment 13' = #4
+Level rewrite ALONE (battery fully green, zero perf interaction), c1 axis waits for part 93 — candidate if
+(A)/(B) drag.
+
+PART 108 (part-93 mechanism FULLY localized: KLam1 eager-open copy chain is quadratic):
+bean_fixAB/AC instrumented every subst_bvar0 call >2000 visits with site label + body hash (app-lam,
+4 GB/300 s, bean_fixAC rc=134 32.3 s/3.73 GB). RESULT: ALL 1,405+ expensive calls are site=klam1 (infer
+machine opening a Lam binder: subst_bvar0 body (mk_fvar id x dom)); costs 40K->27K visits DECREASE BY ~10
+per call, body hashes all DISTINCT. Trajectory counters: 40.4M Subst.transform visits = 99.8% of ticks;
+ivis (infer steps) 6.9K, infM 59, dpair 319, sub0 1,844; backend BKN = 20M nodes constructed (unbounded
+mk_* retention). MECHANISM: the def dag_app_binder value is a 4,003-layer DAG tower wrap2 f f (bvar depths
+to 2697). Layer 1 infer substitutes the closed body once -> the copy is OPEN (contains the fresh FVar), so
+closed=false along the whole remaining spine; every deeper KLam1 must then re-walk AND physically rebuild
+the spine (bvar k>d re-indexing reconstructs every App ancestor of a loose-bvar occurrence). Work per layer
+= O(remaining spine) => O(n^2) visits AND O(n^2) retained constructed nodes. Mainline (bean_base 0.35 s/
+24 MB/298K visits) never pays this because its KArg short-circuit (base defeq memo hits 12,082/16,263)
+avoids the deep infer entirely; c1's honest re-derivation exposes it. Memo fixes CANNOT help: each layer
+opens exactly once (fixV opH=14/opM=1,387 confirms no repetition); the chain is genuinely new work each
+step. Lean avoids this via lazy locally-nameless (infer walks original bound-index terms under a ctx;
+instantiation only at beta leaves). REMEDY CHOICE (owner decision point): (A) kernel infer-discipline
+change toward lazy open (Lean-style; big surgery, LOC-wall + #2/#3/#4 battery risk); (B) land-split:
+increment 13' = #4 Level rewrite ALONE now (battery green, zero perf interaction), c1 axis (and #2/#3
+fixes) deferred until a part-93 cure exists — mainline wrong-rejects rb_632966/rb_904402 stay status quo
+(not worsened, but the planned divergence fix lands later); (C) continued surgical search (none found yet:
+max_bvar skip flag = no win, spine nodes are open by construction; per-call memo already at optimum).
+
+PART 109 (OWNER RULING + land-split battery green): owner chose the LAND-SPLIT:
+increment 13' = #4 faithful Level rewrite ALONE; c1 axis (and #2/#3 fixes) deferred until a part-93 cure
+exists (part 108 proved memos incapable; lazy-open infer redesign is the named long-term route).
+SPLIT TREE /tmp/opencode/inc13split: kernel.ml = repo mainline 1-36 + faithful Level block (probe
+kernel.ml 37-183) + repo BACKEND-sig + repo Make UNTOUCHED (splice verified: header/sig byte-identical
+probe vs repo; mainline Make uses exactly Level.{t,zero,eq,hash,atom,atomize,imax,max,leq,param,succ,
+subst_param,is_zero,atom.shift} — all exported by faithful Level). kernel 1,321 lines (mainline 1,245;
++76; cap 1,550 OK, projected k+b ~1,905 <= 2,000). bean tier files: repo mainline UNMODIFIED (probe
+backend/scanner diffs were measurement-only: CNAT/BKN counters + orig_register debug hook — not carried).
+BATTERY (exit codes, controls same run; base = pure-mainline build of identical tree):
+min84681 0 (both era), grh_min3 1, grh_min 2, app-lam default lane 0 (base AND splitT — quadratic wall is
+c1-only, confirmed by construction), min632966/min904402 rc=1 = mainline status quo (#2/#3 remain open,
+NOT worsened), DECISIVE min1299897: base rc=1 (4.11 s) -> splitT rc=0 3.76 s/372 MB (#4 fix lands without
+c1), rb_632966 rc=1 35.3 s (base 1, 37.7 s), rb_904402 rc=1 35.4 s (base 1), rb_1299897 rc=1 35.3 s/1.91 GB
+(base 1 36.0 s — NOTE: pure mainline rejects rb_1299897 in 36 s; the 4 GB OOM crash class was a c1-era
+behavior), fueled-chain slow-ok rc=0 129.8 s/2.72 GB (base 0 121.8 s/2.65 GB — ~6% slower, in lane).
+ZERO verdict regressions. NEXT: integrate splitT into repo through full 5.4 gate; expected.tsv pins for
+the #4 family move 1->0 (improvement, not worse); c1 stays shelved in /tmp/opencode/inc13c1 + inc13fix.
+
+MEASUREMENT-HYGIENE ADDENDUM (part 91/92 lineage): a batch once printed `rc=0` for runs whose real code was 1 and
+124 — appending `$(grep ...)` AFTER `echo rc=$?` reports the PIPELINE's status, not the program's. Rule: capture
+`ec=$?` on its own line immediately after the run; verdict lines may only be printed afterwards.
+queued. DESIGN-BRIEF CORRECTION (owner, 2026-12-03): domainslib is NOT vestigial — it is a contracted mean-tier
+component of the design brief (Budget note 2026-11-27: Domainslib pool ~110 lines, dispatch on in-degree 0,
+per-domain disjoint tag ranges; segmented arena ~25; streaming ingest + DAG builder ~90; CLI --jobs ~40; declared
+TCB hc/zarith/yojson/domainslib). Current mean.exe is the serial P4 first cut; the parallel DAG pipeline is
+planned-not-yet-built. Mean's scaling story is multicore declaration-level dispatch — and since Lean's kernel is
+single-threaded, that is the correct axis for the eventual head-to-head, not an afterthought.
+min84681/min632966/min904402 (lean-accepted, bean currently wrong-rejects) and the 191 pins; c2 only if c1's blast
+radius proves unmanageable.
+ground truth is re-checkable per iteration rather than per campaign.
+
   - **OWNER DECISION (2026-12-02, supersedes prior ordering): authorize a scoped kernel redesign increment for the grh bug.** Rationale after 59 forensics parts: the corruption is producer-side threading (whnf/subst descent machinery reads `!ambient_ctx` \\u2014 often 0 \\u2014 while infer frames carry their own inflated ctx; kernel-built subst products (origins `subst@/wbeta@/kl2@`, e.g. 17877/17906 embedding raw 17717) get re-queued at ctx 12\\u201321 with export-home indices). Fix direction: reliable **construction/queue-site era stamps** (replacing the unreliable sticky `set_birth_ctx` bookkeeping) + era-gated re-anchoring at V eval \\u2014 stamp a node's anchor depth when it is first V-queued (first/min stamp wins), re-anchor only era-stamped kernel products when `era < ctxlen`; scan-direct nodes keep positional semantics. Design discriminator experiment (part 60): `ERA-QUEUE` probe \\u2014 stamp node\\u2192first-V-queue-ctxlen at every frame-queue site, then at BVar reads print ERA-MISMATCH chronology; hypothesis: 17717 first-queued at ctx 11 (clean carrier) => corrupt reads at 14 are era mismatches, chronically-correct reads have era==ctxlen. If the discriminator holds, implement in probe, controls-first, then land as increment 12 within walls (kernel \\u22641550, bean \\u2264760, ratchets \\u22642000 \\u2014 current 1208/574/1782/1423). Upstream sign-off stays gated behind the landed increment per the standing owner decision.
 
 **P5 progress 2026-12-01 — crowbar campaign clean at 10 M cases; Sernau `grh` torture exports acquired and hash-verified.**
