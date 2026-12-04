@@ -1,12 +1,14 @@
 # DRAFT — upstream submission candidate for lean-kernel-arena (checkers/bean.yaml).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md).
+# Refreshed 2026-12-04 @ main ef4f2879 (increments 12 + 13' landed): footprint, sweep
+# numbers, and the disclosed-divergence status below are all re-measured on that commit.
 # Schema facts (schemas/checker.json @ master, verified 2026-12-01): required
 # `run` + `language`; git entrant needs `url` (+ `ref`/`rev`); additionalProperties
 # false; `ocaml` is already an allowed language. lka.py maps exit 0/1/2 to
 # accepted/rejected/declined, which is exactly bean's own convention.
 description: |
-  **bean** — a full Lean 4 kernel verifier in 1,782 auditable OCaml lines
-  (a 1,208-line shared kernel functor plus a 574-line backend, scanner and
+  **bean** — a full Lean 4 kernel verifier in 1,905 auditable OCaml lines
+  (a 1,321-line shared kernel functor plus a 584-line backend, scanner and
   driver), built by a single bare `ocamlopt -O2` command with **no library
   dependencies at all** — OCaml stdlib only, so bean adds no external TCB.
 
@@ -23,7 +25,9 @@ description: |
   (Lean 4.36 counts theorem bodies as unfoldable), Lean's args-first
   congruence attempt with its failure memo and unfold-both fallback, proof
   irrelevance for `Prop`, structure eta, unit-like types, and the Nat/String
-  literal extensions. Nat arithmetic (add/sub/mul/pow/gcd/div/mod/beq/ble/
+  literal extensions. Universe levels mirror Lean 4.36's `src/kernel/level.cpp`
+  exactly (`mk_imax` smart rules, normalize keeps IMax nodes, is_equivalent as
+  raw-or-normalized). Nat arithmetic (add/sub/mul/pow/gcd/div/mod/beq/ble/
   land/lor/xor/shiftLeft/shiftRight on decimal 10⁹-limb integers) is computed by
   bean itself; its results are policed against GMP by a differential test
   against bean's sibling entrant `mean`, which runs the *same* kernel functor
@@ -32,23 +36,30 @@ description: |
   bean is single-threaded and declines (exit 2) instead of guessing: Nat
   literals over 10,000 decimal digits, oversized String literals, `Nat.pow` /
   `Nat.shiftLeft` counts over 10⁷, recursion past its 12,000-frame depth cap,
-  and malformed ingest. Current measured results on the arena corpus: all 193
-  pinned fixtures accepted in their gate lanes (default 2 GB / 30 s; slow lane
-  4 GB / 600 s — `grind-ring-5` 43 s / 2.0 GB, `fueled-chain` 175 s / 2.8 GB,
-  `magma-list-deep-n21` accepted in its slow lane).
+  and malformed ingest. Current measured results on the arena corpus (main
+  ef4f2879, 2026-12-04): all 193 pinned fixtures match their expected verdicts
+  in the gate lanes (default 2 GB / 30 s; slow lane 4 GB / 600 s —
+  `grind-ring-5` 19.3 s / 1.05 GB, `fueled-chain` 131 s / 2.72 GB,
+  `magma-list-deep-n21` 52 s / 1.0 GB, `magma-list-pair-n7` 75 s / 1.67 GB;
+  `magma-list-pair-n21` and `magma-list-deep-n36` run their full 600 s lane
+  without crashing — beyond the official sweep envelope for Lean's own checker
+  too). CI green on the same commit.
 
-  Known limitation (disclosed): on the public grh-lean corpora (Sernau/Sutherland
+  Known limitations (disclosed): on the public grh-lean corpora (Sernau/Sutherland
   RH-proof exports — compact 5.17 GB, readable 4.49 GB, original 61.6 GB) bean
-  and mean reject a single `hints:"abbrev"` declaration (~the 84,681st / 84,207th
-  record in each export) that Lean 4.36's own kernel accepts. Root cause: a
-  composition defect in cross-context reuse of position-encoded kernel products,
-  fully characterized; all known divergences are of the over-strict kind
+  currently rejects two declarations of the readable export (records 632,966 and
+  904,402) that Lean 4.36's own kernel accepts (divergences #2/#3, fully
+  characterized in the repo's PLAN.md; a lazy-open infer-discipline cure is
+  planned). Two earlier divergences are fixed: the `hints:"abbrev"` family at
+  readable/compact 84,681 and Sutherland-original 84,207 (era-aware interning,
+  increment 12) and record 1,299,897 (faithful 4.36 universe-level semantics,
+  increment 13'). All known divergences are of the over-strict kind
   (reject/decline where Lean accepts) — no false accepts have ever been observed
   across the 193-fixture differential and a 10 M-case fuzz campaign.
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 6ff5fb1388c95cbd9bff5618129be442af9b4454
+rev: ef4f28794506fd437aaa227e45d46f76fc437126
 build: |
   ocamlopt -O2 kernel/kernel.ml bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml -o bean
 run: ./bean "$IN"

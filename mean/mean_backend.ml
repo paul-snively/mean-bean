@@ -174,9 +174,8 @@ module Mean_backend = struct
          | "Nat.shiftLeft" ->
              (match small_count b with Some k -> N_val (mk_nat (Z.shift_left a k)) | None -> N_unclaimed)
          (* tc436:696 shifts unguarded; a shift by >= a's bit-length is 0 *)
-         | "Nat.shiftRight" ->
-             if Z.leq (Z.of_int (Z.numbits a)) b then N_val (mk_nat Z.zero)
-             else N_val (mk_nat (Z.shift_right a (Z.to_int b)))
+         | "Nat.shiftRight" -> if Z.leq (Z.of_int (Z.numbits a)) b then N_val (mk_nat Z.zero)
+              else N_val (mk_nat (Z.shift_right a (Z.to_int b)))
          | _ -> N_not_lit)
     | _ -> N_not_lit
 
@@ -191,45 +190,34 @@ module Mean_backend = struct
   (* Lean nat_lit_to_constructor / string_lit_to_constructor (inductive.cpp) *)
   let utf8_codes s =
     let n = String.length s in
-    let out = ref [] in
-    let i = ref 0 in
-    while !i < n do
-      let b = Char.code s.[!i] in
-      let c, k =
-        if b < 0x80 then b, 1
-        else if b < 0xE0 then ((b land 0x1F) lsl 6) lor (Char.code s.[!i + 1] land 0x3F), 2
-        else if b < 0xF0 then
-          ((b land 0xF) lsl 12) lor ((Char.code s.[!i + 1] land 0x3F) lsl 6)
-          lor (Char.code s.[!i + 2] land 0x3F), 3
-        else
-          ((b land 0x7) lsl 18) lor ((Char.code s.[!i + 1] land 0x3F) lsl 12)
-          lor ((Char.code s.[!i + 2] land 0x3F) lsl 6) lor (Char.code s.[!i + 3] land 0x3F), 4
-      in
-      out := c :: !out;
-      i := !i + k
-    done;
-    List.rev !out
+    let rec go i acc =
+      if i >= n then List.rev acc
+      else begin
+        let b = Char.code s.[i] in
+        let (mask, k) =
+          if b < 0x80 then (b, 1)
+          else if b < 0xE0 then (b land 0x1F, 2)
+          else if b < 0xF0 then (b land 0xF, 3)
+          else (b land 0x7, 4) in
+        let c = List.fold_left (fun a j -> (a lsl 6) lor (Char.code s.[i + j] land 0x3F))
+          mask (List.init (k - 1) (fun j -> j + 1)) in
+        go (i + k) (c :: acc)
+      end
+    in go 0 []
   let str_chain s =
-    let cons c r =
-      mk_app (mk_app (mk_app (mk_const "List.cons" [ LZero ]) (mk_const "Char" []))
-        (mk_app (mk_const "Char.ofNat" []) (mk_nat (Z.of_int c)))) r
-    in
+    let cons c r = mk_app (mk_app (mk_app (mk_const "List.cons" [ LZero ]) (mk_const "Char" []))
+        (mk_app (mk_const "Char.ofNat" []) (mk_nat (Z.of_int c)))) r in
     let r = ref (mk_app (mk_const "List.nil" [ LZero ]) (mk_const "Char" [])) in
     List.iter (fun c -> r := cons c !r) (List.rev (utf8_codes s));
     mk_app (mk_const "String.ofList" []) !r
-  let ctor_form o =
-    match o with
-    | NatLit c ->
-        Some (`Direct
-          (if Z.equal c Z.zero then mk_const "Nat.zero" []
-           else mk_app (mk_const "Nat.succ" []) (mk_nat (Z.pred c))))
+  let ctor_form o = match o with
+    | NatLit c -> Some (`Direct (if Z.equal c Z.zero then mk_const "Nat.zero" []
+          else mk_app (mk_const "Nat.succ" []) (mk_nat (Z.pred c))))
     | StrLit s -> Some (`Whnf (str_chain s))
 
   let mk_nat_lit s =
-    if String.length s > 0
-       && String.for_all (fun c -> c >= '0' && c <= '9') s
-    then Some (mk_nat (Z.of_string s))
-    else None
+    if String.length s > 0 && String.for_all (fun c -> c >= '0' && c <= '9') s
+    then Some (mk_nat (Z.of_string s)) else None
   let mk_str_lit s =
     if String.length s <= 128_000_000 then Some (hc s sl_t (Other (StrLit s))) else None
   let other_show = function

@@ -332,17 +332,19 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-- **Snapshot (2026-12-04, increments 8–12 landed).** Gap tags: **zero**
+- **Snapshot (2026-12-04, increments 8–13' landed).** Gap tags: **zero**
   (pair-n21/deep-n36 stay `beyond-harness` by owner ruling — bean rides their
-  full 600 s lane without crashing). Footprint after the diet ratchet: kernel
-  1,208 (cap 1,550), bean tier 574 (cap 760), kernel+bean **1,782** and
-  kernel+mean **1,423** — the committed ≤ 2,000 ratchet is MET. All 193 pins
-  match on 5.4 (slow lane 4 GB / 600 s), CI green through `cffaad7f`.
-  P5 torture outcomes measured AND recorded, and increment 12 (2026-12-04) FIXED the grh-84,681
-  divergence: era-aware interning (world split) + KArg export-era re-derivation — the whole grh
-  family now bean-verified matching leanchecker (see increment log). Footprint after increment 12:
-  kernel 1,245, bean tier 584, kernel+bean 1,829, kernel+mean 1,811 — ratchet MET.
-  Remaining for "done": upstream YAML sign-off (owner-only).
+  full 600 s lane without crashing). Footprint: kernel **1,321** (cap 1,550), bean tier **584**
+  (cap 760), kernel+bean **1,905** and kernel+mean **1,887** — the committed ≤ 2,000 ratchet is MET.
+  All 193 pins match on 5.4 (slow lane 4 GB / 600 s), CI green through `ef4f2879`.
+  P5 torture outcomes measured AND recorded. Increment 12 fixed the grh-84,681 divergence (era-aware
+  interning + KArg export-era re-derivation). Increment 13' (2026-12-04, LAND-SPLIT per owner ruling)
+  FIXED divergence #4 (min1299897, MAINLINE unsound reject): faithful 4.36 Level module — min repro
+  accepts 3.76 s/372 MB, all pins unchanged, zero regressions; the c1 axis (fixes #2/#3) is DEFERRED
+  pending a part-93 cure (parts 107–108: KLam1 eager-open is quadratic on binder towers; memos proven
+  incapable; lazy-open infer redesign is the named route). bean-verified divergences open: #2 (rb_632966)
+  and #3 (rb_904402) remain honest mainline rejects, pinned as-is.
+  Remaining for "done": mean.yaml draft refresh + upstream YAML sign-off (owner-only).
 
 - **P0 — done.** Toolchain (opam 5.2 switch, dune, hc/zarith/yojson/domainslib,
   qcheck/alcotest/crowbar), dune workspace, fixtures.lock (Arena round-2026-09,
@@ -1598,6 +1600,199 @@ c1), rb_632966 rc=1 35.3 s (base 1, 37.7 s), rb_904402 rc=1 35.4 s (base 1), rb_
 behavior), fueled-chain slow-ok rc=0 129.8 s/2.72 GB (base 0 121.8 s/2.65 GB — ~6% slower, in lane).
 ZERO verdict regressions. NEXT: integrate splitT into repo through full 5.4 gate; expected.tsv pins for
 the #4 family move 1->0 (improvement, not worse); c1 stays shelved in /tmp/opencode/inc13c1 + inc13fix.
+
+PART 110 (INCREMENT 13' LANDED — gate + CI green): kernel/kernel.ml = mainline + faithful Level block
+(splice byte-verified single-region, Make untouched; tests/kernel_tests.ml got one added AImax case in
+the test printer: string_of_level became let rec, +2 test-only lines). FULL GATE 5.4: dune build OK;
+runtest OK (4 suites incl. kernel2 21/21); corpora-check 193/193 pins in 24 m 55 s — fueled-chain accept
+131 s/2.72 GB slow-ok, grind-ring-5 19.3 s, deep-n21 52 s/1.0 GB, pair-n7 75 s, pair-n21/deep-n36
+timeout in-lane (beyond-harness, bean rides 600 s without crashing); ocamlopt-check OK; loc-check:
+kernel 1,321/1,550, bean 584/760, k+b 1,905, k+m 1,887 (script budget prints 2,200; the committed
+ratchet remains ≤ 2,000 — MET). jj describe ef4f2879 (PLAN parts 92-109 included), bookmark main,
+git push OK, gh run watch 47301712839 --exit-status ec=0 (all jobs ✓). min1299897 divergence #4 CLOSED
+at mainline level. Divergences #2/#3 stay open by the owner land-split ruling. NEXT QUEUE: refresh
+upstream-draft/checkers/bean.yaml + draft mean.yaml (DRAFT ONLY — publishing needs owner sign-off).
+
+PART 111 (upstream drafts refreshed @ ef4f2879 — DRAFT ONLY, publishing stays owner-only):
+upstream-draft/checkers/bean.yaml refreshed: footprint 1,905 = kernel 1,321 + tier 584; sweep numbers
+from the 24 m 55 s gate corpora-check (grind 19.3 s/1.05 GB, fueled 131 s/2.72 GB, deep-n21 52 s/1.0 GB,
+pair-n7 75 s/1.67 GB, pair-n21/deep-n36 in-lane 600 s no-crash); disclosure rewritten honestly: #1
+(84,681/84,207 family) and #4 (1,299,897, faithful 4.36 level semantics) FIXED; #2/#3 (readable records
+632,966 / 904,402) OPEN over-strict rejects with lazy-open-cure plan; no false accepts ever observed.
+rev pinned ef4f28794506fd437aaa227e45d46f76fc437126. NEW upstream-draft/checkers/mean.yaml drafted:
+shared kernel 1,321 + 566 mean tier (backend 231 / scanner 295 / driver 32), pinned declared TCB
+(zarith/hc/yojson/domainslib, tcb.lock), differential policing story, mean landing sweep 193/193
+(flagged as 2026-12-02-era numbers needing re-verify at submission), P5 scale facts (leanchecker 2,082 s/
+6.52 GB readable baseline vs mean streaming), same disclosure paragraph (shared kernel). Build recipe
+VERIFIED this tick: dune build && cp _build/default/mean/mean.exe ./mean; ./mean <file> convention
+spot-checked rc=0 on nat-lit-add and app-lam (2 GB lane). Files uncommitted in working copy — they are
+DRAFTS for owner sign-off, not gated artifacts. DONE-condition remainder: (1) owner sign-off decision on
+publishing both YAMLs (merge or decline upstream submissions).
+
+OWNER RULING 2026-12-04 (part 111 follow-up): upstream sign-off decision = HOLD (decide later). Both
+checker YAMLs stay local drafts; the DONE checklist's final item remains open by owner choice; loop
+continues with no-decision hygiene work. Hygiene step started: mean-corpus-sweep.sh re-verification on
+main ef4f2879 (closes mean.yaml's flagged 2026-12-02-era numbers gap before any future sign-off).
+
+OWNER RULING 2026-12-04 (new scope item): MEAN PARALLELIZATION = PARALLEL INGEST PHASE. domainslib is
+already in mean's pinned TCB (opam/dune) but currently UNUSED — mean is single-threaded. Approved scope:
+parallelize NDJSON ingest/interning with domainslib; the kernel and its Env/memo discipline stay
+single-threaded and untouched (no semantic exposure). Constraint: kernel+mean <= 2,000 (headroom 113
+lines at 1,887). Deferred alternatives on file: parallel decl checking (Env visibility rethink),
+parallel defeq inside a decl (memo-table soundness zone) — NOT approved.
+
+PART 112 (mean phase split — parallel-ingest premise DISPROVEN by measurement): instrumented probe
+/tmp/opencode/inc14mean/mean_inst (standalone ocamlfind build: unix,zarith; scanner wrapper classifies
+per-line time parse/frag/decl; probe-only, repo untouched). rb_632966 (4 GB lane): parse 0.28 s, frag
+1.09 s (624,752 lines), DECL 37.90 s (8,214 decls) rc=1 — verify = 95% of wall. deep-n21: parse 0.01,
+frag 0.03, DECL 55.69 s (479 decls) rc=0 — 99.9%. app-lam: 0.01/0.03/0.27. => parallelizing ingest
+bounds the win at ~3.5% (rb) / ~0.05% (deep-n21) / ~5% (app-lam). The wall is decl checking (whnf/defeq/
+arith) in the shared kernel — parallelizing THAT touches Env/memo semantics (Env.add_checked single
+entry; worker Envs + dependency-DAG scheduling; ~113-line mean headroom). Builder gotchas learned: probe
+driver must rename Mean_scanner->Mean_scanner_inst everywhere incl. exception arms; wrapper must be
+defined AFTER process0 (no forward refs); t0 for parse timing inside process0. Probe hygiene intact: repo
+mean.exe + running mean sweep untouched (all work in /tmp).
+
+PART 113 (mean re-verified @ ef4f2879 + OWNER PIVOT on mean parallelization): mean-corpus-sweep.sh on
+the increment-13' kernel: 193 fixtures, 0 divergences from bean pins (exit-code honest, same lanes).
+mean.yaml draft refreshed with these numbers — the 2026-12-02-era caveat is CLOSED. OWNER RULING 2026-12-04
+(after part 112 phase-split data): parallelization scope PIVOTS from ingest to PARALLEL DECL CHECKING —
+prototype in /tmp probe first; land only if verdict-neutral across the full corpus; must fit mean
+headroom (113 lines). Next measured step per pivot discipline: measure POTENTIAL parallelism of the decl
+dependency DAG before building any thread machinery (if Mathlib-style decl chains dominate, parallel decl
+checking inherits the same bound lesson as part 112).
+
+PART 114 (parallel decl-checking POTENTIAL measured on the dependency DAG — bounded):
+probe mean_inst extended: per-decl duration + transitive Const-dependency ordinals (iterative DAG walk
+over decl ty/body; block decls = one unit; verdict-neutral — all rc match pins). Unlimited-worker DP:
+rb_632966: 8,214 decls, serial 37.1 s -> critical-path 10.8 s = 3.4x max, maxdeps 151.
+magma-list-deep-n21: 479 decls, 53.5 s -> 53.3 s = 1.00x (one critical chain).
+fueled-chain: 137 decls, 130.7 s -> 116.9 s = 1.12x.
+INTERPRETATION: parallel decl checking helps ONLY grh-style wide exports (~3.4x bound at 8k-decl scale),
+NOT the arena perf fixtures (1.0-1.1x, already in-lane). Bounds are OPTIMISTIC: they ignore per-worker
+Env handling costs and the loss of cross-decl memo reuse (kernel memos currently accumulate along the
+single Env chain — splitting the chain forfeits part of the 3.4x). TOOLCHAIN GOTCHA (root-caused via
+8-variant bisection + strace, si_addr=0x100000000): Hashtbl.Make over a functor-abstract expr type with
+key t = B.expr ALONE and raw-address hash SIGSEGVs at first table use; the proven pattern (kernel
+Subst.Tbl) is KEY = (B.expr * int) tuple with hash = (Obj.magic (Obj.repr e) : int) lsr 3 — use it in
+any future probe or implementation.
+
+OWNER RULING 2026-12-04 (after part 114 bounds): PARALLEL DECL CHECKING — PROTOTYPE ANYWAY. Measure the
+real speedup (self-healing schedules: dependents re-check missing deps locally in their own isolated
+kernel+backend instance — this IS the memo-loss penalty) in the /tmp probe before any repo-integration
+decision. Design constraints for the prototype: fully isolated per-worker Kernel.Make+backend instances
+(no shared mutable tables), scanner replay slices per worker, verdict-neutrality verified against pins.
+
+PART 115 (self-healing worker schedule SIMULATED on the measured DAG — duplication collapse):
+Round-robin ordinal assignment, workers re-check missing deps locally (= the memo-loss penalty made
+concrete): rb_632966 K=2: total work 73.6 s (2.0x serial), 8,152 extra checks, busiest worker 37.1 s =>
+upper speedup 1.00x. K=4: 144.9 s (3.9x), 24,367 extra checks, busiest 37.1 s => 1.00x. deep-n21 K=2:
+1.00x; K=4 dup 1,388 checks, busiest 53.5 s. fueled-chain K=4: 1.11x. MECHANISM: rb-style exports have
+wide, temporally spread dependency sets (maxdeps 151 across 8k decls) -> every worker must locally
+rebuild almost the whole prefix -> total work scales with K, critical path stays serial-length.
+GENERALIZATION: Lean's Env model (every decl sees a PREFIX chain) makes single-file parallel decl
+checking structurally duplication-bound; the 3.4x bound (part 114) is reachable ONLY via shared
+immutable chain-branching with cross-worker Env reuse — requires: workers' Kernel+backend instances
+consuming Env chains built by other instances (mixed-era nodes; per-instance memo contamination analysis:
+exports are topological so cross-branch unfolding contamination only touches consts < current ordinal,
+provably invisible... needs careful write-up), plus non-trivial soundness review. Not started.
+
+OWNER RULING 2026-12-04 (after part 115): BUILD THE CHAIN-BRANCHING PROTOTYPE. Sequence: (1) soundness
+write-up first (memo-contamination + cross-instance Env splice analysis) -> /tmp/opencode/inc14mean/
+CHAIN_BRANCH_DESIGN.md; (2) two-chain sequential validation (splice semantics, verdict equality vs pins
+on rb_632966 family); (3) real Domain.run K=2/K=4 wall measurement vs 37.1 s serial; (4) only then an
+integration proposal (mean headroom 113 lines gate; likely needs kernel-side diet first — owner gate).
+
+PART 116 (chain-branching soundness write-up DONE — prerequisite for the prototype): dossier at
+/tmp/opencode/inc14mean/CHAIN_BRANCH_DESIGN.md. Kernel-fact grounding (verified @ ef4f2879): Env.t is a
+persistent Map (Env.add = M.add) => cross-worker visibility = M.union of validated-prefix maps (L1
+monotonicity: validation against E survives any E' >= E). Memo keys carry ctx + memo_gen; tables are
+per-Kernel.Make-instance => per-worker isolation. L3: topological export order makes cross-branch memo
+contamination invisible (any const in k's terms is transitively a dep of k => present in k's env).
+L4 REQUIRED FIX: per-instance fresh_ctr collides FVar ids across workers -> partition id space per
+worker (kernel-visible change, owner gate for landing; probe uses patched copy). L5: foreign-node reads
+via B.view are field-only; instance-local id audit listed as landing task. Measurement plan: V1 two-
+chain sequential merge validation on rb_632966 (verdict+failure-line equality), V2 Domain.run K=2/K=4
+wall vs 37.1s, battery parity. PRE-REGISTERED expectation: realistic 2.0-2.7x at K=4; <1.5x => park.
+Landing gates: Env.merge + id partition are kernel changes (kernel headroom 229); mean headroom 113
+tight; zarith/hc thread-safety OK per-instance.
+
+PART 117 (V1 two-instance SEQUENTIAL chain-branch validation — PASS, 29/29 verdict parity):
+probe mean_v1: two fully isolated Mean_backend_fun+Kernel instances ingest the same NDJSON line-by-line;
+each decl ordinal is checked ONCE by its parity owner; validated (post-derivation) payloads publish to a
+shared log (Obj-boxed storage, NEVER compared) and drain into the other instance via plain Env.add (the
+L1 union mechanism). Parity = rc + rejection/decline message + line vs single-instance mean_inst across:
+rb_632966 (rc=1 @632966) & rb_904402, deep-n21 (accept), fueled-chain, grind-ring-5, app-lam, 4 good/other,
+13 good/perf, bad/other x4, bad/bugs x2 (incl level-imax-leq DECLINE), bad/tutorial 014_selfProof — 29/29.
+ROOT CAUSE #1 (the L5 landmine, fixed): mean_backend node ids are instance-local (id = incr stamp) and
+key EVERYTHING interning-related (mk_app (f.id,a.id) hc keys; expr_eq a b = a.id=b.id). Cross-instance
+payload nodes re-embedded by kernel subst POISON the local hash-cons table -> wrong canonical node ->
+false "argument type mismatch" (rb@3023, deep-n21@11438). FIX = per-instance backend id-BASE partition:
+Mean_backend.Make (C : sig val base) with bases 0 and 2^30. NOTE: the kernel fresh_ctr (FVar-id)
+partition alone did NOT fix it (tested, same failures) — the mandatory partition is the BACKEND node-id
+space; FVar partition kept as belt-and-braces. Landing cost: ~2 LOC per backend + functor-ization of
+mean_backend/bean backends (kernel untouched). ROOT CAUSE #2 (probe bugs): (a) handle_ind duplicate-check
+must be owner-only (non-owner sees just-drained names as 'duplicates'); (b) Reg.publish realloc wrote to
+the OLD array -> Invalid_argument at ordinal 8193 (fixed); (c) quot decls lacked ordinal registration in
+the part-114 instrumentation (fixed). rb phase numbers (sequential V1): decl work 19.5s+16.9s ~= serial
+36.4s (no duplicated checks, baseline 37.1s); frag/parse duplicated 2x1.2s (splittable); 9,056 cross-
+instance Env.adds total (inj 4559+4497) at negligible cost. NEXT = V2 Domain.run K=2/K=4 wall on rb_632966
+vs 35.1s baseline; pre-registered: 2.0-2.7x at K=4, <1.5x => park.
+
+PART 118 (V2 parallel Domain.run chain-branch probe — PRE-REGISTERED BAR MET, 2.43x at K=4 on rb_632966):
+probe mean_v2 (/tmp/opencode/inc14mean): K=1..4 Domain workers, each a fully isolated
+Mean_backend_fun.Make(base = i lsl 30) + Kernel.Make + fresh_ctr base i lsl 24 (part-117 backend id-base
+partition carried over, confirmed mandatory). Single eager Pass parses the file once (grammar/forward-ref
+validation as baseline candidates; per-expr meta -> direct-dep sets; meta table freed after dep computation);
+Shared scheduler = mutex+cv, direct-dep ready-FIFO (remaining/revdeps), claim/publish(fail) with
+n_claims/n_checked/n_failed/n_skipped accounting; workers drain the full published log (L1 union superset,
+verified verdict-invisible); final error = MIN LINE over Pass candidates + worker errors = baseline abort-
+at-first-failing-line semantics. Two scheduler bugs fixed: (1) a FAILED claim was never "resolved" ->
+workers waiting on cv hung forever (rc=124 on every bad fixture) -> n_failed counter + broadcast on fail;
+(2) V2 initially kept checking ALL decls after an error (baseline short-circuits at the first failing line)
+-> rb_904402 OOMed the log; analogue installed: once best error line L is known, claims at line >= L are
+skipped (such an error can never win the min-line race; tie-shape documented as probe-only caveat).
+VERDICT PARITY: 22/23 fixtures exact (rc + message + line) vs mean_inst: full 18-fixture battery at K=4
+(11 good incl nat-lit x3, perf x6, bad/other x4, bad/bugs x2 incl level-imax-leq DECLINE@69, 014_selfProof)
++ grind-ring-5/fueled-chain/deep-n21 at K=4 + rb_632966 at K=2/K=3/K=4 (reject@632966). rb_904402: V2
+crash-class 134 (allocation failure, NOT a verdict) at 4 GB AND at 5 GB with K=2 — eager Pass parse of the
+904k-line file + per-instance env duplication exceeds both; landed baseline untouched (35.1 s reject@632966,
+1.86 GB). WALL (rb_632966, baseline 34.95 s / 1.86 GB): K=2@4GB 21.27 s = 1.64x (peak 2.80 GB, fits lane);
+K=3@5GB 16.10 s = 2.17x (2.95 GB); K=4@4GB OOM-134 (OCaml virtual overshoot); K=4@5GB 14.39 s = **2.43x**
+(3.44 GB) MATCH -> inside the pre-registered 2.0-2.7x band -> NOT parked. Perf-fixture reality check at
+K=4@4GB: grind-ring-5 16.92 vs 20.38 s = 1.20x; fueled-chain 130.38 vs 128.07 s = 0.98x; deep-n21 59.85 vs
+51.97 s = 0.87x — payoff is DAG-shape-bound exactly as part 114 predicted: deep chain-branched grh exports
+gain, shallow arena DAGs pay only the Pass/materialization overhead. MEMORY FINDING: chain-branch V2 peak
+~ Parse + K x instance-env (~+0.2 GB marginal per instance on rb); rb-class K=4 needs ~5 GB envelope.
+NEXT: draft the integration proposal (mean headroom 113 lines: scheduler + drain + functor-ized backends;
+kernel untouched by the probe — Env.merge not needed, plain Env.add suffices). Any landing is owner-gated.
+Upstream YAMLs remain HOLD. Landed tier/gate unchanged this phase.
+
+PART 119 (integration proposal DRAFTED — owner decision requested, nothing landed): dossier at
+/tmp/opencode/inc14mean/INTEGRATION_PROPOSAL.md. Landing economics measured: backend functor-ization
+is LOC-neutral (probe 238 = landed 238); kernel untouched (plain Env.add splice, no Env.merge needed);
+domainslib already linked in mean/dune (vestigial, linkage free). But scheduler+runner+Pass/Scan split
+adds ~150-200 lines to the 566-line mean tier -> kernel+mean ~2,040-2,090 > 2,000 wall: DOES NOT FIT
+in the 113-line headroom without a mean-tier diet of comparable size. Options tabled: (A, recommended)
+park V2 as probe-only P5 tooling (2.4x on rb_632966 at 5GB, zero LOC/gate cost, DONE checklist
+untouched); (B) integrate opt-in only if a future diet frees ~200 mean lines; (C) chase the 3.4x
+shared-memo bound (new soundness surface, not recommended while audit walls are the priority).
+Awaiting OWNER RULING; landed tier/gate/pins unchanged meanwhile.
+
+OWNER RULING 2026-12-04 (after part 119): MEAN-TIER DIET FIRST, THEN INTEGRATE parallel decl checking
+as opt-in. Sequence: (1) verdict-neutral diet of the 566-line mean tier freeing >= ~150 lines (target
+kernel+mean <= ~1,850 after diet); (2) integrate V2 machinery (Shared scheduler + Runner + Pass/Scan
+split; backend functor-ization is LOC-neutral; kernel untouched) landing under the 2,000 wall with
+default serial path = corpus path (opt-in -K); (3) full gate + 193 pins + slow lanes re-run per
+landing procedure. Diet must be verdict-neutral; every diet increment lands green through the full gate.
+DIET RECON (part 119 follow-up): landed tier is lean; pure code-grooming frees only ~30-50 lines
+(escape-table fold, dup-guard/hc boilerplate, recursor-name audit compaction). The 150-200 estimate
+reflects the PROBE's fat shape (Pass + lazy-materialization split + instrumentation). LEANER INTEGRATION
+SHAPE identified: keep the existing EAGER scanner per instance, gate only add_decl/add_block on a claim
+win; a worker whose decl is owned elsewhere waits for that ordinal's publish and injects (deadlock-free:
+ready-claims precede publishes topologically) — eliminates the Pass/lazy split entirely, net ~+120-130
+lines, diet need ~20-40 lines. NEXT: prototype this eager-claim-gated shape in the probe tree, verify
+parity + rb speedup, then diet to fit and integrate via full gate.
 
 MEASUREMENT-HYGIENE ADDENDUM (part 91/92 lineage): a batch once printed `rc=0` for runs whose real code was 1 and
 124 — appending `$(grep ...)` AFTER `echo rc=$?` reports the PIPELINE's status, not the program's. Rule: capture

@@ -1,27 +1,51 @@
 # DRAFT — upstream submission candidate for lean-kernel-arena (checkers/mean.yaml).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md).
-# Schema facts as verified for bean.yaml (schemas/checker.json @ master, 2026-12-01).
+# Drafted 2026-12-04 @ main ef4f2879; sweep numbers re-verified on the same rev the
+# same day (mean-corpus-sweep.sh: 193/193, zero divergences) — see PLAN part 113.
+# Schema facts (schemas/checker.json @ master, verified 2026-12-01): required
+# `run` + `language`; git entrant needs `url` (+ `ref`/`rev`); additionalProperties
+# false; `ocaml` is already an allowed language. lka.py maps exit 0/1/2 to
+# accepted/rejected/declined — mean's driver follows the same convention (OOM
+# surfaces as crash class 3, never a verdict).
 description: |
-  **mean** — the scalable sibling of `bean`: the *same* 1,208-line shared
-  `Kernel.Make` functor instantiated over a hardware-arithmetic backend
-  (Zarith `Z.t` numerals kept as hidden `Other` nodes, so the kernel stays
-  literal-blind), plus hash-consed streaming NDJSON ingest (lean4export 3.1.0
-  grammar re-derived, not trusted) and Arena-convention exit codes
-  (0 accept / 1 reject / 2 decline / 3 OOM), aimed at 17M-line exports
-  (~1–2 GB). bean⇄mean differential tests police the two backends against each
-  other, so mean's GMP/zarith/hc TCB is measured rather than assumed.
+  **mean** — the industrial-scale sibling of `bean`: the *same* audited
+  1,321-line shared kernel functor (`Kernel.Make`, the identical code bean
+  audits) over a 566-line Zarith-based backend (231 lines), dense id-indexed
+  streaming scanner (295 lines, sized for the 93M-fragment grh-compact export)
+  and 32-line streaming driver. Its external TCB is small, mature, declared,
+  and version-pinned in the repo (`zarith`, `hc`, `yojson`, `domainslib`,
+  `tcb.lock`, pinned in CI): Zarith bignums for Nat, hc for hashing.
 
-  Status (measured, OCaml 5.4.0): all 193 pinned arena fixtures accept with
-  zero divergences from bean's pins in the exact gate lanes; verified on the
-  grh-lean corpora streams — compact 5.17 GB and original 61.6 GB exports are
-  ingested and checked (mean shares bean's known single grh-family rejection;
-  see bean.yaml disclosure — the divergence is in the shared kernel, which is
-  precisely what the arena differential is for). Footprint: kernel+mean = 1,766
-  auditable lines.
+  mean re-derives rather than trusts the export exactly like bean (same derive-
+  don't-trust scanner grammar; export flags only ever *decline* or *reject*),
+  and the two entrants police each other: an in-process differential test
+  (`tests/differential.ml`) proves defeq/whnf/infer agreement between the bean
+  (stdlib-only) and mean (Zarith) instantiations of the kernel over literal and
+  structural spots, so Nat-semantics drift in either backend is a test failure.
+
+  Measured (main ef4f2879, 2026-12-04 re-verification sweep): 193/193 pinned
+  verdicts, zero divergences from bean (deep-n21 51 s / 0.98 GB,
+  grind-ring-5 19 s / 1.05 GB, fueled-chain 120 s / 2.71 GB, magma-list-pair-n7
+  74 s / 1.62 GB; reject/decline codes identical). grh-lean torture (P5): streams Sernau's
+  readable (4.49 GB) and compact (5.17 GB) editions and Sutherland's 61.6 GB
+  original on a laptop (official 4 GB envelope) in seconds-to-minutes; for
+  scale, Lean 4.36's own leanchecker takes 2,082 s / 6.52 GB (beyond its own
+  official envelope) on the readable export.
+
+  Known limitations (disclosed, shared with bean because the kernel is shared):
+  on the grh-lean corpora mean currently rejects two readable-export
+  declarations (records 632,966 and 904,402) that Lean 4.36 accepts
+  (divergences #2/#3, characterized in the repo's PLAN.md; a cure is planned).
+  The 84,681/84,207 `hints:"abbrev"` family and record 1,299,897 are fixed
+  (increments 12 and 13'). All known divergences are over-strict
+  (reject/decline where Lean accepts); no false accepts have ever been observed
+  across the 193-fixture differential, the grh campaigns, and a 10 M-case fuzz
+  campaign.
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 6ff5fb1388c95cbd9bff5618129be442af9b4454
+rev: ef4f28794506fd437aaa227e45d46f76fc437126  # re-pin to the final submission rev at sign-off
 build: |
-  eval $(opam env) && dune build mean/mean.exe
-run: ./_build/default/mean/mean.exe "$IN"
+  opam install dune zarith hc yojson domainslib
+  dune build && cp _build/default/mean/mean.exe ./mean
+run: ./mean "$IN"
