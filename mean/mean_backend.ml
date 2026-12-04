@@ -16,8 +16,11 @@
    literal desugaring on a genuine, kernel-checked Nat in the environment. *)
 
 (* no `: Kernel.BACKEND` ascription: mean exposes mk_nat beyond the functor
-   interface (kernel instantiation checks compatibility structurally) *)
-module Mean_backend = struct
+   interface (kernel instantiation checks compatibility structurally).
+   Functorized per part-117/118: node ids start at C.base so parallel instances
+   (K>1) can never collide in the id-keyed hash-cons/eq machinery; the serial
+   default instantiates at base 0 = the historic behavior. *)
+module Make (C : sig val base : int end) = struct
   (* plain-ADT levels: small, canonical by construction (smart constructors
      normalize); id-keyed intern lands only if profiles demand it *)
   type level_view =
@@ -60,7 +63,7 @@ module Mean_backend = struct
   let set_scan_stamp i = scan_stamp := i
   let node_frag e = e.frag
 
-  let stamp = ref 0
+  let stamp = ref C.base
   (* interning is perf, not semantics: at the cap the table resets — released
      nodes are garbage, stale ids only weaken identity paths (kernel rechecks) *)
   let arena_cap = 1_000_000
@@ -224,3 +227,5 @@ module Mean_backend = struct
     | NatLit v -> Some (`Nat (Z.to_string v))
     | StrLit s -> Some (`Str s)
 end
+
+module Mean_backend = Make (struct let base = 0 end)

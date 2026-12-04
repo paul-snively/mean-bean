@@ -1824,6 +1824,28 @@ wake-relock -> EDEADLK / silent hangs; correct pattern = lock once + inner loop 
 NEXT: diet-2 (~8-15 scanner lines), then build the V2-shape integration proposal update + integration
 implementation plan for the landed tier (opt-in -K, default serial path = corpus path).
 
+PART 122 / INCREMENT 15 (DIET-2 LANDED @ d67ba981, measured 2026-12-04): mean_scanner.ml 296 -> 288
+(-8), verdict-neutral: Dyn.set growth inline; hex decode via String.index_opt lookup (same accept set
++ same Exit on non-hex); Lvls sentinel valid now compares against its own dummy (identical predicate);
+ctor-triple c3 helper shared by Inductive.ctors and Constructor arms (same fields, same order).
+kernel+mean 1,875 -> 1,866 (committed wall 2,000; headroom 134). Full gate green: build, runtest (21
+tests), corpora 193/193 pins, ocamlopt firewall, loc-check. jj d67ba981 pushed; CI watch in progress.
+Cumulative diet since ruling: 1,887 -> 1,866 (-21). Remaining integration budget for the V2 shape
+(~120-150 lines, opt-in -K, default serial = corpus path) fits headroom 134 only at the slim end;
+integration implementation starts with the Shared scheduler (slimmed from probe 92) and the Pass/Scan
+split of the landed scanner. NEXT: integration increment 1 (Shared + claim/drain plumbing in a probe
+synced to landed tier) before touching the tier itself.
+
+PART 123 (V2-shape K=1 sanity — the Pass/lazy machinery is viable as the DEFAULT serial path):
+mean_v2 probe at K=1 vs landed eager baseline, 7 fixtures, all verdicts identical: app-lam 0.36/0.31 s,
+let-ladder 0.16/0.15, church-numerals 0.05/0.05, grind-ring-5 19.39/19.41, fueled-chain 125.28/125.09,
+deep-n21 55.05/51.87 (+6%, lane 300s -> ample margin), rb_632966 36.60/35.11 (+4%, probe-only fixture).
+Conclusion: one restructured Pass/Scan mechanism can serve both serial default and -K>1 parallel mode
+(no second scanner copy; no eager-path duplication). Integration design OPTION B sanctioned: restructure
+the landed scanner into Pass (parse+validate+meta+deps) + Scan functor (lazy tables+checkers+drain),
+add slim Shared scheduler + Runner + K-wiring in mean.ml; landing re-gates everything as usual.
+NEXT: integration increment 1 in probe tree synced to landed tier (post-diet backend+scanner semantics).
+
 MEASUREMENT-HYGIENE ADDENDUM (part 91/92 lineage): a batch once printed `rc=0` for runs whose real code was 1 and
 124 — appending `$(grep ...)` AFTER `echo rc=$?` reports the PIPELINE's status, not the program's. Rule: capture
 `ec=$?` on its own line immediately after the run; verdict lines may only be printed afterwards.
