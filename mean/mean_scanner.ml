@@ -47,10 +47,8 @@ let parse_json s =
         | 'u' ->
             (* exports write raw UTF-8; only latin escapes are legal here *)
             if !pos + 4 > n then raise Exit;
-            let hex c =
-              let d = Char.code c in
-              if d > 47 && d < 58 then d - 48 else if d > 96 && d < 103 then d - 87
-              else if d > 64 && d < 71 then d - 55 else raise Exit in
+            let hex c = match String.index_opt "0123456789abcdefABCDEF" c with
+              | Some k -> k - (if k > 15 then 6 else 0) | None -> raise Exit in
             let v = ((hex s.[!pos] * 16 + hex s.[!pos + 1]) * 16 + hex s.[!pos + 2]) * 16
                   + hex s.[!pos + 3] in
             pos := !pos + 4;
@@ -104,10 +102,8 @@ module Dyn (V : sig type t val dummy : t val valid : t -> bool end) = struct
   let create () = { a = Array.make 4096 V.dummy }
   let set t i v =
     if i >= Array.length t.a then begin
-      let cap = ref (2 * Array.length t.a) in
-      while !cap <= i do cap := 2 * !cap done;
-      let old = t.a in
-      t.a <- Array.init !cap (fun j -> if j < Array.length old then old.(j) else V.dummy)
+      let cap = ref (2 * Array.length t.a) in while !cap <= i do cap := 2 * !cap done;
+      let old = t.a in t.a <- Array.init !cap (fun j -> if j < Array.length old then old.(j) else V.dummy)
     end;
     t.a.(i) <- v
   let get t i d =
@@ -124,11 +120,8 @@ module Scan (B : Kernel.BACKEND) = struct
   (* sentinels are values no legal export can produce, so an unwritten slot
      can never be mistaken for a defined fragment (level 0 is written early) *)
   module Names = Dyn (struct type t = string let dummy = "\000nb" let valid s = not (s == dummy) end)
-  module Lvls = Dyn (struct
-    type t = B.level
-    let dummy = B.mk_param_level "\000lv"
-    let valid l = not (B.level_eq l (B.mk_param_level "\000lv"))
-  end)
+  module Lvls = Dyn (struct type t = B.level let dummy = B.mk_param_level "\000lv"
+    let valid l = not (B.level_eq l dummy) end)
   module Exprs = Dyn (struct type t = B.expr let dummy = B.mk_bvar (-1) let valid e = not (B.view e = B.BVar (-1)) end)
 
   type t = { names : Names.t; lvls : Lvls.t; exprs : Exprs.t; mutable env : K.Env.t }
@@ -224,6 +217,7 @@ module Scan (B : Kernel.BACKEND) = struct
   let handle_ind sc o =
     let types = jarr (fld "types" o) and ctors = jarr (fld "ctors" o) and recs = jarr (fld "recs" o) in
     let nm k j = Names.get sc.names (jnum (fld k j)) "name" in
+    let c3 c = (nm "name" c, Exprs.get sc.exprs (jnum (fld "type" c)) "expr", jnum (fld "numFields" c)) in
     List.iter (fun d -> if unsafe d "isUnsafe" then raise (Bad "unsafe declaration is rejected")) (types @ ctors @ recs);
     (* K privileges, index-awareness and the FLAT layout are all DERIVED by the
        kernel; nothing export-flagged is trusted. *)
@@ -233,14 +227,11 @@ module Scan (B : Kernel.BACKEND) = struct
               ; levels = levels_of sc t; n_params = jnum (fld "numParams" t)
               ; n_indices = jnum (fld "numIndices" t)
               ; ctors = Array.of_list (List.filter (fun c -> fld "induct" c = fld "name" t) ctors
-                  |> List.map (fun c -> { Decl.ctor_name = nm "name" c
-                      ; Decl.ctor_type = Exprs.get sc.exprs (jnum (fld "type" c)) "expr"
-                      ; Decl.n_fields = jnum (fld "numFields" c) }))
+                  |> List.map (fun c -> let (cn, cty, nf) = c3 c in
+                      { Decl.ctor_name = cn; Decl.ctor_type = cty; Decl.n_fields = nf }))
               ; is_prop = false; is_k_target = false; subsingleton = false; is_rec = false }) ) types
-      @ List.map (fun c -> ( nm "name" c
-          , Decl.Constructor { levels = levels_of sc c; ind = nm "induct" c
-              ; ty = Exprs.get sc.exprs (jnum (fld "type" c)) "expr"
-              ; n_fields = jnum (fld "numFields" c) }) ) ctors
+      @ List.map (fun c -> let (cn, cty, nf) = c3 c in ( cn
+          , Decl.Constructor { levels = levels_of sc c; ind = nm "induct" c ; ty = cty ; n_fields = nf }) ) ctors
       @ List.map (fun r -> let ind = match jarr (fld "all" r) with x :: _ -> Names.get sc.names (jnum x) "name"
             | [] -> raise (Scan "recursor without inductive") in
           let name = nm "name" r and nmot = jnum (fld "numMotives" r) in

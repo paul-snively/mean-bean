@@ -335,8 +335,9 @@ Continuous fuzzing + counterexample laundering:
 - **Snapshot (2026-12-04, increments 8–13' landed).** Gap tags: **zero**
   (pair-n21/deep-n36 stay `beyond-harness` by owner ruling — bean rides their
   full 600 s lane without crashing). Footprint: kernel **1,321** (cap 1,550), bean tier **584**
-  (cap 760), kernel+bean **1,905** and kernel+mean **1,887** — the committed ≤ 2,000 ratchet is MET.
-  All 193 pins match on 5.4 (slow lane 4 GB / 600 s), CI green through `ef4f2879`.
+  (cap 760), kernel+bean **1,905** and kernel+mean **1,875** (diet-1 landed, increments through 14)
+  — the committed ≤ 2,000 ratchet is MET.
+  All 193 pins match on 5.4 (slow lane 4 GB / 600 s), CI green through `ef4f2879`; `94d85c57` pushed.
   P5 torture outcomes measured AND recorded. Increment 12 fixed the grh-84,681 divergence (era-aware
   interning + KArg export-era re-derivation). Increment 13' (2026-12-04, LAND-SPLIT per owner ruling)
   FIXED divergence #4 (min1299897, MAINLINE unsound reject): faithful 4.36 Level module — min repro
@@ -1793,6 +1794,35 @@ win; a worker whose decl is owned elsewhere waits for that ordinal's publish and
 ready-claims precede publishes topologically) — eliminates the Pass/lazy split entirely, net ~+120-130
 lines, diet need ~20-40 lines. NEXT: prototype this eager-claim-gated shape in the probe tree, verify
 parity + rb speedup, then diet to fit and integrate via full gate.
+
+PART 120 / INCREMENT 14 (DIET-1 LANDED @ 94d85c57, measured 2026-12-04): mean_backend.ml 238 -> 226
+(-12), verdict-neutral folds: utf8_codes while-loop -> tail-recursive go with fold_left continuation
+combine (identical decode incl. same OOB behavior on truncated UTF-8); str_chain cons inline;
+mk_nat_lit/mk_str_lit/ctor_form/shiftRight line folds. kernel+mean 1,887 -> 1,875 (committed wall 2,000;
+headroom 125). FULL GATE GREEN: dune build + runtest (all 4 suites, 21 tests kernel2) + corpora 193/193
+pins (grind-ring-5 19.4s, deep-n21 51.9s, pair-n7 73.4s accepts; pair-n21/deep-n36 honest 600s lane
+timeouts per pins) + ocamlopt firewall (bean bare-ocamlopt) + loc-check. jj describe 94d85c57 (includes
+PLAN parts 105-119 + owner rulings + refreshed upstream drafts, still HOLD), bookmark main, git push.
+NEXT: diet-2 (scanner: Dyn set fold, hex fold, ctor-triple helper, Lvls sentinel fold ~-8; backend
+comment-hygiene only where rationale preserved) then the eager-claim-gated parallel integration.
+
+PART 121 (V2b eager-claim-gated shape MEASURED & REJECTED — the Pass/lazy split is a functional
+prerequisite, not probe fat): probe mean_v2b reuses the landed eager scanner per instance + a minimal
+claim gate (no DAG scheduler; first-worker-to-arrive claims each ordinal, others await its publish).
+18/18 verdict parity MATCH at K=4 (whole battery incl level-imax-leq decline@69, nat-lit-add-bad@460) —
+the eager-claim splice semantics are SOUND — but WALL: rb_632966 baseline 34.95s: K=2@4GB 35.97s =
+0.97x (peak 2.26GB, MATCH reject@632966); K=4@5GB 38.81s = 0.90x (2.95GB, MATCH). Slower than serial.
+STRUCTURAL CAUSE: a line-ordered scan cannot exploit the branching DAG — workers walk the same line
+sequence in strict order, blocking at every foreign-owned ordinal's publish => lockstep serialization;
+parallel decl checking REQUIRES out-of-order work-stealing (V2's direct-dep DAG scheduler) and hence
+the eager-Pass + lazy-worker split. The part-119 'leaner shape' hope is CLOSED; integration must land
+the V2 shape (1.64x K=2 in-lane / 2.43x K=4) at ~+120-150 net lines vs 125 headroom after diet-1.
+Probe bugs fixed en route (non-obvious): (1) recursive await re-locked the mutex after Condition.wait's
+wake-relock -> EDEADLK / silent hangs; correct pattern = lock once + inner loop (V2's claim loop).
+(2) ordinal consumption must precede every raise (consume-first) so per-instance numbering stays aligned.
+(3) assemble-order duplicated a module silently — grep the built file, not just the script.
+NEXT: diet-2 (~8-15 scanner lines), then build the V2-shape integration proposal update + integration
+implementation plan for the landed tier (opt-in -K, default serial path = corpus path).
 
 MEASUREMENT-HYGIENE ADDENDUM (part 91/92 lineage): a batch once printed `rc=0` for runs whose real code was 1 and
 124 — appending `$(grep ...)` AFTER `echo rc=$?` reports the PIPELINE's status, not the program's. Rule: capture
