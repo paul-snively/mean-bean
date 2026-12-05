@@ -332,13 +332,13 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-- **Snapshot (2026-12-05, kernel diet increment 1 landed).** Gap tags: **zero**
+- **Snapshot (2026-12-05, kernel diet increments 1+2 landed — diet funding complete).** Gap tags: **zero**
   (pair-n21/deep-n36 stay `beyond-harness` by owner ruling — bean rides their
-  full 600 s lane without crashing). Footprint: kernel **1,255** (cap 1,550), bean tier **584**
-  (cap 760), kernel+bean **1,839** and kernel+mean **1,805** — the committed ≤ 2,000 ratchet is
-  MET with headroom bean 161 / mean 195 (diet funding the mean integration: ~130 lines ruled,
-  −66 paid by increment 1; increment 2 staged at −62).
-  All 193 pins match on 5.4 (slow lane 4 GB / 600 s), main `d00a33d6` pushed, CI green run 47465202960.
+  full 600 s lane without crashing). Footprint: kernel **1,193** (cap 1,550), bean tier **584**
+  (cap 760), kernel+bean **1,777** and kernel+mean **1,743** — the committed ≤ 2,000 ratchet MET with
+  headroom bean 223 / mean 257 ≥ the measured integration cost 255-265 (owner ruling: integration paid
+  by −128 kernel diet, parts 128-129). **Integration B1 authorized.**
+  All 193 pins match on 5.4 (slow lane 4 GB / 600 s), main `c5b13998` pushed, CI green run 47471081992.
   P5 torture outcomes measured AND recorded. Increment 12 fixed the grh-84,681 divergence (era-aware
   interning + KArg export-era re-derivation). Increment 13' (2026-12-04, LAND-SPLIT per owner ruling)
   FIXED divergence #4 (min1299897, MAINLINE unsound reject): faithful 4.36 Level module — min repro
@@ -1963,6 +1963,22 @@ Increment 2 STAGED (not yet applied): 62 verified disjoint line joins, dry-run a
 occurs exactly once (/tmp/opencode/diet2_apply.py: 42 self-contained arm/variant joins incl. B.view,
 Decl, frame variant blocks; 20 continuation joins) — projects kernel -> 1,193, headroom mean 195 -> 257,
 covering the 255-265 measured integration cost with zero slack; B1 starts only after increment 2 lands.
+
+PART 129 (KERNEL DIET INCREMENT 2 LANDED 2026-12-05 — diet funding COMPLETE). 62 verdict-neutral line
+joins from the verified pair script (/tmp/opencode/diet2_apply.py: 42 self-contained arm/variant joins —
+Level variant block, eqv/never_zero/compare/geq arms, atomize stack arms, B.view variant block, Decl
+variant block, frame variant block (V/KFun/KArg/KLam1), same_pair/memo/whnf-const-head/iota/zeta_bvar/
+infer-subst arms, check_decl arms — plus 20 continuation joins: `done;`+body, `end);`+raise, memo
+`exception Not_found` tails, derive_recursor/check_decl sequences). All 62 old strings asserted to occur
+exactly once and disjoint BEFORE any write. Measured on 5.4 (exit codes honest): build clean; 21/21
+kernel2; **193/193 pins**, slow lane unchanged (fueled-chain accept 135 s/2.72 GB, grind-ring-5 19 s,
+deep-n21 50 s, pair-n7 73 s, pair-n21/deep-n36 honest 600 s timeouts); bare-ocamlopt green; loc: kernel
+**1,255 -> 1,193 (-62; cumulative diet since ruling: 1,321 -> 1,193 = -128 ≈ the ruled ~130)**, bean
+tier 584, kernel+bean **1,777**, kernel+mean **1,743** (committed wall 2,000; headroom bean 223 / mean
+**257** — covers the measured integration cost 255-265; B1 AUTHORIZED). jj main = `c5b13998`, pushed,
+CI run 47471081992 GREEN (bookkeeping `a10e95ad` CI 47468627836 green too). Kernel now at the ~1,175
+audit-floor neighborhood flagged in the budget notes; no further diet planned — further line moves must
+be integration itself, counted as they land, STOP-before-push on any projected overrun.
 
 MEASUREMENT-HYGIENE ADDENDUM (part 91/92 lineage): a batch once printed `rc=0` for runs whose real code was 1 and
 124 — appending `$(grep ...)` AFTER `echo rc=$?` reports the PIPELINE's status, not the program's. Rule: capture
