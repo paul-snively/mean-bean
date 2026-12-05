@@ -49,11 +49,8 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
   type atom_kind = AZero | AParam of Name.t | AImax of L.level * L.level
   type atom = { shift : int; kind : atom_kind }
   let rec eqv a b = match (L.level_view a, L.level_view b) with
-    | LZero, LZero -> true
-    | LParam p, LParam q -> Name.equal p q
-    | LSucc x, LSucc y -> eqv x y
-    | LMax (a1, b1), LMax (a2, b2) -> eqv a1 a2 && eqv b1 b2
-    | LIMax (a1, b1), LIMax (a2, b2) -> eqv a1 a2 && eqv b1 b2
+    | LZero, LZero -> true | LParam p, LParam q -> Name.equal p q | LSucc x, LSucc y -> eqv x y
+    | LMax (a1, b1), LMax (a2, b2) | LIMax (a1, b1), LIMax (a2, b2) -> eqv a1 a2 && eqv b1 b2
     | _ -> false
   (* C++ is_not_zero: zero/param/mvar are NOT never-zero; succ is; max if either
      branch is; imax iff its rhs is *)
@@ -62,11 +59,12 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
     | LIMax (_, v) -> never_zero v | _ -> false
   let is_one l = match L.level_view l with
     | LSucc x -> (match L.level_view x with LZero -> true | _ -> false) | _ -> false
+  (* iterative succ peel (parser unary chains can run 200k+) *)
+  let peel_succ l = let k = ref 0 in let x = ref l in
+    while (match L.level_view !x with LSucc y -> (x := y; incr k; true) | _ -> false) do () done; (!x, !k)
   let atom_eq a b = a.shift = b.shift && match (a.kind, b.kind) with
-    | AZero, AZero -> true
-    | AParam p, AParam q -> Name.equal p q
-    | AImax (a1, b1), AImax (a2, b2) -> eqv a1 a2 && eqv b1 b2
-    | _ -> false
+    | AZero, AZero -> true | AParam p, AParam q -> Name.equal p q
+    | AImax (a1, b1), AImax (a2, b2) -> eqv a1 a2 && eqv b1 b2 | _ -> false
   (* total order for the canonical max rebuild; nesting order is bean's own and
      verdict-neutral: equality goes through eqv after canonicalization *)
   let atom_cmp a b = match (a.kind, b.kind) with
@@ -153,18 +151,9 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
               | LIMax (a2, b2) -> geq_core l1 a2 && geq_core l1 b2
               | _ -> match L.level_view l1 with
                   | LIMax (_, b1) -> geq_core b1 l2
-                  | _ -> let k1 = ref 0 in let x1 = ref l1 in
-                      (while (match L.level_view !x1 with LSucc _ -> true | _ -> false) do
-                         x1 := (match L.level_view !x1 with LSucc y -> y | _ -> assert false);
-                         incr k1 done);
-                      let k2 = ref 0 in let x2 = ref l2 in
-                      (while (match L.level_view !x2 with LSucc _ -> true | _ -> false) do
-                         x2 := (match L.level_view !x2 with LSucc y -> y | _ -> assert false);
-                         incr k2 done);
-                      if eqv !x1 !x2 || (match L.level_view !x2 with LZero -> true | _ -> false)
-                      then !k1 >= !k2
-                      else if !k1 = !k2 && !k1 > 0 then geq_core !x1 !x2
-                      else false)
+                  | _ -> let x1, k1 = peel_succ l1 in let x2, k2 = peel_succ l2 in
+                      if eqv x1 x2 || (match L.level_view x2 with LZero -> true | _ -> false) then k1 >= k2
+                      else if k1 = k2 && k1 > 0 then geq_core x1 x2 else false)
   let geq l1 l2 = geq_core (norm l1) (norm l2)
   let leq l1 l2 = geq l2 l1
   (* is_equivalent: raw structural, else canonical==canonical (exactly Lean's) *)
@@ -257,14 +246,12 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           | B.BVar i, B.BVar j -> i = j && same_pair tl
           | B.FVar (i, _, _), B.FVar (j, _, _) -> i = j && same_pair tl
           | B.Sort l1, B.Sort l2 -> B.level_eq l1 l2 && same_pair tl
-          | B.Const (n1, l1), B.Const (n2, l2) ->
-              Name.equal n1 n2 && List.equal B.level_eq l1 l2 && same_pair tl
+          | B.Const (n1, l1), B.Const (n2, l2) -> Name.equal n1 n2 && List.equal B.level_eq l1 l2 && same_pair tl
           | B.App (f1, a1), B.App (f2, a2) -> same_pair ((f1, f2) :: (a1, a2) :: tl)
           | B.Lam (_, d1, b1), B.Lam (_, d2, b2) -> same_pair ((d1, d2) :: (b1, b2) :: tl)
           | B.Pi (_, d1, c1), B.Pi (_, d2, c2) -> same_pair ((d1, d2) :: (c1, c2) :: tl)
           | B.Let (_, t1, v1, b1), B.Let (_, t2, v2, b2) -> same_pair ((t1, t2) :: (v1, v2) :: (b1, b2) :: tl)
-          | B.Proj (s1, i1, e1), B.Proj (s2, i2, e2) ->
-              Name.equal s1 s2 && i1 = i2 && same_pair ((e1, e2) :: tl)
+          | B.Proj (s1, i1, e1), B.Proj (s2, i2, e2) -> Name.equal s1 s2 && i1 = i2 && same_pair ((e1, e2) :: tl)
           | B.Other o1, B.Other o2 -> B.def_eq_other o1 o2 && same_pair tl
           | _ -> false
   let same a b = same_pair [ (a, b) ]
@@ -275,10 +262,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   (* Lean whnfCore vs whnf: defeq normalizes with delta-free whnf_core and
      unfolds only at stuck pairs (lazy_delta); delta_on selects the mode. *)
   let delta_on = ref true
-  let with_delta b k = let s = !delta_on in delta_on := b;
-    Fun.protect ~finally:(fun () -> delta_on := s) k
-  let in_ctx ctx k = let save = !ambient_ctx in ambient_ctx := ctx;
-    Fun.protect ~finally:(fun () -> ambient_ctx := save) k
+  let with_delta b k = let s = !delta_on in delta_on := b; Fun.protect ~finally:(fun () -> delta_on := s) k
+  let in_ctx ctx k = let save = !ambient_ctx in ambient_ctx := ctx; Fun.protect ~finally:(fun () -> ambient_ctx := save) k
   let memo_gen = ref 0
   (* Memo verdicts are (env-generation, ambient-ctx, terms) facts: loose BVars
      resolve only through the ctx, FVar ids are globally fresh (id identity IS
@@ -290,19 +275,15 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   let rec ctx_equal x y = match x, y with
     | [], [] -> true | (a::xs), (b::ys) -> same a b && ctx_equal xs ys | _ -> false
   module WK = struct type t = int * int * B.expr list * B.expr
-    let equal (g, cx, x, a) (h, cy, y, b) =
-      g = h && cx = cy && (x == y || ctx_equal x y) && same a b
-    let hash (g, cx, _, e) = ((g * 1000003) lxor (cx * 49157) lxor B.expr_hash e) land max_int
-  end
+    let equal (g, cx, x, a) (h, cy, y, b) = g = h && cx = cy && (x == y || ctx_equal x y) && same a b
+    let hash (g, cx, _, e) = ((g * 1000003) lxor (cx * 49157) lxor B.expr_hash e) land max_int end
   (* Lean m_success/m_failure: pair verdicts from COMPLETE runs only, both
      signs (a spec-congruence failure is never a verdict); a verdict is a
      function of (env-gen, ctx, terms), so it is cached under that key. *)
   module DK = struct type t = int * int * int * int * B.expr list * B.expr * B.expr
     let equal (g, i, j, cx, x, a, b) (h, k, l, cy, y, c, d) =
       g = h && i = k && j = l && cx = cy && (x == y || ctx_equal x y) && same a c && same b d
-    let hash (g, i, j, cx, _, _, _) =
-      ((g * 1000003) lxor (i * 49157) lxor (j * 7919) lxor cx) land max_int
-  end module WH = Hashtbl.Make (WK) module DQ = Hashtbl.Make (DK) let wmap = WH.create 1024
+    let hash (g, i, j, cx, _, _, _) = ((g * 1000003) lxor (i * 49157) lxor (j * 7919) lxor cx) land max_int end module WH = Hashtbl.Make (WK) module DQ = Hashtbl.Make (DK) let wmap = WH.create 1024
   let dmap = DQ.create 4096
   (* caches, not truth: full-clear on overflow bounds the live set (costs recompute) *)
   let memo_cap = 120_000
@@ -310,28 +291,26 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   let rec_depth = ref 0
   let enter () = incr rec_depth;
     if !rec_depth > 12000 then (decr rec_depth; raise (Declined "recursion depth exceeded (bean limit) (open)"))
-  let memo_whnf f e = let cx = ctx_hash !ambient_ctx in
-    let k = (!memo_gen, cx, !ambient_ctx, e) in match WH.find wmap k with r -> r
+  let memo_whnf f e = let cx = ctx_hash !ambient_ctx in let k = (!memo_gen, cx, !ambient_ctx, e) in
+    match WH.find wmap k with r -> r
     | exception Not_found -> if WH.length wmap > memo_cap then WH.clear wmap;
         let r = f e in WH.replace wmap k r; WH.replace wmap (!memo_gen, cx, !ambient_ctx, r) r; r
   (* whnf_core memo is a separate table: delta-off results never mix with delta-on *)
   let cmap = WH.create 1024
-  let memo_whnf_core f e = let cx = ctx_hash !ambient_ctx in
-    let k = (!memo_gen, cx, !ambient_ctx, e) in match WH.find cmap k with r -> r
+  let memo_whnf_core f e = let cx = ctx_hash !ambient_ctx in let k = (!memo_gen, cx, !ambient_ctx, e) in
+    match WH.find cmap k with r -> r
     | exception Not_found -> if WH.length cmap > memo_cap then WH.clear cmap;
         let r = f e in WH.replace cmap k r; r
   let ord_pair a b = let ha = B.expr_hash a and hb = B.expr_hash b in
     if ha <= hb then (ha, hb, a, b) else (hb, ha, b, a) let dq_key a b = let (i, j, ka, kb) = ord_pair a b in
-    (!memo_gen, i, j, ctx_hash !ambient_ctx, !ambient_ctx, ka, kb) let memo_def_eq f a b =
-    let k = dq_key a b in match DQ.find dmap k with r -> r
+    (!memo_gen, i, j, ctx_hash !ambient_ctx, !ambient_ctx, ka, kb) let memo_def_eq f a b = let k = dq_key a b in match DQ.find dmap k with r -> r
     | exception Not_found -> if DQ.length dmap > memo_cap then DQ.clear dmap;
         let r = f a b in if r then DQ.replace dmap k r; r (* Lean m_success only *)
   (* Lean m_failure (type_checker.cpp): a failed args-first attempt for this exact
      stuck pair is never retried. ATTEMPT memo only — it never answers a defeq query *)
   let fmap = DQ.create 4096
   let failed_before a b = DQ.mem fmap (dq_key a b)
-  let cache_failure a b = if DQ.length fmap > memo_cap then DQ.clear fmap;
-    DQ.replace fmap (dq_key a b) ()
+  let cache_failure a b = if DQ.length fmap > memo_cap then DQ.clear fmap; DQ.replace fmap (dq_key a b) ()
 
   (* ---- declarations & environment ---- *)
   module Decl = struct type ctor = { ctor_name : name; ctor_type : B.expr; n_fields : int }
@@ -400,8 +379,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
             | B.App (f, a) -> step (Visit (f, d) :: Visit (a, d) :: BApp :: is) vals
             | B.Lam (n, ty, bd) -> step (Visit (ty, d) :: Visit (bd, d + 1) :: BLam n :: is) vals
             | B.Pi (n, dom, cod) -> step (Visit (dom, d) :: Visit (cod, d + 1) :: BPi n :: is) vals
-            | B.Let (n, ty, val_, bd) ->
-                step (Visit (ty, d) :: Visit (val_, d) :: Visit (bd, d + 1) :: BLet n :: is) vals
+            | B.Let (n, ty, val_, bd) -> step (Visit (ty, d) :: Visit (val_, d) :: Visit (bd, d + 1) :: BLet n :: is) vals
             | B.Proj (n, i, e') -> step (Visit (e', d) :: BProj (n, i) :: is) vals
             | _ -> assert false
           end | KStore (e, d) :: is -> begin match vals with
@@ -409,22 +387,18 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           end | BApp :: is -> (match vals with a :: f :: vs -> step is (B.mk_app f a :: vs) | _ -> assert false)
         | BLam n :: is -> (match vals with bd :: ty :: vs -> step is (B.mk_lam n ty bd :: vs) | _ -> assert false)
         | BPi n :: is -> (match vals with cod :: dom :: vs -> step is (B.mk_pi n dom cod :: vs) | _ -> assert false)
-        | BLet n :: is ->
-            (match vals with bd :: val_ :: ty :: vs -> step is (B.mk_let n ty val_ bd :: vs) | _ -> assert false)
-        | BProj (n, i) :: is ->
-            (match vals with e' :: vs -> step is (B.mk_proj n i e' :: vs) | _ -> assert false) in
+        | BLet n :: is -> (match vals with bd :: val_ :: ty :: vs -> step is (B.mk_let n ty val_ bd :: vs) | _ -> assert false)
+        | BProj (n, i) :: is -> (match vals with e' :: vs -> step is (B.mk_proj n i e' :: vs) | _ -> assert false) in
       step [ Visit (body, 0) ] [] end
   (* beta/zeta opening (Lean's generalized termSubstTop): BVar k at binder-depth
      d substitutes the outer term shifted by d; removing the binder RE-ANCHORS
      outer refs (k > d → k-1). shift_bvars lifts FREE indices only: k >= d are
      outer refs; internal ones (k < d) never move (defEqLambda fixture). *)
-  let shift_bvars e n = if n = 0 then e
-    else Subst.transform ~skip_closed:true
+  let shift_bvars e n = if n = 0 then e else Subst.transform ~skip_closed:true
       (function (B.BVar k, d) when k >= d -> `Repl (B.mk_bvar (k + n)) | _ -> `Keep) e
   let subst_bvar0 body replacement = Subst.transform ~skip_closed:true (function
         | (B.BVar k, d) -> if k = d then `Repl (shift_bvars replacement d)
-            else if k > d then `Repl (B.mk_bvar (k - 1)) else `Keep
-        | _ -> `Keep) body
+            else if k > d then `Repl (B.mk_bvar (k - 1)) else `Keep | _ -> `Keep) body
 
   (* close the outermost binder: FVar id occurrences (at depth d) -> BVar d *)
   let abstract_fvar body id =
@@ -434,8 +408,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         | _ -> `Keep) body
   let has_fvar e = B.node_has_fvar e
   (* Lean has_loose_bvars: a BVar occurrence beyond the binder depth crossed *)
-  let has_loose_bvars e =
-    try ignore (Subst.transform ~skip_closed:true
+  let has_loose_bvars e = try ignore (Subst.transform ~skip_closed:true
       (function (B.BVar k, d) when k >= d -> raise Exit | _ -> `Keep) e); false
     with Exit -> true
   (* maxloose: largest (index - binder depth) over BVar occurrences, -1 if
@@ -474,12 +447,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     let hash e = (Obj.magic (Obj.repr e) : int) lsr 3
   end) let peel_p = PeelH.create 4096
   let peel e = match PeelH.find peel_p e with r -> r
-    | exception Not_found -> begin
-        let rec go e acc = match B.view e with
+    | exception Not_found -> let rec go e acc = match B.view e with
           | B.App (f, a) -> go f (SArg a :: acc) | B.Proj (n, i, b) -> go b (SProj (n, i) :: acc)
           | _ -> (e, acc) in let r = go e [] in if PeelH.length peel_p > 200_000 then PeelH.clear peel_p;
-        PeelH.replace peel_p e r; r
-      end let rebuild head elims = List.fold_left (fun h k ->
+        PeelH.replace peel_p e r; r let rebuild head elims = List.fold_left (fun h k ->
         match k with SArg a -> B.mk_app h a | SProj (n, i) -> B.mk_proj n i h) head elims
   (* take k leading SArg eliminations; None if the shape does not match *)
   let take_args k elims = let rec go k acc es = if k = 0 then Some (List.rev acc, es) else match es with
@@ -489,13 +460,11 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      args include params, the index counts fields, ctor must belong to sn *)
   let iota_ctor env ctor_name elims = let rec lead es acc =
       match es with SArg a :: rest -> lead rest (a :: acc) | _ -> (List.rev acc, es) in let args, tl = lead elims [] in
-    match tl with
-    | SProj (sn, i) :: rest -> begin
+    match tl with SProj (sn, i) :: rest -> begin
         match (Env.lookup env sn, Env.lookup env ctor_name) with
         | ( Some (Decl.Inductive { n_params; _ }) , Some (Decl.Constructor { ind; _ }) ) when Name.equal ind sn ->
             if n_params + i < List.length args then Some (List.nth args (n_params + i), rest) else None
-        | _ -> None
-      end | _ -> None
+        | _ -> None end | _ -> None
   let first_n n xs = List.filteri (fun i _ -> i < n) xs
   let drop_n n xs = List.filteri (fun i _ -> i >= n) xs
   let all_args es = List.for_all (fun k -> match k with SArg _ -> true | _ -> false) es
@@ -521,11 +490,9 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      marker — ctx_bvar serves the declared type, loop zeta-expands the value. *)
   let zeta_marker ty v = B.mk_app (B.mk_app (B.mk_const "#zeta" []) ty) v
   let as_zeta e = match B.view e with
-    | B.App (f, v) -> begin match B.view f with
-        | B.App (g, ty) -> begin
-            match B.view g with B.Const ("#zeta", []) -> Some (ty, v) | _ -> None
-          end | _ -> None
-      end | _ -> None
+    | B.App (f, v) -> (match B.view f with
+        | B.App (g, ty) -> (match B.view g with B.Const ("#zeta", []) -> Some (ty, v) | _ -> None)
+        | _ -> None) | _ -> None
   let zeta_bvar ctx k = if k >= List.length ctx then None
     else match as_zeta (shift_bvars (List.nth ctx k) (k + 1)) with
     | Some (_, v) -> Some v | None -> None
@@ -537,15 +504,13 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      cells makes physically equal contexts real (expr, ctx) memo hits. *)
   module PtrKey = struct type t = B.expr * B.expr list
     let equal (e1, c1) (e2, c2) = e1 == e2 && c1 == c2
-    let hash (e, c) =
-      ((Obj.magic (Obj.repr e) : int) lsr 3) lxor ((Obj.magic (Obj.repr c) : int) lsr 6) end
+    let hash (e, c) = ((Obj.magic (Obj.repr e) : int) lsr 3) lxor ((Obj.magic (Obj.repr c) : int) lsr 6) end
   module Memo = Hashtbl.Make (PtrKey) module Intern = Hashtbl.Make (PtrKey)
   (* Lean's inferType cache; content ctx keys (alpha-opening rebuilds cells). *)
   module InferH = Hashtbl.Make (struct type t = int * int * B.expr list * B.expr
-    let equal (g, cx, x, a) (h, cy, y, b) =
-      g = h && cx = cy && (x == y || ctx_equal x y) && a == b
-    let hash (g, cx, _, e) = ((g * 1000003) lxor (cx * 49157) lxor B.expr_hash e) land max_int
-  end) let infer_p = InferH.create 4096
+    let equal (g, cx, x, a) (h, cy, y, b) = g = h && cx = cy && (x == y || ctx_equal x y) && a == b
+    let hash (g, cx, _, e) = ((g * 1000003) lxor (cx * 49157) lxor B.expr_hash e) land max_int end)
+  let infer_p = InferH.create 4096
   (* Open proof-irrelevance frames, content-keyed. A pair whose TYPE
      comparison re-enters the same PI frame (relative-BVar re-relativization
      can close such a loop where Lean's absolute FVars cannot) gets "not via
@@ -638,9 +603,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           let doms = ref [] and ids = ref [] and dref = ref dom and app = ref (List.nth fields p) in
           while (match B.view (whnf env !dref) with B.Pi _ -> true | _ -> false) do
             let _, d, cod = as_pi env !dref in let id = fresh_id () in let x = mk_fvar id "y" d in
-            doms := !doms @ [d]; ids := !ids @ [id];
-            dref := subst_bvar0 cod x;
-            app := B.mk_app !app x
+            doms := !doms @ [d]; ids := !ids @ [id]; dref := subst_bvar0 cod x; app := B.mk_app !app x
           done;
           let h, es = peel (whnf env !dref) in let npl = List.length params in
           let is_ind = match B.view h with B.Const (n, _) -> Name.equal n ind | _ -> false in
@@ -690,13 +653,9 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                 raise (Declined ("literal application of " ^ n ^ " is outside bean's verified claims"))
             | B.N_not_lit -> const_head env n ls head elims
           end | _ -> const_head env n ls head elims
-      end | B.Other o -> begin match B.expand_other o with
-        | Some e' -> step_head env e' elims
-        | None -> rebuild head elims
-      end | B.BVar k -> begin match zeta_bvar !ambient_ctx k with
-        | Some v -> step_head env v elims
-        | None -> rebuild head elims
-      end | _ -> rebuild head elims
+      end | B.Other o -> (match B.expand_other o with Some e' -> step_head env e' elims | None -> rebuild head elims)
+      | B.BVar k -> (match zeta_bvar !ambient_ctx k with Some v -> step_head env v elims | None -> rebuild head elims)
+      | _ -> rebuild head elims
   (* the lookup-driven Const step: delta-unfold, ctor-proj iota, recursor iota, or stuck *)
   and const_head env n ls head elims = match Env.lookup env n with
     (* def/opaque/THEOREM bodies unfold (Lean 4.36 has_value includes theorems;
@@ -706,18 +665,14 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         match instantiate_levels body levels ls with
         | Some body' -> step_head env body' elims
         | None -> rebuild head elims (* arity mismatch: stuck *)
-      end | Some (Decl.Constructor _) -> begin match iota_ctor env n elims with
-        | Some (h', e') -> step_head env h' e'
-        | None -> rebuild head elims
-      end | Some (Decl.Recursor r) -> begin
+      end | Some (Decl.Constructor _) -> (match iota_ctor env n elims with Some (h', e') -> step_head env h' e'
+        | None -> rebuild head elims) | Some (Decl.Recursor r) -> begin
         let red = if r.n_motives > 1 then flat_iota env n ls r elims
           else iota_rec env n ls r.ind r.n_params r.rec_fields elims in match red with
         | Some (h', e') -> step_head env h' e'
         | None -> rebuild head elims
-      end | Some (Decl.Quot _) -> begin match quot_reduce env n elims with
-        | Some (h', e') -> step_head env h' e'
-        | None -> rebuild head elims
-      end | Some _ | None -> rebuild head elims
+      end | Some (Decl.Quot _) -> (match quot_reduce env n elims with Some (h', e') -> step_head env h' e'
+        | None -> rebuild head elims) | Some _ | None -> rebuild head elims
 
   (* memo only for closed terms: an open term's whnf is ctx-dependent *)
   and whnf env e = with_delta true (fun () -> memo_whnf (whnf' env) e)
@@ -819,11 +774,9 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   (* Lean is_prop: the inferred sort level normalizes to zero *)
   and is_prop env ctx e = Level.is_zero (as_sort env (infer env ctx e)) and is_def_eq env a b = enter ();
     Fun.protect ~finally:(fun () -> decr rec_depth) (fun () -> let rec loop pending = match pending with
-      | [] -> true
-      | (l, r) :: rest -> if same l r then loop rest
+      | [] -> true | (l, r) :: rest -> if same l r then loop rest
           else begin let l' = whnf_core env l in let r' = whnf_core env r in
-            if not (same l l') || not (same r r') then loop ((l', r') :: rest) else lazy_delta l' r' rest
-          end
+            if not (same l l') || not (same r r') then loop ((l', r') :: rest) else lazy_delta l' r' rest end
     (* Lean has_value (type_checker.cpp): def/opaque/theorem heads are unfoldable;
        bean stores no hints, so every such head has a body. *)
     and dval env n ls = match Env.lookup env n with
@@ -930,13 +883,11 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           end | _ -> false
       with TypeError _ -> false
     and head_eq h1 h2 = match (B.view h1, B.view h2) with
-      | B.BVar i, B.BVar j -> i = j
-      | B.FVar (i, _, _), B.FVar (j, _, _) -> i = j
+      | B.BVar i, B.BVar j -> i = j | B.FVar (i, _, _), B.FVar (j, _, _) -> i = j
       | B.Sort l1, B.Sort l2 -> level_eq l1 l2
       | B.Const (n1, ls1), B.Const (n2, ls2) -> Name.equal n1 n2 && List.length ls1 = List.length ls2
           && List.for_all2 level_eq ls1 ls2
-      | B.Other o1, B.Other o2 -> B.def_eq_other o1 o2
-      | _ -> false
+      | B.Other o1, B.Other o2 -> B.def_eq_other o1 o2 | _ -> false
     and zip_elims s1 s2 = if List.length s1 <> List.length s2 then raise NotDefEq;
       List.filter_map (fun (k1, k2) -> match (k1, k2) with
           | SArg a, SArg b -> Some (a, b) | SProj (n1, i), SProj (n2, j) when Name.equal n1 n2 && i = j -> None
@@ -952,8 +903,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         when Name.equal n sn && Array.length ctors = 1 ->
         if idx < 0 || not (all_args elims) then raise (TypeError "invalid projection")
         else begin let args = List.map unarg elims in if List.length args <> n_params + n_indices then
-            raise (TypeError "projection type arity")
-          else begin let cname = ctors.(0).ctor_name in match Env.lookup env cname with
+            raise (TypeError "projection type arity") else begin let cname = ctors.(0).ctor_name in match Env.lookup env cname with
             | Some (Decl.Constructor { levels; ind; ty = cty; _ }) when Name.equal ind sn ->
                 let r = ref (match instantiate_levels cty levels ls with
                      | Some t -> t
@@ -969,8 +919,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                     raise (TypeError "invalid projection");
                   r := subst_bvar0 cod (B.mk_proj sn i base) done;
                 let _, dom, _ = as_pi env !r in if prop_ty && not (is_prop env ctx dom) then
-                  raise (TypeError "projection extracts data from a Prop");
-                dom
+                  raise (TypeError "projection extracts data from a Prop"); dom
             | _ -> raise (TypeError "unknown projection constructor") end end
     | _ -> raise (TypeError "projection from a non-structure type")
 
@@ -982,9 +931,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           | Level.AParam p when not (List.exists (Name.equal p) allowed) ->
               raise (TypeError "invalid reference to undefined universe level parameter") | _ -> ())
         (Level.atomize l) in ignore (Subst.transform (function
-           | (B.Sort l, _) -> chk l; `Keep
-           | (B.Const (_, ls), _) -> List.iter chk ls; `Keep
-           | _ -> `Keep) e)
+           | (B.Sort l, _) -> chk l; `Keep | (B.Const (_, ls), _) -> List.iter chk ls; `Keep | _ -> `Keep) e)
   (* Peel top-level Pi telescopes of whnf'd types: (domains, head, spine) *)
   let rec pi_chain env e acc = let h, elims = peel (whnf env e) in match (elims, B.view h) with
     | ([], B.Pi (_, dom, cod)) -> pi_chain env cod (dom :: acc) | _ -> (List.rev acc, h, elims)
@@ -1003,8 +950,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      the export. Mutual/nested blocks stay declined by the scanner (P2-C2/C3). *)
   let is_not_zero l =
     List.exists (fun (a : Level.atom) -> a.Level.shift > 0) (Level.atomize l) let has_occ name e = try
-      ignore (Subst.transform (function (B.Const (n, _), _) when Name.equal n name -> raise Exit | _ -> `Keep) e);
-      false
+      ignore (Subst.transform (function (B.Const (n, _), _) when Name.equal n name -> raise Exit | _ -> `Keep) e); false
     with Exit -> true
   let same_var a b =
     match (B.view a, B.view b) with B.FVar (i, _, _), B.FVar (j, _, _) -> i = j | _ -> false
@@ -1024,9 +970,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   let open_telescope env e ps = let np = List.length ps in let rec go k e pdoms fields = match B.view (whnf env e) with
       | B.Pi (_, dom, cod) -> if k < np
           then go (k + 1) (subst_bvar0 cod (List.nth ps k)) (dom :: pdoms) fields
-          else let v = mk_fvar (fresh_id ()) "x" dom in
-            go (k + 1) (subst_bvar0 cod v) pdoms ((dom, v) :: fields) | _ -> (e, List.rev pdoms, List.rev fields) in
-    go 0 e [] []
+          else let v = mk_fvar (fresh_id ()) "x" dom in go (k + 1) (subst_bvar0 cod v) pdoms ((dom, v) :: fields)
+      | _ -> (e, List.rev pdoms, List.rev fields) in go 0 e [] []
   (* The inductive's own telescope: (param doms, param vars, index doms, index
      vars, result level); guards keep malformed exports rejecting, not crashing *)
   let ind_telescope env (i : Decl.ind) = let np = i.n_params and ni = i.n_indices in
@@ -1080,10 +1025,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      fields are recoverable from the return args (Coq's non-uniform params).
      Otherwise a fresh level param: u, u_1, u_2, ... avoiding the inductive's. *)
   let eliminator env (i : Decl.ind) result = let nc = Array.length i.ctors in if is_not_zero result || nc = 0
-    then `Param
-    else if nc > 1
-    then `Zero
-    else begin
+    then `Param else if nc > 1 then `Zero else begin
       (* one constructor: every field whose type lives above Prop must occur
          literally in the RETURN application (Lean's non-uniform-param check).
          Lean shares ONE local-context telescope between the ctor fields and
@@ -1116,9 +1058,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       let doms = ref [] and ids = ref [] and dref = ref dom and app = ref v in
       while (match B.view (whnf env !dref) with B.Pi _ -> true | _ -> false) do
         let _, d, cod = as_pi env !dref in let id = fresh_id () in let x = mk_fvar id "y" d in
-        doms := !doms @ [d]; ids := !ids @ [id];
-        dref := subst_bvar0 cod x;
-        app := B.mk_app !app x
+        doms := !doms @ [d]; ids := !ids @ [id]; dref := subst_bvar0 cod x; app := B.mk_app !app x
       done;
       let h, es = peel (whnf env !dref) in match B.view h with
       | B.Const (n, _) when Name.equal n ind && all_args es && List.length es = np + ni ->
@@ -1178,8 +1118,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       "flat recursor over an indexed inductive (bean cannot yet certify) (open)")
     else if Array.length r.flat_rules = 0 then raise (TypeError "flat recursor without computation rules") else begin
       let _, ps, _, _, result = ind_telescope env i in let rec_lvls = match eliminator env i result with
-        | `Zero -> i.levels
-        | `Param -> let nm = elim_param_name i.levels in nm :: i.levels in
+        | `Zero -> i.levels | `Param -> let nm = elim_param_name i.levels in nm :: i.levels in
       if not (List.equal Name.equal rec_lvls r.levels) then raise (TypeError "recursor level parameter mismatch")
       else begin
         check_levels r.ty r.levels;
@@ -1259,8 +1198,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                raise (TypeError "constructor level parameters mismatch");
              let pdoms, ps, _, _, result = ind_telescope env i in
              let h, cpdoms, flds = open_telescope env ty ps in
-             if List.length pdoms <> i.n_params || List.length cpdoms <> i.n_params
-                || List.length flds <> n_fields
+             if List.length pdoms <> i.n_params || List.length cpdoms <> i.n_params || List.length flds <> n_fields
              then raise (TypeError "constructor arity mismatch") else begin List.iter2
                  (fun a b -> if not (is_def_eq env a b) then raise (TypeError "constructor parameter mismatch"))
                  pdoms cpdoms;
@@ -1301,11 +1239,9 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      themselves (014_selfProof pins this); inductives/recursors use the
      insert-first path (Lean's addInductive). *)
   let add_checked env n d = match d with
-    | Decl.Inductive i -> let env1 = Env.add env n d in let d' = Decl.Inductive (derive_inductive env1 n i) in
-        check_decl env1 d';
-        Env.add env1 n d'
-    | Decl.Recursor _ -> let d' = derive_recursor env n d in check_decl env d';
-        Env.add env n d'
+    | Decl.Inductive i -> let env1 = Env.add env n d in
+        let d' = Decl.Inductive (derive_inductive env1 n i) in check_decl env1 d'; Env.add env1 n d'
+    | Decl.Recursor _ -> let d' = derive_recursor env n d in check_decl env d'; Env.add env n d'
     | _ -> check_decl env d; Env.add env n d
   (* Mutual block (lean4export emits types+ctors+recs together): insert all,
      derive, then check — mutual ctor types mention their peers. *)
@@ -1314,8 +1250,6 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     let env2 = List.fold_left (fun e (n, d) -> match d with
           | Decl.Inductive i -> Env.add e n (Decl.Inductive (derive_inductive e n i))
           | Decl.Recursor _ -> Env.add e n (derive_recursor env1 n d) | _ -> e) env1 items in
-    List.iter (fun (n, _) -> match Env.lookup env2 n with
-        | Some d -> check_decl env2 d
-        | None -> assert false) items;
+    List.iter (fun (n, _) -> match Env.lookup env2 n with Some d -> check_decl env2 d | None -> assert false) items;
     env2
 end

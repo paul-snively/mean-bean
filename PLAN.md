@@ -1846,6 +1846,103 @@ the landed scanner into Pass (parse+validate+meta+deps) + Scan functor (lazy tab
 add slim Shared scheduler + Runner + K-wiring in mean.ml; landing re-gates everything as usual.
 NEXT: integration increment 1 in probe tree synced to landed tier (post-diet backend+scanner semantics).
 
+PART 124 / INCREMENT 16 (INTEGRATION-A LANDED @ d03978d2, measured 2026-12-04): mean_backend.ml
+functor-ized: module Make (C : sig val base : int end) with let stamp = ref C.base, plus alias
+module Mean_backend = Make (base 0) so mean.ml and the three differential/fuzz test sites are
+untouched. +5 lines (231 total); kernel+mean 1,866 -> 1,871 (committed wall 2,000; headroom 129).
+Verdict-neutral by construction (base 0 == historic single-instance behavior) and proven necessary at
+K>1 by part 117 (foreign payload nodes poison id-keyed hash-cons without the backend id-base partition).
+Full gate green: build, runtest 21 tests, corpora 193/193, ocamlopt firewall, loc. CI run 47432418596.
+NEXT (integration B): restructure mean_scanner.ml into Pass (parse+eager validate+meta+direct-dep
+closure+candidates) + Shared slim scheduler (lock-once loop pattern, skip-on-error-line) + Scan functor
+(lazy tables + drain + baseline-faithful checkers), K=1 default serial path first (part 123 proved
+K=1 Pass/lazy ~1.00-1.06x baseline), full re-gate; then integration C: -K wiring in mean.ml.
+Budget: headroom 129 vs est +120-145 -> razor-thin; diet-3 fallback identified (unify the two
+hand-rolled JSON parsers via kernel placement pays ~80 mean lines and keeps kernel+bean <= 2,000).
+
+PART 125 (INTEGRATION-B ARCHITECTURE CORRECTION — the V2 probe shape is DISQUALIFIED for the tier by
+P5 memory; new target = V3 'eager-fragments + deferred-DAG-checks' hybrid): Measured facts: Sernau
+compact.ndjson is 5.17 GB on disk; the landed eager mean ran it @ ulimit -v 2000000 with peak **126 MB
+/ 1.17 s** (rc=1 reject@84,681) — because eager streaming ABORTS at the first failing line, memory is
+bounded by the failing PREFIX. V2's design (Pass stores ALL lines + every fragment jval before any
+check) would need ~file-scale memory: on 5.17 GB that is OOM-class — the rb_632966 33 MB slices
+concealed this completely. A windowed Pass is also unsound-to-implement: a late decl references any
+earlier fragment, so the eviction watermark is unbounded. ALSO: diet-3 (parser unification into kernel)
+was RECOMPUTED and does NOT pay kernel+mean at all (moves lines from mean tier INTO kernel, which is
+counted in both sums) — its value is bean-tier/kernel-cap headroom only. NEW V3 HYBRID DESIGN (fits
+headroom 129): keep the landed EAGER scanner essentially as-is per instance — the cheap fragment/name/
+level phase stays line-sequential per worker (fragments are dense-id sequential by format), and it also
+gives every worker its own eager B-node tables from the streamed prefix (no jval store, no lazy tables,
+no Pass module — memory = K x prefix-scale, matches baseline streaming behavior on grh-class exports);
+DEFER only the expensive part: at each decl line the scanner REGISTERS the decl (ordinal, deps via the
+cheap closure walk over eager frag consts, candidates as today) but the kernel add_checked/add_block
+goes through the Shared DAG scheduler out-of-order (ready = direct-deps checked; claim/publish/await;
+skip-on-error-line + Pass-side stop at best error line = baseline early-abort analogue; natVal gate on
+an eager line waits only on LOWER ordinals — deadlock-free by ordinal descent). Fragment materialization
+is never duplicated across workers; only Env+checked-payload scales with K (drain injection as proven
+L1-sound). Est +80-120 lines -> inside 129. NEXT: prototype V3 in probe tree (mean_v3.ml built on the
+landed scanner shape), parity battery + rb wall + grh-compact 2 GB envelope re-check BEFORE any tier
+edit.
+
+PART 126 (V3 HYBRID PROBE MEASURED — GREEN LIGHT for tier integration; single mechanism serves both
+serial default and parallel): mean_v3 probe = per-instance EAGER scanner (fragments built line-
+sequentially exactly like the landed tier — memory = K x prefix-scale, grh-safe shape) + DEFERRED
+out-of-order kernel checks via direct-dep DAG scheduler + interleaved eager gates (a worker blocked at
+the natVal gate claims and runs ready deferred work below its own scan watermark — eliminates the
+V2b-class lockstep/deadlock; V2b's eager-claim failure was claiming-starvation, NOT the eager shape).
+Measured 2026-12-04: (a) battery 18/18 exact verdict parity at K=4 (rc+message+line; incl nat-lit-*,
+app-lam, beta-ladder, shared-subterm, let-ladder, k-rec-conv, nat-lit-add-bad@460, level-imax-leq
+decline@69, orphan-ctor reproducing kernel 'constructor without inductive'@19); (b) rb_632966 vs
+baseline 34.95s/1.86GB: K=2@4GB 23.80s/2.87GB = 1.47x MATCH reject@632966 (IN 4GB LANE); K=4@5GB
+16.84s/3.91GB = 2.08x MATCH; rb_904402 K=2 22.66s/3.10GB MATCH (V2 shape crashed there); (c) K=1 =
+default-path cost of the single mechanism vs baseline: grind-ring-5 19.82/20.73, fueled-chain
+128.08/128.89, deep-n21 54.06/52.08 (-4%, lane 300s ample), rb 35.81/34.99 (-2%) — all MATCH, peaks
+1.00-1.07x baseline => no dual-path needed, the restructured path IS the default; (d) chain-shaped
+fixtures gain nothing from DAG parallelism (grind K=2 1.00x, fueled K=2 1.03x, deep-n21 K=2 0.91x):
+their dep chains are inherently serial — consistent with owner 'no perf work' rulings. NON-OBVIOUS
+FIXES (all in Strata): (1) DEPS ALREADY DONE AT REGISTRATION: a late-registered decl whose deps were
+published earlier got revdeps edges AFTER their publish -> remaining never decremented -> scheduler
+stall with err=None (masqueraded as accept-risk). Fix: only non-Done deps count as live and get the
+edge. (2) FORWARD vs DANGLING name refs: dangling (never declared) is faithful in deferred execution
+(kernel reproduces the exact error; orphan-ctor proves it); forward (declared later) can drain-pollute
+the env and wrongly ACCEPT a baseline-reject file. Fix: dangling registry — if the name is later
+declared, every referring line gets a synthesized Scan decline AT ITS OWN LINE (verdict pinned; good
+files can never contain forward refs — baseline would reject them — so this never worsens a good
+fixture; corpus mechanically audited: zero forward refs, orphan-ctor dangling only). (3) STAMP LEAK:
+an exception inside a deferred check leaves scan_stamp=-1 and the eager scanner starts materializing
+fragments under the check stamp; run_one wraps try/finally restore. (4) locking: private record0 under
+held mutex vs public locking record. NEXT: integration B1 in the tier (slim Shared ~120-140 lines +
+scanner restructure to register/deferred-checker split; default K=1 lands as the corpus path itself,
+proven ~baseline by (c); full 5-leg gate) then B2 (opt-in -K in mean.ml + kernel fresh_ctr export ~+3;
+K=4 rb peak 3.91GB -> document lane guidance: K=2 for rb-class in 4GB lane). Headroom 129 must cover
+B1+B2 combined — count lines as they land; if overruns, STOP before pushing (wall is non-renegotiable)
+and report options. grh-compact re-check requires streaming driver (probe pre-arrays lines); do it
+against the tier build once B1 lands.
+
+PART 127 (INTEGRATION COST ACCOUNTED — BUDGET COLLISION with the 2,000 wall; STOPPED for owner
+ruling 2026-12-04). Honest line accounting from the landed mean_v3 probe (623 lines total): the Shared
+scheduler module alone is 158 lines instrumented (~135-150 slimmed; the part-125 guess of +80-120 for
+the whole integration was wrong — the registration barrier, claim eligibility/abandon, forward-vs-
+dangling registry and interleaved gating are the bulk); scanner glue ~+70 (frag_meta recording,
+transitive closure walk, reg arms, run_one/run_safe/help/drain, gate interleave, watermark/drained/
+name_ord fields; the handle_* checkers are reused verbatim); mean.ml driver rewrite 32 -> ~80
+(per-worker streaming readers, Domain spawn/join, -K parsing: +~50; per-worker independent streaming
+preserves grh memory AND, with per-line drain at K=1, bounds the deferred-jd backlog — a racing eager
+pass that drained only at EOF would hold the whole file's jd in memory: OOM-class on grh-compact);
+kernel fresh_ctr/set_fresh_base export +3. TOTAL ~+255-265 vs headroom 129: OVERRUN ~130 lines.
+Options put to owner: (A) fund integration with ~130 lines of verdict-neutral KERNEL diet (kernel
+1,321 -> ~1,190; every wall stays; audit-core diet risk, full gate guards) [recommended]; (B) trim the
+parallel shape (drop the forward-reference safety net ~-20 — corpus has zero forward refs but
+adversarial soundness weakens: semantic trade-off; further trims hit perf or soundness); (C) keep
+parallel as out-of-tree measurement kit only — the tier DONE condition never required integration; (D)
+owner raises the committed 2,000 wall. NO tier edits made pending ruling.
+
+OWNER RULING 2026-12-05 (part 127): option **(A) "Fund via kernel diet"** chosen via question tool —
+the ~+255-265 integration lines are paid by ~130 lines of verdict-neutral kernel diet (kernel 1,321 ->
+~1,190), landing as their own fully-gated increments; integration B1 proceeds only once kernel+mean
+headroom covers the measured cost. Options B (trim forward-reference safety net), C (out-of-tree kit
+only) and D (raise the wall) DECLINED — no semantic trims, no wall renegotiation.
+
 MEASUREMENT-HYGIENE ADDENDUM (part 91/92 lineage): a batch once printed `rc=0` for runs whose real code was 1 and
 124 — appending `$(grep ...)` AFTER `echo rc=$?` reports the PIPELINE's status, not the program's. Rule: capture
 `ec=$?` on its own line immediately after the run; verdict lines may only be printed afterwards.
