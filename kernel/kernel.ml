@@ -209,6 +209,7 @@ end
 module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   (* Locally nameless fresh supply; one Make instance per domain (see PLAN.md). *)
   let fresh_ctr = ref 0
+  let set_fresh_base b = fresh_ctr := b
   let fresh_id () = incr fresh_ctr; !fresh_ctr
   let mk_fvar id name ty = B.mk_fvar id name ty
 

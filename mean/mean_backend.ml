@@ -44,14 +44,10 @@ module Make (C : sig val base : int end) = struct
   type expr = { id : int; hash : int; closed : bool; fvars : bool; frag : int; view : view }
   and view =
       BVar of int
-    | FVar of int * Kernel.Name.t * expr
-    | Sort of level
-    | Const of Kernel.Name.t * level list
-    | App of expr * expr
-    | Lam of Kernel.Name.t * expr * expr
-    | Pi of Kernel.Name.t * expr * expr
-    | Let of Kernel.Name.t * expr * expr * expr
-    | Proj of Kernel.Name.t * int * expr
+    | FVar of int * Kernel.Name.t * expr | Sort of level
+    | Const of Kernel.Name.t * level list | App of expr * expr
+    | Lam of Kernel.Name.t * expr * expr | Pi of Kernel.Name.t * expr * expr
+    | Let of Kernel.Name.t * expr * expr * expr | Proj of Kernel.Name.t * int * expr
     | Other of opaque
   let view e = e.view
   (* cached node flags: closed = no BVar (Lean HAS_LOOSE_BVARS analogue);
@@ -62,7 +58,6 @@ module Make (C : sig val base : int end) = struct
   let scan_stamp = ref (-1)
   let set_scan_stamp i = scan_stamp := i
   let node_frag e = e.frag
-
   let stamp = ref C.base
   (* interning is perf, not semantics: at the cap the table resets — released
      nodes are garbage, stale ids only weaken identity paths (kernel rechecks) *)
@@ -72,19 +67,13 @@ module Make (C : sig val base : int end) = struct
     let y = (x lxor (x lsr 30)) * 0x2127599BF4325C37 in
     (y lxor (y lsr 28)) land max_int
   let view_hash v = match v with
-    | BVar i -> hmix 11 i
-    | FVar (i, _, t) -> hmix (hmix 13 i) t.hash
-    | Sort l -> hmix 17 (Hashtbl.hash l)
-    | Const (n, ls) -> hmix 19 (Hashtbl.hash (n, ls))
-    | App (f, a) -> hmix f.hash (hmix 23 a.hash)
-    | Lam (_, t, b) -> hmix (hmix 29 t.hash) b.hash
-    | Pi (_, d, c) -> hmix (hmix 31 d.hash) c.hash
-    | Let (_, t, v, b) -> hmix (hmix (hmix 37 t.hash) v.hash) b.hash
-    | Proj (n, i, e') -> hmix (hmix 41 e'.hash) (Hashtbl.hash (n, i))
-    | Other o -> hmix 43 (Hashtbl.hash o)
+    | BVar i -> hmix 11 i | FVar (i, _, t) -> hmix (hmix 13 i) t.hash
+    | Sort l -> hmix 17 (Hashtbl.hash l) | Const (n, ls) -> hmix 19 (Hashtbl.hash (n, ls))
+    | App (f, a) -> hmix f.hash (hmix 23 a.hash) | Lam (_, t, b) -> hmix (hmix 29 t.hash) b.hash
+    | Pi (_, d, c) -> hmix (hmix 31 d.hash) c.hash | Let (_, t, v, b) -> hmix (hmix (hmix 37 t.hash) v.hash) b.hash
+    | Proj (n, i, e') -> hmix (hmix 41 e'.hash) (Hashtbl.hash (n, i)) | Other o -> hmix 43 (Hashtbl.hash o)
   let flags_of v = match v with
-    | BVar _ -> (false, false) | FVar _ -> (true, true)
-    | Sort _ | Const _ | Other _ -> (true, false)
+    | BVar _ -> (false, false) | FVar _ -> (true, true) | Sort _ | Const _ | Other _ -> (true, false)
     | App (f, a) | Lam (_, f, a) | Pi (_, f, a) -> (f.closed && a.closed, f.fvars || a.fvars)
     | Proj (_, _, f) -> (f.closed, f.fvars)
     | Let (_, f, g, h) -> (f.closed && g.closed && h.closed, f.fvars || g.fvars || h.fvars)
@@ -110,7 +99,6 @@ module Make (C : sig val base : int end) = struct
   let mk_pi _ d c = hc (d.id, c.id) pi_t (Pi ("x", d, c))
   let mk_let _ t v b = hc (t.id, v.id, b.id) lt_t (Let ("x", t, v, b))
   let mk_proj n i e' = hc (n, i, e'.id) pj_t (Proj (n, i, e'))
-
   let expr_eq (a : expr) (b : expr) = a.id = b.id
   let expr_hash e = e.hash
 
@@ -122,8 +110,7 @@ module Make (C : sig val base : int end) = struct
      them through the nat_fold/offset/ctor_form hooks below *)
   let def_eq_other o1 o2 =
     match (o1, o2) with
-    | NatLit a, NatLit b -> Z.equal a b
-    | StrLit a, StrLit b -> String.equal a b
+    | NatLit a, NatLit b -> Z.equal a b | StrLit a, StrLit b -> String.equal a b
     | _ -> false
   let other_type = function
     | NatLit _ -> Some (mk_const "Nat" [])
@@ -187,8 +174,7 @@ module Make (C : sig val base : int end) = struct
     match v, elims with
     | Const ("Nat.zero", []), [] -> O_zero
     | Const ("Nat.succ", []), [ a ] -> O_pred a
-    | Other (NatLit c), [] -> if Z.equal c Z.zero then O_zero else O_pred (mk_nat (Z.pred c))
-    | _ -> O_none
+    | Other (NatLit c), [] -> if Z.equal c Z.zero then O_zero else O_pred (mk_nat (Z.pred c)) | _ -> O_none
 
   (* Lean nat_lit_to_constructor / string_lit_to_constructor (inductive.cpp) *)
   let utf8_codes s =
@@ -217,15 +203,13 @@ module Make (C : sig val base : int end) = struct
     | NatLit c -> Some (`Direct (if Z.equal c Z.zero then mk_const "Nat.zero" []
           else mk_app (mk_const "Nat.succ" []) (mk_nat (Z.pred c))))
     | StrLit s -> Some (`Whnf (str_chain s))
-
   let mk_nat_lit s =
     if String.length s > 0 && String.for_all (fun c -> c >= '0' && c <= '9') s
     then Some (mk_nat (Z.of_string s)) else None
   let mk_str_lit s =
     if String.length s <= 128_000_000 then Some (hc s sl_t (Other (StrLit s))) else None
   let other_show = function
-    | NatLit v -> Some (`Nat (Z.to_string v))
-    | StrLit s -> Some (`Str s)
+    | NatLit v -> Some (`Nat (Z.to_string v)) | StrLit s -> Some (`Str s)
 end
 
 module Mean_backend = Make (struct let base = 0 end)

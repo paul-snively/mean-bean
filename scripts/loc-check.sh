@@ -70,7 +70,7 @@ check() {
 
 check "bean backend (bean_backend+bean_scanner+bean)" 760 bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml
 check "kernel (shared functor)" 1550 kernel/kernel.ml
-check "bean footprint (kernel+bean)" 2200 kernel/kernel.ml bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml
-check "mean footprint (kernel+mean)" 2200 kernel/kernel.ml mean/mean_backend.ml mean/mean.ml mean/mean_scanner.ml
+check "bean footprint (kernel+bean)" 2000 kernel/kernel.ml bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml
+check "mean footprint (kernel+mean)" 2000 kernel/kernel.ml mean/mean_backend.ml mean/mean.ml mean/mean_scanner.ml mean/mean_shared.ml
 
 exit "$fail"

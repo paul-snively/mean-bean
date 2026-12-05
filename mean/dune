@@ -7,5 +7,5 @@
 (executable
  (name mean)
  (public_name mean)
- (modules mean mean_scanner)
+ (modules mean mean_scanner mean_shared)
  (libraries kernel mean_backend hc zarith yojson domainslib))
