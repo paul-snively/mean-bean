@@ -351,9 +351,11 @@ Continuous fuzzing + counterexample laundering:
   incapable; lazy-open infer redesign is the named route). bean-verified divergences open: #2 (rb_632966)
   and #3 (rb_904402) remain honest mainline rejects, pinned as-is; mean reproduces both rows exactly
   (measured today on compact and on both rb prefixes).
-  Remaining for "done": integration B2 (`-K` opt-in, funded by the 4 mean-tier joins + blank trims still
-  in reserve); upstream YAML drafts REFRESHED + schema-validated at `588d872b` (part 132, submission-ready)
-  — sign-off/publishing remains owner-only.
+  Remaining for "done": OWNER RULING 2026-12-05 (part 133) re-sequenced the plan — **no mutability in
+  bean or mean, period; mean must use yojson + hc + domainslib as contracted; integration B2 (`-K`
+  hand-rolling) PARKED**; next work is probes A (pure-functional kernel) and B (contracted-library mean),
+  out-of-tree, tier gated. Upstream YAML drafts REFRESHED + schema-validated at `588d872b` (part 132,
+  submission-ready) — sign-off/publishing remains owner-only.
 
 - **P0 — done.** Toolchain (opam 5.2 switch, dune, hc/zarith/yojson/domainslib,
   qcheck/alcotest/crowbar), dune workspace, fixtures.lock (Arena round-2026-09,
@@ -2069,6 +2071,95 @@ LOC-exempt). Both drafts re-validated programmatically against the LIVE schemas/
 keys inside the allowed set, required run+language present, git-entrant branch satisfied (url+run, no
 dir), rev matches ^[a-fA-F0-9]{7,40}$, ocaml in the language enum, additionalProperties false. STATUS:
 upstream publishing remains OWNER-ONLY (standing HOLD); the drafts are current and submission-ready.
+
+SUPERSEDED FRAMING (owner ruling 2026-12-05, part 133): "effective TCB smaller than declared" is NOT a
+virtue to bank — the design brief's TCB is a CONTRACT. hc/yojson/domainslib are to be USED, and the
+proposed "cleanup" of mean/dune's library list is OFF the table.
+
+PART 133 (OWNER RULING 2026-12-05 — THE PLOT RE-ASSERTED: no mutability in bean or mean, period; mean
+must actually use its contracted TCB). Owner: "Neither bean nor mean should have mutability. Period." and
+"mean should use yojson for streaming exports, hc for hash-consing, and domainslib for concurrency."
+Clarifications obtained: (1) TOTAL purity — no refs, no assignment, no mutable fields anywhere in
+kernel/bean/mean; all data persistent; stdlib Hashtbl/Buffer/Array-as-state are out; (2) mutability inside
+the contracted TCB libraries (hc's shared hash-cons table, yojson, domainslib, zarith internals) is EXEMPT
+and the bean<->mean asymmetry is intentional — bean is Stdlib-only so it must reach the same semantics
+through persistent structures, and the differential test polices any drift; (3) integration B2 (hand-rolled
+`-K` wiring in mean.ml) is PARKED, and the loop's next work is two out-of-tree probes (tier untouched until
+the shapes measure out), with main remaining the measured reference.
+
+Measured drift this ruling corrects (inventoried on main `d3f57c4d`): mean calls NONE of its contracted
+libraries — ingest is a 65-line hand-rolled `parse_json` copied from bean's 62 (mean_scanner.ml:32-96, zero
+Yojson references); hash-consing is hand-rolled Hashtbl machinery (28 interning lines in mean_backend plus
+the per-instance id-base partition hack from part 124) with `hc` never called; "concurrency" is a 146-line
+hand-rolled Mutex/Condition scheduler (15 refs, 10 assignments, 8 Hashtbl mutations) with K HARDWIRED to 1
+— the contracted concurrent component ships no concurrency, while the brief budgeted it at ~110 lines with
+"dispatch on in-degree 0, per-domain disjoint tag ranges" (budget note 2026-11-27, re-affirmed by the owner's
+2026-12-03 DESIGN-BRIEF CORRECTION, which I had on file and still bypassed). Mutability inventory: kernel
+19 refs / 31 assignments / 39 cache+stamp lines; bean_backend 20 refs / 19 assignments; mean_scanner 4 refs
+/ 8 assignments / 3 mutable fields; mean_shared 15 refs / 10 assignments; bean_scanner 1 ref / 6 Hashtbl
+mutations / 1 mutable field.
+
+WHY THIS IS THE PLOT, not a style preference: the mutation inventory IS the bug backlog. Increment 9
+(clear-on-overflow interning) exists because mutable interning tables are uncollectable GC roots; increment
+12 (era-aware interning) exists because scanner-born and kernel-born structures fused into ONE physical
+mutable node; 59 forensics parts chased mutable `birth_ctx`/`ambient_ctx`/`scan_stamp` stamp threading
+(divergences #1-#4); the Obj.magic address-key unsoundness and the id-base partition rule are both
+consequences of shared mutable node tables. Persistent data carries era and context in the value itself, so
+those bug classes and their workarounds disappear BY CONSTRUCTION — and a purely functional kernel is the
+one an auditor can read locally, which is the entire 1,194-line audit promise.
+
+Budget consequence (the two rulings fit): kernel has 356 lines of headroom under its 1,550 cap, but
+kernel+bean has only 222 and kernel+mean has 1. Using the contract SHRINKS the audited mean tier (yojson
+replaces the 65-line parser; hc replaces the hand-rolled interning AND the id-base partition; Pool replaces
+most of the 146-line scheduler), and that contraction is what pays for the kernel-side purity work. No wall,
+lane or gate is renegotiated; every increment stays fully gated and LOC-counted as it lands.
+
+PRE-REGISTERED PROBE PLAN (out-of-tree in /tmp/opencode/purity*, tier untouched): PROBE A = pure-functional
+kernel (Env/levels/nodes persistent; defeq/whnf/infer memos as persistent maps keyed by content; no
+clear-on-overflow, no ambient_ctx/memo_gen/scan_stamp globals, no mutable node fields, no per-instance id
+partition needed because there is no shared mutable table to poison) — measure exact 193-fixture verdict
+parity, the perf lanes (fueled-chain, deep-n21, grind-ring-5, pair-n7) and grh-compact/rb walls; honest
+outcomes pre-registered: persistent memos DELETE the clear-on-overflow resets (today they discard millions
+of entries and re-check — a plausible fueled-chain win) but pay O(log n) + allocation per insert, and a
+regression past a lane budget is a measured finding to report, NOT a lane to renegotiate. PROBE B = mean on
+its contracted stack (yojson streaming ingest, hc hash-consing with mean-but-tiny.md's per-domain tag
+ranges, Domainslib Pool dispatch incl. the -K opt-in the brief budgeted) — measure the LOC delta (expected
+strongly negative), verdict parity and lanes. Neither probe may touch the tier until its numbers are in.
+
+PART 134 (OWNER EXPECTATIONS 2026-12-05 — THE AUDIT EXPERIENCE IS THE ACCEPTANCE CRITERION). Owner
+summary of what auditing each entrant must feel like, recorded as the standard the probes are measured
+against: (1) bean OR mean: "90% review of purely-functional kernel logic with an understanding of
+compilers in OCaml, CIC, and Lean's type system... entities in kernel are named the same as in 'The Lean
+Type System' for easy reference... 'Yep, got it — need hash-consing and there's the API for that, need
+Nats and there's the API for that, OK, looks good pending audit of those libraries.'" (2) bean backend:
+"Ugh, homegrown Nat and hash-consing, Str-based parsing... but if you want to stick to the Stdlib and
+even get in the door, necessary evils. Can't affect soundness, so good." (3) mean backend: "OK, with
+these libraries in the TCB, this is just enabling handling large proofs without hating your life. The
+multicore stuff is especially nice. Good."
+
+Derived concrete obligations (each maps to a probe deliverable):
+- NAMING: kernel entities must match canonical references so an auditor can cross-check line-by-line.
+  Canonical set adopted: Lean 4.36 C++ kernel (type_checker.cpp / level.cpp / inductive.cpp — already the
+  kernel's working vocabulary: whnf 57 uses / infer 25 / is_def_eq 18 / whnf_core 7 / normalize 7 /
+  lazy_delta 3 / eta_expand 3 / congruence 3 / proof_irrel 2 / is_equivalent 2 / is_geq 1 /
+  is_def_eq_proof_irrel 1, counted on main) x Carneiro "The Type Theory of Lean" (judgment names:
+  t-sort/t-app/t-beta/t-eta/t-proof-irrel; algorithmic definitional equality; non-transitivity) x
+  Lean4Lean (VLevel/VExpr/VEnv/IsDefEq/checkType/inferType/addDecl) x the Lean manual "The Type System"
+  chapter (beta/delta/iota/zeta + quotient reduction, eta, proof irrelevance). Deliverable:
+  docs/kernel-naming.md — a three-column map (kernel.ml name <-> lean4 v4.36 C++ symbol <-> Carneiro/
+  manual rule), with every NOT-canonical kernel name either justified as ours (peel, atomize, maxloose,
+  pi_chain, positivity, same_pair...) or renamed during Probe A (renames are LOC-neutral).
+- KERNEL (Probe A audit lens): after purity, reading ANY kernel function must need no state-hunting —
+  no hidden globals to check for soundness; the "pending audit of those libraries" sentence only works if
+  the hash-consing/Nat APIs mean hc/zarith in mean (Probe B) and the Class-2 pure rewrites in bean.
+- BEAN BACKEND (accepted as designed, firewall restated): homegrown 10^9-limb Nat + hand-rolled
+  hash-consing + hand-rolled NDJSON parsing are necessary evils for the Stdlib-only door; "can't affect
+  soundness" must stay provable-by-construction: content-keyed interning (Obj.magic hash-only), Nat
+  policed against GMP by the bean<->mean differential, bare ocamlopt unchanged.
+- MEAN BACKEND (Probe B audit lens): wiring over the pinned TCB must stay THIN (yojson -65..-75, hc
+  -25..-30, Pool replacing the 146-line scheduler) and "multicore... especially nice" obligates a
+  DEMONSTRATED multicore — K=2/K=4 measured on the perf lanes + rb walls, not shipped-but-unused (today's
+  sin: the contracted concurrent component shipped with K hardwired to 1).
 
 queued. DESIGN-BRIEF CORRECTION (owner, 2026-12-03): domainslib is NOT vestigial — it is a contracted mean-tier
 component of the design brief (Budget note 2026-11-27: Domainslib pool ~110 lines, dispatch on in-degree 0,
