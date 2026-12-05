@@ -62,6 +62,24 @@ let rec gen_level d =
          ]
        else [])
 
+(* imax-free fragment: Lean's is_geq (level.cpp v4.36.0) is a COMPLETE decision
+   procedure here (the kernel's known incompleteness lives entirely in the imax
+   rules — the reason lean4lean/nanoda implement fuller procedures). Level laws
+   that are theorems of full level arithmetic (antisymmetry, transitivity) are
+   quantified over this fragment; a kernel-measured counterexample disproves
+   them when raw imax nodes are in scope: (0|v) leq (S v | 1) leq (S imax u v)
+   with the composite non-leq — leanchecker's ctor-universe check (the kernel's
+   is_geq call site) computes the same three verdicts (controls k2/k3/k5 in
+   /tmp/opencode/leqctl, CI run 47511895828 found this organically). *)
+let rec gen_level_imaxfree d =
+  oneof_weighted
+    ((3, return (TB.mk_zero_level ()))
+    :: (2, TB.mk_param_level <$> gen_lvl_name)
+    :: if d > 0 then
+         [ (2, TB.mk_succ_level <$> gen_level_imaxfree (d - 1))
+         ; (2, TB.mk_max_level <$> gen_level_imaxfree (d - 1) <*> gen_level_imaxfree (d - 1)) ]
+       else [])
+
 let rec gen_expr ?(allow_fvar = true) d =
   if d = 0 then
     oneof_weighted
@@ -118,6 +136,7 @@ let qtest name count print gen pred =
 module L = K.Level
 
 let lv = gen_level 4
+let lv_if = gen_level_imaxfree 4
 
 let level_tests =
   [ qtest "norm-idempotent" 400 p_level lv (fun l -> L.eq (L.norm (L.norm l)) (L.norm l))
@@ -135,13 +154,26 @@ let level_tests =
   ; qtest "leq-refl" 400 p_level lv (fun l -> L.leq l l)
   ; qtest "leq-zero" 400 p_level lv (fun l -> L.leq L.zero (L.norm l))
   ; qtest "leq-max-left" 400 p_level2 (pair lv lv) (fun (a, b) -> L.leq (L.norm a) (L.max a b))
-  ; qtest "leq-antisym" 400 p_level2 (pair lv lv) (fun (a, b) ->
+  ; qtest "leq-antisym" 400 p_level2 (pair lv_if lv_if) (fun (a, b) ->
       not (L.leq a b && L.leq b a) || L.eq (L.norm a) (L.norm b))
-  ; qtest "leq-trans" 400 p_level3 (triple lv lv lv) (fun (a, b, c) ->
-      not (L.leq a b && L.leq b c) || L.leq a c)
+  (* transitivity is quantified imax-free — see the gen_level_imaxfree note; the
+     kernel's geq is deliberately incomplete on raw imax nodes. *)
+  ; qtest "leq-trans" 400 p_level3 (triple lv_if lv_if lv_if)
+      (fun (a, b, c) -> not (L.leq a b && L.leq b c) || L.leq a c)
   ; qtest "subst-param-atom" 400 p_name_level (pair gen_lvl_name lv) (fun (p, l) ->
       L.eq (L.subst_param (L.param p) p l) (L.norm l))
-  ]
+  (* kernel geq ground truth on raw imax nodes — every verdict below is a
+     leanchecker 4.36 control (inductive ctor universe check = the kernel's only
+     is_geq call site; battery /tmp/opencode/leqctl/k*.lean, 2026-12-05). These
+     lock the deliberate incompleteness: an imax bounds via its RHS only. *)
+  ; Alcotest.test_case "geq-kernel-spots" `Quick (fun () ->
+      let u = L.param "u" and v = L.param "v" in
+      let r = L.imax (L.imax u v) (L.succ L.zero) in
+      (L.geq r L.zero && L.geq r (L.succ L.zero)
+      && not (L.geq r (L.succ u)) && not (L.geq r (L.succ v))
+      && not (L.geq r (L.max (L.succ v) (L.succ L.zero)))
+      && not (L.leq (L.max L.zero v) (L.succ (L.imax u v))))
+      |> Alcotest.check Alcotest.bool "kernel geq spots" true) ]
 
 (* ---------- substitution engine ---------- *)
 

@@ -1988,6 +1988,31 @@ MEASUREMENT-HYGIENE ADDENDUM (part 91/92 lineage): a batch once printed `rc=0` f
 124 — appending `$(grep ...)` AFTER `echo rc=$?` reports the PIPELINE's status, not the program's. Rule: capture
 `ec=$?` on its own line immediately after the run; verdict lines may only be printed afterwards.
 
+PART 131 (CI-FOUND TEST-ORACLE FIX — `leq-trans` is not a Lean kernel theorem; suite now certified
+against kernel ground truth). Bookkeeping commit `a7264871` (PLAN-only) went CI-RED: qcheck organically
+found the counterexample `("0 | v", "S^1 v | S^1 1", "S^1 imax(u, v)")` for level_laws/leq-trans (CI
+47511895828; qcheck-alcotest reports plain qcheck failures under an [exception] banner — no kernel
+exception exists, verified via deterministic witness tests/repro_leq.exe). DIAGNOSIS: hand-walk of v4.36
+is_geq_core (src/kernel/level.cpp, fetched) on the exact triple gives geq(c,a)=false — matching our
+kernel bit-for-bit. Ground truth measured with leanchecker 4.36 controls that hit the kernel's ONLY
+is_geq call site (inductive.cpp ctor-domain check `is_geq(result_level, succ sort_level(s))`):
+k1 imax(imax u v,1) ≥ 1 ✓accept; k2 ≥ S u ✗reject; k3 ≥ S v ✗reject; k4 ≥ (v+1|1) ✗reject; k5 ≥ (0|v)
+✗reject — identical to our kernel's verdicts. Decisive structural facts recorded: kernel Sort defeq is
+`is_equivalent` (raw or normalize==normalize) — geq plays NO part in Sort defeq; the elaborator's
+universes-constraint geq (Lean/Level.lean) is a DIFFERENT Lean-side algorithm (free-variable axiom
+controls are NOT kernel-geq ground truth — the first four controls were misleading); and the kernel's
+geq is DELIBERATELY incomplete on raw imax nodes — the documented reason lean4lean/nanoda/trepplein
+implement complete procedures (digama0 divergences.md; lean4#2689). So transitivity/antisymmetry are
+laws of full level arithmetic, not of the kernel's algorithm, whenever raw imax nodes are in scope —
+the imported pre-4.36-era test laws were over-claimed (increment 13' era). FIX (tests only, LOC-exempt):
+leq-trans + leq-antisym quantified over the imax-free fragment (kernel geq is complete there); new
+deterministic `geq-kernel-spots` test encodes the five leanchecker ground-truth verdicts + the CI-found
+triple as an oracle pin; repro_leq.ml kept as the deterministic witness (tests/repro pattern). kernel.ml
+touched ZERO lines (verified by git checkout after a probe edit). Suites: 21+21+7+15 green over 6 random
+seeds; corpus gate re-run proves fixtures untouched. The property suite earning its keep by catching a
+wrong TEST (second time — crowbar smoke round precedent) is exactly the audit-culture this project is
+about: laws must describe Lean's actual algorithm, not an idealized algebra.
+
 PART 130 (INTEGRATION B1 LANDED 2026-12-05 — hybrid parallel decl-checking is tier code). Funding
 completed per owner ruling 2026-12-05 ("fund via kernel diet", part 127) plus the owner-approved mean-
 tier extension: when the measured integration cost (+299 lines) outran the -128 kernel diet's 257

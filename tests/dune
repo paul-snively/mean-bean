@@ -13,6 +13,11 @@
  (libraries kernel bean_backend bean_scanner))
 
 (executable
+ (name repro_leq)
+ (modules repro_leq)
+ (libraries kernel bean_backend))
+
+(executable
  (name defdebug)
  (modules defdebug)
  (libraries kernel bean_backend bean_scanner))
