@@ -332,12 +332,13 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-- **Snapshot (2026-12-04, increments 8–13' landed).** Gap tags: **zero**
+- **Snapshot (2026-12-05, kernel diet increment 1 landed).** Gap tags: **zero**
   (pair-n21/deep-n36 stay `beyond-harness` by owner ruling — bean rides their
-  full 600 s lane without crashing). Footprint: kernel **1,321** (cap 1,550), bean tier **584**
-  (cap 760), kernel+bean **1,905** and kernel+mean **1,875** (diet-1 landed, increments through 14)
-  — the committed ≤ 2,000 ratchet is MET.
-  All 193 pins match on 5.4 (slow lane 4 GB / 600 s), CI green through `ef4f2879`; `94d85c57` pushed.
+  full 600 s lane without crashing). Footprint: kernel **1,255** (cap 1,550), bean tier **584**
+  (cap 760), kernel+bean **1,839** and kernel+mean **1,805** — the committed ≤ 2,000 ratchet is
+  MET with headroom bean 161 / mean 195 (diet funding the mean integration: ~130 lines ruled,
+  −66 paid by increment 1; increment 2 staged at −62).
+  All 193 pins match on 5.4 (slow lane 4 GB / 600 s), main `d00a33d6` pushed, CI green run 47465202960.
   P5 torture outcomes measured AND recorded. Increment 12 fixed the grh-84,681 divergence (era-aware
   interning + KArg export-era re-derivation). Increment 13' (2026-12-04, LAND-SPLIT per owner ruling)
   FIXED divergence #4 (min1299897, MAINLINE unsound reject): faithful 4.36 Level module — min repro
@@ -1942,6 +1943,26 @@ the ~+255-265 integration lines are paid by ~130 lines of verdict-neutral kernel
 ~1,190), landing as their own fully-gated increments; integration B1 proceeds only once kernel+mean
 headroom covers the measured cost. Options B (trim forward-reference safety net), C (out-of-tree kit
 only) and D (raise the wall) DECLINED — no semantic trims, no wall renegotiation.
+
+PART 128 (KERNEL DIET INCREMENT 1 LANDED 2026-12-05 — the diet-funding path opens). 43 verdict-neutral
+folds, semantics untouched: match-arm joins across Level (eqv/atom_eq/compare/geq arms, `peel_succ`
+helper replacing two duplicated succ-peel while-loop blocks in geq_core — same semantics: peel all
+LSucc, return (base, count)), WK/DK/InferH Hashtbl key modules, same_pair Const/Proj arms, Subst
+builders (BLet/BProj/Let-visit), memo helpers (memo_whnf/_core/memo_def_eq/cache_failure), begin/end
+inlines in as_zeta/iota_ctor/peel/whnf-loop arms (Other/BVar/Constructor/Recursor/Quot), head_eq,
+check_levels/open_telescope/has_occ, eliminator/derive_flat/infer_proj/check_decl group. NON-OBVIOUS
+fix recorded in Strata: OCaml's `while` grammar needs `do ()` before `done` even when the mutation
+rides in the guard — `while (match L.level_view !x with LSucc y -> (x := y; incr k; true) | _ -> false)
+do () done` parses; omitting `do ()` gives a syntax error that misleadingly points at `done`.
+Measured on 5.4 (all exit codes honest): dune build clean; 21/21 kernel2; **193/193 pins** with
+unchanged slow-lane behavior (fueled-chain accept 131 s, grind-ring-5 20 s, deep-n21 53 s, pair-n7 73 s,
+pair-n21/deep-n36 honest 600 s timeouts); bare-ocamlopt firewall green; loc: kernel **1,321 -> 1,255
+(-66)**, bean tier 584, kernel+bean **1,905 -> 1,839**, kernel+mean **1,871 -> 1,805** (committed wall
+2,000; headroom bean 161 / mean 195). jj main = `d00a33d6`, pushed, CI run 47465202960 GREEN.
+Increment 2 STAGED (not yet applied): 62 verified disjoint line joins, dry-run asserts each old pair
+occurs exactly once (/tmp/opencode/diet2_apply.py: 42 self-contained arm/variant joins incl. B.view,
+Decl, frame variant blocks; 20 continuation joins) — projects kernel -> 1,193, headroom mean 195 -> 257,
+covering the 255-265 measured integration cost with zero slack; B1 starts only after increment 2 lands.
 
 MEASUREMENT-HYGIENE ADDENDUM (part 91/92 lineage): a batch once printed `rc=0` for runs whose real code was 1 and
 124 — appending `$(grep ...)` AFTER `echo rc=$?` reports the PIPELINE's status, not the program's. Rule: capture
