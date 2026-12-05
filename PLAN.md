@@ -332,21 +332,25 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-- **Snapshot (2026-12-05, kernel diet increments 1+2 landed — diet funding complete).** Gap tags: **zero**
-  (pair-n21/deep-n36 stay `beyond-harness` by owner ruling — bean rides their
-  full 600 s lane without crashing). Footprint: kernel **1,193** (cap 1,550), bean tier **584**
-  (cap 760), kernel+bean **1,777** and kernel+mean **1,743** — the committed ≤ 2,000 ratchet MET with
-  headroom bean 223 / mean 257 ≥ the measured integration cost 255-265 (owner ruling: integration paid
-  by −128 kernel diet, parts 128-129). **Integration B1 authorized.**
-  All 193 pins match on 5.4 (slow lane 4 GB / 600 s), main `c5b13998` pushed, CI green run 47471081992.
+- **Snapshot (2026-12-05, integration B1 landed — hybrid parallel decl-checking is tier code).** Gap
+  tags: **zero** (pair-n21/deep-n36 stay `beyond-harness` by owner ruling — bean rides their
+  full 600 s lane without crashing). Footprint: kernel **1,194** (cap 1,550), bean tier **584**
+  (cap 760), kernel+bean **1,778**, kernel+mean **1,999** — the committed ≤ 2,000 ratchet MET with 1
+  line of headroom: B1 (+299) paid by −128 kernel diet (parts 128-129, owner ruling "fund via kernel
+  diet") + −37 mean-tier folds (owner extension 2026-12-05), counted as they landed (part 130). Main
+  `2e4600e2` pushed, CI run 47507379282 GREEN; 193/193 pins, 21 tests, bare ocamlopt on 5.4. Mean-tier
+  validation: 193-fixture soundness sweep 0 fails/0 diffs, line-exact parity, rb walls 35.09/34.98 s
+  (K=1 baseline parity), grh-compact **reject@632,966 34.79 s / 1.97 GB — verdict-identical to bean
+  mainline** (divergences #2/#3 carried honestly; @2 GB: crash class at ulimit, never a verdict).
   P5 torture outcomes measured AND recorded. Increment 12 fixed the grh-84,681 divergence (era-aware
   interning + KArg export-era re-derivation). Increment 13' (2026-12-04, LAND-SPLIT per owner ruling)
   FIXED divergence #4 (min1299897, MAINLINE unsound reject): faithful 4.36 Level module — min repro
   accepts 3.76 s/372 MB, all pins unchanged, zero regressions; the c1 axis (fixes #2/#3) is DEFERRED
   pending a part-93 cure (parts 107–108: KLam1 eager-open is quadratic on binder towers; memos proven
   incapable; lazy-open infer redesign is the named route). bean-verified divergences open: #2 (rb_632966)
-  and #3 (rb_904402) remain honest mainline rejects, pinned as-is.
-  Remaining for "done": mean.yaml draft refresh + upstream YAML sign-off (owner-only).
+  and #3 (rb_904402) remain honest mainline rejects, pinned as-is; mean now matches bean on all three.
+  Remaining for "done": integration B2 (`-K` opt-in, funded by the 4 mean-tier joins + blank trims still
+  in reserve), mean.yaml draft refresh + upstream YAML sign-off (owner-only).
 
 - **P0 — done.** Toolchain (opam 5.2 switch, dune, hc/zarith/yojson/domainslib,
   qcheck/alcotest/crowbar), dune workspace, fixtures.lock (Arena round-2026-09,
@@ -1983,6 +1987,36 @@ be integration itself, counted as they land, STOP-before-push on any projected o
 MEASUREMENT-HYGIENE ADDENDUM (part 91/92 lineage): a batch once printed `rc=0` for runs whose real code was 1 and
 124 — appending `$(grep ...)` AFTER `echo rc=$?` reports the PIPELINE's status, not the program's. Rule: capture
 `ec=$?` on its own line immediately after the run; verdict lines may only be printed afterwards.
+
+PART 130 (INTEGRATION B1 LANDED 2026-12-05 — hybrid parallel decl-checking is tier code). Funding
+completed per owner ruling 2026-12-05 ("fund via kernel diet", part 127) plus the owner-approved mean-
+tier extension: when the measured integration cost (+299 lines) outran the -128 kernel diet's 257
+headroom by 37, the gap was funded with **mean-tier diet** — 18 verdict-neutral arm/continuation joins
+(13 mean_backend, 5 mean_scanner), 16 blank-line trims, 3 folds (usage arm, staged-let join, nat_gate
+reflow) — the binding wall is kernel+mean, so mean-tier folds reduce it identically; kernel untouched at
+1,194. What landed: **mean/mean_shared.ml** (146) the Shared DAG scheduler — registration barrier (every
+instance passes every decl line, first arrival initializes slot+dep edges), claimable when published deps
+are Done and the line is within the claimer's watermark and the best recorded error line, faithful
+dangling-name Scan declines, non-blocking per-line drain (block=false) so K=1 cannot deadlock behind
+work only later lines unblock, publish releases each decl's json (streaming-bounded); **mean_scanner.ml**
+(381) eager REGISTER + deferred kernel checks (run_one restores scan_stamp via try/finally); **mean.ml**
+(63) streaming 4-instance driver, K hardwired 1 in this increment, per-instance fresh-id bases via the
+kernel `set_fresh_base` export. Validation (all exit-code-honest, /tmp/opencode/inc15mean/): mean.exe
+193-fixture soundness sweep **0 unsound, 0 honest diffs**; line-exact parity nat-lit-add-bad@460,
+level-imax-leq decline@69, orphan-ctor@19; rb_632966 **rc=1 reject@632,966 35.09 s / 1.94 GB** and
+rb_904402 rc=1 **34.98 s / 1.91 GB** — K=1 baseline parity (mean v1-era 34.95 s). **grh-compact
+convergence measured**: mean@compact now **rc=1 reject@632,966 (34.79 s, peak 1.97 GB @4 GB ulimit)**,
+byte-for-byte the bean mainline row (bean@compact rc=1 reject@632,966, 46.12 s / 1.91 GB, 3 GB lane:
+mean fits at 1.98 GB) — mean now carries divergences #2/#3 exactly as bean does (honest rejects, lean
+ground truth accepts), the grh-84,681 family stays fixed; the old 126 MB envelope only held because mean
+aborted at 84,681. @2 GB ulimit: rc=134 allocation-failure crash class at ulimit (1.58 GB tracked) —
+never a verdict, and bean's own eager path needs ~1.9 GB for the same prefix; hybrid overhead ≈ +60 MB
+over bean's serial eager path. Serial faithfulness demonstrated: K=1 per-line drain reproduces the
+baseline's exact error lines on the 94.9 M-line file. Gate legs on the landed tree: build clean; 21/21
+kernel2; corpora **193/193**; bare ocamlopt green; loc kernel **1,194** (≤1,550), bean tier **584**
+(≤760), kernel+bean **1,778**, kernel+mean **1,999** (≤2,000, 1 line headroom). jj main = `2e4600e2`,
+pushed; CI run 47507379282 GREEN. NEXT: integration B2 — opt-in `-K` wiring in mean.ml (+~5-10 lines,
+budget-counted) + lane guidance (probe: K=4 rb peak 3.91 GB → 4 GB lane).
 queued. DESIGN-BRIEF CORRECTION (owner, 2026-12-03): domainslib is NOT vestigial — it is a contracted mean-tier
 component of the design brief (Budget note 2026-11-27: Domainslib pool ~110 lines, dispatch on in-degree 0,
 per-domain disjoint tag ranges; segmented arena ~25; streaming ingest + DAG builder ~90; CLI --jobs ~40; declared
