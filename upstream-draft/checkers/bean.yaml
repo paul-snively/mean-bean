@@ -1,14 +1,15 @@
 # DRAFT — upstream submission candidate for lean-kernel-arena (checkers/bean.yaml).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md).
-# Refreshed 2026-12-04 @ main ef4f2879 (increments 12 + 13' landed): footprint, sweep
-# numbers, and the disclosed-divergence status below are all re-measured on that commit.
+# Refreshed 2026-12-05 @ main 588d872b: footprint, sweep numbers and the disclosed
+# divergence status below are re-measured on that commit (gate legs rc-captured:
+# build/runtest/corpora/ocamlopt/loc all 0; corpora 193/193).
 # Schema facts (schemas/checker.json @ master, verified 2026-12-01): required
 # `run` + `language`; git entrant needs `url` (+ `ref`/`rev`); additionalProperties
 # false; `ocaml` is already an allowed language. lka.py maps exit 0/1/2 to
 # accepted/rejected/declined, which is exactly bean's own convention.
 description: |
-  **bean** — a full Lean 4 kernel verifier in 1,905 auditable OCaml lines
-  (a 1,321-line shared kernel functor plus a 584-line backend, scanner and
+  **bean** — a full Lean 4 kernel verifier in 1,778 auditable OCaml lines
+  (a 1,194-line shared kernel functor plus a 584-line backend, scanner and
   driver), built by a single bare `ocamlopt -O2` command with **no library
   dependencies at all** — OCaml stdlib only, so bean adds no external TCB.
 
@@ -26,8 +27,13 @@ description: |
   congruence attempt with its failure memo and unfold-both fallback, proof
   irrelevance for `Prop`, structure eta, unit-like types, and the Nat/String
   literal extensions. Universe levels mirror Lean 4.36's `src/kernel/level.cpp`
-  exactly (`mk_imax` smart rules, normalize keeps IMax nodes, is_equivalent as
-  raw-or-normalized). Nat arithmetic (add/sub/mul/pow/gcd/div/mod/beq/ble/
+  exactly — including its *deliberate incompleteness*: `mk_imax`'s smart rules,
+  normalize keeping IMax nodes, `is_equivalent` as raw-or-normalized, and the
+  partial `is_geq` (an imax bounds a comparison via its right-hand side only).
+  Transitivity/antisymmetry of level ordering are therefore NOT claimed as laws
+  on raw imax nodes; the property suite quantifies them over the fragment where
+  Lean's algorithm is complete and pins the imax cases as leanchecker-controlled
+  spot tests (PLAN part 131). Nat arithmetic (add/sub/mul/pow/gcd/div/mod/beq/ble/
   land/lor/xor/shiftLeft/shiftRight on decimal 10⁹-limb integers) is computed by
   bean itself; its results are policed against GMP by a differential test
   against bean's sibling entrant `mean`, which runs the *same* kernel functor
@@ -37,29 +43,30 @@ description: |
   literals over 10,000 decimal digits, oversized String literals, `Nat.pow` /
   `Nat.shiftLeft` counts over 10⁷, recursion past its 12,000-frame depth cap,
   and malformed ingest. Current measured results on the arena corpus (main
-  ef4f2879, 2026-12-04): all 193 pinned fixtures match their expected verdicts
+  588d872b, 2026-12-05): all 193 pinned fixtures match their expected verdicts
   in the gate lanes (default 2 GB / 30 s; slow lane 4 GB / 600 s —
-  `grind-ring-5` 19.3 s / 1.05 GB, `fueled-chain` 131 s / 2.72 GB,
-  `magma-list-deep-n21` 52 s / 1.0 GB, `magma-list-pair-n7` 75 s / 1.67 GB;
+  `grind-ring-5` 19.0 s / 1.05 GB, `fueled-chain` 144.9 s / 2.73 GB,
+  `magma-list-deep-n21` 50.9 s / 1.00 GB, `magma-list-pair-n7` 74.6 s / 1.62 GB;
   `magma-list-pair-n21` and `magma-list-deep-n36` run their full 600 s lane
   without crashing — beyond the official sweep envelope for Lean's own checker
   too). CI green on the same commit.
 
   Known limitations (disclosed): on the public grh-lean corpora (Sernau/Sutherland
   RH-proof exports — compact 5.17 GB, readable 4.49 GB, original 61.6 GB) bean
-  currently rejects two declarations of the readable export (records 632,966 and
-  904,402) that Lean 4.36's own kernel accepts (divergences #2/#3, fully
-  characterized in the repo's PLAN.md; a lazy-open infer-discipline cure is
-  planned). Two earlier divergences are fixed: the `hints:"abbrev"` family at
-  readable/compact 84,681 and Sutherland-original 84,207 (era-aware interning,
-  increment 12) and record 1,299,897 (faithful 4.36 universe-level semantics,
-  increment 13'). All known divergences are of the over-strict kind
-  (reject/decline where Lean accepts) — no false accepts have ever been observed
-  across the 193-fixture differential and a 10 M-case fuzz campaign.
+  rejects the compact export's declaration 632,966 (46.1 s / 1.91 GB in the 4 GB
+  lane) and the readable export's 904,402 — both accepted by Lean 4.36's own
+  kernel (divergences #2/#3, fully characterized in the repo's PLAN.md; a
+  lazy-open infer-discipline cure is planned). Two earlier divergences are fixed:
+  the `hints:"abbrev"` family at readable/compact 84,681 and Sutherland-original
+  84,207 (era-aware interning, increment 12) and record 1,299,897 (faithful 4.36
+  universe-level semantics, increment 13'). All known divergences are of the
+  over-strict kind (reject/decline where Lean accepts) — no false accepts have
+  ever been observed across the 193-fixture differential and a 10 M-case fuzz
+  campaign.
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: ef4f28794506fd437aaa227e45d46f76fc437126
+rev: 588d872bccd940a9949115c830ccda524c295923  # re-pin to the final submission rev at sign-off
 build: |
   ocamlopt -O2 kernel/kernel.ml bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml -o bean
 run: ./bean "$IN"

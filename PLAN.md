@@ -338,8 +338,9 @@ Continuous fuzzing + counterexample laundering:
   (cap 760), kernel+bean **1,778**, kernel+mean **1,999** — the committed ≤ 2,000 ratchet MET with 1
   line of headroom: B1 (+299) paid by −128 kernel diet (parts 128-129, owner ruling "fund via kernel
   diet") + −37 mean-tier folds (owner extension 2026-12-05), counted as they landed (part 130). Main
-  `2e4600e2` pushed, CI run 47507379282 GREEN; 193/193 pins, 21 tests, bare ocamlopt on 5.4. Mean-tier
-  validation: 193-fixture soundness sweep 0 fails/0 diffs, line-exact parity, rb walls 35.09/34.98 s
+  `588d872b` pushed, CI run 47521232592 GREEN; 193/193 pins, 4 suites (21+21+7+15), bare ocamlopt
+  on 5.4. Mean-tier validation: `scripts/mean-corpus-sweep.sh` **193 fixtures, 0 divergences from bean
+  pins** on the hybrid build (part 132), plus line-exact parity, rb walls 35.09/34.98 s
   (K=1 baseline parity), grh-compact **reject@632,966 34.79 s / 1.97 GB — verdict-identical to bean
   mainline** (divergences #2/#3 carried honestly; @2 GB: crash class at ulimit, never a verdict).
   P5 torture outcomes measured AND recorded. Increment 12 fixed the grh-84,681 divergence (era-aware
@@ -348,9 +349,11 @@ Continuous fuzzing + counterexample laundering:
   accepts 3.76 s/372 MB, all pins unchanged, zero regressions; the c1 axis (fixes #2/#3) is DEFERRED
   pending a part-93 cure (parts 107–108: KLam1 eager-open is quadratic on binder towers; memos proven
   incapable; lazy-open infer redesign is the named route). bean-verified divergences open: #2 (rb_632966)
-  and #3 (rb_904402) remain honest mainline rejects, pinned as-is; mean now matches bean on all three.
+  and #3 (rb_904402) remain honest mainline rejects, pinned as-is; mean reproduces both rows exactly
+  (measured today on compact and on both rb prefixes).
   Remaining for "done": integration B2 (`-K` opt-in, funded by the 4 mean-tier joins + blank trims still
-  in reserve), mean.yaml draft refresh + upstream YAML sign-off (owner-only).
+  in reserve); upstream YAML drafts REFRESHED + schema-validated at `588d872b` (part 132, submission-ready)
+  — sign-off/publishing remains owner-only.
 
 - **P0 — done.** Toolchain (opam 5.2 switch, dune, hc/zarith/yojson/domainslib,
   qcheck/alcotest/crowbar), dune workspace, fixtures.lock (Arena round-2026-09,
@@ -1988,31 +1991,6 @@ MEASUREMENT-HYGIENE ADDENDUM (part 91/92 lineage): a batch once printed `rc=0` f
 124 — appending `$(grep ...)` AFTER `echo rc=$?` reports the PIPELINE's status, not the program's. Rule: capture
 `ec=$?` on its own line immediately after the run; verdict lines may only be printed afterwards.
 
-PART 131 (CI-FOUND TEST-ORACLE FIX — `leq-trans` is not a Lean kernel theorem; suite now certified
-against kernel ground truth). Bookkeeping commit `a7264871` (PLAN-only) went CI-RED: qcheck organically
-found the counterexample `("0 | v", "S^1 v | S^1 1", "S^1 imax(u, v)")` for level_laws/leq-trans (CI
-47511895828; qcheck-alcotest reports plain qcheck failures under an [exception] banner — no kernel
-exception exists, verified via deterministic witness tests/repro_leq.exe). DIAGNOSIS: hand-walk of v4.36
-is_geq_core (src/kernel/level.cpp, fetched) on the exact triple gives geq(c,a)=false — matching our
-kernel bit-for-bit. Ground truth measured with leanchecker 4.36 controls that hit the kernel's ONLY
-is_geq call site (inductive.cpp ctor-domain check `is_geq(result_level, succ sort_level(s))`):
-k1 imax(imax u v,1) ≥ 1 ✓accept; k2 ≥ S u ✗reject; k3 ≥ S v ✗reject; k4 ≥ (v+1|1) ✗reject; k5 ≥ (0|v)
-✗reject — identical to our kernel's verdicts. Decisive structural facts recorded: kernel Sort defeq is
-`is_equivalent` (raw or normalize==normalize) — geq plays NO part in Sort defeq; the elaborator's
-universes-constraint geq (Lean/Level.lean) is a DIFFERENT Lean-side algorithm (free-variable axiom
-controls are NOT kernel-geq ground truth — the first four controls were misleading); and the kernel's
-geq is DELIBERATELY incomplete on raw imax nodes — the documented reason lean4lean/nanoda/trepplein
-implement complete procedures (digama0 divergences.md; lean4#2689). So transitivity/antisymmetry are
-laws of full level arithmetic, not of the kernel's algorithm, whenever raw imax nodes are in scope —
-the imported pre-4.36-era test laws were over-claimed (increment 13' era). FIX (tests only, LOC-exempt):
-leq-trans + leq-antisym quantified over the imax-free fragment (kernel geq is complete there); new
-deterministic `geq-kernel-spots` test encodes the five leanchecker ground-truth verdicts + the CI-found
-triple as an oracle pin; repro_leq.ml kept as the deterministic witness (tests/repro pattern). kernel.ml
-touched ZERO lines (verified by git checkout after a probe edit). Suites: 21+21+7+15 green over 6 random
-seeds; corpus gate re-run proves fixtures untouched. The property suite earning its keep by catching a
-wrong TEST (second time — crowbar smoke round precedent) is exactly the audit-culture this project is
-about: laws must describe Lean's actual algorithm, not an idealized algebra.
-
 PART 130 (INTEGRATION B1 LANDED 2026-12-05 — hybrid parallel decl-checking is tier code). Funding
 completed per owner ruling 2026-12-05 ("fund via kernel diet", part 127) plus the owner-approved mean-
 tier extension: when the measured integration cost (+299 lines) outran the -128 kernel diet's 257
@@ -2042,6 +2020,56 @@ kernel2; corpora **193/193**; bare ocamlopt green; loc kernel **1,194** (≤1,55
 (≤760), kernel+bean **1,778**, kernel+mean **1,999** (≤2,000, 1 line headroom). jj main = `2e4600e2`,
 pushed; CI run 47507379282 GREEN. NEXT: integration B2 — opt-in `-K` wiring in mean.ml (+~5-10 lines,
 budget-counted) + lane guidance (probe: K=4 rb peak 3.91 GB → 4 GB lane).
+
+PART 131 (CI-FOUND TEST-ORACLE FIX — `leq-trans` is not a Lean kernel theorem; suite now certified
+against kernel ground truth). Bookkeeping commit `a7264871` (PLAN-only) went CI-RED: qcheck organically
+found the counterexample `("0 | v", "S^1 v | S^1 1", "S^1 imax(u, v)")` for level_laws/leq-trans (CI
+47511895828; qcheck-alcotest reports plain qcheck failures under an [exception] banner — no kernel
+exception exists, verified via deterministic witness tests/repro_leq.exe). DIAGNOSIS: hand-walk of v4.36
+is_geq_core (src/kernel/level.cpp, fetched) on the exact triple gives geq(c,a)=false — matching our
+kernel bit-for-bit. Ground truth measured with leanchecker 4.36 controls that hit the kernel's ONLY
+is_geq call site (inductive.cpp ctor-domain check `is_geq(result_level, succ sort_level(s))`):
+k1 imax(imax u v,1) ≥ 1 ✓accept; k2 ≥ S u ✗reject; k3 ≥ S v ✗reject; k4 ≥ (v+1|1) ✗reject; k5 ≥ (0|v)
+✗reject — identical to our kernel's verdicts. Decisive structural facts recorded: kernel Sort defeq is
+`is_equivalent` (raw or normalize==normalize) — geq plays NO part in Sort defeq; the elaborator's
+universes-constraint geq (Lean/Level.lean) is a DIFFERENT Lean-side algorithm (free-variable axiom
+controls are NOT kernel-geq ground truth — the first four controls were misleading); and the kernel's
+geq is DELIBERATELY incomplete on raw imax nodes — the documented reason lean4lean/nanoda/trepplein
+implement complete procedures (digama0 divergences.md; lean4#2689). So transitivity/antisymmetry are
+laws of full level arithmetic, not of the kernel's algorithm, whenever raw imax nodes are in scope —
+the imported pre-4.36-era test laws were over-claimed (increment 13' era). FIX (tests only, LOC-exempt):
+leq-trans + leq-antisym quantified over the imax-free fragment (kernel geq is complete there); new
+deterministic `geq-kernel-spots` test encodes the five leanchecker ground-truth verdicts + the CI-found
+triple as an oracle pin; repro_leq.ml kept as the deterministic witness (tests/repro pattern). kernel.ml
+touched ZERO lines (verified by git checkout after a probe edit). Suites: 21+21+7+15 green over 6 random
+seeds; corpus gate re-run proves fixtures untouched. The property suite earning its keep by catching a
+wrong TEST (second time — crowbar smoke round precedent) is exactly the audit-culture this project is
+about: laws must describe Lean's actual algorithm, not an idealized algebra.
+
+PART 132 (MEAN HYBRID FULL-CORPUS PARITY CONFIRMED + upstream YAML drafts refreshed to the live tree).
+`scripts/mean-corpus-sweep.sh` on the landed hybrid mean.exe (main `588d872b`): **193 fixtures, 0
+divergences from bean's pins**, rc 0 — perf lanes: grind-ring-5 19.5 s / 1.05 GB, fueled-chain 123.6 s
+/ 2.68 GB, deep-n21 52.3 s / 1.02 GB, pair-n7 72.6 s / 1.70 GB; pair-n21/deep-n36 honest 600 s timeouts
+(peaks 2.59 / 2.09 GB). bean on the same tree (gate corpora leg): fueled-chain 144.9 s / 2.73 GB, grind
+19.0 s / 1.05 GB, deep-n21 50.9 s / 1.00 GB, pair-n7 74.6 s / 1.62 GB — mean's hybrid K=1 path is now
+marginally FASTER than bean on fueled-chain and at parity elsewhere, with zero semantic drift. CI green
+on `588d872b` (run 47521232592). upstream-draft/checkers/{bean,mean}.yaml refreshed from the stale
+ef4f2879-era drafts to main `588d872bccd9…`: bean **1,778** = 1,194 kernel + 584 tier; mean **1,999** =
+1,194 + 805 (backend 215 / scanner 381 / Shared scheduler 146 / driver 63), the hybrid pipeline described
+honestly (serial today; multi-worker dispatch is unfinished work — no over-claim). bean's disclosure now
+states Lean's DELIBERATE geq incompleteness (part 131) as part of faithfulness; both list #2/#3 as the
+open over-strict divergences with today's grh rows (bean@compact reject 46.1 s / 1.91 GB; mean@compact
+34.8 s / 1.97 GB; rb prefixes 35.1 s / 1.94 GB and 35.0 s / 1.91 GB; mean@2 GB = ulimit crash class,
+disclosed). DISCLOSURE CORRECTION found while refreshing (grep over mean/*.ml): mean's audited code calls
+exactly ONE external library — Zarith (`Z.add`/`Z.mul`/`Z.of_string`); `hc`, `yojson` and `domainslib` are
+declared in tcb.lock and linked by mean/dune per the design brief but mean's current code paths never
+call them (its NDJSON ingest is hand-rolled, like bean's). mean's EFFECTIVE TCB is Zarith-only — strictly
+better than declared. Flagged for a future semantics-free cleanup of mean/dune's library list (dune is
+LOC-exempt). Both drafts re-validated programmatically against the LIVE schemas/checker.json @ master:
+keys inside the allowed set, required run+language present, git-entrant branch satisfied (url+run, no
+dir), rev matches ^[a-fA-F0-9]{7,40}$, ocaml in the language enum, additionalProperties false. STATUS:
+upstream publishing remains OWNER-ONLY (standing HOLD); the drafts are current and submission-ready.
+
 queued. DESIGN-BRIEF CORRECTION (owner, 2026-12-03): domainslib is NOT vestigial — it is a contracted mean-tier
 component of the design brief (Budget note 2026-11-27: Domainslib pool ~110 lines, dispatch on in-degree 0,
 per-domain disjoint tag ranges; segmented arena ~25; streaming ingest + DAG builder ~90; CLI --jobs ~40; declared

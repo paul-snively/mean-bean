@@ -1,7 +1,8 @@
-# DRAFT — upstream submission candidate for lean-kernel-arena (checkers/mean.yaml).
+# DRAFT — upstream submission candidate for checkers/mean.yaml (lean-kernel-arena).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md).
-# Drafted 2026-12-04 @ main ef4f2879; sweep numbers re-verified on the same rev the
-# same day (mean-corpus-sweep.sh: 193/193, zero divergences) — see PLAN part 113.
+# Refreshed 2026-12-05 @ main 588d872b: footprint and every number below were
+# re-measured on that commit (`scripts/mean-corpus-sweep.sh`: 193 fixtures, 0
+# divergences from bean's pins; hybrid pipeline per PLAN parts 125-126/130).
 # Schema facts (schemas/checker.json @ master, verified 2026-12-01): required
 # `run` + `language`; git entrant needs `url` (+ `ref`/`rev`); additionalProperties
 # false; `ocaml` is already an allowed language. lka.py maps exit 0/1/2 to
@@ -9,12 +10,15 @@
 # surfaces as crash class 3, never a verdict).
 description: |
   **mean** — the industrial-scale sibling of `bean`: the *same* audited
-  1,321-line shared kernel functor (`Kernel.Make`, the identical code bean
-  audits) over a 566-line Zarith-based backend (231 lines), dense id-indexed
-  streaming scanner (295 lines, sized for the 93M-fragment grh-compact export)
-  and 32-line streaming driver. Its external TCB is small, mature, declared,
-  and version-pinned in the repo (`zarith`, `hc`, `yojson`, `domainslib`,
-  `tcb.lock`, pinned in CI): Zarith bignums for Nat, hc for hashing.
+  1,194-line shared kernel functor (`Kernel.Make`, the identical code bean
+  audits) over an 805-line Zarith-based backend (215), a dense id-indexed
+  streaming scanner sized for the 93M-fragment grh-compact export (381), a
+  146-line shared DAG scheduler, and a 63-line streaming driver: 1,999 audited
+  lines total. Audited code calls exactly one external library — **Zarith** for
+  Nat bignums (`Z.add/Z.mul/Z.of_string`, decimal literals); NDJSON ingest is
+  hand-rolled exactly as in bean. (`tcb.lock` additionally declares and CI-pins
+  `hc`, `yojson` and `domainslib` per the project's design brief; mean's current
+  code paths do not call them, so mean's effective TCB is Zarith alone.)
 
   mean re-derives rather than trusts the export exactly like bean (same derive-
   don't-trust scanner grammar; export flags only ever *decline* or *reject*),
@@ -23,28 +27,44 @@ description: |
   (stdlib-only) and mean (Zarith) instantiations of the kernel over literal and
   structural spots, so Nat-semantics drift in either backend is a test failure.
 
-  Measured (main ef4f2879, 2026-12-04 re-verification sweep): 193/193 pinned
-  verdicts, zero divergences from bean (deep-n21 51 s / 0.98 GB,
-  grind-ring-5 19 s / 1.05 GB, fueled-chain 120 s / 2.71 GB, magma-list-pair-n7
-  74 s / 1.62 GB; reject/decline codes identical). grh-lean torture (P5): streams Sernau's
-  readable (4.49 GB) and compact (5.17 GB) editions and Sutherland's 61.6 GB
-  original on a laptop (official 4 GB envelope) in seconds-to-minutes; for
-  scale, Lean 4.36's own leanchecker takes 2,082 s / 6.52 GB (beyond its own
-  official envelope) on the readable export.
+  Checking is driven by a **hybrid pipeline**: declaration lines REGISTER eagerly
+  (fragments materialize in wire order) while the kernel check itself is DEFERRED
+  to a shared DAG scheduler — a slot becomes claimable once all its published
+  dependencies are Done and its line lies within the claiming worker's watermark
+  and the best recorded error line, with faithful dangling-name declines pinned
+  at the referring line and each declaration's JSON released after its check. The
+  same mechanism serves serial and parallel execution; today it runs serially
+  (one worker draining per line, which reproduces wire order exactly and keeps
+  memory at streaming scale), and multi-worker dispatch is opt-in work in
+  progress. Each worker instance owns a disjoint fresh-identifier base, so
+  instances cannot poison each other's hash-consed node tables.
+
+  Measured (main 588d872b, 2026-12-05): 193/193 pinned verdicts, zero
+  divergences from bean (grind-ring-5 19.5 s / 1.05 GB, fueled-chain 123.6 s /
+  2.68 GB, magma-list-deep-n21 52.3 s / 1.02 GB, magma-list-pair-n7 72.6 s /
+  1.70 GB; magma-list-pair-n21 and magma-list-deep-n36 ride their full 600 s
+  lane without crashing, as bean does; reject/decline codes identical). grh-lean
+  torture (P5, official 4 GB envelope, laptop): Sernau's compact export (5.17 GB,
+  94.9M lines) streams in 34.8 s at 1.97 GB peak; the 632,966-line and 904,402-line
+  prefixes reject in 35.1 s / 1.94 GB and 35.0 s / 1.91 GB respectively. For
+  scale, Lean 4.36's own leanchecker takes 2,082 s at 6.52 GB (beyond its own
+  official envelope) on the readable export and OOMs inside 4 GB on compact.
 
   Known limitations (disclosed, shared with bean because the kernel is shared):
-  on the grh-lean corpora mean currently rejects two readable-export
-  declarations (records 632,966 and 904,402) that Lean 4.36 accepts
-  (divergences #2/#3, characterized in the repo's PLAN.md; a cure is planned).
-  The 84,681/84,207 `hints:"abbrev"` family and record 1,299,897 are fixed
-  (increments 12 and 13'). All known divergences are over-strict
+  mean rejects the compact export's declaration 632,966 and the readable export's
+  904,402 that Lean 4.36 accepts (divergences #2/#3, characterized in the repo's
+  PLAN.md; a cure is planned). The 84,681/84,207 `hints:"abbrev"` family and
+  record 1,299,897 are fixed (increments 12 and 13'). Universe-level ordering
+  follows Lean 4.36's `level.cpp` faithfully, including its deliberate
+  incompleteness on raw `imax` nodes. All known divergences are over-strict
   (reject/decline where Lean accepts); no false accepts have ever been observed
   across the 193-fixture differential, the grh campaigns, and a 10 M-case fuzz
-  campaign.
+  campaign. At the 2 GB envelope the compact export's 632,966-line prefix needs
+  bean-scale memory: mean hits the ulimit there (crash class, never a verdict).
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: ef4f28794506fd437aaa227e45d46f76fc437126  # re-pin to the final submission rev at sign-off
+rev: 588d872bccd940a9949115c830ccda524c295923  # re-pin to the final submission rev at sign-off
 build: |
   opam install dune zarith hc yojson domainslib
   dune build && cp _build/default/mean/mean.exe ./mean
