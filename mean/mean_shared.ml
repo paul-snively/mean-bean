@@ -6,14 +6,14 @@
    claimer's watermark and the best recorded error line. Forward (dangling) name
    references pin a faithful Scan decline at each referring line. *)
 
-type json = Jstr of string | Jnum of int | Jarr of json list | Jobj of (string * json) list
+type json = Yojson.Safe.t (* contracted ingest AST (PLAN part 133): yojson IS the json layer *)
 
 module Shared = struct
   type rec_t = { ord : int; line : int; kind : string; jd : json }
   type st = Pending | Done | Failed
   let mtx = Mutex.create () and cv = Condition.create ()
   let k_workers = ref 1
-  let blank = { ord = 0; line = 0; kind = ""; jd = Jstr "" }
+  let blank = { ord = 0; line = 0; kind = ""; jd = `String "" }
   let recs = ref (Array.make 1024 blank)
   let sts = ref (Array.make 1024 Pending)
   let remaining = ref (Array.make 1024 0)

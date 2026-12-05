@@ -2161,6 +2161,33 @@ Derived concrete obligations (each maps to a probe deliverable):
   DEMONSTRATED multicore — K=2/K=4 measured on the perf lanes + rb walls, not shipped-but-unused (today's
   sin: the contracted concurrent component shipped with K hardwired to 1).
 
+PART 135 (OWNER VISION 2026-12-05 — BEAN AND MEAN ARE COMMERCIALS FOR OCAML, PURELY-FUNCTIONAL
+PROGRAMMING THAT SUPPORTS REASONING, AND THE de BRUIJN CRITERION; the audit is a bourbon-in-hand read an
+auditor should ENJOY). Marketing thesis AND litmus test: a tired expert reading one function at a time
+should understand it from the function text, enjoy the writing, and see idiomatic functional OCaml — not
+C-in-OCaml — doing serious metatheory.
+
+Operational checks derived (each measured or greppable, not vibes):
+- de Bruijn criterion made explicit, not implicit: a small, self-contained kernel a skeptical team could
+  re-derive and audit independently, with everything untrusted kept OUTSIDE it and forced through the
+  kernel's checked-add entry points (already true by design: "only kernel functions produce verified
+  Decl.t values"). bean advertises the pure form: TCB = OCaml runtime + stdlib + ocamlopt, nothing else.
+  mean advertises the pragmatic form: the SAME audited kernel, plus four version-pinned declared
+  libraries (zarith/hc/yojson/domainslib). Deliverable: a README "de Bruijn criterion" section at
+  submission time (upstream text remains owner-gated).
+- BOURBON TEST checklist for the post-probe kernel (auditor-side acceptance): (1) zero grep hits for
+  ref/`:=`/mutable in kernel+bean+mean (the purity wall — greppable, will join the gate as a leg);
+  (2) names cross-reference the canonical quartet via docs/kernel-naming.md (part 134); (3) the file
+  reads in type-system presentation order — levels, terms, environments, substitution, whnf, definitional
+  equality, inference, declaration checks — with mutual fixpoints kept adjacent, not scattered; (4) every
+  faithfulness decision cites its lean4 v4.36 source at the point of use (already the culture); (5)
+  functions small enough to read at one sitting — probe rewrites may split long ones (LOC-cheap,
+  verdict-neutral).
+- The commercial thesis changes style requirements, not just structure: Probe A's Class-3 work (while/ref
+  loops -> recursion, accumulators -> folds) is exactly the OCaml the ad advertises; persistent maps and
+  pattern matching ARE the product being shown. Obj.magic stays hash-only forever — the one place the ad
+  would be embarrassing.
+
 queued. DESIGN-BRIEF CORRECTION (owner, 2026-12-03): domainslib is NOT vestigial — it is a contracted mean-tier
 component of the design brief (Budget note 2026-11-27: Domainslib pool ~110 lines, dispatch on in-degree 0,
 per-domain disjoint tag ranges; segmented arena ~25; streaming ingest + DAG builder ~90; CLI --jobs ~40; declared

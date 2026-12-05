@@ -5,13 +5,15 @@
    0 accepted | 1 rejected | 2 declined | >=3/crash: checker bug; OOM is never
    a verdict (exit 3). K=1 (the default corpus path): per-line draining
    reproduces the serial order exactly; each worker streams the file itself.
-   Opt-in -K lands in integration B2; fresh-id bases are partitioned per
-   instance (kernel set_fresh_base + backend C.base node-arena partition). *)
+   Opt-in -K lands with the Pool integration (PLAN part 133); fresh-id bases
+   are partitioned per instance at the kernel (set_fresh_base). Backend node
+   identity is hc-physical per instantiation, so the old C.base node-arena
+   partition is GONE — instances cannot collide by construction. *)
 
-module B0 = Mean_backend.Make (struct let base = 0 end)
-module B1 = Mean_backend.Make (struct let base = 1 lsl 30 end)
-module B2 = Mean_backend.Make (struct let base = 2 lsl 30 end)
-module B3 = Mean_backend.Make (struct let base = 3 lsl 30 end)
+module B0 = Mean_backend.Make (struct end)
+module B1 = Mean_backend.Make (struct end)
+module B2 = Mean_backend.Make (struct end)
+module B3 = Mean_backend.Make (struct end)
 open Mean_shared (* Shared scheduler in scope *)
 
 module Worker (B : Kernel.BACKEND) = struct

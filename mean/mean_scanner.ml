@@ -1,5 +1,5 @@
-(* mean_scanner.ml — mean's lean4export 3.1.0 streaming ingest: a hand-rolled
-   JSON-lines parser, growable dense fragment tables, and declaration mapping
+(* mean_scanner.ml — mean's lean4export 3.1.0 streaming ingest: Yojson-based
+   JSON-lines parsing (contracted TCB, PLAN part 133), growable dense fragment tables, and declaration mapping
    into the kernel's checked-add entry points.
 
    Same wire grammar as bean_scanner (Arena corpora and the Sernau grh exports
@@ -21,78 +21,17 @@ exception Bad of string  (* policy rejection -> exit 1 *)
 
 include Mean_shared (* json AST + the shared DAG scheduler *)
 
-let assoc k j = match j with Jobj l -> List.assoc_opt k l | _ -> None
-let fld k j = Option.value (assoc k j) ~default:(Jstr "")
-let jstr = function Jstr s -> s | _ -> raise (Scan "expected a string")
-let jnum = function Jnum i -> i | _ -> raise (Scan "expected a number")
-let jarr = function Jarr l -> l | _ -> raise (Scan "expected an array")
+let assoc k j = match j with `Assoc l -> List.assoc_opt k l | _ -> None
+let fld k j = Option.value (assoc k j) ~default:(`String "")
+(* Bool arm preserves the old parser's true/false -> "true"/"false" mapping *)
+let jstr = function `String s -> s | `Bool b -> string_of_bool b
+  | _ -> raise (Scan "expected a string")
+let jnum = function `Int i -> i | _ -> raise (Scan "expected a number")
+let jarr = function `List l -> l | _ -> raise (Scan "expected an array")
 let pick msg o cases =
   match List.find_map (fun (k, f) -> Option.map f (assoc k o)) cases with
   | Some v -> v | None -> raise (Scan msg)
-let parse_json s =
-  let n = String.length s and pos = ref 0 in
-  let skip () = while !pos < n && (s.[!pos] = ' ' || s.[!pos] = '\t') do incr pos done in
-  let str () =
-    if !pos >= n || s.[!pos] <> '"' then raise Exit; incr pos;
-    let b = Buffer.create 16 in
-    while !pos < n && s.[!pos] <> '"' do
-      let c = s.[!pos] in incr pos;
-      if c <> '\\' then Buffer.add_char b c
-      else begin
-        if !pos >= n then raise Exit;
-        let e = s.[!pos] in incr pos;
-        match e with
-        | '"' | '\\' | '/' -> Buffer.add_char b e
-        | 'n' -> Buffer.add_char b '\n' | 'r' -> Buffer.add_char b '\r'
-        | 't' -> Buffer.add_char b '\t' | 'b' -> Buffer.add_char b '\008' | 'f' -> Buffer.add_char b '\012'
-        | 'u' ->
-            (* exports write raw UTF-8; only latin escapes are legal here *)
-            if !pos + 4 > n then raise Exit;
-            let hex c = match String.index_opt "0123456789abcdefABCDEF" c with
-              | Some k -> k - (if k > 15 then 6 else 0) | None -> raise Exit in
-            let v = ((hex s.[!pos] * 16 + hex s.[!pos + 1]) * 16 + hex s.[!pos + 2]) * 16
-                  + hex s.[!pos + 3] in
-            pos := !pos + 4;
-            if v < 0x80 then Buffer.add_char b (Char.chr v)
-            else raise (Scan "non-ASCII \\u escape")
-        | _ -> raise Exit
-      end
-    done;
-    if !pos >= n then raise Exit; incr pos; Jstr (Buffer.contents b)
-  in
-  let num () =
-    let st = !pos in
-    while !pos < n && s.[!pos] >= '0' && s.[!pos] <= '9' do incr pos done;
-    if !pos = st then raise Exit;
-    Jnum (int_of_string (String.sub s st (!pos - st)))
-  in
-  let rec items : 'a. char -> (unit -> 'a) -> 'a list = fun close item ->
-    if !pos >= n then raise Exit;
-    if s.[!pos] = close then (incr pos; [])
-    else begin
-      let v = item () in skip ();
-      if !pos >= n || (s.[!pos] <> ',' && s.[!pos] <> close) then raise Exit;
-      if s.[!pos] = ',' then (incr pos; skip (); v :: items close item)
-      else (incr pos; [v])
-    end
-  and pair () =
-    let k = (match value () with Jstr k -> k | _ -> raise Exit) in
-    skip (); if !pos >= n || s.[!pos] <> ':' then raise Exit;
-    incr pos; (k, value ())
-  and value () =
-    skip ();
-    if !pos >= n then raise Exit;
-    match s.[!pos] with
-    | '{' -> incr pos; skip (); Jobj (items '}' pair) | '[' -> incr pos; skip (); Jarr (items ']' value)
-    | '"' -> str ()
-    | '0'..'9' -> num () | _ ->
-        if !pos + 4 <= n && String.sub s !pos 4 = "true" then (pos := !pos + 4; Jstr "true")
-        else if !pos + 5 <= n && String.sub s !pos 5 = "false" then (pos := !pos + 5; Jstr "false")
-        else raise Exit
-  in
-  let v = value () in skip ();
-  if !pos <> n then raise Exit;
-  v
+let parse_json = Yojson.Safe.from_string (* streaming per-line ingest: yojson does the lexing *)
 
 module Dyn (V : sig type t val dummy : t val valid : t -> bool end) = struct
   (* dense growable id-indexed table; unwritten slots and out-of-range ids are
@@ -164,7 +103,7 @@ module Scan (B : Kernel.BACKEND) = struct
         | Some (Decl.Constructor { ind = i1; _ }), Some (Decl.Constructor { ind = i2; _ }) ->
             Name.equal i1 "Nat" && Name.equal i2 "Nat" | _ -> false)
   let levels_of sc o = List.map (fun id -> Names.get sc.names (jnum id) "name") (jarr (fld "levelParams" o))
-  let unsafe o k = (match fld k o with Jstr "true" -> true | _ -> false)
+  let unsafe o k = (match fld k o with `String "true" | `Bool true -> true | _ -> false)
   let reserved n = Name.equal n "Quot" || Name.equal n "Quot.mk"
     || Name.equal n "Quot.lift" || Name.equal n "Quot.ind"
   let add_decl sc n d =
@@ -186,7 +125,7 @@ module Scan (B : Kernel.BACKEND) = struct
       | "axiom" -> Decl.Axiom { levels; ty }
       | "thm" -> Decl.Theorem { levels; ty; body = value () }
       | _ -> let body = value () in
-          if (match assoc "hints" d with Some (Jstr h) -> String.equal h "opaque" | _ -> false)
+          if (match assoc "hints" d with Some (`String h) -> String.equal h "opaque" | _ -> false)
           then Decl.Opaque { levels; ty; body } else Decl.Definition { levels; ty; body }
     in add_decl sc name decl; [name]
 
@@ -338,10 +277,11 @@ module Scan (B : Kernel.BACKEND) = struct
     reg sc lnum kind v [n] extra [try_num v "type"; try_num v "value"]
   let process sc lnum txt = B.set_scan_stamp 1;
     (* export materialization window; add_decl/add_block clear around checks *)
-    let o = try parse_json txt with Exit -> raise (Scan "malformed NDJSON line")
+    let o = try parse_json txt with
+      | Yojson.Json_error _ -> raise (Scan "malformed NDJSON line")
       | (Failure _ | Invalid_argument _) -> raise (Scan "malformed number") in
     match o with
-    | Jobj _ -> pick "unsupported line key" o
+    | `Assoc _ -> pick "unsupported line key" o
           [ ("in", fun v -> add_name sc (jnum v) o) ; ("il", fun v -> add_level sc (jnum v) o)
           ; ("ie", fun v -> add_expr sc (jnum v) o)
           ; ("axiom", fun v -> reg_simple sc lnum "axiom" v [])
@@ -349,7 +289,7 @@ module Scan (B : Kernel.BACKEND) = struct
           ; ("thm", fun v -> reg_simple sc lnum "thm" v [])
           ; ("opaque", fun v -> reg_simple sc lnum "opaque" v [])
           ; ("quot", fun q -> reg_simple sc lnum "quot" q
-              (match fld "kind" q with Jstr "type" -> ["Eq"] | _ -> []))
+              (match fld "kind" q with `String "type" -> ["Eq"] | _ -> []))
           ; ("inductive", fun v ->
               let types = jarr (fld "types" v) and ctors = jarr (fld "ctors" v)
                 and recs = jarr (fld "recs" v) in

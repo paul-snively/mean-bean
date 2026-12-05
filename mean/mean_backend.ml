@@ -3,8 +3,9 @@
    Zarith Z.t values, so the kernel functor stays literal-blind (kernel.ml
    design note).
 
-   P4: nodes are hash-consed exactly as bean's — ONE canonical node per
-   distinct structure, id-keyed equality — because a Lean export is an arena
+   P4 (hc-ized per PLAN part 133): nodes are hash-consed — ONE canonical node
+   per distinct structure per era, hc supplying the table and the identity —
+   because a Lean export is an arena
    DAG and a plain ADT re-expands it on every rebuild (measured: mean v0
    timed out on church-numerals at 12 MB peak where bean accepts in 0.08 s:
    no sharing, exponential beta duplication). Zarith literals keep mean's
@@ -17,10 +18,10 @@
 
 (* no `: Kernel.BACKEND` ascription: mean exposes mk_nat beyond the functor
    interface (kernel instantiation checks compatibility structurally).
-   Functorized per part-117/118: node ids start at C.base so parallel instances
-   (K>1) can never collide in the id-keyed hash-cons/eq machinery; the serial
-   default instantiates at base 0 = the historic behavior. *)
-module Make (C : sig val base : int end) = struct
+   Functorized per part-117/118 (C kept for the driver's instantiation sites):
+   with hc the instance separation is BY CONSTRUCTION — each instantiation owns
+   its tables and node identity is physical, so K>1 instances can never collide. *)
+module Make (C : sig end) = struct
   (* plain-ADT levels: small, canonical by construction (smart constructors
      normalize); id-keyed intern lands only if profiles demand it *)
   type level_view =
@@ -41,7 +42,8 @@ module Make (C : sig val base : int end) = struct
   (* Hash-consing (P4): canonical node per structure; id-keyed equality and
      an exact content hash with an avalanche mixer — weak mixing turns the
      kernel's memo probes into long collision chains. *)
-  type expr = { id : int; hash : int; closed : bool; fvars : bool; frag : int; view : view }
+  type expr = key Hc.hash_consed
+  and key = { era : bool; view : view; closed : bool; fvars : bool; frag : int; hash : int }
   and view =
       BVar of int
     | FVar of int * Kernel.Name.t * expr | Sort of level
@@ -49,62 +51,92 @@ module Make (C : sig val base : int end) = struct
     | Lam of Kernel.Name.t * expr * expr | Pi of Kernel.Name.t * expr * expr
     | Let of Kernel.Name.t * expr * expr * expr | Proj of Kernel.Name.t * int * expr
     | Other of opaque
-  let view e = e.view
-  (* cached node flags: closed = no BVar (Lean HAS_LOOSE_BVARS analogue);
+  let view (e : expr) = e.node.view
+  (* cached flags: closed = no BVar (Lean HAS_LOOSE_BVARS analogue);
      fvars = has an FVar — guards bvar-targeted walks and the bool_refl path *)
-  let node_closed e = e.closed
-  let node_has_fvar e = e.fvars
-  (* scan-born-ness: see BACKEND contract; scanner brackets export materialization *)
+  let node_closed (e : expr) = e.node.closed
+  let node_has_fvar (e : expr) = e.node.fvars
   let scan_stamp = ref (-1)
   let set_scan_stamp i = scan_stamp := i
-  let node_frag e = e.frag
-  let stamp = ref C.base
-  (* interning is perf, not semantics: at the cap the table resets — released
-     nodes are garbage, stale ids only weaken identity paths (kernel rechecks) *)
-  let arena_cap = 1_000_000
+  let node_frag (e : expr) = e.node.frag
   let hmix a b =
     let x = a * 0x2545F4914F6CDD1D + b in
     let y = (x lxor (x lsr 30)) * 0x2127599BF4325C37 in
     (y lxor (y lsr 28)) land max_int
+  (* hc key semantics (contracted TCB, PLAN part 133): equal/hash over (era, content).
+     era = the world split (scanner-born export nodes and kernel-born products never
+     merge — the divergence #1/#4 cure); content equality recurses on child PHYSICALITY
+     (hc equal->physical is its own invariant), Nat literals by Z-value, Strings by
+     string — the exact keys mean hand-rolled per-ctor Hashtbls used, so identity is
+     preserved line-for-line. Derived flags and frag ride in the hash-consed value:
+     first construction wins, exactly as the old table semantics. *)
+  let view_eq a b = match a, b with
+    | BVar i, BVar j -> i = j
+    | FVar (i, _, t1), FVar (j, _, t2) -> i = j && t1 == t2
+    | Sort l1, Sort l2 -> l1 = l2
+    | Const (n1, ls1), Const (n2, ls2) -> n1 = n2 && ls1 = ls2
+    | App (f1, a1), App (f2, a2) -> f1 == f2 && a1 == a2
+    | Lam (_, t1, b1), Lam (_, t2, b2) -> t1 == t2 && b1 == b2
+    | Pi (_, d1, c1), Pi (_, d2, c2) -> d1 == d2 && c1 == c2
+    | Let (_, t1, v1, b1), Let (_, t2, v2, b2) -> t1 == t2 && v1 == v2 && b1 == b2
+    | Proj (n1, i1, e1), Proj (n2, i2, e2) -> n1 = n2 && i1 = i2 && e1 == e2
+    | Other (NatLit a), Other (NatLit b) -> Z.equal a b
+    | Other (StrLit a), Other (StrLit b) -> String.equal a b
+    | _ -> false
+  (* stored content-hash contract (kernel memo law: structurally-equal nodes must
+     share hash buckets — the old mean's e.hash field, now riding the hc key) *)
   let view_hash v = match v with
-    | BVar i -> hmix 11 i | FVar (i, _, t) -> hmix (hmix 13 i) t.hash
+    | BVar i -> hmix 11 i | FVar (i, _, t) -> hmix (hmix 13 i) t.node.hash
     | Sort l -> hmix 17 (Hashtbl.hash l) | Const (n, ls) -> hmix 19 (Hashtbl.hash (n, ls))
-    | App (f, a) -> hmix f.hash (hmix 23 a.hash) | Lam (_, t, b) -> hmix (hmix 29 t.hash) b.hash
-    | Pi (_, d, c) -> hmix (hmix 31 d.hash) c.hash | Let (_, t, v, b) -> hmix (hmix (hmix 37 t.hash) v.hash) b.hash
-    | Proj (n, i, e') -> hmix (hmix 41 e'.hash) (Hashtbl.hash (n, i)) | Other o -> hmix 43 (Hashtbl.hash o)
+    | App (f, a) -> hmix f.node.hash (hmix 23 a.node.hash) | Lam (_, t, b) -> hmix (hmix 29 t.node.hash) b.node.hash
+    | Pi (_, d, c) -> hmix (hmix 31 d.node.hash) c.node.hash | Let (_, t, v, b) -> hmix (hmix (hmix 37 t.node.hash) v.node.hash) b.node.hash
+    | Proj (n, i, e') -> hmix (hmix 41 e'.node.hash) (Hashtbl.hash (n, i))
+    | Other (NatLit z) -> hmix 43 (Hashtbl.hash z) | Other (StrLit s) -> hmix 43 (Hashtbl.hash s)
   let flags_of v = match v with
     | BVar _ -> (false, false) | FVar _ -> (true, true) | Sort _ | Const _ | Other _ -> (true, false)
-    | App (f, a) | Lam (_, f, a) | Pi (_, f, a) -> (f.closed && a.closed, f.fvars || a.fvars)
-    | Proj (_, _, f) -> (f.closed, f.fvars)
-    | Let (_, f, g, h) -> (f.closed && g.closed && h.closed, f.fvars || g.fvars || h.fvars)
-  let hc k tbl v =
-    (* world split: scanner-born export nodes and kernel-born products never
-       merge — physical identity (expr_eq is id-based) must carry the era *)
-    match Hashtbl.find tbl (!scan_stamp >= 0, k) with e -> e
-    | exception Not_found ->
-        let cl, fv = flags_of v in
-        let e = { id = (incr stamp; !stamp); hash = view_hash v; closed = cl; fvars = fv;
-          frag = !scan_stamp; view = v } in
-        (if Hashtbl.length tbl >= arena_cap then Hashtbl.clear tbl); Hashtbl.add tbl (!scan_stamp >= 0, k) e; e
-  let bv_t = Hashtbl.create 64 and fv_t = Hashtbl.create 64 and so_t = Hashtbl.create 64
-  and sl_t = Hashtbl.create 64 and cn_t = Hashtbl.create 1024 and lm_t = Hashtbl.create 1024
-  and pi_t = Hashtbl.create 1024 and nl_t = Hashtbl.create 1024 and lt_t = Hashtbl.create 256
-  and pj_t = Hashtbl.create 256 and ap_t = Hashtbl.create 4096
-  let mk_bvar i = hc i bv_t (BVar i)
-  let mk_fvar i n t = hc (i, t.id) fv_t (FVar (i, n, t))
-  let mk_sort l = hc l so_t (Sort l)
-  let mk_const n ls = hc (n, ls) cn_t (Const (n, ls))
-  let mk_app f a = hc (f.id, a.id) ap_t (App (f, a))
-  let mk_lam _ t b = hc (t.id, b.id) lm_t (Lam ("x", t, b))
-  let mk_pi _ d c = hc (d.id, c.id) pi_t (Pi ("x", d, c))
-  let mk_let _ t v b = hc (t.id, v.id, b.id) lt_t (Let ("x", t, v, b))
-  let mk_proj n i e' = hc (n, i, e'.id) pj_t (Proj (n, i, e'))
-  let expr_eq (a : expr) (b : expr) = a.id = b.id
-  let expr_hash e = e.hash
+    | App (f, a) | Lam (_, f, a) | Pi (_, f, a) ->
+        (f.node.closed && a.node.closed, f.node.fvars || a.node.fvars)
+    | Proj (_, _, f) -> (f.node.closed, f.node.fvars)
+    | Let (_, f, g, h) ->
+        (f.node.closed && g.node.closed && h.node.closed, f.node.fvars || g.node.fvars || h.node.fvars)
+  (* TWO hc tables, mirroring the old per-constructor granularity: grind-class
+     fixtures flood the Nat-literal class with kernel-generated temporaries that
+     the old capped nl_t released; one global table either pins them forever or
+     clear-storms everything. Class split restores per-class reset semantics.
+     Make_strong (Hashtbl-based) — the Ephemeron variant measured 2.5x per-entry
+     retention with no collectability benefit for us (values hold keys strongly). *)
+  module KeyTable = struct type t = key
+    let equal a b = a.era = b.era && view_eq a.view b.view
+    let hash k = hmix (if k.era then 7 else 11) k.hash end
+  module Intern = Hc.Make_strong_thread_safe (KeyTable)
+  module Lintern = Hc.Make_strong_thread_safe (KeyTable)
+  (* hc's cache holds values strongly, so hc'd nodes are only collectable through
+     hc's OWN clear API (TCB internals, exempt): the old arena_cap discipline —
+     "interning is perf, not semantics" — transfers from our deleted Hashtbls. *)
+  let cap_struct = 6_000_000 and cap_lit = 1_000_000
+  let intern v =
+    let cl, fv = flags_of v in
+    let k = { era = !scan_stamp >= 0; view = v; closed = cl; fvars = fv; frag = !scan_stamp; hash = view_hash v } in
+    match v with
+    | Other _ -> if Lintern.length () > cap_lit then Lintern.clear (); Lintern.hashcons k
+    | _ -> if Intern.length () > cap_struct then Intern.clear (); Intern.hashcons k
+  let mk_bvar i = intern (BVar i)
+  let mk_fvar i n t = intern (FVar (i, n, t))
+  let mk_sort l = intern (Sort l)
+  let mk_const n ls = intern (Const (n, ls))
+  let mk_app f a = intern (App (f, a))
+  let mk_lam x t b = intern (Lam (x, t, b))
+  let mk_pi x d c = intern (Pi (x, d, c))
+  let mk_let x t v b = intern (Let (x, t, v, b))
+  let mk_proj n i e' = intern (Proj (n, i, e'))
+  (* node identity = hc physicality: content-equal nodes ARE one node *)
+  let expr_eq (a : expr) (b : expr) = a == b
+  (* expr_hash returns the STORED content hash — the kernel memo contract *)
+  let expr_hash (e : expr) = e.node.hash
 
   (* backend-extension (not part of BACKEND): the literal smart constructor
      the mean scanner uses *)
-  let mk_nat (z : Z.t) : expr = hc (Z.to_string z) nl_t (Other (NatLit z))
+  let mk_nat (z : Z.t) : expr = intern (Other (NatLit z))
 
   (* literals are rigid (Lean whnf `case Lit: return e`); the kernel drives
      them through the nat_fold/offset/ctor_form hooks below *)
@@ -129,8 +161,8 @@ module Make (C : sig val base : int end) = struct
     | "Nat.beq" | "Nat.ble" | "Nat.land" | "Nat.lor" | "Nat.xor"
     | "Nat.shiftLeft" | "Nat.shiftRight" -> Some 2
     | _ -> None
-  let as_nat e =
-    match e.view with
+  let as_nat (e : expr) =
+    match view e with
     | Other (NatLit v) -> Some v
     | Const ("Nat.zero", []) -> Some Z.zero (* Lean is_nat_lit_ext *)
     | _ -> None
@@ -207,9 +239,9 @@ module Make (C : sig val base : int end) = struct
     if String.length s > 0 && String.for_all (fun c -> c >= '0' && c <= '9') s
     then Some (mk_nat (Z.of_string s)) else None
   let mk_str_lit s =
-    if String.length s <= 128_000_000 then Some (hc s sl_t (Other (StrLit s))) else None
+    if String.length s <= 128_000_000 then Some (intern (Other (StrLit s))) else None
   let other_show = function
     | NatLit v -> Some (`Nat (Z.to_string v)) | StrLit s -> Some (`Str s)
 end
 
-module Mean_backend = Make (struct let base = 0 end)
+module Mean_backend = Make (struct end)

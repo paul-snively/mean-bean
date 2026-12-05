@@ -2,7 +2,7 @@
  (name mean_backend)
  (public_name mean-bean.mean_backend)
  (modules mean_backend)
- (libraries kernel zarith))
+ (libraries kernel zarith hc))
 
 (executable
  (name mean)
