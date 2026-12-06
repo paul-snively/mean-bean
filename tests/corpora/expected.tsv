@@ -191,3 +191,5 @@ bad/tutorial/138_dup_ctor_rec.ndjson	reject
 bad/tutorial/139_DupConCon.ndjson	reject	
 bad/tutorial/140_falseFromUnsafe.ndjson	reject	
 bad/tutorial/141_falseFromPartial.ndjson	reject	
+local/bad/bugs/str-lit-utf8-bad.ndjson	reject	
+local/bad/bugs/inductive-forged-all.ndjson	reject	

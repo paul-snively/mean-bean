@@ -122,6 +122,157 @@ Whitebox access without breaking bean's audit story: tests instantiate
 `Kernel.Make` with the bean backend (and mean backend) directly; bean
 stays one auditable unit (backend + scanner + driver, ≤ 760 lines).
 
+## Design laws (construction gates for audited code — owner instruction 2026-12-05, operationalizing PART 137)
+
+These gate every probe BEFORE any suite runs: a design that violates a law
+does not land even if every fixture is green. They bind bean, kernel, and
+mean exactly as the Stdlib-only rule and the no-mutability ruling do. The
+lesson they encode (PART 137 post-mortem): deadlock-freedom, memory scaling,
+and verdict faithfulness of the K program were REPAIRED (watchdog dumps,
+arena redesign, best-line filters) when they should have been DESIGNED IN —
+several diagnose-patch-verify cycles that a construction screen would have
+rejected at design time.
+
+1. **Zero ad-hoc concurrency in audited code.** No `Mutex`, no `Condition`,
+   no spin/wait/claim protocols in bean, kernel, or mean. The only
+   concurrency machinery in mean is the contracted TCB: Domainslib promises
+   and hc's thread-safe tables. Every spawned task is joined in its scope —
+   structured concurrency, APIs at that level only.
+2. **Safety-critical invariants hold by construction, not by protocol
+   repair.** In mean: the await graph strictly decreases by ordinal, so a
+   cycle cannot be written and deadlock is impossible by ordinal induction.
+   Any invariant whose maintenance needs a watchdog, stall detector, or
+   race filter is a design defect, not a bug fix.
+3. **Verdict = pure fold of per-line outcomes.** One min-line fold at scope
+   exit (classification → exit code); no shared mutable verdict state.
+4. **Single ingest pass.** The file is parsed once — no k× stream
+   duplication; memory = whole-file tables + a bounded in-flight join
+   backlog (windowed promise release at grh scale).
+5. **No shared mutable state outside the contracted TCB.** Per-instance
+   kernel/backend state is owned by exactly one domain at a time;
+   cross-instance values travel only through promise payloads (Obj casts
+   for payload replay; Obj never used to compare).
+6. **The audit is the acceptance criterion (PART 134).** These properties
+   must be READABLE in the code by a one-day auditor; if an explanation is
+   required to see why something cannot deadlock, the code has already
+   failed the bar. Canonical naming (`docs/kernel-naming.md`) and
+   presentation order are part of this law, not decoration.
+7. **Write the kernel as what OCaml is: a typed lambda calculus (owner word 2026-12-06).**
+   A verifier for a Lean-like logic *is* a term algebra plus maps on it, so the code should use
+   the language's own primitives instead of emulating another language: canonicalization is
+   quotienting the term algebra by structural equality; a machine step is a function
+   `kstate -> value * kstate`, so state is a VALUE and sequencing is composition (`let*`), not a
+   slot that gets overwritten; partial application is how a step becomes composable. When the
+   idiom needs a structure the corpus finds expensive — a hot per-call memo, a context table —
+   the remedy is a better PURE structure (interning understood as canonicalizing contexts,
+   size-gated caches, canonical ids), never a mutation exception and never a benchmark excuse:
+   the price gets measured on the corpus (PART 142: `let*` costs 2-3 %; PART 143: the wrong pure
+   structure costs a fixture its verdict).
+
+**The purpose these laws serve (owner restatement, 2026-12-05):** bean and mean are
+**purely-functional programs built on structured concurrency, because a human auditor is the
+product.** The libraries are chosen in large part to do the necessary dirty work — locking,
+allocation, interning, waiting — *behind functional APIs*, so the dirt sits at the declared
+trust-base boundary (`tcb.lock`) instead of inside the audited lines. Stated plainly for the audit,
+with no spin: after probe C lands, mean's own code contains no lock and no wait at all, and the
+synchronization a parallel check still needs lives inside pinned `domainslib` internals (its
+`Multi_channel`, its named-pool `Mutex`), exactly as hc's thread-safe tables carry the interning.
+`bean` keeps the same property with zero external libraries. What stays mutable inside mean is
+single-owner state under a named ownership rule — the parsing chain owns the bookkeeping arrays,
+the fragment tables and its env; each kernel instance is executed by exactly one domain at a time
+(law 5) — which is confined state, not shared mutable state.
+
+**Owner ruling, final on scope (2026-12-05): NO MUTATION ANYWHERE — not mean-only.** bean, kernel
+and mean are all held to it. The reason is the project itself: mutation plus pthreads-style
+concurrency (mutexes, condition variables, ad-hoc waits) is what kills auditability, and the whole
+point is aggressively de Bruijn-satisfying Lean checkers that do not require impossible mental
+gymnastics to read. The LOC walls do not move to accommodate the rewrite — "them's the breaks":
+kernel <= 1,550, bean tier <= 760, kernel+bean <= 2,000, kernel+mean <= 2,000, and any diet needed
+to pay for functional restructuring must itself be verdict-neutral. `ref`, `:=` and `mutable`
+do not appear in `mean.ml`,
+`mean_scanner.ml`, `mean_sched.ml` or `mean_backend.ml`; the dirty work (locking, waiting,
+interning, unbounded storage) is done by the pinned TCB behind functional APIs. Consequence,
+stated before the fact instead of after: probe C v2 (promise-per-ordinal, zero locks, zero waits,
+K=1 certified 193/193 on 2026-12-05) **does not land as written** — it carries confined mutation
+(bookkeeping arrays, the chunked fragment table, env refs, the provider/join hooks). By the law
+that gates designs before suites, it is evidence and a semantics proof, not a submission; the
+functional rewrite (probe C v3) is what may land, and it must re-certify from scratch.
+
+Two facts the rewrite has to face, recorded now so they are designed in rather than discovered:
+(i) the chain's incremental state (env, name maps, records, spawn gates, promise handles) threads
+naturally as immutable values — the env is already a persistent `Map`, records and buckets become
+persistent maps/lists consumed in ordinal order — and *removing* the env refs makes the pipeline
+more faithful, not less (a task receives the prefix by value; there is no cell to race on);
+(ii) the one place persistence genuinely costs is the grh-scale fragment store (94.9M ids in
+~1-2 GB): a persistent map of per-fragment entries is not viable, so the plan is **sealed blocks**
+— a 4096-slot block is built once from a batch and never written again, and the map holds ~23k
+sealed blocks (O(log) find). Whether sealed-block lookup holds the grh memory *and* time budget is
+a measurement, and it gates v3's landing.
+
+The starting inventory, so the size of the increment is on the record before anyone calls it small
+(lines containing `ref` / `:=` / `mutable`, landed main): **kernel.ml 48**; **bean tier 46**
+(backend 40, scanner 5, driver 1); **mean tier 39** (shared scheduler 23, scanner 10, backend 4,
+driver 2) plus its 31 `Mutex.`/`Condition.` uses. Probe C v2, which this ruling supersedes as a
+submission, was 46. Every one of these is a redesign target; none is a whitelist item.
+
+Consequences accepted in advance, in the open: (i) the kernel's memo tables (`Memo`, `PeelH`,
+`InferH`, `PtrKey`) and its `fresh_ctr`/`memo_gen` are load-bearing for speed, so a functional
+kernel means threading a persistent memo and a value-passed fresh-name counter through the machines
+— measured against the lane budgets (2 GB / 30 s default, 4 GB / 300 s slow-ok) before any of it
+lands; (ii) bean's Nat and mean's grh-scale fragment store (94.9M ids inside ~1-2 GB) need
+functional-by-construction storage; (iii) if a functional kernel cannot fit both the walls and the
+lanes, that is a finding to report to the owner — not a wall to renegotiate, not a lane to loosen,
+and not a fixture to retag.
+
+Mechanical enforcement (owner ruling 2026-12-05 on the definition, so the gate is checkable and not
+a vibe): **immutable-by-construction containers are legal; mutation is not.** A value built by a
+single construction expression and never written again — array, record, tuple, list, persistent
+map/set — is an immutable value, and that is exactly the property a reader needs: *once a value is
+observable, it never changes*. Probe A's grep gate leg therefore bans, in `kernel/`, `bean/` and
+`mean/`: `Mutex.`, `Condition.`, `ref`, `:=`, `mutable`, any assignment form (`x.(i) <- `,
+`x.field <- `), `Array.set`/`blit`/`fill`/`make`/`make_blocking`, `String.blit`/`set`, `Hashtbl.`,
+`Stack.`, `Queue.`, `Lazy` (its memoising update stays unmentioned in the audited text), `Atomic.`,
+and direct `Domain.spawn`/`Domain.join` (law 1 keeps concurrency at the contracted-TCB level:
+Domainslib promises, joined in scope). Legal construction: `Array.init`, `Array.of_list`,
+`Array.of_seq`, `Array.map`, `Array.copy`, `Array.sub`, `Array.append`, `List.*`, `Map.*`,
+`Set.*`, records, tuples, and the pinned TCB libraries (hc, zarith, yojson, domainslib) behind
+their functional APIs — that is *why* they are in the trust base: they do the dirty work
+(interning, bignums, parsing, scheduling) where the auditor is told to assume them working, instead
+of doing it inside the audited lines. The existing Obj law is unchanged: Obj may transport and
+hash, it is never used to compare.
+
+Path to conformance, in risk order (each step measured, nothing lands red):
+1. **Purity inventory leg, report-mode.** The grep above ships as a gate leg that prints the
+   current counts and does not yet fail, so the gate stays honest and green while the work happens;
+   it flips to blocking the moment the counts reach zero. **Measured baseline (2026-12-05,
+   scripts/purity-check.sh, occurrence counts):** kernel 79, bean 118, mean 152. The leg enforces
+   the ban list exactly as written — that includes `Hashtbl.` even in its pure function form
+   (`Hashtbl.hash`): content hashes get hand-rolled (`hmix`) arithmetic in the conformant rewrites.
+2. **Probe A — the pure-functional kernel (ROUTE RULED 2026-12-05 after probe E; see PART 139).**
+   Node CANONICALIZATION must survive as functional structure: a persistent hash-bucket node table
+   threaded through the kernel machines (key = content-hash bucket + candidate list matched by
+   `==`, sound because canonicity induction makes physical identity ⟺ structural identity for
+   table-born nodes; no `Hashtbl`, no `Obj` compare), plus the persistent memo threading and
+   value-passed fresh supply — the probe-D spike is subsumed as probe A's first slice. The bean
+   tier takes NO partial landings (owner ruling): nothing of probe E's backend rewrite or scanner
+   slice lands until the conformant whole exists; corpus lanes measured before any tier commits. **Threading style (owner ruling 2026-12-06): the
+kernel threads state through `let*` binders — constructors are steps taking the state last, machine
+loops thread it explicitly, visitors return steps — so threaded code reads as a sequence, not a
+tuple cascade. Measured cost 2-3 % on the heaviest paths, all 193 pins held (PART 142).**
+   **Feasibility measured (PART 140 shadow sweep, 2026-12-05): persistent canonical table holds
+   all 193 pins and speeds up every slow-lane fixture; what remains is the threading itself and
+   the kernel's mutable memos.**
+3. **Probe C v3 — mean's functional pipeline.** v2's certified semantics (prefix-env snapshots,
+   mdep spawn gating, chain-only joins, the instance rule) carry over unchanged; what changes is
+   representation: chain state threaded as values (env is already a persistent `Map`), records and
+   spawn buckets as persistent maps consumed in ordinal order, promise handles in a persistent map,
+   and the grh fragment store as sealed blocks built once by `Array.init` from a batch and held in a
+   persistent map of ~23k blocks. Re-certifies K=1, K=2, K=4 from scratch.
+4. **Bean tier functionalization** (40 of its 46 mutation lines are the Nat backend):
+   immutable-by-construction decimal-limb Nat, no in-place limbs, differential suite green,
+   deep-n21 lane re-measured.
+5. Only then: flip leg 1 to blocking and retire `mean_shared.ml`.
+
 ## Fixtures and upstream data (no git submodules)
 
 Deliberately **not** git submodules:
@@ -331,6 +482,336 @@ Continuous fuzzing + counterexample laundering:
   PRs to lean-kernel-arena) so the community runs the differential for us.
 
 ## Status (live)
+
+**OWNER BRIEF REVISED (2026-12-07, second restatement — THIS IS THE OPERATIVE ONE; it supersedes the block below it,
+and PART 231's total-2,557 arithmetic with it).** (1) **The 2,000-LOC criterion is per binary**: `kernel+bean ≤ 2,000`
+and `kernel+mean ≤ 2,000`. Today: 1,778 (222 spare) and 1,973 (**27 spare**). The total across binaries is not the wall.
+(2) **No logic compromises: no Arena rejection may be accepted by bean or by mean.** Measured today there are exactly
+**two** such violations, and both binaries share them because they share the kernel: `bugs/quot-bad-type` and
+`bugs/inductive-split-all` (bean rc=0 and mean rc=0; the published reference rejects both, `quot-bad-type` at the
+kernel stage). Declines and timeouts are **not** acceptances, so they stay legal under this rule — which means the
+gated decline→reject candidate is *not* required by it. (3) **bean keeps real backend semantics** ("non-identity-
+function-only on the backend"): bean's `Kernel.BACKEND` layer (decimal-limb Nat/Int, string literals) stays real, so
+bean's 193-fixture bar and all 71 of its non-accept pins are unchanged and **Q14 is withdrawn** — no pin was touched.
+(4) **bean may OOM on challenges other entrants survive; mean may not, assuming enough memory, and with streaming and
+windowing that envelope should be 4 GB (to confirm).** Measured support for 4 GB: at the 4 GB envelope mean peaks at
+**2.154 GB on the 5.17 GB RH compact export** (42.36 s), 2.165 GB on the 354 MB challenge, 2.178 GB on the 4.49 GB
+readable export — bean 1.905-1.909 GB — i.e. mean streams a Riemann-class export in about half the envelope (PART 153
+row set). Still unmeasured: mean on the arena's `con-leche` (0.70 GB export, **published reference peak 7.52 GB**) and
+`mathlib` (5.9 GB export, **published reference peak 10.63 GB**), and mean on the full 61.57 GB RH export (Lean's own
+kernel: 48 h 3 min, 82.6 GiB peak). If mean must approve `con-leche`/`mathlib` inside 4 GB it must beat Lean's own peak
+by 1.9-4.9×; plausible for a streaming checker, but a claim to measure before it is confirmed.
+(5) Standing from the first restatement, unchanged: whole codebase purely functional; **mean uses structured
+concurrency and no await** (today `mean/mean.ml:55-58` spawns domains directly and `mean_shared.ml` is a
+Mutex/Condition table with `Condition.wait` loops — both must go); and mean must approve what Lean approves, which is
+now a two-directional question (see Q15 below).
+
+**STOP-AND-ASK Q15 (raised by the revised brief; no action taken):** does "no logic compromises" bind **both**
+directions — may bean or mean also *reject* something the Arena accepts? Measured instances of that mirror case:
+`bugs/str-lit-utf8` (bean rc=1 and mean rc=1 "body type mismatch (at line 10749)"; the reference **accepts**) and
+`TopologicalSpace.ext` at export line **632,966** in the RH compact/readable exports, where bean, mean and the pinned
+checkers all stop with "argument type mismatch" while Lean 4.36 accepts (2.76-58.8 s at 153-614 MB); a scratch Stage D
+increment demonstrably carried bean past 632,966 (pilot iteration 43) and was never landed. If the rule is one-way
+(soundness only) the `\uXXXX` decode (Q12) and the `TopologicalSpace.ext` divergence stay optional; if it is two-way
+they are mandatory mean-side correctness work.
+
+**Superseded block below: the 2026-12-07 first restatement.** Its point 5 ("bean = identity functions for everything
+else") and PART 231's "557 lines must come out of a 2,557-line total" are retired by the revision above; its other
+points stand, and its measurements (mean shares all three wrong verdicts; 60 of bean's 71 non-accept pins are the
+shared kernel's) remain on the record.
+
+**OWNER BRIEF (2026-12-07, first restatement — superseded by the revision above).** (1) Aggressively de Bruijn-auditable, **2,000 LOC maximum for the audited
+tree, period** — how is the agent's problem. Today: 2,557 raw lines (kernel 1,194 / bean tier 584 / mean tier 779),
+so **557 lines must go**; the older per-footprint caps stay as ceilings and only ever bind harder. (2) **mean must
+approve everything Lean itself approves, and the 17M-line Riemann hypothesis** — so mean, not bean, carries the
+capability bar (`/tmp/opencode/grh/`: 61.57 GB full export on disk, 5.17 GB Sernau compact rewrite as the realistic
+first rung). (3) **whole codebase purely functional.** (4) **mean: structured concurrency, no await** — today
+`mean/mean.ml:55-58` spawns domains directly and `mean/mean_shared.ml` is a Mutex/Condition table with `Condition.wait`
+loops; both must go. (5) **bean = homegrown Str-based parser + homegrown bignums + identity functions for the rest;
+bean OOM-ing sooner than other entrants is acceptable.** Measured consequence: mean shares **all three** wrong
+verdicts (accepts `bugs/quot-bad-type` and `bugs/inductive-split-all`, which the reference rejects; rejects
+`bugs/str-lit-utf8`, which the reference accepts), so those are mean-side correctness fixes. Retired by this brief:
+Q1/Q5/Q7 (wall semantics), Q9/Q10's bean-side half (bean's arena timeouts/OOM), Q11's framing. Newly open: **Q14**
+(what bean's 193 pins mean once bean is a front end). Landing procedure and every other stop condition unchanged.
+
+**OWNER DECISION (2026-12-07, earlier in-session — the three Q11 rulings, plus housekeeping).** Superseded in framing
+by the brief above, but the rulings it gave stand as authorisation for tracing and scratch-tree candidates.
+  * **(i) PERMITTED** — instrumented scratch tracing of bean's decision path is authorised (no kernel edit).
+  * **(ii) PERMITTED** — candidate patches may be prepared in a **scratch tree** and measured with the full 193-fixture
+    bean sweep **and** the mean sweep, reporting whether any good fixture's verdict worsens.
+  * **(iii) ANSWERED "LAND-IF-GREEN", AND THE QUOT FIX TO PURSUE IS OPTION (a)** — a candidate that passes both sweeps,
+    the four LOC walls and the 5-leg gate (with CI green) **may land without a further ruling**. For the quot half of
+    **Q11** (`bugs/quot-bad-type`, and the `Quot`/`Quot.mk`/`Quot.lift`/`Quot.ind` type telescope) the design the owner
+    has chosen is **(a) substitute canonical quotient types, as Lean does** — the option the PART 223/225 deletion
+    audits show also *removes* the bean-only rejection class that a **Q10** re-pin would otherwise have to survive.
+    Option (b) (verify-against-canonical) is **not** chosen. The landing procedure is unchanged (5-leg gate on the 5.4
+    switch → `jj describe` → `jj bookmark set main -r @` → `jj git push --bookmark main` → `gh run watch --exit-status`
+    → PLAN entry → Strata memory), and every standing stop condition still binds everything *outside* that envelope:
+    no gap-tag change, no LOC wall or lane change, no fixture re-scope/re-pin/re-tag, no publishing upstream, and
+    nothing that makes a good fixture's honest verdict worse.
+  * **Housekeeping: `amusing.md` is now ignored** — `.gitignore` line 3 lists it and it was released from the working
+    copy with `jj file untrack`; the file remains on disk (40 lines, 3,793 B), with a spare copy at
+    `/tmp/opencode/amusing.md.keep`. `.gitignore` itself is modified in the working copy, **not yet landed**.
+  * **Q11 is therefore no longer an open question, it is authorised work**: tracing (i), the option-(a) candidate in a
+    scratch tree with both sweeps (ii), and landing it if everything is green (iii). **Still open and owner-only:
+    Q1–Q10, Q12 and Q13** (chain: Q7→Q1, Q2→Q8→Q5, Q10→Q9/Q4; Q6 independent), plus the explicitly gated
+    decline→reject candidate, which the land-if-green ruling does **not** cover because its risk is turning a
+    defensible decline into a false rejection on bytes nobody has seen.
+
+- **Snapshot (2026-12-07; supersedes the snapshots below where they differ).** Main = `8278fb85` (jj change
+  `zkyssvuq`, committed 2026-12-05 13:21), pushed, CI green (latest main run conclusion=success), 193 pins,
+  4 suites, bare ocamlopt, gap tags **zero**. Footprint unchanged: kernel **1,194** / bean tier **584** /
+  kernel+bean **1,778** / mean tier **779** / kernel+mean **1,973** (27 lines headroom). Working copy is records
+  and drafts only — `PLAN.md`, `amusing.md`, `scripts/purity-check.sh` (mode fixed to 100755, PART 186),
+  `upstream-draft/*`. **No OCaml file has landed since probe B.** STOP-AND-ASK **Q1–Q12** open; nothing published.
+  **Newest measurements, in brief.** (i) **The mean-side increment is measured on its own tree** (`meanpure2`:
+  pristine `8278fb85` + the mean patch only, kernel/bean diff-proven identical to main): four gate legs rc=0,
+  **kernel+mean 1,970**, mutation census **319**, per-file mean tier 63/141/325/247 = 776 — identical per-file
+  counts to `meanpure1`, so the −3 lines and −38 tokens belong to the patch, not to the tree it was measured in
+  (PART 190). Its 193-fixture mean differential already ran: **193 fixtures, 0 divergences** (PART 182). (ii)
+  **probe A's corpora status is a lane-boundary artifact, not a kernel defect**: binary-explicit `tree_gate` gives
+  **0 mismatches over 193 pins on all four trees** (probeK, probeK_diet2, probeP, probeP_base), and the uncontended
+  gate-lane rows (PART 193) put `discarded-argument-match` at **6.07–6.11 s for landed and 11.6–11.9 s for probe A**
+  (probe A ~1.9x, ~18 s of margin under the 30 s wall, 45 % less peak memory) — while landed itself hit **21.64 s**
+  under `load 11.9`, 3.6x its own quiet time. The PART 179 timeout was contention on a borderline fixture.
+  (iii) **Q7 is priced both ways**: prose-out gives probe A 1,782 / 1,813 (code-preservation proved four ways;
+  extraction integrity 140 blocks, 0 failures), while a comment-stripped wall basis would give probe A 1,425 /
+  1,515 — no wall in the project would bind (PART 188). (iv) **The audit firewall is blind to 28 of the repo's 159
+  write sites** (`incr`/`decr` unbanned) and cannot see `Domainslib.` at all; the token and write-site readings
+  rank the same candidates oppositely — meanpure1 357→319 on tokens, **159→159 on write sites** (PARTs 186/186b).
+  (v) **Upstream walls are not our lane**: the arena gives `min(test.timeout, checker.timeout)` and records a
+  killed run as `correctness="error"`, so bean's honest accepts on fueled-chain (123.3 s vs a 40 s test wall) and
+  magma-list-pair-n7 (180.5 s vs 60 s) would record as timeouts; and Lean's own checker **accepts** pair-n21 and
+  deep-n36 above 4 GB (4.26 GB / 8.36 GB RSS), so `beyond-harness` is envelope-relative (PART 189, **Q9**). Both
+  drafts PASS live-schema validation. (vi) **A fresh, uncontended local 5-leg gate on landed main ran all eight legs
+  green today** — bean `corpora-check: all 193 pinned fixtures match`, mean `193 fixtures, 0 divergences`, and the
+  heavies re-measured in lane (fueled-chain 121.83 s @2,714,160 kB, pair-n7 74.75 s @1,657,928 kB, deep-n21 50.98 s
+  @1,001,592 kB, pair-n21 600.08 s @2,450,412 kB, deep-n36 600.06 s @2,043,820 kB), with pair-n7 showing a **2.4x wall
+  swing at 0.03 % peak agreement** in the same day (PART 194). (vii) **Our corpus is 2½ months behind the arena's live
+  corpus**: 13 of 193 pinned files are byte-identical to the live set, 180 were re-exported under lean 4.36.0 /
+  export 3.1.0, and 45 live fixtures are ones we have never run (PART 192, **Q10**; re-pin arithmetic priced in
+  `probe-drafts/live_corpus_repin_candidate.md`, `fixtures.lock` untouched). (viii) **`exit 2` is both a verdict and a
+  bug in bean**: a missing input file and a wrong argument count each exit 2, which the arena would record as
+  "declined" (PART 198), so a submission harness must prove the fixture paths exist — now stated in
+  `upstream-draft/README.md`. (ix) **There is no per-domain stack-size knob on this switch** (PART 199, correcting a
+  claim I made in PART 193): `domain.mli:33` is `val spawn : (unit -> 'a) -> 'a t`, Domainslib exposes none, and the
+  128 MB default is compile-time in `caml/config.h`. Owner-facing summary of every open question with its numbers:
+  `probe-drafts/owner-decision-sheet.md`. (x) **The recursion ceiling is exact and deployment-independent**: 134,217,686
+  non-tail-recursive frames survive, 134,217,687 overflow, identically on the main domain and a spawned domain and for
+  every `ulimit -s` from 8 MB to unlimited, at a plateau of ~1.05 GB (PART 203). (xi) **Three wrong verdicts on
+  published exports, two of them accepts of a proof of `False`** — measured on byte-identical fixtures against our own
+  leanchecker 4.36.0 and against the arena's published scoreboard, where 35/37 entrants reject what we accept
+  (PART 205–206, **Q11**; no action taken, no fixture added). (xii) **Our 71/71 bad-corpus agreement now has a
+  per-row reason and location behind it**: a prefix-bisect census shows the export line bean reports is the **first**
+  rejecting record in **59/59** rejections (46 at the export's last record, 13 mid-file), and 12 of those 13 mid-file
+  rows enforce the rule the arena's own description says the test probes — the one exception is `proj-of-imax-prop`
+  (PART 210/214). A pair test over 16 bad/good families gives 14 discriminating, 2 declines-as-pinned, 0 over-strict,
+  0 accepts-bad (`probe-drafts/pair_audit.py`). (xiii) **bean's one rule-trusting path is 10 records wide** in the
+  pinned corpus (`numMotives > 1`; single-motive recursors' exported rules are never read at all,
+  `bean_scanner.ml:216`), and `rec-missing-ih` — earlier flagged as a possible accidental agreement — is a **sound**
+  rejection for that reason (PART 215). (xiv) **One published live test is declined for a purely lexical reason**:
+  `bugs/nested-name-capture` is declined at "non-ASCII \u escape" because the export writes the binder name `α` as
+  `\u03b1`, and bean's JSON decoder only accepts `\u0000`–`\u007f` (`bean_scanner.ml:47,52`); it is the only export in
+  either corpus containing any `\u` escape (PART 215, added to **Q11**). Across all 238 live exports the accept census
+  is closed at exactly the two PART 205 fixtures. (xv) **Name-collision exposure is two records wide corpus-wide, the
+  decline family decomposes into two shape classes, and `inductive-split-all` is localised to one scanner line**: only
+  `tutorial/138_dup_ctor_rec` and `tutorial/139_DupConCon` declare a name twice inside one record (139 through the
+  kernel's own `duplicate constructor` fold, `kernel.ml:1167–1169`; 138 incidentally); the 12 pinned / 17 live declines
+  are 7 records with `numMotives = 0`, 4 (pinned) / 6 (live) one-motive records bean's synthesis cannot reproduce, one
+  `all = []` record, two claim limits and one lexical decline; and bean accepts `split-all` because it reads **only the
+  head** of a recursor's `all` list (`bean_scanner.ml:202`) — it is the only multi-type inductive record in either corpus
+  that bean accepts (PART 217; the priced candidate rule is recorded under **Q11**, not written). (xvi) **The one piece of
+  export metadata bean genuinely *uses* — the `numParams`/`numIndices` split (`bean_scanner.ml:191–192` →
+  `ind_telescope`, `kernel.ml:927`, only its sum guarded at `:1163`) — was probed by doctored variants on four accepted
+  indexed-inductive fixtures: the split moves the verdict in 8/8 variants, in bean and in leanchecker 4.36.0 alike, and in
+  no variant did bean accept what the reference rejected** (7 declines vs the reference's rejects, 1 shared rejection) — so
+  the derive-don't-trust boundary now has measurements behind it for computation rules, `k`, Prop/K-target flags and the
+  params/indices split (PART 218). (xvii) **The accept side is now audited too**: 431 doctored mutants over the 116
+  lane-untagged good fixtures bean accepts — **428 refused, 3 accepted, and all 3 accepted by leanchecker 4.36.0 on the
+  same bytes** (innocuous substitutions, two of them explained from the export's own exprs); on the sharp subset, where a
+  closed term is replaced by a closed term so no binding artifact is possible, **142/142 refused, 133 by the defeq rule
+  `body type mismatch`**, while the blunt operators show why that subset was needed (112 of 206 of their refusals were
+  "unbound de Bruijn index", never reaching the type rule). Controls: 116/116 published pins reproduced (`/tmp/opencode/
+  good_mutation_audit.log`, PART 219). (xviii) **That adversarial agreement now extends across both checkers**: the same
+  431 mutants plus 116 controls run through bean *and* mean in one uncontended 81 s batch — **547 paired runs, 0
+  divergences, and all 428 refusals carry the identical message *and identical reported export line* in both** (the two
+  ingests are separate code: `bean_scanner.ml` 8 vs `mean_scanner.ml` 39 ledger tokens), while the three Q11 wrong
+  verdicts remain *shared* bean/mean errors (`/tmp/opencode/mutants_both_sides.log`, `.tsv`, PART 220). (xix) **The
+  `quot-bad-type` mechanism is closed at the byte level, and it repositions Q11**: the export declares
+  `Quot : False` (line 70) and `thm inconsistent : False := Quot` (line 73); bean stores and type-checks that declared
+  type (`bean_scanner.ml:237–250`, `kernel.ml:1133`) while **Lean ignores declared quotient types and substitutes
+  canonical ones** — measured, because leanchecker is a **two-stage** checker ("Lean default kernel accepts … **Quotient
+  post-check** rejects: Quotient constant mismatch on: Quot"). bean diverges in *both* directions: under-strict on
+  canonical signatures, over-strict where Lean tolerates a missing `Quot.mk` record (PART 221's E4: bean rejects, the
+  reference accepts). Transplanting the canonical `Quot` type makes bean refuse the same file
+  ("body type mismatch (at line 84)") — the fix simulated without writing code (`/tmp/opencode/quot_invariant_probe.log`).
+  (xx) **That discovery invalidates nothing in our gate**: a stage census over 191 of 193 pins (187 default-lane + the 4
+  lane-tagged pins leanchecker can run; the 2 beyond-harness pins unmeasured by construction) finds **accepts 120,
+  kernel-stage rejections 65, rejections with no message at all 6 (all in the `dup_*` family), quotient post-check rejections
+  0, anomalies 0** — our corpus competition is kernel-versus-kernel, and all 12 pinned declines are fixtures the reference
+  *does* decide (`/tmp/opencode/lean_stage_census.log`, `.tsv`, `lean_stage_slowok.log`, PART 222).
+  (xxi) **The accept side has now been probed by deletion as well as by defect-injection, with an empty soundness class**:
+  498 exports built by removing one declaration record from each of the 116 accepted good pins — **bean accept ∧
+  reference reject: 0 rows**; both reject 344; both accept 134, and all 134 are *provably* dead declarations (0 still
+  referenced, 0 re-declared, checked against the export bytes); bean decline ∧ reference reject 9 (6 quot-`Eq` guards,
+  2 Nat-literal guards, 1 recursor-synthesis guard — each with a known right answer); bean reject ∧ reference accept
+  **11, all of them quotient records in seven fixtures**. bean and mean agree on **498/498** of the variants, verdict and
+  reported line (`/tmp/opencode/decl_deletion_audit.log`, `decl_deletion_mean_leg.log`, `deletion_deadness_check.log`,
+  `bean_only_rejection_mechanism.log`, PART 223). (xxii) **Why those 11 rows exist is now measured, and it cuts against
+  half of Q11**: the reference is *not* lax about bodies — changing only `127_quotIndType`'s opaque body (wrong-typed
+  expr; const to an undeclared name; and an export that proves `False` with the unsound step inside an opaque body) is
+  **rejected by it** in all six variants, with and without the `opaque` hint, so bean's "value re-checked" choice
+  (`kernel/kernel.ml:308–310`, `1157–1158`) matches it. What the reference *is* lax about is the quotient group: it needs
+  only `Quot` declared and tolerates omitting `Quot.mk`/`Quot.lift`/`Quot.ind` (its canonical `Quot.lift` type mentions
+  `Eq`), which bean requires. Zero dangling constant references exist in either corpus (105 pinned / 128 live
+  opaque-hinted defs), so the class is unexercised today. Q11 option (a) removes the 11-row class, option (b) keeps it
+  (`/tmp/opencode/opaque_body_probe.log`, `builtin_quot_resolution_probe.log`, `opaque_and_dangling_census.log`,
+  PART 224).
+  (xxiii) **The deletion probe repeated on the LIVE corpus gives the same answer on newer bytes**: 114 live exports bean
+  accepts in the default lane, 472 one-declaration-removed variants, 114/114 controls re-accepted — **0 rows where bean
+  accepts what the reference rejects**, 126 both-accept (all provably unreferenced), 328 both-reject, 8 bean declines,
+  **10 bean-only rejections all of them `quot` records in `tutorial/126`–`131`**. Across pinned and live that is **970
+  deletion variants with zero wrong-direction rows**, and the only re-pin-facing false-rejection mechanism is the
+  quotient-constant requirement, which fires on no published export in either corpus
+  (`/tmp/opencode/live_deletion_audit.log`, `.tsv`, `deletion_deadness_check_live.log`, PART 225).
+  (xxiv) **The decline family now has the arena's own side of the record**: all 12 pinned declines sit on tests the arena
+  declares `outcome=reject` (none is `either`); on 11 of 12 only **1 of 37 entrants** also declined, and on
+  `bugs/level-imax-leq` all 37 rejected; the axes those tests describe are bean's derive-don't-trust zone. A priced,
+  **unwritten** candidate sits under **Q11**: every decline measured anywhere in this project (12 pins, PART 223's 9,
+  PART 225's 8) is a fixture the reference rejects, so turning "cannot certify this recursor" from `decline` into
+  `reject` would move 12 pinned and 17 live rows into agreement — but it is a semantic trade-off and a stop condition
+  (`/tmp/opencode/decline_vs_test_description.log`, PART 226).
+  (xxv) **No published quot-bearing test depends on the reference's post-check stage, and the quot false accept is a
+  kernel-stage rejection**: across all 26 quot-bearing exports (9 pinned, 17 live) leanchecker accepts 21, rejects at the
+  kernel stage 3, is unclassified twice (unrecognised wording; a signal death), and **never** rejects through the
+  "Quotient post-check"; `bugs/quot-bad-type` is `kernel_rejects` while bean accepts, and all 9 pinned quot-bearing
+  fixtures are green on bean, mean and the reference in-lane, with `perf/loop-unfolded-once-bad` a new live agreement
+  (bean/mean "body type mismatch (at line 84733)") (`/tmp/opencode/quot_stage_census.log`, `.tsv`, PART 227). The census's
+  lane-tagged rows used 4 GB / **300 s** while the committed slow lane is 4 GB / **600 s**
+  (`scripts/corpora-check.sh:15–19,36`), so those `timeout` rows are being re-measured at the committed envelope by
+  `/tmp/opencode/quot_stage_lane_recheck.sh` (PART 228, in flight).
+  (xxvi) **A submission on the live corpus is now priced, end to end, in the arena's own vocabulary**: bean's 238
+  recorded live verdicts through `arena_lka.py`'s scoring rule give **accept side 128 correct / 1 wrong / 11 declined,
+  reject side 75 correct / 2 wrong / 21 declined** (203 correct, 3 wrong, 32 declined) where Lean's own entrant is
+  140/0/0 and 98/0/0 and 13 of 37 entrants score 238 correct. The 3 wrong are exactly Q11's three; the rest is 15
+  `perf/*` no-verdict rows and 17 disclosed declines. Applying `min(test.timeout, checker.timeout)` to our measured
+  walls, only `magma-list-pair-n7` (75.72 s vs a 60 s wall) and `proj-applied-struct` (570.56 s vs 230 s) arrive too
+  late, while `magma-list-deep-n21` (56.57 s vs 70 s) and `grind-ring-5` (17.63 s vs 50 s) **fit**; six `perf/*-bad`
+  rows are open, best case 207 correct. Also measured: **our own leanchecker does not reproduce the published reference
+  on 5 live runs** (`perf/ite-taken-branch` rejects silently at 4 GB / 600 s where the published row accepted at
+  1.79 GB) because the arena passes entrants **no memory limit**, so a live-corpus re-pin must use the published rows
+  as its oracle. Erratum recorded: `drift_manifest_v2.tsv`'s third column is the arena's *declared* outcome, not bean's
+  verdict (bean's live census: 130 accept / 76 reject / 17 decline / 14 timeout / 1 `Out_of_memory`)
+  (`/tmp/opencode/bean_submission_score_projection.log`, `perf_wall_gap.log`, `reference_instability_census.log`,
+  PART 228).
+  (xxvii) **The committed-lane recheck is complete and the submission range is now 201–205 correct of 238**: at the
+  wall `scripts/corpora-check.sh` actually commits (4 GB / 600 s), bean **and mean** produce no verdict on all five
+  quot-bearing `perf/*` fixtures re-measured — `grind-field-kernel-cancel` (bean 600.06 s / 2.67 GB vs reference
+  **accept 51.71 s / 0.34 GB**), `ite-taken-branch` (vs reference **reject 7.74 s**, silently), `ite-taken-branch-bad`
+  (vs reference **rc=134 SIGABRT 19.53 s** — the reference itself dying), `short-circuit-and` (vs **accept 12.00 s /
+  1.55 GB**), `short-circuit-and-bad` (vs **reject 4.78 s** with a kernel type-mismatch message) — so five of the
+  fifteen no-verdict rows are capability gaps, not lane artefacts, and only **four** rows remain genuinely open
+  (`loop-unfolded-once-bad`, `proj-applied-struct-arg-bad`, `proj-applied-struct-bad`, `unfold-before-literal-bad`).
+  Settled arithmetic: variant B **126 correct / 1 wrong / 13 declined** accept-side and **75 / 2 / 21** reject-side =
+  **201 correct**, best case 205, and the **same three wrong verdicts (Q11's)** in every branch
+  (`/tmp/opencode/quot_stage_lane_recheck.log`, PART 229).
+
+- **Snapshot (2026-12-06 late; supersedes the snapshot below where they differ, and corrects two of its
+  claims).** Main = `8278fb85` (jj change `zkyssvuq`), pushed, CI green, 193 pins, 4 suites green, bare
+  ocamlopt green, gap tags **zero**. Footprint unchanged: kernel **1,194** / bean tier **584** / kernel+bean
+  **1,778** / mean tier **779** / kernel+mean **1,973** (27 lines of headroom). Working copy holds only
+  records and drafts (`PLAN.md`, `amusing.md`, `scripts/purity-check.sh`, `upstream-draft/*`) — **no OCaml
+  change has landed since probe B**. STOP-AND-ASK **Q1–Q7** all open; nothing published upstream.
+  **probeP (the threading-free 6-chain kernel purity increment) is now fully verified and NOT landed**: four
+  gate legs green on both the candidate and a pristine `8278fb85` control, mutation census 326 vs 357, 20-row
+  paired heavies verdict-identical with peaks neutral within 2.2 % (PART 171), and `mean` reproducing all 193
+  verdicts through the candidate kernel (PART 172). It costs +5 kernel raw lines and removes 31 banned tokens;
+  Q5/Q1 decide whether it lands. **probe A** remains scratch-only (kernel 1,397 / bean 680 / mean 803;
+  PART 170 re-bases that: 925 of its kernel lines are code, 472 comment/blank, and the mean-side wall allows
+   it 272 comment/blank lines). **probe C v3** (pure `Shared`) now exists as a written draft with a completed
+   fidelity audit: 230 raw / 137 code lines as documented, 0 banned tokens, four recorded behaviour gaps. Its
+   two halves are now separated: the **semantics-only** scratch candidate `/tmp/opencode/meanpure1` (worker on
+   the main thread, no `Mutex`/`Condition` anywhere in the mean tier) measures -37 banned tokens and -3 raw
+   mean-tier lines (779 -> 776) - the only construction-law step here that reduces lines - with its full gate,
+   193-fixture mean differential and paired heavies queued but NOT yet run. STACKTEST (15/15 rows, PART 174)
+   found mean's `Domain.spawn`/`join` behaviourally redundant on every fixture tested, both beyond-harness
+   timeouts included, with no crash class in any row. The capacity objection is now MEASURED AWAY (PART 177):
+   `stackdepth` ran a non-tail-recursive walk at depths 1e5..1e8 in modes main / Domain.spawn / Domainslib pool
+   — **18/18 survived with peak RSS identical within 0.3 %** (1.0517 / 1.0518 / 1.0520 GB at 1e8), so OCaml 5's
+   main domain is a domain and the shell's 8 MB `ulimit -s` is NOT the OCaml recursion ceiling. Deletion (not
+   re-expression) is therefore the live mean-side route; what still gates it is semantics, not capacity.
+   **Q7 OPTION (b) IS NOW MEASURED, NOT SPECULATED** (PARTs 176/180): with long comment blocks moved out of
+   probe A's sources into companion documents (one-line anchors left behind), the kernel is 1,102 raw and the
+   mean tier 711, giving **kernel+bean 1,782** and **kernel+mean 1,813** — all four walls cleared with 187+
+   lines spare. The transform is proved code-preserving three ways: every file parses, the comment-stripped
+   non-blank code is identical (kernel 925 lines; mean 51/258/195/124, zero diff lines), and the diet tree
+   passed **all 193 pinned fixtures (rc=0)** plus `dune-runtest` rc=0 (kernel2 21/21). The untouched control
+   tree in the same batch was the one that reported `discarded-argument-match got=timeout` (rc=1) — an open
+   question being settled by uncontended paired runs, not by argument. Q7 (may the wall be read without the
+   prose, or must prose live outside the audited file, or is prose the price of the law) remains STOP-AND-ASK.
+  **Construction-law economics, measured** (PART 166/170): no purity conversion has yet been verified to
+   reduce raw LOC;
+   `scripts/loc-check.sh` counts raw physical lines, so in-source audit prose is charged against the wall —
+   59 % of probe A's kernel cost and 85 % of probe C v3's scheduler cost are comments.
+  **P5 / SUTHERLAND STRETCH: MEASURED (PART 175).** The 61.57 GB Sutherland-original export (lean 4.33.1,
+  windowLog 30, decompressed sha256 5ea74b91…) is decoded once with `zstd -dc --long=30` (820 s, 1.05 GB) and
+  run as a FILE. bean (landed) **declines** (71.3 s / 111.9 s, ~2.06 GB) and mean (landed) **declines at the
+  identical line and guard** — "recursion depth exceeded (bean limit)" at export line 585,136, the shared
+  kernel's `rec_depth > 12000` guard (`kernel/kernel.ml:267`); bean-probeA (scratch pure kernel) also declines
+  (89.6 s, 2.46 GB). leanchecker 4.36.0 OOM-panics: at 4 GB ulimit rc=1 44.2 s @1.66 GB, and at **8 GB ulimit
+  rc=1 179.2 s @5.62 GB with the same "INTERNAL PANIC: out of memory"** — so the failure is not the 4 GB lane,
+  the reference checker panicked in both envelopes — it peaked at 5.62 GB while 8 GB was allowed, on a box with
+  8–9 GB MemAvailable and swap in use, so its true requirement is **unmeasured**; what is measured is that it
+  panicked at 4 GB and again at 8 GB. Honest ceiling for the corpus's biggest
+  export: our checkers decline it via a sanctioned recursion guard; the official checker cannot check it in
+  8 GB; neither outcome says anything about the export's kernel validity. No fixture, tag or pin changed.
+  inference from pair-n21/deep-n36.
+  (Two items this paragraph listed as "queued / in flight" are now MEASURED: leanchecker on the Sutherland file
+  ran — 44.2 s @1.66 GB at 4 GB ulimit and 179.2 s @5.62 GB at 8 GB ulimit, both "INTERNAL PANIC: out of memory" —
+  and the three-way stack experiment ran: STACKTEST 15/15 verdict-identical across control / main-thread /
+  Domainslib pool, and `stackdepth` 18/18 survived with peaks identical within 0.3 % (PARTs 174/177).)
+  **Measurement rules earned this session** (PART 167–172): peak RSS is the comparable metric and wall clocks
+  on this box are not (2.6× swings on one binary and one input); a `cd` failure, a missing binary or a missing
+  fixture all exit 1, which is bean's reject code, so a row must witness that the program ran; a checker that
+  exits 0 on empty input turns every upstream pipeline failure into an apparent accept; and a resource-flavoured
+  error must be tested against the resource axis before being attributed to it.
+
+- **Snapshot (2026-12-06, refreshed from the working tree; supersedes the 2026-12-05 numbers below).**
+  Main = `8278fb85` (jj change `zkyssvuq`, probe B landed: yojson + hc contracted mean), pushed, CI
+  green. Footprint (measured with `scripts/loc-check.sh` on that commit): kernel **1,194** / bean tier
+  **584** / kernel+bean **1,778**; mean tier **779** (247 backend + 321 scanner + 146 shared scheduler +
+  65 driver) / **kernel+mean 1,973** — 27 lines of headroom under the 2,000 wall. Gap tags: **zero**
+  (pair-n21 / deep-n36 stay `beyond-harness` by owner ruling; `app-lam` sits in the default 2 GB / 30 s
+  lane, the four perf fixtures are `slow-ok`). Construction law in force: no mutation anywhere in bean,
+  kernel or mean (purity leg in REPORT mode; the comment-insensitive v2 leg is prepared in
+  `probe-drafts/purity-check-v2.sh`, awaiting an owner swap-in — plus an open owner question on the lone
+  single-construction `Array.make`). Design Law 7 in force ("write the kernel as what OCaml is: a typed
+  lambda calculus"). **Probe B: LANDED.** **Probe A (pure-functional kernel/bean rewrite): scratch only,
+  slices 1–8c** — measured scratch state (PART 155, loc-check on the scratch tree): kernel 1,397 / bean
+  tier 680 / mean tier 803, zero `Hashtbl` and zero
+  `Obj.magic` in kernel code text, 4 suites green, app-lam 0.41 s, and paired same-session heavies
+  (PART 151, both gate builds, 2 reps, all rc=0): probe A fueled-chain 233.6/235.1 s @1.85 GB vs landed
+  141.4/129.0 @2.71 GB (+73 %, and 32 % LESS memory), grind 35.0 vs 19.1 (+83 %), deep-n21 86.2/86.9 vs
+  50.9/51.0 (+70 %), pair-n7 177.0/152.4 @2.23 GB vs 82.9/74.6 @1.64 GB (+109 %, 36 % MORE memory) — a
+  real cost, every verdict honest and in-lane, no lane breached. Probe A landing is an OWNER decision: it needs (a) kernel ≤ 1,550 ✓,
+  (b) the combined walls paid (scratch measures **2,077 / 2,200** against 2,000, and PART 155 measures
+  probe A's own clawback ceiling at ≈30 lines gross / ≈0–22 net — so ~50–75 kernel lines must come from a
+  verdict-neutral diet, `mean_shared.ml`'s 146 lines being the one move that pays both walls), (c) mean-side conformance, (d) the purity leg
+  flipped blocking. **OWNER-ABSENT MODE in force** (owner instruction 2026-12-06): the loop continues
+  across ticks without stopping at reports; measured steps chain sequentially and uncontended; owner-only
+  STOP conditions remain absolute (a marked STOP-AND-ASK entry is written and the matter is left alone);
+  when in doubt, prepare and record rather than execute. Loop automation: `aut_24bfc072e001UGlrQ7iYMyIOiN`
+  (delete when the DONE condition is met). **P5 status (measured, 2026-12-06)**: all three Sernau/Sutherland exports re-acquired and
+  streaming-sha256 verified (compact, challenge, readable); leanchecker 4.36 restored and used with the
+  correct `--from-export` invocation; bean and mean re-measured on compact / rb prefixes / challenge /
+  readable at `8278fb85` (PART 149, PART 153): **one declaration — line 632,966, `TopologicalSpace.ext` —
+  is byte-identical in all three exports and all three of our checkers wrongly reject it while Lean 4.36
+  accepts** (divergence #2 confirmed on a third corpus; #3 at 904,402 is masked by #2 in full-export runs).
+  leanchecker's own full-compact failure is a `ulimit -v` envelope artifact, not a verdict. Mean reproduces
+  all 193 bean pins in-repo (PART 157). Draft-side disclosure settled by measurement: bean's performance is
+  **build-profile-insensitive** — the canonical bare `ocamlopt -O2` build lands within 1–2 % of the CI gate
+  build on all four heavies (PART 152). Remaining P5 item: the Sutherland-original 61.6 GB stretch, now
+  runnable streamed (`zstd -dc … | bean -`), chained after the sweep.
 
 - **Snapshot (2026-12-05, integration B1 landed — hybrid parallel decl-checking is tier code).** Gap
   tags: **zero** (pair-n21/deep-n36 stay `beyond-harness` by owner ruling — bean rides their
@@ -2198,6 +2679,74 @@ min84681/min632966/min904402 (lean-accepted, bean currently wrong-rejects) and t
 radius proves unmanageable.
 ground truth is re-checkable per iteration rather than per campaign.
 
+PART 136 (PROBE B CHANGES 1+2 LANDED 2026-12-05 — mean's tier code is now contracted: yojson IS the json
+layer, hc IS the interning layer; kernel+mean 1999 → 1,973). Landed on main `8278fb85` (CI run 47553336334
+green; gate rc-captured per leg on 5.4: build 0, runtest 0 [4 suites], corpora 0 [all 193 pins], ocamlopt 0,
+loc 0 [kernel 1194 / bean tier 584 / k+b 1778 / k+m 1973]). Out-of-tree probe first (tree + re-materializer
+`/home/psnively/probe-drafts/mk_probeB.py`, design `/home/psnively/probe-drafts/DESIGN.md`): clean 193-fixture
+sweep on the FINAL build, **0 divergences** (`/tmp/opencode/probeB_sweep_hashfix.log`), before any tier edit;
+tier port = the identical patch pair + one dune line (`hc` on the mean_backend stanza; opam/tcb.lock/CI
+already declared hc+yojson+domainslib).
+- Change 1 (yojson): `type json = Yojson.Safe.t`, scanner parse = `Yojson.Safe.from_string`, polymorphic-variant
+  field accessors; scanner 381 → 321 lines; pair-n7 A/B parity (74.4 vs 75.2 s). CERTIFIED 193/193.
+- Change 2 (hc): `expr = key Hc.hash_consed`, key = (era, view, closed, fvars, frag, hash); era keeps the
+  scanner/kernel world split (grh-84,681-family cure) in the hc key; TWO `Make_strong_thread_safe` tables —
+  structural cap 6M + Other-class cap 1M — reproducing the old per-constructor arena_cap reset semantics
+  (TCB-internal clear is sanctioned: "interning is perf, not semantics"); `expr_eq` = physical `==`; the
+  driver's per-instance C.base node-arena partition is GONE (instances own their tables; collision-free by
+  construction).
+- THE MEMO-LAW CURE (the non-obvious one, stored in Strata): first hc builds collapsed grind (20 s → 600 s
+  timeout) and fueled (accept → 4 GB OOM-decline). Bench disproved the suspects — hc strong tables measure
+  ~25 ns/op at production scale (1M live keys, 11M content-repeated hits; `/tmp/opencode/hcbench2.ml`) — and a
+  census (table stats + Gc every 1M intern calls) showed no clear-storm. The culprit was tag-derived
+  `expr_hash`: the kernel's memo buckets require STRUCTURALLY-EQUAL nodes to SHARE hash values (the old mean's
+  stored content `e.hash`, era- and physicality-independent). Tag hashes are eq-consistent but destroy memo
+  sharing — verdicts stayed honest, performance collapsed. Fix: content hash rides the hc key (`view_hash`
+  mixes child `e.node.hash`; `expr_hash = e.node.hash`). After: grind rc=0 38.0 s / 1.22 GB (98.5M intern
+  calls, zero clears), beta-ladder 9.46 s (faster than the 13 s baseline), fueled rc=0 209 s / 2.91 GB.
+- OWNER RULING 2026-12-05 (lane rule HELD): grind-ring-5 and fueled-chain are stress tests, not practical
+  signposts — they pass in-lane (38 s, 209 s ≪ 300 s), so they are CLOSED; "within epsilon of baseline" is NOT
+  adopted as a bar; no epsilon-chasing perf work. Consequence stated honestly: "mean verifies up to the
+  17M-LOC grh/Riemann class" is proven for the pre-hc tier (P5 recorded) but must be RE-MEASURED for the
+  contracted mean — the grh corpora and the lean-4.36 leanchecker binary were wiped with `/tmp` at the server
+  restart; re-acquire per the P5 progress entry (math.mit.edu/~drew/shortgrh/, hashes on file) before that
+  claim is claimed for hc-mean.
+Next (pre-registered order): change 3 = Domainslib Pool + opt-in `-K` (K=1 exact-serial rows, then K=2/K=4
+lanes on rb walls, 4 GB lane; grh-safe streaming law: memory = K × prefix-scale with per-line drain). Probe A
+(pure kernel + `docs/kernel-naming.md` + purity grep leg) follows, funded by B's headroom.
+
+ PART 137 (OWNER RULING 2026-12-05 — PTHREAD-STYLE SCHEDULING REJECTED: mean's concurrency must be
+ STRUCTURED CONCURRENCY or K is dead. Supersedes the change-3 landing line above). Owner's words: "I don't
+ expect Condition.wait to appear in the code at all. I expect Domainslib is much higher-level than that. I
+ expect behaviors and APIs consistent with the general category of structured concurrency. Pthread-style
+ concurrency, Mutexes, condition variables, etc. absolutely do not satisfy a 'one-day audit' constraint."
+ - Measured audit surface (tier, today): `mean/mean_shared.ml` 146 lines with 25 `Mutex.`/`Condition.` uses —
+   the claim/watermark/wait_until protocol IS mean's scheduler at K=1 too, i.e. in the gate path itself.
+   kernel/kernel.ml and the bean tier: ZERO concurrency primitives (kernel `ref`s are local accumulator style).
+ - Every "surprising design issue" of the K program traces to ONE shape — k workers each streaming the whole
+   file under a lock-protocol claim scheduler: (1) mid-file mutual-wait deadlock at K≥2 (102/103, forensics
+   in DESIGN.md); (2) k× arena blowup — beta-ladder K=4 OOM-crash-class at 2 GB pre-redesign; (3) K=4 default
+   lane timeout: fixed-scheduler sweep `/tmp/opencode/probeB_sweep_k4_fixed.log` 192/193, divergence
+   beta-ladder accept→timeout wall=29.53 s peak=1.31 GB (box was loaded by a concurrent sweep; the shared-arena
+   variant measured 9.05 s rc=0 at K=4@2 GB — evidence only). Pathologies are protocol-shaped; the AUDIT burden
+   is protocol-shaped. Locks + condition variables in a soundness-critical verifier fail the one-day-audit bar.
+ - FROZEN (do NOT land): probe changes 3 (Domainslib rewire of the claim scheduler), 4 (deadlock patch),
+   5 (shared-arena redesign). Trees/logs/`mk_probeB.py` stay as evidence and as the K=1-transparency baseline
+   for the rewrite's A/B. Changes 1+2 (yojson, hc + memo law) are orthogonal and stay landed.
+ - STRUCTURED-CONCURRENCY SKETCH (probe C, pending owner sign-off): phase 1 — single-threaded parse/scan pass
+   (declaration records + dep ordinals; faithful sequential stop at first Bad line); phase 2 — Domainslib.Task,
+   ONE promise per line created in ordinal order, each `Task.await`s exactly its own dep promises then runs the
+   kernel work; phase 3 — parent awaits all, folds per-line outcomes in ordinal order → verdict. Dependency
+   edges strictly decrease ⇒ the await graph is a DAG ⇒ deadlock impossible by ordinal induction (one-paragraph
+   proof, no protocol to audit). ZERO Mutex/Condition/claim/wait_until in mean's own code; the only shared
+   mutable state left is inside the contracted TCB (hc tables, Domainslib queue). k× stream duplication
+   dissolves (single parse pass; the current design already holds whole-file tables per worker, so the memory
+   envelope is neutral-to-better and the arena pathology is moot without change 5). K=1 = the same phases with
+   a 1-task pool or a pure sequential fold — the gate path carries NO concurrency code.
+ - Risk to probe FIRST (before any tier edit): chain-stress microtest — deep ordinal chains of await-inside-task
+   make progress on a small pool (ordinal+FIFO induction says yes; must be measured, Domainslib await occupies a
+   pool domain). Part 134's demonstrated K=2/K=4 multicore is preserved by phase 2.
+
   - **OWNER DECISION (2026-12-02, supersedes prior ordering): authorize a scoped kernel redesign increment for the grh bug.** Rationale after 59 forensics parts: the corruption is producer-side threading (whnf/subst descent machinery reads `!ambient_ctx` \\u2014 often 0 \\u2014 while infer frames carry their own inflated ctx; kernel-built subst products (origins `subst@/wbeta@/kl2@`, e.g. 17877/17906 embedding raw 17717) get re-queued at ctx 12\\u201321 with export-home indices). Fix direction: reliable **construction/queue-site era stamps** (replacing the unreliable sticky `set_birth_ctx` bookkeeping) + era-gated re-anchoring at V eval \\u2014 stamp a node's anchor depth when it is first V-queued (first/min stamp wins), re-anchor only era-stamped kernel products when `era < ctxlen`; scan-direct nodes keep positional semantics. Design discriminator experiment (part 60): `ERA-QUEUE` probe \\u2014 stamp node\\u2192first-V-queue-ctxlen at every frame-queue site, then at BVar reads print ERA-MISMATCH chronology; hypothesis: 17717 first-queued at ctx 11 (clean carrier) => corrupt reads at 14 are era mismatches, chronically-correct reads have era==ctxlen. If the discriminator holds, implement in probe, controls-first, then land as increment 12 within walls (kernel \\u22641550, bean \\u2264760, ratchets \\u22642000 \\u2014 current 1208/574/1782/1423). Upstream sign-off stays gated behind the landed increment per the standing owner decision.
 
 **P5 progress 2026-12-01 — crowbar campaign clean at 10 M cases; Sernau `grh` torture exports acquired and hash-verified.**
@@ -2422,3 +2971,4647 @@ diet-to-2,000 ratchet stays gated on zeroing these.
   alike (bean has kernel-checked every body it unfolds). Defeq does it *lazily*:
   `whnf_core` (δ-free) at every pair, δ only at stuck pairs. The previous line,
   "Lean 4 theorems are opaque during checking", was simply wrong for 4.36.0.
+
+PART 138 (PROBE C v2 — BUILT AND CERTIFIED, THEN SUPERSEDED AS SUBMISSION BY THE NO-MUTATION
+RULING, 2026-12-05). Probe C v2 (promise-per-ordinal, zero waiting; tree /tmp/opencode/contractC)
+certified by uncontended full-corpus sweeps: **-K 1: 193 fixtures, 0 divergences, rc=0**
+(/tmp/opencode/probeCv2_sweep_k1.log); **-K 2: 193 fixtures, 0 divergences, rc=0**
+(/tmp/opencode/probeCv2_sweep_k2.log). Lane data: good/perf/magma-list-deep-n21 accept 66.24 s /
+1.098 GB; magma-list-deep-n36 timeout at its full 600 s lane (2.21 GB K=1 / 2.35 GB K=2 — the
+honest cost of a second kernel instance). Zero `Mutex.`/`Condition.` occurrences in mean+kernel.
+Measured API fact that decided the shape: Domainslib 0.5.2 `Task.await` performs an `Effect.Deep`
+`Wait` — an awaiting task's continuation is re-posted as pool work and resumed by ANY domain, so
+task bodies migrate (trace in probe-drafts/DESIGN.md: env refs lost, false `unknown constant Eq`).
+v2's cure is structural: no task ever awaits (a task closure is a pure function of tables + the
+chain's joined-prefix env snapshot + its record); the parsing chain joins promises in strictly
+increasing ordinal order and is the only verdict recorder; instance rule: the chain is instance 0,
+tasks run `SC(Domain.self_index()+1)`. Two gate defects found and fixed (both produced FALSE
+rejects at K=1 and K>1): (a) self-referencing name maps (ctor→own type, recursor→own inductive)
+made mdep = own ordinal, so the chain joined past an unspawned ordinal — fix: count only d < o;
+(b) Nat-literal desugaring recorded no const name — fix: record "Nat" at the gate. LOC: mean tier
+794 ≤ 806, kernel+mean 1,988 ≤ 2,000. STATUS: the same-day no-mutation ruling (scope: bean,
+kernel AND mean) supersedes v2 as a submission — v2 carries 46 confined-mutation lines (arrays,
+chunked Dyn table, env refs, provider/join hooks). It stays as semantics evidence; mean's landing
+route is probe C v3 (v2's semantics, functional representation, sealed-block fragment store gated
+by measurement).
+
+PART 139 (PROBE E — OWNER-ASKED BEAN "IDENTITY BACKEND" RETHINK: MEASURED, FALSIFIED, ROUTE
+RULED, 2026-12-05). Owner question: can bean's backend be "almost entirely identity function
+implementations of the functor"? Under the no-mutation ruling that shape is required, not
+cosmetic; bean's interning block (11 Hashtbl tables, stamp + scan_stamp refs, arena_cap, era
+split; ~45 code lines) was its largest non-identity block and most of its mutation. Probe E
+(/tmp/opencode/beanE) implemented it: one-line identity constructor family (`mk_app f a = mk
+(App (f, a))`, hash/closed/fvars derived once at construction), scanner state as persistent
+`Map.Make (Int)` threaded as immutable values, functional arena tag (`tag_arena id e = { e with
+frag = id }`) replacing the scan stamp, and the BACKEND contract shrunk (measured: the kernel
+body calls NEITHER `expr_eq` NOR `set_scan_stamp` — both deleted from the signature; tests that
+asserted `TB.expr_eq`, the interning-maintained property, moved to content congruence `K.same`).
+Mechanically green: full build, all 4 suites (21+21+7+15, incl. fuzz whnf-idempotent/beta-law),
+kernel+bean 1,803 ≤ 2,000, bean tier 609 ≤ 760. **Corpus verdict — FALSIFIED:** lane sweep of all
+193 fixtures against the same-day main baseline (193/193, rc=0): 190 pins hold, but 3 GOOD
+fixtures go from accept to CRASH CLASS (exit 134, uncatchable GC-level OOM; 6 GB / 300 s
+diagnostics): fueled-chain 177 s / 2.70 GB → dead @ 58 s / 5.73 GB; discarded-argument-match
+< 30 s / < 2 GB → dead @ 92 s / 5.74 GB; magma-list-pair-n7 146 s / 1.62 GB → dead @ 180 s /
+5.74 GB. magma-list-deep-n21 (the ONE sanctioned capability gap) keeps its verdict but the gap
+widens: 94 s / 1.00 GB → 134 s / 2.09 GB. grind-ring-5 faster (77 → 41 s) but 3.2× memory;
+church-numerals fine at corpus scale (the mean-v0 exponential did not materialize). Mechanism:
+interning's CANONICALIZATION — one physical node per structure — is load-bearing for bean's
+verdicts on shared-tail arena-DAG families; the content-keyed memos preserve time but cannot
+bound the memory of re-built node graphs. **OWNER RULING (2026-12-05, answering the stop-and-ask):
+the route is the functional threaded table (probe A first slice)** — canonicalization survives as
+persistent state threaded through the kernel machines, `==` on candidate children justified by the
+canonicity induction (physical ⟺ structural for table-born nodes), no Hashtbl, no Obj compare,
+bean stays Stdlib-only with zero TCB; adopting hc as a bean TCB is declined (it would break
+bean's zero-external-library identity). **No partial landings of bean** — neither probe E's
+backend rewrite nor its scanner/driver slice: bean stays as landed until the conformant whole
+exists. main stays 8278fb85; probe E evidence: /tmp/opencode/beanE_sweep.log vs
+bean_baseline.log, plus probe-drafts/DESIGN.md.
+
+PART 140 (PROBE A SHADOW SWEEP — PERSISTENT CANONICAL TABLE FEASIBILITY MEASURED, PASS,
+2026-12-05). Before spending the kernel-threading effort, the load-bearing data-structure
+question was measured directly: can ONE persistent functional table absorb bean's canonicalization
+volumes (measured in PART-139's instrumentation: up to 484M lookups / 10.4M distinct structures,
+99 %+ hit rates)? Shadow probe (/tmp/opencode/probeA, main 8278fb85 copy, measurement tool — never
+a landing candidate): bean_backend's 11 era-keyed Hashtbl tables and the arena_cap=1,000,000 reset
+replaced by one persistent Map.Make (Int) that NEVER resets (era bit + family tag in the key's top
+bits; id-composed keys exact below 2^26 ids/run; name/level/literal keys ride Hashtbl.hash;
+threading faked with a ref). Everything else untouched. MEASURED: full lane sweep uncontended —
+**all 193 pinned fixtures match, rc=0**, and every slow-lane fixture is FASTER than main:
+magma-list-deep-n21 accept 94 → 73 s (1.14 GB), fueled-chain accept 177 → 162 s (3.05 GB),
+magma-list-pair-n7 accept 146 → 108 s (3.14 GB), grind-ring-5 accept 77 → 26 s (1.24 GB); default
+lane clean. Mechanism: bean's arena_cap reset (3–8 clears per heavy fixture) forces canonical
+nodes to be REBUILT after each clear; the persistent table never rebuilds, repaying the ~20-deep
+Map probes. Honest note: the two beyond-harness timeout pins (pair-n21, deep-n36) end EARLY
+(243 s, 128 s) at peak 3.74 GB — they now hit the 4 GB lane ceiling instead of riding the full
+600 s wall; pin values unchanged (timeout stays timeout, bean produces no verdict on them either
+way), no good fixture affected, nothing re-pinned or retagged. Memory model for the landing: live
+canonical entries = ALL distinct builds (no resets), so pair-n7-class families carry +1.5 GB —
+within the slow lane (0.86 GB headroom) but the shape to watch. Landing-side constraints this
+probe does NOT excuse: Hashtbl.hash is banned by the purity gate (keys must be built from child
+ids or hand-rolled hmix over name/level/literal content — id-composition is already exact for
+App/Lam/Pi/Let/Proj, so only Const/Sort/NatLit/StrLit need the hand-roll); and the real work
+remains threading the table functionally through the kernel's 53 mk_* sites plus converting the
+kernel's own mutable memos, inside kernel ≤ 1,550 (headroom 356) and bean tier ≤ 760 (headroom
+176). Evidence: /tmp/opencode/probeA_sweep.log vs bean_baseline.log; DESIGN.md shadow section.
+
+PART 140b (PROBE A THREADING SURFACE MEASURED, 2026-12-05, /tmp/opencode/probeK + callgraph.py):
+of kernel.ml's 108 top-level defs, 18 are B.mk_* construction roots; the backward closure — defs
+whose signatures must thread the canonicalization state — is **70 defs carrying 1,106 of the
+kernel's 1,185 attributed LOC**; 38 defs untouched. Kernel mutation inventory: 54 lines — five
+Hashtbl.Make memo modules, fresh_ctr/memo_gen, the dynamic-extent trio (ambient_ctx, delta_on,
+pi_open), rec_depth, and foldable local accumulators. Threading architecture fixed in
+probe-drafts/DESIGN.md (backend gains type tbl + state-threaded mk_* with persistent Map canon
+buckets and threaded era; kernel kstate pairs through the 70 closure defs; the trio becomes
+explicit parameters). Construction begins in /tmp/opencode/probeK. **Slice 1 measured (same day):
+the pure canon core (persistent bucket Map, hand-rolled hashes, match_view arbiter, zero Hashtbl)
+is live in probeK's bean_backend behind a scratch ref-facade — full lane sweep 193/193 pins rc=0,
+every good fixture faster and in-lane (deep-n21 94→80 s, fueled-chain 177→163 s, pair-n7 146→119 s
+at 3.65 GB/4 GB, grind-ring-5 77→28 s, default lane clean); beyond-harness timeout pins end early
+at the 4 GB ceiling (197 s / 116 s), pin values unchanged.**
+
+PART 140c (PROBE A SLICE 2 — PERSISTENT KERNEL MEMOS: BOUNDED + IN-PROGRAM GC COMPACTION IS THE
+LANDING SHAPE, MEASURED 2026-12-05). The kernel's four verdict memos (wmap/cmap/dmap/fmap)
+shadow-converted in /tmp/opencode/probeK to persistent bucket maps (hash key -> (key,value)
+buckets, structural WK/DK equal validates each hit; bridge-ref threading until kstate lands).
+Ladder, exit codes = verdicts: (1) UNBOUNDED persistent memos FALSIFY fueled-chain (exit 134
+@ 71.7 s / 3.73 GB) — the cap semantics must survive. (2) BOUNDED (cap 120K, at the cap the map
+value is replaced by Map.empty — a legal pure transition of a cache, the functional dual of
+full-clear; cap 40K vs 120K irrelevant, so the killer was insert churn, not live entries) +
+default GC: fueled-chain still OOM @ 194 s / 3.72 GB. (3) BOUNDED + Gc.set space_overhead = 40
+in bean.ml (Stdlib tuning INSIDE the audited program, never an envelope change): all heavies
+accept with peaks BELOW main — fueled-chain 221 s / 2.23 GB, pair-n7 135 s / 2.28 GB, deep-n21
+86.5 s / 0.95 GB, grind-ring-5 33.7 s / 1.16 GB; full 193-fixture sweep on this config
+**193/193 pins, rc=0** (/tmp/opencode/probeK_memoshadow_sweep.log); beyond-harness pins now ride
+deeper (pair-n21 timeout @ 475.5 s, deep-n36 @ 176 s, peak 3.74 GB) — pin values unchanged.
+4 suites green at every step. Lesson: with persistent structures transient churn, not the live
+set, is the memory killer; in-program GC compaction is the pure remedy. Both landing shapes
+(canon core slice 1, bounded memos here) are corpus-proven; the remaining probe A work is the
+kstate signature threading of the 70-def closure plus the LOC payment plan (kernel+mean headroom
+is 1 — mean-side reduction must accompany any kernel growth at landing time).
+
+PART 141 (PROBE A SLICE 3+4 — REAL kstate THREADING UNDER A BRIDGE PROTOCOL; FIRST MUTATION
+RETIREMENT IN THE KERNEL; FULL SWEEP STILL 193/193, MEASURED 2026-12-06). Scratch tree
+/tmp/opencode/probeK. (a) BACKEND contract extended: `type cst`, nine canonicalizing
+constructors `bvar_cst..proj_cst : cst -> args -> expr * cst`, plus `peek_cst`/`adopt_cst`
+declared SCRATCH BRIDGE SCAFFOLDING (deleted when threading completes). bean implements it for
+real (cst = the canon-core state; `_cst` are the proven canon_* machines; peek/adopt read/write
+THE SAME ref the facade uses, so threaded and unthreaded construction share one canon table —
+canonical identity never splits mid-rewrite, which is what keeps probe E's re-expansion dead).
+mean carries a documented `cst = unit` stub delegating to its own interning until mean's own
+landing. All test backends are bean aliases: zero test churn. (b) Threaded by value end-to-end:
+Subst.transform (visitor `cst -> view*int -> res*cst`, every construction arm an `*_cst`),
+shift_bvars_k / subst_bvar0_k / abstract_fvar_k / subst_level_param_k / instantiate_levels_k /
+mk_apps_k / rebuild_k / zeta_marker_k; memo wrappers memo_whnf_k / memo_whnf_core_k.
+(c) BRIDGE PROTOCOL recorded as the invariant that keeps the table unified: a threaded chain
+calling unthreaded code must FLUSH (adopt) before the call and REFRESH (peek) after; an
+exception aborting a
+chain leaves pending nodes uncommitted and the table at the last consistent flush — sound
+(discarded garbage). Bridge count (B.peek_cst sites) = the tick-by-tick progress metric: 14 now,
+target 0 (facade dies). (d) FIRST KERNEL MUTATION RETIREMENT: the peel spine memo's
+`Hashtbl.Make (B.expr)` (physical keys, 200 K clear) is now a bounded persistent bucket map —
+bucket key `B.expr_hash e`, every hit validated by canonical identity `B.expr_eq`, cap transition
+replaces the map with Map.empty. Cost measured, exit codes = verdicts: peel-heavy paths +5-8 %
+time, memory flat — grind-ring-5 33.7→36.2 s / 1.19 GB, deep-n21 86.5→92.1 s / 0.97 GB,
+pair-n7 135→141 s / 2.30 GB, fueled-chain 221→228.8 s / 2.23 GB; all still accept in-lane
+(slow lane is 4 GB / 600 s per scripts/corpora-check.sh — the loop prompt's "300 s" is stale,
+the script governs), beyond-harness pins unchanged (pair-n21 timeout @ 493.8 s, deep-n36 @
+196.1 s, 3.74 GB). FULL 193-fixture sweep on this config: rc=0, all pins match
+(/tmp/opencode/probeK_peelsweep.log); 4 suites green. (e) LOC/purity trajectory, corrected to
+the live gate numbers: landed kernel 1,194/1,550, bean 584/760, kernel+bean 1,778/2,000,
+kernel+mean 1,973/2,000 (headroom 27 — not the "1" I wrote in PART 140c; the gate is the source
+of truth). probeK kernel is 1,288 with scaffolding still in it (41 refs, 4 Hashtbl
+instantiations — Tbl/Intern/Memo/InferH — 10 incr/decr; bean 30 refs / 13 Hashtbl; mean 27 refs
+/ 36 Hashtbl). IMPORTANT correction to the extrapolation: most of the +94 kernel lines so far
+are TRANSITIONAL bridge wrappers (~2 lines per transitional def) that disappear at bridge count
+0, so the steady-state kernel estimate is ~1,350-1,450, inside the 1,550 cap — re-measure at
+completion, never extrapolate transitional scaffolding. Remaining mutation inventory to retire in
+the kernel: Tbl (Subst per-call memo), Intern/Memo PtrKey tables, InferH, then the dynamic-extent
+trio (ambient_ctx/delta_on/pi_open), fresh_ctr/memo_gen/rec_depth.
+
+PART 142 (PROBE A SLICE 5 — let* THREADING BINDERS IN THE KERNEL: OWNER RULING 2026-12-06,
+MEASURED COST ~3 % ON THE HEAVIEST PATHS, 193/193 STILL rc=0). The owner asked for the `let*`
+mitigation ("no tuple cascade"). Verified first with BARE ocamlopt 5.4, Stdlib only
+(/tmp/opencode/lettest): OCaml's built-in let-operator resolves to a hand-rolled state binder
+because a step's type is not option/result/list; plain `let` on pure helpers composes with `let*`
+steps; `and*` needs its own binding and is NOT used (state threading is sequential). Contract
+change: every `*_cst` constructor now takes the canonical state LAST, so a partially applied
+constructor IS a computation and composes under let*; bean implements each as a one-line flip of
+its canon_* machine, mean keeps the documented `cst = unit` stub. Plumbing (kernel, 4 lines of
+code + a stated rule set): `type 'a st = B.cst -> 'a * B.cst`,
+`let ( let* ) : 'a st -> ('a -> 'b st) -> 'b st`, `ret`, `bridge_run` (scratch: run a step from
+the shared table and adopt its result), and `Subst.repl` (the visitor's commonest shape: run a
+construction step, offer its node as the replacement). Conventions now written down once in the
+kernel: constructors are steps (state last, compose under let*); MACHINE LOOPS thread the state
+explicitly in their arms (a let* in the instruction-stack machine would allocate a closure per
+instruction step); callbacks a machine invokes return steps, so visitors construct with let*; one
+step per let*; pure helpers stay plain functions (plain let, no lift). Sample of what the kernel
+now reads like: `let zeta_marker_k ty v = let* c0 = B.const_cst "#zeta" [] in let* c1 = B.app_cst
+c0 ty in B.app_cst c1 v`. MEASURED, exit codes = verdicts, one uncontended sweep per config:
+state-first config (PART 141 shape): fueled-chain 227.7 s / 2.16 GB, grind 36.4 / 1.20, deep-n21
+92.4 / 0.98, pair-n7 141.7 / 2.31. let* config: fueled-chain 235.0 s / 2.21 GB, grind 36.8 / 1.20,
+deep-n21 94.9 / 0.96, pair-n7 143.4 / 2.32, church-numerals 0.12 s both — a 2-3 % time cost on
+the heaviest paths, memory flat, every fixture still accept in its lane; full 193 sweep rc=0, all
+pins match (/tmp/opencode/probeK_letstar_sweep.log; beyond-harness pins still timeout: pair-n21
+566.8 s / 3.74 GB — inside its 600 s wall, deep-n36 195.9 s). 4 suites green. Micro-finding worth
+keeping: `Subst.repl` (one application) vs `let* … in ret (… )` bought back only 1.2 s of the 7 —
+the real allocation source is the PARTIAL APPLICATION of a constructor inside a hot visitor, not
+the binder; no further contortion for 3 %. Kernel LOC 1,288 → 1,313 (the binder is 4 lines; the
+rest is the stated rule set); 21 let* uses; bridge count 12 (was 14 — bridges collapsed to one
+line each via bridge_run). Landing fact: bean is built with bare ocamlopt, so let* must stay a
+≥4.13 feature — it is, and it compiled in bare mode ✓.
+
+PART 143 (PROBE A SLICE 6 — HOT PER-CALL MEMOS ARE NOT VERDICT MEMOS: RETIRING THE KERNEL's LAST
+Hashtbls EXPOSES THE SHAPE PROBLEM, MEASURED WITH AN A/B AND COUNTERS, 2026-12-06). Scratch tree
+/tmp/opencode/probeK (snapshots kept: probeK_slice6 = the all-persistent config, probeK_abstats =
+the instrumented evidence build). What was converted: (1) Subst's per-call memo (Hashtbl +
+Obj.magic pointer hash) → a pure local persistent bucket map threaded through the machine; (2)
+InferH (Lean's inferType cache) → bounded persistent `imap` REUSING the whnf memo's key machinery
+WK.hash/WK.equal; (3) the two physically-keyed per-call tables Memo + Intern RETIRED — the sharing
+memo became a persistent bucket map threaded through the infer machine, validated by canonical
+identity (B.expr_eq for the node, `==` fast path / ctx_equal for the context), and the interning of
+binder cons cells was dropped; (4) ctx_hash's ref/`:=` fold → pure List.fold_left. The kernel hit
+**zero Hashtbl instantiations and zero Obj.magic uses** for the first time — and the corpus said no.
+Ladder, single uncontended runs, exit codes = verdicts (a scratch timeout is evidence, never a pin
+change): let* baseline with the Hashtbls (PART 142): fueled-chain 235.0 s / 2.21 GB, grind-ring-5
+36.8 / 1.20, deep-n21 94.9 / 0.96, pair-n7 143.4 / 2.32 — all accept. Slice-6 all-persistent:
+**fueled-chain TIMEOUT at the 600 s wall with peak only 614 MB**, grind 48.4 / 1.05, deep-n21 138.9
+/ 0.97, pair-n7 223.3 / 2.30. Bucket discriminator (node hash mixed with context length, exact
+validation kept) bought back almost nothing. A/B with ONLY the Subst memo restored to its Hashtbl:
+grind 37.0 / 1.19, deep-n21 93.0 / 0.98, pair-n7 143.0 / 2.31 — **fully recovered**, while
+fueled-chain still timed out. Read: the Subst memo conversion caused the grind/deep-n21/pair-n7
+regressions; fueled-chain's blowup comes from the infer-side retirement. Counters (grind-ring-5,
+instrumented build): local infer memo hits 122,343 vs misses 536,811 (miss-dominated), 536,811
+Map inserts, 354,723 candidates scanned, 1.59M ctx_equal calls, 4.91M `same` calls. LESSON, now
+law-relevant: the slice-2 win (bounded persistent bucket maps + in-program GC compaction) applies
+to the VERDICT memos, which are lookup-dominated with high hit rates and relatively few inserts.
+The hot PER-CALL sharing memos insert on nearly every visited node, and a persistent Map insert
+allocates O(log n) spine nodes — millions of them — which is exactly the churn the slice-2 lesson
+says is the killer (low live peak, enormous collection time, verdicts lost to the wall). Immutable-
+by-construction is required, so the answer is not to keep the Hashtbls; it is to make the pure
+structure cheap where the corpus demands it. Candidate shapes to measure next, in order: (a) PURE
+INTERNING of context cons cells as a threaded local table (inserts happen only at binder pushes —
+orders of magnitude fewer than node visits — and it restores O(1) physical `==` context
+validation); (b) SIZE-GATED memoization: the canon core already builds nodes bottom-up, so it can
+carry a pure size field exposed through the backend contract, and a memo may store only subterms
+above a threshold (inserts fall by orders of magnitude while the big shared subterms — the ones
+that make a DAG — stay cached); (c) id-keyed persistent maps using bean's canonical ids to cut
+compare cost. Nothing lands until a candidate is corpus-green on all 193 pins. GATE LEG WRINKLE
+recorded: scripts/purity-check.sh counts banned tokens in COMMENTS too (kernel 79 → 90 partly from
+my retirement notes), so the leg must become comment-insensitive before it flips to blocking.
+
+OWNER WORD (2026-12-06, loop-mechanics ruling — in force until the owner returns and redirects).
+Tick rule amended: after reporting, the loop CONTINUES automatically instead of ending when a
+previous tick's measurement is in flight. Owner-absent mode: while a measurement runs, do
+non-contending work (scratch-tree code preparation, records, analyses, snapshots); when it lands,
+measured steps chain sequentially within a tick, each uncontended and complete before the next.
+The owner-decision STOP conditions remain ABSOLUTE in owner-absent mode: on hitting one, write a
+marked STOP-AND-ASK entry to PLAN.md stating the exact question, take no action on that matter,
+and proceed only with independent queue items. Landing procedure unchanged; when in doubt,
+prepare and record rather than execute. Automation amended: aut_24bfc072e001UGlrQ7iYMyIOiN
+replaces aut_22cbd1c73001vk3XPwjBZ2Fss4 (same 30-minute cadence). DONE-condition id reporting
+applies to the new id.
+
+PART 144 (PROBE A SLICE 7 — CANONICAL CONTEXT IDS: THE SHARING MEMO BECOMES AN EXACT ORDERED
+MAP KEYED (ctx-id, node-id); FULL 193/193 SWEEP GREEN, 2026-12-06). Scratch tree
+/tmp/opencode/probeK (swept config snapshotted as probeK_cand_cid). What was built: intern_cell
+canonicalizes context cons cells AND mints a process-unique integer id per interned context
+(counter never reuses; verified both node-id sources are process-monotone: bean `fresh` never
+resets, hc `tag` survives clear — the BACKEND contract was extended with `val expr_id`: bean
+=e.id, mean =e.tag); `cid_of` rebuilds foreign contexts bottom-up; the local infer sharing memo
+became a persistent Map over (ctx_id, node_id) integer pairs — NO bucket scan, NO ctx_equal/same
+walk, NO ctx_hash fold on the hot path; the top-level infer cache (imap) keys the ctx component
+by cid too. Soundness by canonicity induction (same argument as `==` in the canon core): a hit
+means an identical canonical node in an identical canonical context — literally the same query;
+an intern-table eviction only produces a fresh id, i.e. a miss, never a wrong hit. Numbers,
+single uncontended runs, exit codes = verdicts: from PART 143's failure (fueled-chain TIMEOUT
+at 600 s, true cost 1795 s with counters showing 10.75 BILLION bucket candidates and 3.57 B
+structural comparator calls) to slice 7: fueled-chain exit 0 264.8 s / 1.88 GB, grind-ring-5
+37.1 / 1.19, deep-n21 95.7 / 0.95, pair-n7 157.1 / 2.31 (lane 300 s); honest price vs the
+Hashtbl baseline: fueled +12.7 %, pair-n7 +9.5 %, grind/deep flat. FULL CORPUS: "corpora-check:
+all 193 pinned fixtures match" (log /tmp/opencode/probeK_cid_sweep.log; beyond-harness pair-n21
+rides its unchanged timeout pin at 600.1 s / 3.48 GB). Kernel 1,349 LOC (cap 1,550); suites
+4/4. THE MECHANISM LESSON, completing PART 143: canonical KEYS beat cheaper validation — once
+every memo key is a pair of process-unique integers, persistence costs O(log n) integer
+comparisons and the scan/validation pathologies vanish; the next increment (built, unmeasured)
+applies the identical trick to Subst's per-call memo via (expr_id, depth) pair keys, which was
+the last physical Hashtbl standing.
+
+PREP (2026-12-06, probe-drafts/purity_strip.ml + purity-check-v2.sh — comment-insensitive
+purity leg, the PART 143 gate wrinkle implemented). A bare-Stdlib OCaml stripper removes comment
+bodies and string/char-literal bodies (line structure preserved; nested comments depth-counted;
+identifier apostrophes like `whnf'` preserved), then the SAME token list scans the stripped copy.
+Unit-tested. Measured raw -> code-only: landed main 349 -> 329 (kernel 79 -> 78, bean 118 -> 100,
+mean 152 -> 151; Obj.magic code occurrences in landed main = 3, all hash-only, on the retirement
+list); probeK 354 -> 329 (kernel 89 -> 87) with Obj.magic code occurrences = 0. probeK kernel
+code-text ledger: ref 44, `:=` 42, Hashtbl 0, mutable 0, locks 0, Domain 0, Array.make 1. All 44
+refs match the retirement inventory (Level accumulators, fresh_ctr/ambient_ctx/delta_on/memo_gen,
+memo maps+counters incl. kmap/kcid, rec_depth/pi_open/pi_depth, iota + KArg local refs). ONE
+POLICY QUESTION for the owner: the lone Array.make is a single-construction, never-written Decl
+field (`rec_fields = Array.make n []`) — legal under the law's own "immutable-by-construction"
+definition yet flagged by the token list; owner ruling needed on whether the strict leg bans the
+token or the write-sites. The repo's scripts/purity-check.sh is UNCHANGED; swapping v2 in is an
+owner decision (gate artifact).
+
+PART 145 (PROBE A SLICE 8a — SUBST's MEMO AS AN EXACT PAIR-KEY MAP: MEASURED NEGATIVE, 2026-12-06).
+Subst's per-call memo converted from the A/B Hashtbl to Map over (expr_id, depth) integer pairs:
+no bucket scan, no validation walk (the slice-7 lesson applied correctly) — and the heavies still
+regressed: fueled-chain 264.8 -> 596.7 s exit 0 (pinned against the 600 s harness wall), grind
+37.1 -> 83.5, deep-n21 95.7 -> 136.3, pair-n7 157.1 -> 212.6. Suites stayed 4/4. Read: removing
+scans was necessary but not sufficient — Subst's memo INSERTS AT EVERY OPEN COMPOUND NODE VISITED
+and a persistent balanced tree pays O(log n) spine allocations + tuple-key allocations per insert
+at substitution-descent volume. The remaining cost is the structure's asymptotics under an
+insert-dominated workload, not validation. LOC ledger (probeK, honest): kernel 1,353; bean tier
+661 (cap 760); mean tier 792; kernel+bean 2,014 and kernel+mean 2,145 — BOTH combined walls over
+2,000 in the scratch tree (main landed passes at 1,778/1,973). Landing math on record: retire
+mean_shared.ml (146 lines, probe C v3 shape) to pay kernel+mean, and the bridge-scaffolding
+retirement must claw back >= ~20 kernel lines for kernel+bean; diet-to-2,000 ratchet math to be
+re-run at landing time. NEXT CANDIDATE, queued by PART 143 order and now in build: SIZE-GATED
+memoization — the canon cores already build nodes bottom-up, so bean/mean store a pure size
+catamorphism (O(1) per construction, children carry cached fields; BACKEND gains expr_size) and
+Subst's memo may cache only subterms of weight >= threshold (first probe: 16), cutting inserts by
+orders of magnitude while the big shared DAG hubs stay cached. If size-gating alone does not
+recover fueled-chain, the recorded fallback is a pure intern-table-backed or packed-integer-key
+variant; if nothing recovers it in-lane, landing probe A at all becomes a STOP-AND-ASK owner
+question (it would make good fixtures' margins worse than the landed baseline).
+
+PART 146 (PREP IN FLIGHT, 2026-12-06 — slice-9 prep conversions + P5 re-acquisition leg 1).
+(1) SLICE-9 PREP (probeK kernel). CORRECTION, on the record: my "type-checks clean" claims during
+this tick used `dune build kernel/kernel.ml`, which in dune 3 is NOT a type-check of the module —
+it silently built nothing and returned 0, so three batches went forward unverified. A FULL `dune
+build` then exposed four real defects in my prep edits, all fixed: (i) the KArg `ok1` rewrite lost
+the matching `end` of the original `begin` block; (ii) `if k > 0 && m >= 2 then begin ... end` with no
+`else` left the begin block yielding unit where a bool was needed (restructured as `ok0 || (len >= 4
+&& repair ())`, semantics identical: repair runs only when the first check failed and the frame is
+deep enough); (iii) `Array.fold_left_i` does not exist in Stdlib (it is Batteries) — replaced by a
+local `find_index` fold; (iv) OCaml precedence: `if c then i else acc, i+1` parses as `if c then i
+else (acc, i+1)` — explicit parens added; plus rec_ih's `Some` arm needed `else None` (the old code
+assigned a ref so the arm was unit). LESSON FOR ALL FUTURE TICKS: prep edits are validated by FULL
+`dune build` only; a targeted-source dune invocation is not a check. Also on fidelity: `find_index`
+keeps the LAST match exactly like the old iteri-into-ref scan (same full sweep), rather than a
+short-circuiting first-match that would need a ctor-name-uniqueness argument.
+Full build now green; 4 suites green. Measured: full sweep queued.
+Ref/assign retirement by RECURSION-AS-LOOP (state-threaded tail recursion, no kstate needed):
+peel_succ, succ_repeat, build_max, atomize work-stack (Level module); iota machinery — rec_ih
+telescope walker (res/r/doms/ids/dref/app refs), ctor-index scans in iota_rec and flat_iota
+(short-circuiting Array.fold_left_i), field_ih Pi-peeler, infer_proj ctor+field walks; KArg's
+two-stage `ok` ref became a pure decision chain (ok0 / repair / ok1). Purity v2 ledger on kernel
+code text: ref 44 -> 24, `:=` 42 -> 12. ALL remaining kernel mutation is kstate-threading work:
+fresh_ctr/set_fresh_base, ambient_ctx/in_ctx, delta_on/with_delta, memo_gen, the six memo-map refs +
+counters + kcid (pm_add/pm_find), rec_depth/enter, pi_open/pi_depth (defeq knot), infer's
+instantiate_levels fold — the 70-def closure conversion proper, next increment after the sweep verdict.
+(2) P5 RE-ACQUISITION (post-restart, per PART at line ~2382): leanchecker 4.36 RESTORED at
+/tmp/opencode/lean436/lean-4.36.0-linux/bin/lean (official v4.36.0 release zip, 947 MB; version
+check green, commit 611c117b). Corpora re-downloaded to /tmp/opencode/grh/: compact-solution.ndjson.zst
+(664 MB) streaming-verified = ab7b4223b9bd748a1aa68bdb63afb6d6264121fc834aadba7ba3d3796c32115b
+(matched); challenge.ndjson.zst (46.7 MB) = 20eb99a04b40f6afe1b44931e7ee82b15208542517dc588ace9634acffc41694
+(matched); readable-solution.ndjson.zst download+stream-verify in flight (full published hashes taken
+from the shortgrh page this tick — compact/readable/challenge uncompressed-export shas now on record).
+mean.exe reads plain .ndjson paths: P5 measurement runs will decompress on demand (5.17 GB compact;
+122 GB disk free).
+
+MEASUREMENT-DISCIPLINE FINDING (2026-12-06, PART 146 addendum). The memo_min=128 gate sweep
+sh_24c495f3f001NUfs55bxsZidq3 reported SWEEP_EXIT=1 with ONE failure: app-lam expected=accept
+got=timeout, while fueled-chain only squeaked under its 300 s wall at 305.9 s vs 246.7 s uncontended.
+Cause identified honestly: I ran `dune build` invocations DURING that sweep; dune's global build lock
+delayed bean.exe startup inside the per-fixture timeout budgets. That is contention, and it violated
+the uncontended-runs rule — the failure is a measurement artifact, NOT a regression (all six perf
+fixtures in the same sweep matched their pins, pair-n21 rode its 600 s pin at 600.11 s). RULE ADDED:
+zero dune/build activity of any kind while scripts/corpora-check.sh or heavy-fixture measurements run;
+prep edits are validated by a full `dune build` only BEFORE or AFTER a sweep, never during. Re-run of
+the full sweep on the slice-9 tree is the authoritative measurement for memo_min=128 + slice 9.
+
+PART 147 (PROBE A SLICE 8c — THE SIZE GATE WAS SELF-SABOTAGE: DAG WEIGHTS COUNT PATHS, 2026-12-06).
+Symptom: the uncontended 193 sweep on the slice-9 tree failed exactly ONE fixture: app-lam
+expected=accept got=timeout in the DEFAULT lane (2 GB / 30 s); standalone it ran >120 s at 19 MB peak,
+against 0.42 s on the slice-7 snapshot probeK_cand_cid. A 200x blow-up at 19 MB is a behavioral break,
+not a perf wobble. BISECTION (each step a full `dune build` + one uncontended app-lam run):
+  D1 Hashtbl memo + gate(128) ................ >90 s  (structure is NOT the cause)
+  D2 Hashtbl memo + gate(1) .................. >90 s  (threshold value is NOT the cause)
+  S1 slice-7 ref versions of the Level module  >60 s  (slice-9 Level conversions NOT the cause)
+  S3 Hashtbl memo, GATE REMOVED .............. 1.62 s (THE GATE IS THE CAUSE)
+MECHANISM: `size` was a plain catamorphism `1 + f.size + a.size` over a SHARED DAG — such a sum counts
+PATHS, which is exponential in depth, so with app-lam's shared application towers the int OVERFLOWED and
+wrapped NEGATIVE. A negative size is `< memo_min`, so the gate skipped the memo on exactly the big shared
+hubs the memo exists to cache, collapsing sharing into exponential re-descent. Note D2: even memo_min=1
+was fatal, because every overflowed node failed `size >= 1` — which is why the threshold ladder in PART
+145 (16/32/64/128/256, "flat plateau") was measuring a gate that was inverted on hub nodes: those
+numbers were half artifact. Lesson for any weight/size annotation on hash-consed structures: a DAG
+catamorphism must SATURATE or it is not a weight, it is an overflow.
+FIX (slice 8c, landed in scratch): both backends compute a SATURATING weight
+(`weight_cap = 1_000_000`; `wsum a b` caps at the cap and treats any wrap as the cap; `wnext a`), so
+every node is either exactly-weighted-small or a cap-valued hub — all any gate can honestly use. No
+allocation, no overflow, purely functional. Subst's memo restored to the PURE shape (Map over
+(expr_id, depth) pairs; the Hashtbl A/B diagnostic deleted from the tree). Slice-9 conversions
+re-applied (they had been reverted for the bisect).
+MEASURED after the fix (full build green, 4 suites green, uncontended, all exit 0):
+  app-lam 0.41 s (slice-7 parity restored) · fueled-chain 244.4 s / 1.87 GB · grind-ring-5 36.1 / 1.01
+  · deep-n21 88.8 / 0.98 · pair-n7 155.5 / 2.23 — each slightly BETTER than the wrap-era numbers
+  (246.7 / 36.0 / 89.8 / 156.9) and than slice 7 (264.8 / 37.1 / 95.7 / 157.1).
+  LOC: kernel 1,397 (cap 1,550), bean 671 (cap 760), mean 797; kernel+bean 2,068 and kernel+mean 2,194
+  are still OVER the 2,000 walls in the scratch tree (payment math per PART 145 unchanged).
+  Full 193-pin sweep running: /tmp/opencode/probeK_sat_sweep.log (snapshot probeK_cand_sat).
+STANDING COMPARISON TO LANDED main (for the owner's landing decision): bean mainline at 8278fb85 runs
+fueled 144.9 s, grind 19.0, deep-n21 50.9, pair-n7 74.6 — probe A's pure shape costs +69 %/+90 %/+74 %
+/+108 % on those four, all still honest accepts inside the 4 GB / 600 s slow lane, and app-lam stays in
+its 30 s default lane. No fixture's VERDICT is worse, but the margins are: the landing decision remains
+an OWNER call, and probe A stays scratch until the owner sees these numbers.
+
+*** STOP-AND-ASK (owner-absent mode; marked, recorded, NO action taken on these matters) ***
+Q1 (landing): probe A's pure shape is now functionally clean (0 Hashtbl / 0 Obj.magic in kernel code
+   text, 4 suites green, app-lam back to 0.41 s, all four heavies honest accepts in-lane) but costs
+   +69 % fueled / +90 % grind / +74 % deep-n21 / +108 % pair-n7 vs landed main, and its combined walls
+   are unpaid (kernel+bean 2,068, kernel+mean 2,194 vs 2,000). Question: continue building probe A in
+   scratch, or prepare a landing attempt (which would need mean_shared.ml retirement + kernel clawback),
+   or park probe A? No landing attempted.
+   **Q1 evidence superseded, restated measured (PART 150/151/155; the question is unchanged):** the
+   paired same-session A/B gives +73 % fueled (with 32 % LESS memory), +83 % grind, +70 % deep-n21,
+   +109 % pair-n7 (+36 % memory) — the earlier percentages compared across sessions and were not
+   like-for-like. Measured scratch walls are **2,077 / 2,200**, and the kernel clawback probe A can fund
+   out of its own scaffolding measures ≈30 lines gross / ≈0–22 net, not the ≈115 previously assumed:
+   landing it needs ~50–75 lines of verdict-neutral diet on top, with `mean_shared.ml` (146 LOC, 104
+   mutation tokens incl. 27 `Mutex.`) the one candidate that pays both walls and the purity law at once.
+Q2 (gate): may the comment-insensitive purity leg (probe-drafts/purity-check-v2.sh + purity_strip.ml) be
+   swapped into scripts/purity-check.sh, and does the strict form ban the TOKEN `Array.make` or the
+   WRITE-SITES? The kernel's lone occurrence is a single-construction, never-written Decl field
+   (`rec_fields = Array.make n []`), legal under the law's own immutable-by-construction definition but
+   flagged by the token list. Repo gate UNCHANGED until you rule.
+Q3 (upstream drafts): should the bean/mean YAML "measured results" paragraphs be re-measured on main
+   `8278fb85` (a heavies run on main, no pin changes) before any sign-off? Drafts are refreshed to the
+   correct 8278fb85 footprint (1,778 / 1,973) and rev, but their sweep numbers still quote 588d872b.
+   Nothing published.
+
+PART 148 (PROBE A SLICE 8c VERIFIED — 193/193 GREEN WITH ZERO Hashtbl AND ZERO Obj.magic, 2026-12-06).
+Full uncontended corpora-check on the slice-8c tree (snapshot probeK_cand_sat): SWEEP_EXIT=0, "all 193
+pinned fixtures match" (log /tmp/opencode/probeK_sat_sweep.log). app-lam passes its default 2 GB / 30 s
+lane; the slow lane: fueled-chain 262.8 s / 1.87 GB, grind-ring-5 35.0 / 1.01, deep-n21 86.4 / 0.98,
+pair-n7 152.4 / 2.23; pair-n21 rides its unchanged timeout pin at 600.11 s / 3.70 GB; deep-n36 timeout
+180.6 s / 3.74 GB (pin = timeout, beyond-harness). Standalone uncontended runs of the same binary were
+faster (fueled 244.4, grind 36.1, deep 88.8, pair 155.5, app-lam 0.41) — sweep-adjacent variance, both
+sets honest, pins untouched. Suites 4/4. kernel 1,397 (cap 1,550) / bean 671 (760) / mean 797;
+kernel+bean 2,068 and kernel+mean 2,194 (over 2,000 in scratch — payment math per PART 145). Kernel code
+text contains ZERO `Hashtbl` instantiations and ZERO `Obj.magic` uses for the first time in the project;
+remaining mutation is 24 `ref` / 12 `:=`, all on the kstate-threading inventory (memo maps + counters,
+memo_gen, fresh_ctr, rec_depth, delta_on, ambient_ctx, pi_open). STOP-AND-ASK Q1 (landing) remains open;
+probe A stays scratch.
+
+PART 149 (P5 TORTURE RE-MEASURED ON LANDED main 8278fb85, 2026-12-06 — corpora re-acquired, ground
+truth re-confirmed, divergence #2 now demonstrated on a THIRD corpus).
+Protocol: official envelope `ulimit -v 4000000`; verdicts from exit codes only; leanchecker invoked
+CORRECTLY as `leanchecker --from-export FILE` (my first control attempts used `lean check FILE` — invalid,
+rc=1 in 0.03-0.25 s at ~80 MB; discarded, erratum re-confirmed and stored in memory). leanchecker = the
+re-downloaded official 4.36.0 release (`bin/leanchecker`, LD_LIBRARY_PATH=…/lib). Corpus: Sernau grh-lean
+@72fead10 compact export, decompressed to its published 5,172,274,528 B / 94,888,225 lines; challenge
+export 354,827,875 B / 6,568,062 lines; both streaming-sha256 verified earlier this session.
+MEASURED (uncontended, sequential):
+  mean @ compact           rc=1 "argument type mismatch (at line 632966)"   42.36 s   2.154 GB
+  mean @ compact @ 2 GB    rc=134 SIGABRT (GC abort)                        28.60 s   1.580 GB  (crash class, never a verdict)
+  mean @ rb_632966         rc=1                                             41.95 s   2.151 GB
+  mean @ rb_904402         rc=1                                             40.36 s   2.232 GB
+  mean @ challenge         rc=1 "(at line 632966)"                          66.01 s   2.165 GB
+  bean @ compact           rc=1 "(at line 632966)"                          35.15 s   1.905 GB
+  bean @ challenge         rc=1 "(at line 632966)"                          35.15 s   1.909 GB
+  leanchecker @ rb_632966  rc=0 ACCEPT                                       4.04 s   156 MB
+  leanchecker @ challenge  rc=0 ACCEPT                                     58.82 s   614 MB
+  leanchecker @ pre_84680  rc=0 ACCEPT                                      0.36 s   107 MB
+  leanchecker @ pre_84681  rc=0 ACCEPT                                      0.30 s   107 MB
+FINDING: the rejection line is not a compact artifact. Line 632,966 of the compact export and line
+632,966 of the challenge export are BYTE-IDENTICAL (`cmp`): the same declaration
+`{"thm":{"all":[49269],"levelParams":[11],"name":49269,"type":575257,"value":575321}}`. Both our checkers
+reject it; Lean 4.36's own kernel accepts the whole challenge export (58.8 s / 614 MB) and the compact
+prefix (4.04 s / 156 MB). So divergence #2 reproduces on a third corpus and is a genuine over-strict
+kernel divergence, not an ingest/corpus artifact. bean's row is FASTER than the 588d872b-era draft number
+(35.15 s vs 46.1 s, same 1.91 GB); mean's rows are HEAVIER after probe B's contracted (hc + yojson) tier:
+42.0-42.4 s / 2.15-2.16 GB vs 34.8-35.1 s / 1.94-1.97 GB, and the 2 GB envelope is now a crash class on
+the compact stream (rc=134) where the 588d872b-era mean stayed within bean-scale memory on the prefixes.
+Recorded honestly; no pin, lane, or family tag touched; no fixture verdict changed.
+
+PREP CORRECTION (probe-drafts/slice10a-prep.md, 2026-12-06): the verdict memos and the context table are
+CROSS-CALL state (they exist to share work ACROSS declarations), so they cannot be localized into a
+local value without destroying the sharing they exist for — they must become fields of a state held at
+`check_decl`/`add_checked` and threaded through `peel`/`whnf`/`is_def_eq`/`infer`. Re-ordered the kstate
+work accordingly (K1 is_def_eq+dmap/fmap -> K2 whnf_core+whnf -> K3 infer -> K4 peel+intern_cell ->
+K5 counters/flags), and recorded honestly that the BRIDGE COUNT WILL RISE BEFORE IT FALLS (the "12
+bridge sites" figure is a current count, not the peak), and that the ≈115-line clawback is a NET figure
+conditioned on the bridges collapsing. Nothing executed; scratch tree unchanged since the green 193/193
+snapshot probeK_cand_sat.
+
+PART 150 (MAIN-TREE RE-MEASURE + A MEASUREMENT-HYGIENE FINDING THAT INVALIDATES MY OWN CROSS-ERA
+PERCENTAGES, 2026-12-06). Fresh rows on landed main 8278fb85, official 4 GB envelope, exit codes only:
+  bean fueled-chain rc=0 217.78 s / 2.724 GB · grind-ring-5 rc=0 19.28 / 1.049 · deep-n21 rc=0 50.99 /
+  1.003 · pair-n7 rc=0 74.51 / 1.655. mean fueled-chain rc=0 149.77 s / 2.879 GB · grind 23.21 / 1.225 ·
+  deep-n21 68.14 / 1.062 · pair-n7 82.04 / 2.331. leanchecker @ FULL compact: rc=1 with
+  "INTERNAL PANIC: out of memory" (19.84 s / 1.662 GB) — an envelope artifact (leanchecker's own arena
+  hits ulimit -v 4000000), NOT a verdict; its prefix and challenge ACCEPTS stand (PART 149).
+FINDING: `git diff --stat 588d872b 8278fb85` touches ONLY mean tier + PLAN + drafts — kernel and bean
+sources are BYTE-IDENTICAL across those commits — yet bean's fueled-chain measured 217.78 s today against
+144.9 s recorded at 588d872b, while grind/deep/pair match the old rows to within 0.2 % (19.28/19.0,
+50.99/50.9, 74.51/74.6). Immediate repeats of the SAME binary on the SAME file gave 132.10 s and 124.42 s
+(peak stable ~2.7 GB). So the 217.78 s run was environment-skewed: it followed a chain that had just
+pushed the 5.17 GB compact export through the page cache (machine shows 52 Gi used / 9.9 Gi available,
+10 Gi buff/cache), and fueled-chain's ~2.7 GB RSS makes it the one fixture sensitive to that pressure.
+CONSEQUENCE, honestly stated: the "+69 % fueled" claim in PART 147 compared a fresh probeK run against a
+588d872b-era bean row measured under different machine state — not a valid like-for-like. The valid
+comparison is same-session, same-build-profile, repeated: a paired A/B (landed main bean vs probe A
+slice-8c bean, 2 reps each, uncontended) is running now -> /tmp/opencode/ab_heavies.log. RULE ADDED: for
+the memory-hungry fixtures, report repeatability (>=2 reps) and never compare across sessions without
+re-baselining the landed main binary in the same session; and do not schedule heavies right after a
+multi-GB corpus read.
+
+PART 151 (PAIRED A/B, SAME SESSION, SAME BUILD PROFILE — PROBE A'S HONEST PRICE, 2026-12-06).
+Landed main bean (A = 8278fb85 gate binary) vs probe A slice-8c bean (B = probeK_cand_sat, same dune dev
+profile), alternating, 2 reps each, official 4 GB envelope, uncontended, all rc=0 (log
+/tmp/opencode/ab_heavies.log):
+  fueled-chain      A 141.41 / 129.02 s   peak 2.711 / 2.702 GB   |  B 233.63 / 235.06 s  peak 1.854 / 1.854 GB
+  grind-ring-5      A  19.15 /  19.14 s        1.049 / 1.050 GB  |  B  35.05 /  35.00 s       1.010 / 1.010 GB
+  deep-n21          A  50.92 /  51.02 s        1.003 / 1.003 GB  |  B  86.21 /  86.91 s       0.981 / 0.980 GB
+  pair-n7           A  82.86 /  74.64 s        1.660 / 1.631 GB  |  B 177.03 / 152.42 s       2.228 / 2.227 GB
+RATIOS (B/A on medians): fueled +73 %, grind +83 %, deep-n21 +70 %, pair-n7 +109 %. Repeatability: B is
+tight (±0.7 % on fueled and grind); A's fueled/pair show the known environment sensitivity (±9 / ±11 %).
+MEMORY, honestly: probe A is SMALLER on fueled-chain (1.85 GB vs 2.71 GB, a 32 % reduction — the bounded
+persistent memos beat the old capped Hashtbls) and on deep-n21, and LARGER on pair-n7 (2.23 vs 1.64 GB).
+VERDICTS: identical (all rc=0 accepts); app-lam stays in its 30 s default lane; the worst probe A heavy
+is 235 s, inside the 600 s slow lane. So probe A worsens no verdict and breaches no lane, but it spends
+~1.7-2.1x the time on these four and it costs the combined LOC walls (2,068 / 2,194 vs 2,000). This is
+the number set STOP-AND-ASK Q1 should be answered against. No pin, lane, family or wall touched.
+
+PART 152 (CANONICAL BUILD MEASURED + ALL THREE P5 CORPORA VERIFIED, 2026-12-06).
+(1) The `-O2` question in the upstream draft is settled with measurement, not assumption. Canonical bare
+build (`ocamlopt -O2 kernel/kernel.ml bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml -o bean`,
+verified to compile by scripts/ocamlopt-check.sh) run on the four heavies, 2 reps, 4 GB envelope, all
+rc=0: fueled-chain 149.09 / 125.93 s (2.73 / 2.71 GB), grind-ring-5 18.93 / 18.92 (1.050), deep-n21
+50.77 / 50.61 (1.003), pair-n7 73.22 / 73.11 (1.617). Against the same-session dune gate build (PART 151
+side A: 141.4/129.0, 19.15, 51.0, 82.9/74.6) the difference is 1-2 % — inside run-to-run noise. Finding:
+bean's performance is BUILD-PROFILE-INSENSITIVE; its hot paths are allocation and dispatch, not the code
+`-O2` rewrites. Consequence: the gate-built numbers quoted everywhere in this project (CI, corpora legs,
+the PART 151 A/B) are representative of the submitted canonical build, and the draft's disclosure
+paragraph now states the measured fact instead of a hedge.
+(2) P5 corpora integrity complete: compact ✓, challenge ✓ (both streaming-sha256 verified earlier) and
+readable ✓ — `zstd -dc readable-solution.ndjson.zst | sha256sum` =
+baf221c81749bf4bcbd6cd56238adfb4e8e780c38ef92d6a7ab458d57df36fc1, byte-exact match to Sutherland's
+published hash (4,485,867,644 B). All three torture corpora are now re-acquired AND verified after the
+/tmp wipe.
+
+PART 153 (P5 CLOSURE: ALL THREE EXPORTS REJECT AT THE SAME DECLARATION, AND A HOLE IN MY OWN PURITY
+TOKEN LIST, 2026-12-06).
+(a) readable export (4,485,867,644 B / 82,339,540 lines, streaming-sha256 verified) at the official 4 GB
+envelope: mean rc=1 "argument type mismatch (at line 632966)" 66.23 s / 2.178 GB; bean rc=1 same line
+49.30 s / 1.908 GB. Ground truth: `leanchecker --from-export` on the 632,966-line readable prefix rc=0
+ACCEPT (2.76 s / 153 MB).
+(b) The line is not a coincidence and not a corpus artifact: line 632,966 is BYTE-IDENTICAL in compact,
+challenge and readable (`cmp`), the same declaration
+`{"thm":{"all":[49269],"levelParams":[11],"name":49269,"type":575257,"value":575321}}` — the exports share
+their whole import prefix line-for-line. So divergence #2 is ONE declaration that all three corpora carry
+and all three of our checkers wrongly reject while Lean 4.36 accepts (in 2.76-58.8 s, 153-614 MB).
+Consequence for the record: the previously-drafted phrase "bean rejects the compact export's 632,966 and
+the readable export's 904,402" was imprecise — in a full-export run bean/mean hit #2 first, so #3
+(904,402) is MASKED and only reachable via prefix runs. Drafts corrected to the measured truth.
+(c) FULL P5 row set at main 8278fb85 (4 GB envelope, exit codes): compact bean 35.15 s/1.905 GB, mean
+42.36/2.154; challenge bean 35.15/1.909, mean 66.01/2.165; readable bean 49.30/1.908, mean 66.23/2.178;
+all rc=1 at line 632,966. leanchecker ACCEPTS: compact prefix 632,966 (4.04 s/156 MB), readable prefix
+632,966 (2.76 s/153 MB), full challenge (58.82 s/614 MB), prefixes 84,680 and 84,681 (~0.3 s/107 MB);
+full compact = "INTERNAL PANIC: out of memory" (envelope artifact); 2 GB envelope = crash class (rc=134).
+(d) GATE-COMPLETENESS FINDING (mine, reported not acted on): scripts/purity-check.sh's banned-token list
+does NOT include `incr` or `decr`, which mutate a `ref` exactly as `r := !r + 1` does. Measured code-text
+occurrences (comments and literals stripped): landed main kernel 9 / bean 11 / mean 8; probe A scratch
+kernel 10 / bean 10 / mean 8. So every occurrence count on the purity ledger has been UNDER-counting
+mutation, and the fresh probe A kernel's "24 ref / 12 :=" inventory is really "24 ref / 12 := / 10
+incr-decr". The v2 proposal (probe-drafts/purity_strip.ml + purity-check-v2.sh) will gain `incr|decr` in
+its PATTERNS; the repo's gate leg is UNCHANGED until the owner rules (gate artifact), and this joins
+STOP-AND-ASK Q2 as a second question: token list completeness as well as token-vs-write-site semantics.
+
+Q2 ADDENDUM to the STOP-AND-ASK block (recorded, not acted on): the purity leg's token list is also
+INCOMPLETE — `incr` and `decr` mutate a `ref` but are not banned tokens (9/11/8 code-text occurrences in
+landed main kernel/bean/mean; 10/10/8 in probe A scratch). My probe-drafts/purity-check-v2.sh now includes
+them, but the repo leg stays untouched: the owner ruling covers both (i) token-vs-write-site semantics and
+(ii) whether the strict token list should include incr/decr (and anything else the list misses).
+
+Q2 ADDENDUM 2 (PART 186, measured with `probe-drafts/write_site_audit.py`): the list is also missing
+`Domainslib.`, which matters because the law's POSITIVE half ("concurrency only via the contracted TCB") cannot
+be checked without it — and the audit measures 0 `Domainslib.*` uses in the audited tree while `mean/dune` links
+the library. And the two readings give different answers for the same candidate: token census says landed 357 ->
+lock-free mean 319 (best law step measured), write-site census says landed 159 -> lock-free mean **159** (not a
+purity step). Full classification of landed main: writes 159 (`:=` 84, `<-` 35, `incr/decr` 28, Hashtbl writes 12),
+store creations 145 (`ref` 85, Array build 35, `Hashtbl.create` 19, `mutable` 5), banned-but-pure 24
+(`Hashtbl.hash` 11, Hashtbl reads 13), lock 27, sync 9, concurrency 2. So the ruling needed is not only "which
+tokens" but "which count is the gate's number".
+
+PREP (non-contending, while the mean sweep runs; nothing measured, nothing built):
+(1) STRETCH ENABLER FOUND: `bean` and `mean` both accept `-` as stdin (bean.ml line 15, mean.ml line 52),
+    so Sutherland's 61.6 GB ORIGINAL export can be measured as `zstd -dc suth_original.ndjson.zst | bean -`
+    — streamed, never materialized. That removes the disk objection that parked it (113 GB free, asset is
+    7.7 GB compressed). Protocol written as /tmp/opencode/suth_stretch.sh: disk gate (>=20 GB free) before
+    any download, asset name discovered from the published shortgrh listing rather than guessed, streaming
+    sha256 of the compressed asset checked against the recorded 61a8938a…b05381 BEFORE any measurement, then
+    bean and mean at the official 4 GB virtual envelope with a 2400 s TORTURE wall (not a lane: a decline or
+    timeout is an acceptable outcome; a wrong verdict is not). Peak RSS is read from /usr/bin/time over the
+    wrapper shell, which Linux populates with descendants' high-water marks.
+(2) LADDER PREPARED: /tmp/opencode/ladder.sh re-rungs `memo_min` 16/32/64/128/256/1e9 (the last is a
+    sharing-memo-OFF control, since weight_cap=1_000_000 means nothing reaches the gate) on a COPY of probeK
+    (/tmp/opencode/probeL) via a one-line sed — verified by dry-run to match exactly one line and to change
+    no LOC. The landed tree and the probeK_cand_sat snapshot are untouched. Purpose: clean the suspect
+    16/32/64/128/256 evidence taken before the weight was made saturating, and measure whether the size gate
+    earns its keep on app-lam and the four heavies.
+(3) DIVERGENCE #2, static cross-check from the export node graph (reads only, 33 MB prefix file): line
+    632,966 is a `thm` node with type=575257 (an `app`) and value=575321 (a chain of lambdas: 575321
+    implicit binder → 575320 → 575319 → 575318 → 575317 `app` → …), i.e. exactly the shape the instrumented
+    probe described — a motive-telescope-with-binder-towers declaration, matching the recorded name
+    `TopologicalSpace.ext`. Nothing new about the defect; the shape is consistent with the existing
+    characterization (bean's re-inferred motive codomain `Set B5` vs export-declared `Set B3`).
+(4) PRE-DECLARED SKEW: the mean sweep now running follows a 4.49 GB readable.ndjson write plus the
+    readable/compact corpus reads, so its heavy-fixture WALLS carry the page-cache pressure PART 150
+    documented. Its purpose is verdict reproduction (193 pins vs bean's expected.tsv); for timing the record
+    keeps PART 151's paired same-session A/B as the reference.
+
+PART 155 (PROBE A'S LANDING MATH AND ITS MUTATION LEDGER, MEASURED — evidence for STOP-AND-ASK Q1;
+no action taken on Q1). Two new report-only tools: probe-drafts/mutation-map.py (module/binding-level
+mutation census, comment+string stripped, v2 token set) with its reading in probe-drafts/mutation-ledger.md,
+and a definition-level diff of the two kernels.
+(a) LOC, measured by scripts/loc-check.sh on each tree: landed main 8278fb85 = kernel 1,194 / bean tier
+584 / mean tier 779 -> k+b 1,778 ✓, k+m 1,973 ✓. Probe A slice-8c = kernel 1,397 / bean tier 680
+(bean_backend 396 + bean 32 + bean_scanner 252) / mean tier 803 -> **k+b 2,077 (77 over the wall) and
+k+m 2,200 (200 over)**. My earlier figures (671 / 2,068 / 2,194) were stale; corrected here.
+(b) MY OWN ≈115-LINE CLAWBACK CLAIM IS WRONG, and the corrected number is worse for probe A. probe A's
+kernel introduces exactly 24 new top-level definitions; the retirement candidates among them
+(bridge_run + 9 call sites, call_unthreaded + 2, eight unthreaded helper wrappers, the unthreaded
+memo_whnf/memo_whnf_core twins, and 13 ref-declaration lines) total **≈30 lines gross**, against which
+the kstate record and its lenses cost ≈10-20 back: net ≈ **0-22 lines**, not 115. Consequence, stated
+plainly: even in the best case probe A lands at kernel ≈1,375, giving k+b ≈ 2,055 and, *after also
+retiring mean_shared.ml's 146 lines*, k+m ≈ 2,032. **Probe A cannot pay for itself out of its own
+scaffolding**; landing it needs a separate verdict-neutral diet of roughly 50-75 kernel lines, or an
+owner ruling on the walls.
+(c) MUTATION CENSUS (token occurrences in stripped code text; the repo's purity leg untouched):
+landed main total **357** = kernel 87, bean_backend 101, bean 2, bean_scanner 8, mean tier 159
+(mean_backend 10 + mean_scanner 39 + mean_shared 104 + mean.ml 6). Probe A slice-8c total **307** =
+kernel **47** (−46 %), bean_backend 91, everything else unchanged. Where the mutation lives, ordered:
+mean_shared.ml 104 tokens (27 `Mutex.`, 13 `Hashtbl.`, 20 `ref`) — simultaneously the largest mutation
+hotspot and the largest LOC lever (146 lines), the only single move that pays both walls; bean_backend's
+`Nat` bignum layer ≈71 tokens (schoolbook limbs: `t.(i) <- …`, carry refs, ref-based long division) —
+untouched by probe A, and the same layer that governs deep-n21 performance, so bean's remaining purity
+work and the perf carve-out are the *same* work (a pure bignum rewrite); and probe A's remaining kernel
+47, which is entirely cross-call memo refs and flags — i.e. exactly what threading K1-K5 is for.
+probe A has retired the *shape* mutations (kernel while-loops-with-refs: landed kernel's atomize 13,
+rec_ih 13, synth_recursor 8; and bean's 20 `Hashtbl.` interning tables -> 0) and has not yet touched the
+*infrastructure* mutations. Landing status unchanged: probe A stays scratch, Q1 open, main 8278fb85,
+gap tags 0, nothing landed or published.
+
+PREP (probe C v3 design written, nothing executed): probe-drafts/probeC-v3-design.md records how to retire
+`mean_shared.ml` — the one measured move that pays both debts at once (146 LOC and 104 mutation tokens,
+incl. all 27 `Mutex.`/`Condition.` waits in the repo). Design: replace the hand-rolled barrier/claim
+scheduler with (R) a pure registration fold producing registry + first-declaring-ordinal map + dangling-
+forward-reference decline list, (W) a **saturating** wave-depth catamorphism on the dep DAG (the PART 147
+DAG-weight rule applies: unsaturated depth on a shared DAG is an overflow masquerading as a metric), (C)
+wave-by-wave execution where siblings are provably independent, dispatched through the contracted TCB
+(Domainslib `Task.parallel`/`Chains`) instead of ad-hoc waits, (P) publication as a fold. Arithmetic on
+probe A's scratch tree: mean tier 803 -> 657, kernel+mean 2,200 -> 2,054 (still 54 short), tree mutation
+307 -> 203. Verdict-parity contract listed explicitly (193 pins, rb_632966/rb_904402 rejects, the 84,681/
+84,207 accepts, bad-fixture decline codes), plus the memory-discipline risk (today `publish` releases each
+decl's json; a wave design must not pin every wave's json) and the paired-same-session timing rule. No
+execution: nothing in the repo or scratch trees changed, and it is not landing work while Q1 is open.
+
+PART 156 (DIET SCAN: THE KERNEL IS NOT CARRYING DEAD WEIGHT — probe A's wall deficit cannot be paid with
+dead code, 2026-12-06). New report-only tool probe-drafts/diet-scan.py (binding spans via the layout rule,
+raw-line spans since the walls count raw lines, reference counts outside the header line). Two false-positive
+classes found and corrected by hand before anything was believed: (i) BACKEND-signature values look dead
+inside bean_backend.ml but are called from kernel.ml — `nat_arity`, `def_eq_other`, `ctor_form`,
+`mk_nat_lit`, `other_show`, `node_frag`, `mk_proj` are all declared in `Kernel.BACKEND` (kernel.ml lines
+173–207) and used there, so all 47 lines the scan flagged in landed bean_backend are ALIVE; (ii) helpers
+used on their own header line (`ctx'`, `d'`, `run`, `elim_z`) and names used cross-file
+(`set_fresh_base`, called from mean.ml:22) are alive; `SKIPS` was a phantom born from a comment.
+VERIFIED dead code, measured: landed main kernel = 5 lines (`suffix` 2 at kernel.ml:8, `subst_level_param` 3
+at :375 — defined, never called anywhere in kernel/bean/mean). Probe A kernel = 9 truly dead
+(`suffix` 2, plus the whole `subst_level_param`/`subst_level_param_k` pair, 5 lines, plus `call_unthreaded` 2)
+and 7 more lines that are not dead but UNWINED: `memo_whnf_k` (4) and `memo_whnf_core_k` (3) are threaded
+memo wrappers written but never called, which is direct evidence that threading stage K2 (whnf_core / whnf)
+is not yet connected — the whnf memo path still runs through the unthreaded twins.
+CONSEQUENCE for the landing math, stated plainly: dead-code diet is worth ~5 lines landed / ~9 in probe A,
+nowhere near the 77 lines probe A's kernel+bean wall needs. The only identified payment sources are: bridge
+collapse when callers are threaded (measured ceiling ≈30 gross / ≈0–22 net, PART 155); the `_k`/plain
+duplication itself (34 raw lines of twins in probe A, which is what bridge collapse retires); and, on the
+mean side only, `mean_shared.ml`'s 146 lines. A plausible best case is ≈51 lines on the bean wall — still
+~26 short — so Q1 genuinely needs either an owner ruling on the walls or a design that shrinks the canonical
+table machinery, not a cleanup pass. One diet candidate is measurement-dependent and is being measured right
+now by the ladder: if `memo_min`'s size gate does not earn its keep under the saturating weight, its weight
+machinery (`weight_cap`, `wsum`, `wnext`, `expr_size`, the gate branch — roughly 15–20 lines of bean_backend)
+comes out.
+
+PART 157 (MEAN REPRODUCES EVERY BEAN PIN AT main 8278fb85 — IN-REPO MEASUREMENT, 2026-12-06).
+`scripts/mean-corpus-sweep.sh` (P4 harness, not a gate, not in any audited footprint) run on the landed
+mean.exe at 8278fb85: **193 fixtures, 0 divergences from bean's expected.tsv pins**, SWEEP_EXIT=0
+(/tmp/opencode/mean_sweep_8278fb85.log). This replaces the borrowed citation the mean upstream draft was
+carrying (the out-of-tree landing-build sweep `probeB_sweep_hashfix.log`, PART 136). Beyond-harness pins
+reproduced as timeouts, not crashes: magma-list-pair-n21 `want=timeout got=timeout` 600.15 s at 2.959 GB,
+magma-list-deep-n36 `want=timeout got=timeout` 600.27 s at 2.109 GB — both inside the 4 GB lane without
+aborting. Slow-lane accepts: fueled-chain 337.45 s / 2.880 GB, grind-ring-5 54.35 s / 1.222 GB,
+magma-list-deep-n21 147.17 s / 1.049 GB, magma-list-pair-n7 136.00 s / 2.332 GB, all rc=0.
+HONEST WALL CAVEAT (pre-declared in the PREP note before the results arrived, now confirmed): those four
+walls are ~2x the paired same-session mean rows of PART 150/151 (149.8 / 23.2 / 68.1 / 82.0 s) because this
+sweep ran immediately after the 5.17 GB compact and 4.49 GB readable exports had been pushed through the page
+cache. Peak RSS is stable and comparable (2.88 / 1.22 / 1.05 / 2.33 GB vs 2.88 / 1.23 / 1.06 / 2.33 GB),
+which is the signature of memory pressure rather than a slowdown in the program. The sweep's finding is the
+VERDICT reproduction; for timing the record keeps the paired A/B. No pin, lane, family tag or wall changed;
+nothing landed.
+
+PART 158 (WHERE probe A's 203 KERNEL LINES AND 92 BEAN LINES ACTUALLY GO — span-measured, 2026-12-06; this
+narrows what "clawback" can ever mean). Span measurement over named definitions (layout-rule spans, raw lines):
+kernel.ml +203 = 60 lines of NEW NAMED DEFINITIONS + 143 lines that are existing bodies REWIRED for state
+passing (extra `k` parameters, tuple returns, `ret`/`let*` conversions — no new names):
+   5  state binder + bridge (`ret`, `bridge_run`, `call_unthreaded`)
+  12  persistent-memo plumbing (`pm_add`, `pm_find`, the map refs and their `_n` counters)
+  34  the threaded helper variants (`*_k`, 9 bindings)
+   9  canonical context ids (`intern_cell`, `cid_of`, `kh`, `find_index`)
+ bean_backend.ml +92 = 43 canonical table (`canon_*`, buckets, `key`/`ck`/`idk`, `match_view`, `st_ref`),
+   5 hash helpers, 7 saturating-weight gate (`weight_cap`, `wsum`, `wnext`, `expr_size`, `expr_id`),
+  13 state-threaded constructors (`*_cst`, `mk_*`), 2 bridge (`peek_cst`, `adopt_cst`), 22 other body changes.
+CONSEQUENCE, and it makes Q1 harder rather than softer: only 60 of the kernel's 203 added lines are named
+scaffolding, and PART 155 measured what scaffolding can retire at ≈30 gross. The other **143 lines are the
+intrinsic cost of the state-threaded shape** — they are not scaffolding and cannot be "collapsed away" by
+finishing the threading. So probe A has a floor: kernel ≈ 1,194 + 143 + (60 − retired) ≈ 1,340–1,390, giving
+kernel+bean ≈ 2,020–2,070 against a 2,000 wall even in the best threading outcome. Two honest shrinkage
+routes are on the table, both measured-ish, neither free:
+ (A) cheapen the threading itself — express the instruction machines as Kleisli composition folded over the
+     instruction list (the `amusing.md` observation: `type 'a st = K -> ('a * K)` is the state monad, the
+     machines are `foldM` over Kleisli arrows) so threading is paid once per instruction shape instead of once
+     per call site; the measured price of that shape is the `let*` cost, 2-3 % (PART 142), which is affordable
+     but not nothing.
+ (B) shrink the bean side by dropping the memo size gate if the ladder (running now) shows it does not earn
+     its keep — worth its 7 named lines plus the gate branch, and it also removes the `weight_cap` machinery
+     the gate needs; decided by measurement, not by preference.
+No action taken: probe A stays scratch, walls untouched, main 8278fb85.
+
+PART 157 ADDENDUM (exactness): the chained summary printer reported "fixtures=194" because it counted the
+harness's own closing line as a fixture line; the harness's own verdict line is authoritative — "193
+fixtures, 0 divergences from bean pins", SWEEP_EXIT=0. Ladder rung 1 (memo_min=16) already shows the gate
+cut the OTHER way from slice 8a: app-lam 1.43 s (vs 0.41 s at memo_min=128) and grind-ring-5 74.21 s (vs 35.0)
+— caching far more subterms costs ~3.5x on app-lam and ~2x on grind. Read with the standing caveat: this rung
+ran immediately after the 194-fixture sweep, so its absolute walls carry page-cache pressure; the rung-to-rung
+comparison in the same session is the meaningful part. Full ladder + Sutherland stretch in flight, sequential
+and uncontended.
+
+PART 159 (UPSTREAM DRAFTS HARDENED AGAINST THE LIVE ARENA SCHEMA; CORPUS IDENTITY ESTABLISHED; Q4 OPENED).
+Re-fetched `leanprover/lean-kernel-arena@schemas/checker.json` from master today and re-validated both drafts
+programmatically: keys used (`build, description, language, ref, rev, run, threads, timeout, url`) are all in
+the allowed set (additionalProperties false), required `run`+`language` present, git-entrant form satisfied
+(`url` without `dir`), `rev` matches the `^[a-f0-9]{7,40}$` pattern and equals jj main exactly
+(`8278fb8587ab3637f44fde585f7a865511c901af`). Both drafts now carry `timeout: 600` and `threads: 1`, with the
+basis written beside them: the schema says a checker exceeding its timeout is recorded as `timeout`,
+"treated like an error, i.e. as declined", and that **where the test sets a time limit too, the smaller one
+applies** — so a checker's own generous limit cannot override a stricter test. 600 s is not hopeful: it is
+this repo's own pinned slow lane, and the measured in-lane walls on the corpus at 8278fb85 are bean
+141.4/129.0 (fueled-chain), 82.9/74.6 (pair-n7), 51.0 (deep-n21), 19.1 (grind); mean 149.8 / 82.0 / 68.1 /
+23.2. `threads: 1` states the truth for both (mean's default is a single worker; multi-worker dispatch is
+opt-in and was not what the measurements used).
+CORPUS IDENTITY (matters for any submission claim): `fixtures.lock` pins
+`leanprover/lean-kernel-arena` release `round-2026-09` (`lean-arena-round-2026-09-tests.tar.gz`, sha256
+`98a69742b538296c5f413d0527dfeef8c4d1815fe64b12c8623cd33de63bee0d`) into `tests/corpora/arena` — the 193-fixture
+differential this repo runs IS the material the arena would run bean against. Stale claims corrected:
+bean.yaml/mean.yaml headers no longer say the measured paragraphs quote `588d872b` (they now cite same-session
+8278fb85 measurements and, for mean, the in-repo 193/193 sweep); upstream-draft/README.md no longer says mean
+"is not even a runnable checker yet (its driver is still the P4 stub)" — mean builds with `dune build` and
+reproduces all 193 verdicts with zero divergences (PART 157), while its eligibility as a separate entrant
+remains an owner decision because its audited tier carries the contracted TCB.
+*** STOP-AND-ASK Q4 (new; recorded, NO action taken) ***: two corpus fixtures — `magma-list-pair-n21` and
+`magma-list-deep-n36` — exceed 600 s for bean AND for Lean 4.36's own checker at 4 GB (they are tagged
+beyond-harness here: leanchecker bad_allocs / OOMs). The schema offers a `declines:` field that would record
+them as declined without running. Declaring them would change how a good fixture's outcome is represented
+publicly, which is owner-only, so the drafts declare nothing and would let the arena record `timeout`.
+Question: leave them undeclared (honest but slow, and the arena spends 600 s each), declare them via
+`declines:`, or omit those fixtures from the submission entirely? Also open: whether a stricter
+arena-side per-test limit would make bean's heaviest accepts (fueled-chain ~141 s) look like declines —
+disclosed in the drafts rather than solved by guessing a smaller timeout.
+
+PART 160 (MEASUREMENT-ENVIRONMENT FINDING THAT PUTS A CONFIDENCE MARK ON TODAY'S HEAVY WALLS — found by my
+own ladder disagreeing with itself, 2026-12-06). Symptom: the `memo_min` re-ladder measured app-lam at 1.43 s
+(memo_min=16), 0.40 s (32), 0.41 s (64), then 1.52 s (128) and grind-ring-5 at 74.2 / 37.8 / 36.9 / 78.8 s —
+while the SAME source tree with the SAME knob at 128 (the green snapshot probeK_cand_sat) had recorded 0.41 s
+and 35.0 s earlier. A knob cannot oscillate like that; the machine did. Diagnosis (measured): `strata-host`
+is holding **47.1 GB RSS**, MemAvailable 9.2 GB of 62 GB, load average 12.09 on 20 cores, and the machine is
+**actively swapping** (19 GB swap, 5.3 GB used, vmstat so=40 kB/s with 6 % idle). bean's heavy fixtures run at
+1.8-2.9 GB RSS on a machine with 9 GB available, so their wall clocks are partly swap I/O, and `ulimit -v`
+bounds address space rather than residency.
+CONSEQUENCE, stated honestly about evidence already recorded today: the P5 rows (PART 149/153) and the mean
+sweep's slow-lane walls (PART 157) were taken in this state; their **exit codes and verdicts are unaffected**
+and their **peak RSS high-water marks are valid**, but their wall clocks are lower-confidence and are stamped
+as such. The paired A/B (PART 151) is the strongest of them because both sides ran interleaved in one session
+with probe A tight to ±0.7 %, yet its magnitude (+73 %/+83 %/+70 %/+109 %) should be read as "measured on a
+swap-pressured machine", not as a constant of nature. Nothing in any pin, lane, family tag or wall changes.
+RULE ADDED (measurement discipline, applies to every heavy batch from now on): each heavy batch carries an
+environment stamp — MemAvailable, swap used, load average — taken before and after; comparisons between
+batches with different stamps are invalid and must be re-baselined, and peak RSS is the preferred comparable
+metric while the machine is loaded.
+METHOD FIX IN MY OWN TOOLING: the v1 ladder was doubly contaminated — it built each rung immediately before
+measuring it (dune's daemon resident during the runs, which the repo's own no-build-during-a-measurement rule
+forbids in spirit) and it measured rung-major, letting machine drift masquerade as a knob effect. v2
+(/tmp/opencode/ladder2.sh) separates a BUILD PHASE (all six rungs built into separate trees probeL2_*, then
+`dune shutdown`) from a MEASUREMENT PHASE (no builds), measures ROUND-ROBIN fixture-major with 2 reps so drift
+hits every rung equally, and stamps the environment at each pass. v1's numbers are marked SUSPECT and kept
+only as evidence of the drift. Queued behind the in-flight chain (its log: /tmp/opencode/ladder2.log).
+
+PART 161 (`memo_min` RE-LADDER v1 RESULTS — ONE VERDICT-CLASS FINDING, ONE DRIFT-RESISTANT FINDING, AND A
+KNOB VALUE THAT MUST BE RE-DECIDED; 2026-12-06, scratch-only). probeK copied to probeL, one-line sed per rung,
+bean's four heavies + app-lam in their pinned lanes, 4 GB / 2 GB envelopes, exit codes only
+(/tmp/opencode/ladder.log). All rungs rc=0 except the memo-OFF control:
+
+  memo_min   app-lam          grind-ring-5        fueled-chain        deep-n21          pair-n7
+  16         rc0 1.4s 0.02GB  rc0 74.2s 0.98GB    rc0 423.0s 1.79GB   rc0 110.2s 0.94GB  rc0 167.8s 2.15GB
+  32         rc0 0.4s 0.02GB  rc0 37.8s 0.98GB    rc0 247.6s 1.78GB   rc0  95.8s 0.94GB  rc0 160.4s 2.15GB
+  64         rc0 0.4s 0.02GB  rc0 36.9s 0.97GB    rc0 243.5s 1.76GB   rc0 128.8s 0.91GB  rc0 239.2s 2.14GB
+  128        rc0 1.5s 0.02GB  rc0 78.8s 0.96GB    rc0 439.3s 1.78GB   rc0  86.9s 0.93GB  rc0 152.3s 2.12GB
+  256        rc0 0.4s 0.02GB  rc0 38.3s 0.96GB    rc0 236.5s 1.78GB   rc0  84.0s 0.93GB  rc0 141.9s 2.09GB
+  1e9 (OFF)  rc124 30.0s      rc0 41.8s 0.95GB    (rung still running)
+
+(1) VERDICT-CLASS FINDING, and it settles one open question: with the sharing memo effectively OFF
+(memo_min = 1e9, above weight_cap = 1_000_000 so nothing ever reaches the gate) **app-lam times out: rc=124 at
+its 30 s default lane**, at a tiny 19 MB peak. The Subst sharing memo is load-bearing, so the LOC idea of
+dropping the size gate and its weight machinery (~15-20 lines of bean_backend, PART 158 route B) is REFUTED
+in that form: the memo itself must stay. Whether the *gate* is worth its lines is a separate question, since
+a memo without a gate caches everything (that is the memo_min=16 end, which was worse than 32/64/256).
+(2) DRIFT-RESISTANT FINDING (peak RSS, which PART 160 establishes as the trustworthy metric under machine
+pressure, and which varies little here): peak memory falls as the gate gets stricter — magma-list-pair-n7
+2,257 -> 2,251 -> 2,242 -> 2,228 -> 2,188 MB (2.153 -> 2.087 GB, −3.1 %) from memo_min 16 to 256, grind-ring-5
+1,032 -> 1,006 MB, fueled-chain 1,877 -> 1,861 MB, deep-n21 989 -> 978 MB (its minimum 950 MB at 64, so not
+strictly monotone there). Caching fewer, larger hubs is cheaper than caching many small ones. (Units note,
+recorded because I got it wrong on first writing this entry: `/usr/bin/time` reports peak in kB; the earlier
+draft of this sentence read those kB figures as GB. The table above and these MB figures are the corrected
+ones.)
+(3) WALLS ON THIS RUNG-MAJOR RUN ARE NOT DECISION-GRADE (PART 160's rule applies to my own tooling first): the
+16 and 128 rungs show inflated walls (fueled 423.0 / 439.3 s, grind 74.2 / 78.8 s) while 32/64/256 show the
+quiet-machine shape (fueled 236-248 s, grind 37-38 s), and 128's app-lam 1.52 s contradicts its own recorded
+0.41 s in the same tree. Rung-major ordering plus swap pressure is the explanation, not the knob. The ladder
+is being re-run correctly (ladder2.sh: separate build phase with `dune shutdown`, round-robin fixture-major,
+2 reps, environment stamps) with the rungs now 32/64/128/256/**512**/OFF — 512 added because 256 was the best
+rung on the quiet-looking rows (fueled 236.5 vs 233.6-235.1 at 128, deep 84.0 vs 86.2-86.9, pair 141.9 vs
+152.4-177.0), and 16 dropped. Until ladder2 says otherwise, the landed green config (128) stands unchanged.
+Scratch-only: no landed knob moved, no pin/lane/family/wall touched, nothing landed, and any memo_min change
+would need the full 5-leg gate plus a 193-pin sweep before it could matter — which cannot happen while Q1 is
+open anyway.
+
+PREP (bean `Nat` purity design written; nothing executed): probe-drafts/bean-nat-purity-design.md. Two things
+worth pulling into the record. (1) **Queue item 2's reason has expired**: the deep-n21 bean-arith gap it
+targeted is closed — bean verifies deep-n21 in its lane (re-measured today at 8278fb85: 50.92 / 51.02 s at
+1.003 GB) and gap tags are zero — so a `Nat` rewrite is now justified only by the construction law (bean's
+`Nat` layer holds ~71 of bean_backend's mutation tokens: `ref`/`:=`/`incr` and `t.(i) <-` limb writes; base
+10^9 little-endian limbs, dec_cap 10,000 digits, `norm` already pure). A `find_index`-style faithfulness rule
+applies: keep the iteration order identical so results are bit-identical, and gate with the 193-fixture
+differential plus the numeral bad-fixtures (oversized literals, pow/shiftLeft bounds). (2) **Complexity hot
+spots found by READING, flagged as unmeasured hypotheses**: `div_mod` binary-searches over `base` per quotient
+limb (~30 `le_mul` probes per limb, each allocating a fresh `b * mid` array — roughly 30·n·len(b) limb ops per
+n-limb division; Knuth normalization would compute the digit directly), and bitwise ops drain/rebuild base-2^26
+digits (`to_bin` = repeated `div_small`, quadratic; `of_bin` = `add (mul_small …)` per group). Recommended
+order: counters first (the queue's own rule), then `div_mod`, then the bitwise path, then `mul`/Karatsuba only
+if counters justify it. Recorded warning: purity and the perf fix should land as ONE increment, because paying
+the 193-pin verification cost twice is the main risk, and because intermediate pure-but-slower versions would
+show up on exactly the fixtures the gate pins.
+
+PART 161 ADDENDUM (LADDER v1 COMPLETE — THE MEMO IS LOAD-BEARING IN BOTH DIRECTIONS, AND ONE FIXTURE WANTS
+THE OPPOSITE OF ANOTHER). The memo-OFF rung finished, and it carries the surprise:
+  memo_min   app-lam          grind           fueled          deep-n21        pair-n7   (peak MB in brackets)
+  16         rc0 1.43s        rc0 74.21s      rc0 423.01s     rc0 110.15s     rc0 167.77s   [20.9 / 1032 / 1877 / 989 / 2257]
+  32         rc0 0.40s        rc0 37.75s      rc0 247.59s     rc0  95.81s     rc0 160.44s   [21.0 / 1033 / 1865 / 984 / 2251]
+  64         rc0 0.41s        rc0 36.85s      rc0 243.46s     rc0 128.85s     rc0 239.19s   [20.8 / 1014 / 1845 / 950 / 2242]
+  128        rc0 1.52s        rc0 78.82s      rc0 439.34s     rc0  86.91s     rc0 152.34s   [21.0 / 1010 / 1862 / 980 / 2228]
+  256        rc0 0.41s        rc0 38.31s      rc0 236.47s     rc0  84.04s     rc0 141.88s   [20.9 / 1006 / 1861 / 978 / 2188]
+  OFF (1e9)  rc124 30.0s      rc0 41.76s      rc0 437.17s     rc0 145.03s     rc0 123.92s   [19.0 /  999 / 1861 / 966 / 2080]
+Findings, separating the trustworthy (peaks, verdicts) from the drift-contaminated (walls):
+(1) `app-lam` REQUIRES the sharing memo: with the gate above `weight_cap` nothing is cached and app-lam
+    overruns its 30 s default lane (rc=124). Dropping the gate is not an option; the gate's 7 named lines and
+    its saturating-weight machinery are now justified by measurement, not by design preference.
+(2) `magma-list-pair-n7` — the very fixture where probe A is weakest against landed main (+109 % time,
+    +36 % memory in PART 151) — is at its BEST and its SMALLEST with the memo OFF: 2,080 MB peak against
+    2,188-2,257 MB for every gated rung, and the fastest wall in the run (123.92 s). That is the same
+    mechanism slice 8a measured as negative: an insert-dominated workload pays the persistent-map spine for
+    cache entries it does not reuse. So one global size gate serves two fixtures with OPPOSITE preferences:
+    app-lam wants caching, pair-n7 wants none. The sweet spot is a compromise in the 32-256 band, and
+    ladder2 (round-robin, 2 reps, stamped) is what should pick it.
+(3) Peak RSS, the drift-resistant metric, is monotone in the gate across the whole range: pair-n7
+    2,257 -> 2,080 MB (−7.8 % from 16 to OFF), grind 1,032 -> 999 MB, app-lam 21.0 -> 19.0 MB, fueled-chain
+    flat at ~1,861-1,877 MB. Caching less costs less memory on every fixture; only app-lam's TIME disagrees,
+    and time is what the lane pins.
+(4) Recorded explicitly so nobody re-uses these walls: rungs 16 and 128 are drift-inflated (423/439 s fueled)
+    exactly as PART 160 predicts; the quiet-looking rungs are 32/64/256. Nothing landed, no landed knob moved,
+    and the landed green config (128) stands until ladder2 says otherwise.
+STRETCH STATUS: the Sutherland-original asset is NOT linked from the shortgrh index page (it lists only
+compact-solution/readable-solution/challenge); it IS served one directory up at `~drew/grh/solution.ndjson.zst`
+with `Content-Length: 7,699,933,588` — exactly the pinned size (PLAN part 68). My discovery logic was too
+narrow and reported "NO original asset found"; corrected to use the recorded URL and verify the source
+Content-Length against the pinned size BEFORE downloading, plus a local size check after. Queued behind
+ladder2 so the 7.7 GB download cannot contend with measurements.
+
+DONE-CHECKBOARD (evidence ledger for the DONE condition, refreshed 2026-12-07 with a fresh uncontended
+local 5-leg gate on landed main; NOT a completion claim — two items are owner-gated and measurements are in flight). Every row names its evidence and its freshness.
+  1. gap tags zero — MEASURED again 2026-12-07: `grep -c gap tests/corpora/expected.tsv` = 0; deep-n21 verified
+     in-lane on a fresh local run today (bean accept 50.98 s @1,001,592 kB, 4 GB / 600 s lane). Closed at
+     increment 8/9 (2026-12-01).
+  2. kernel <= 1,550 — MEASURED on a fresh local `loc-check` on landed main 2026-12-07: 1,194, leg rc=0. Probe A
+     scratch: 1,397 (also under the cap; its problem is the COMBINED walls, part 155/158).
+  3. bean tier <= 760 — MEASURED on the same fresh leg 2026-12-07: 584 (304+28+252). Probe A scratch: 680, under cap.
+  4. kernel+bean <= 2,000 — landed main 1,778 MEASURED ✓. Probe A scratch 2,077 ✗ (owner Q1); probe A with
+     prose moved out of the audited sources 1,782 ✓ measured on the diet tree (PART 176/180, corpora 193/193
+     rc=0 there) — whether that reading of the wall is permitted is Q7.
+  5. kernel+mean <= 2,000 — landed main 1,973 MEASURED ✓. Probe A scratch 2,200 ✗ (Q1). Measured alternatives:
+     mean-side lock-free candidate 1,970 (PART 181, gate legs green, semantics differential running); probe A
+     with prose moved out 1,905, and 1,813 with the mean tier's prose moved out too (PART 180).
+  6. all pinned fixtures match — MEASURED FRESH AND UNCONTENDED 2026-12-07 on landed main, locally:
+     `corpora-check: all 193 pinned fixtures match` (leg rc=0) and `mean-sweep: 193 fixtures, 0 divergences from bean
+     pins` (`leg mean-193-divergence rc=0`), both from `/tmp/opencode/main_gate_now.log` (all eight legs rc=0, batch
+     stamped avail=8.9GB load=11.77). Earlier evidence retained: CI run 47553336334 and
+     `/tmp/opencode/mean_sweep_8278fb85.log` (PART 157).
+  7. 4 suites green — **fresh local run DONE 2026-12-07**: `dune build` rc=0 and `dune runtest --force` rc=0 on
+     landed main in `/tmp/opencode/main_gate_now.log` (kernel2 21/21, all four suites), alongside CI run
+     47553336334. The queued local run was executed uncontended after the measurement chain reached the repo.
+  8. bare-ocamlopt green — leg rc=0 again on the fresh local run 2026-12-07 (`ocamlopt-check: bean built with bare
+     ocamlopt (no -I flags, no findlib)`); the canonical `-O2` build was measured within 1-2 % of the gate build on
+     all four heavies (PART 152).
+  9. CI green — latest main run 47553336334 conclusion=success (headSha matches `8278fb85`), and the local 5-leg
+     gate now agrees with it line for line (PART 194).
+  10. P5 torture measured and recorded — **DONE (PART 175, 2026-12-06/07)**: three exports re-acquired and
+     streaming-sha256 verified; bean/mean/leanchecker rows on compact, challenge, readable, rb prefixes
+     (PART 149/153); divergence #2 pinned to ONE declaration identical in all three exports; envelope artifacts
+     labelled as such; and the Sutherland-original 61.6 GB stretch measured end to end — decoded once
+     (`zstd --long=30`, 820 s, 1.05 GB) to a 61,570,595,788 B file whose size matches the frame header and whose
+     sha256 (5ea74b91…) is recorded and re-verified; bean declines (71.3 s / 111.9 s, ~2.06 GB) and mean
+     declines at the identical guard and identical export line 585,136 (`rec_depth > 12000`), bean-probeA also
+     declines; leanchecker 4.36.0 OOM-panics at 4 GB (44.2 s / 1.66 GB) and at 8 GB (179.2 s / 5.62 GB), so the
+     envelope was never the constraint. The earlier "stream it through stdin" plan is retracted: that frame's
+     1 GiB window needs the decoder opt-in, and a file input removes the false-accept class entirely.
+  11. upstream YAMLs drafted and owner-approved submissions merged or declined — DRAFTED and schema-validated
+     against live master (PART 159); **owner-gated**: publishing needs sign-off, and Q3 (re-measurement
+     completeness) and Q4 (how the two beyond-harness fixtures are represented upstream) are open.
+  12. Construction law (no mutation anywhere) — NOT satisfied by landed main: 357 banned-token occurrences in
+     the audited tree today (kernel 87, bean_backend 101, bean.ml 2, bean_scanner 8, mean.ml 6,
+     mean_backend 10, mean_scanner 39, mean_shared 104 — probe-drafts/mutation-ledger.md). Probe A reduces
+     this to 307 with the kernel at 47, but cannot land inside the walls (Q1). Measured increments since:
+     probeP kernel 357 -> 326 (all legs green on candidate and control, 193/193 through bean AND through mean);
+     the semantics-only lock-free mean takes the tree total to **319** (mean_shared 104 -> 68) and is the only
+     measured step that also REDUCES raw lines (kernel+mean 1,973 -> 1,970). Neither has landed: probeP needs
+     the 5 lines the walls can already pay (Q5), and the mean change needs the semantics differential plus a
+     semantic-trade-off ruling. THIS is the open heart of the project, not a checkbox detail.
+  13. **Verdict correctness against the reference checker on the arena's live corpus — NOT SATISFIED (new, 2026-12-07,
+     Q11).** Landed `8278fb85` disagrees with our own `leanchecker` 4.36.0 on three byte-identical published exports:
+     it **accepts** `bugs/quot-bad-type` and `bugs/inductive-split-all` (both published proofs of `False`; the arena's
+     scoreboard shows 35/37 entrants reject `quot-bad-type` and 2 decline, **0 accept**, and 35/37 reject
+     `inductive-split-all`) and **rejects** `bugs/str-lit-utf8`, which the reference accepts in 0.05 s. None of the
+     three is in our pinned corpus, so the 193/193 leg above is genuinely green — and genuinely silent about these
+     three. Row 6 ("all pinned fixtures match") and this row are different claims and must not be conflated: the gate
+     only ever tests the corpus we chose. No action taken; fix design, corpus inclusion and landing are owner rulings.
+  REMAINING MEASURED STEPS IN FLIGHT/QUEUED: ladder2 (round-robin memo_min ladder, rungs 32/64/128/256/512/OFF,
+  2 reps, environment stamps) -> Sutherland stretch -> a fresh local 5-leg gate run on a quiet machine.
+  REMAINING OWNER ACTIONS: answer Q1 (probe A landing), Q2 (purity-leg swap + token semantics), Q3 (draft
+  re-measurement sign-off), Q4 (beyond-harness representation upstream), and the `amusing.md` disposition;
+  then delete the loop automation `aut_24bfc072e001UGlrQ7iYMyIOiN`.
+
+PART 163 (A PURITY INCREMENT THAT NEEDS NO STATE THREADING: `probeP` = 5 kernel chains, -23 banned
+tokens for +3 kernel lines — plus three tooling errors I made and fixed on the way there; 2026-12-06,
+scratch-only, nothing landed). Landed main has 222 lines of headroom under kernel+bean (1,778/2,000) and
+27 under kernel+mean (1,973/2,000). Q1 says probe A cannot land inside the walls; that is about the
+*whole* redesign, including the 143 lines of intrinsic state-threading. So I asked a different question:
+which parts of probe A's purity work are **threading-free** enough to stand on their own?
+
+METHOD (tools in /tmp/opencode: kernelscan.py, portP.py, portcov.py, helpercheck.py, portcheck.py,
+commentcheck.py). kernel.ml's bindings live entirely inside `module Make (…) struct … end`, so chains are
+paired by **(enclosing module path, chain name)**, and a mutual-recursive `let rec … and …` group is
+replaced as a unit or not at all. A chain is portable only if probe A's version has strictly fewer banned
+tokens AND carries no threading markers (`_k`, `ret`, `peek_cst`, `adopt_cst`, `kstate`, `bridge_run`,
+`_cst`) — those markers are the Q1 territory — and every identifier it uses already exists in landed main.
+
+RESULT (diff-verified, hunk by hunk, in /tmp/opencode/probeP):
+  chain (module::names)            lines        banned tokens
+  Level::peel_succ                 2 ->   1 -1     4 -> 0  -4
+  Level::succ_repeat               1 ->   1 +0     2 -> 0  -2
+  Level::build_max                 3 ->   2 -1     2 -> 0  -2
+  Level::atomize + norm           14 ->  19 +5    13 -> 0 -13
+  Make::ctx_hash                   1 ->   1 +0     2 -> 0  -2
+  ---- 5 chains                    +3 lines       -23 tokens
+kernel 1,194 -> 1,197; kernel banned tokens 88 -> 65; kernel+bean 1,778 -> 1,781 (cap 2,000); kernel+mean
+1,973 -> 1,976 (cap 2,000). Each conversion is recursion-as-loop or fold: the iterative `while` + `ref`
+peels become tail-recursive walkers (OCaml compiles tail calls to loops, so the 200k+-deep parser chains
+that motivated the iterative forms stay safe), `atomize`'s `out := … :: !out` becomes a threaded `acc` with
+the SAME prepend order, `ctx_hash`'s `h := (!h * 1000003) lxor …` becomes the equivalent `List.fold_left`.
+Order-preserving by construction, so verdicts must be identical — to be MEASURED, not argued.
+
+COVERAGE of the landed kernel's mutation (portcov.py; 84 tokens attributed to chains, whole-file 88; the
+difference is 21 tokens that sit on lines my chain scanner closes early, offset by double-counting — stated
+so the numbers are not over-read):
+  PORTABLE 5 chains 23 tokens   (probeP; pure in probe A, no scaffolding)
+  NEEDS-SCAFFOLD 3 chains 18    (pure in probe A but uses probe A helpers)
+  STILL-MUTABLE 15 chains 25    (probe A did not purify these either)
+  KEY-ABSENT 5 chains 8, KEY-AMBIGUOUS 3 chains 10 (names repeat inside a module: refused by design)
+The unattributed 21 are the most interesting part of the law's remaining bill: the four ad-hoc mutable memo
+tables themselves (`module Tbl = Hashtbl.Make …`, `PeelH`, `Memo`, `Intern`, `InferH` — 5 tokens on module
+header lines), the `Fun.protect ~finally:(fun () -> decr rec_depth)` / `incr pi_depth` / `pi_open` counters
+(6), and `synth_recursor`'s `doms/ids/dref/app/res` refs cluster. A purity plan for the kernel that ignores
+the memo-table headers is not a purity plan.
+
+MY OWN TOOLING ERRORS, recorded because they are the reason the gate is not optional:
+ (1) portP v1 paired chains by BARE NAME. kernel.ml reuses short names (`t`, `e`, `go`, `j`, `h`, `l`)
+     across modules, so v1 reported "128 portable chains" while silently targeting the wrong function in
+     the wrong module. It even printed a self-consistent-looking summary. Fixed by the (module path, names)
+     pairing above — which immediately cut the portable set from 128 to 5.
+ (2) portP v2 counted identifiers bound *inside* a candidate body (its own parameters, inner `let`s,
+     `fun x ->` binders) as "probe A scaffolding", which under-ported: e.g. `field_ih`'s `peel_pi` is a
+     local tail-recursive peel inside probe A's own body (8 tokens, +2 lines), and v2 refused it.
+ (3) portP v3 fixed (2) with a transitive helper closure — and then its span patcher **corrupted the
+     file**: the landed two-line comment above `field_ih` was cut mid-comment, so `field_ih` ended up
+     inside an unterminated comment (comment depth ends at 3, not 0) and a duplicated `| _ -> raise …`
+     branch appeared. My own identifier pre-check (portcheck.py) had reported v3 "clean" — a false green,
+     because a definition swallowed by a comment is still textually present. probeP2 is DISCARDED. Two
+     pre-flight checks are now mandatory for any autoported tree: identifier resolvability AND comment-
+     nesting integrity (commentcheck.py), and neither substitutes for the real gate.
+VERDICT-NEUTRALITY IS NOT YET MEASURED. Verification is prepared and queued behind the in-flight chain
+(/tmp/opencode/verify_probeP.sh): BUILD PHASE (probeP plus a pristine control copy probeP_base, both
+`dune build`, then `dune shutdown`), then GATE LEGS on the candidate (dune runtest, corpora 193-pin
+differential, bare-ocamlopt, loc-check, mutation census), then MEASUREMENT PHASE with no builds —
+round-robin, 2 reps, environment stamped — probeP vs the control binary on app-lam (default lane) and
+grind-ring-5 / fueled-chain / deep-n21 / pair-n7 (4 GB lane) — then the mean-side 193-divergence sweep,
+because the kernel is shared and mean must reproduce the same verdicts through it.
+
+*** STOP-AND-ASK Q5 (new; recorded, NO action taken) ***: should a partial-construction-law increment land
+now, or should every kernel change be held until Q1 is ruled? probeP is verdict-neutral by construction and
+inside every wall, but it consumes 3 of the 27 kernel+mean headroom lines, and Q1's landing arithmetic
+(≈50-75 lines of verdict-neutral diet needed) is exactly the arithmetic those 3 lines belong to. Staging the
+owner's redesign — partial purity landings piecemeal versus one contracted-TCB landing — is a decision about
+the redesign itself, so I am not landing it: candidate tree, evidence and verification protocol are prepared
+and on record.
+
+PART 163 ADDENDUM (probeP GROWS TO 6 CHAINS BY HAND: kernel 1,194 -> 1,199, banned tokens 88 -> 57; and two
+more findings about my own analysis tools). The v3 closure correctly identified `field_ih` as portable but its
+span patcher corrupted the neighbouring comment, so the port was applied BY HAND instead, with the landed
+comment left untouched: probe A replaces `field_ih`'s four refs (`doms/ids/dref/app`) + `while` + `:=` with a
+local tail-recursive `peel_pi` that threads the same four values. 10 lines -> 12, 8 banned tokens -> 0.
+Verdict-neutrality argument, stated because it is the load-bearing part: the accumulation order is identical
+(`doms @ [d]`, `ids @ [id]` appended per Pi layer, `List.rev` applied at the same place), the number and
+ORDER of `fresh_id ()` calls is identical (exactly one per Pi layer, same sequence), and the whnf call shape
+is unchanged (one `whnf env dref` in the match test, `as_pi env dref` re-deriving the Pi) — so the same
+expression is built and the same fresh-variable ordinals are consumed.
+probeP now stands at: 6 kernel chains, +5 kernel lines, -31 banned tokens. kernel 1,194 -> 1,199; kernel+bean
+1,199+584 = 1,783 (cap 2,000); kernel+mean 1,199+779 = **1,978** (cap 2,000, headroom 22). Static
+pre-flight after the hand edit: comment nesting depth 0 with no negatives; no unresolved references
+introduced; `peel_pi` is not a name anywhere in landed main (0 occurrences), so no shadowing. The 5-chain
+version is snapshotted at /tmp/opencode/probeP_5chain as the fallback candidate, and nothing was built (a
+measurement is running).
+TWO MORE ANALYSIS-TOOL ERRORS FOUND (both made my blocker list look worse than reality):
+ (1) Phantom identifiers from COMMENTS. My identifier extractor tokenises `[A-Za-z_][A-Za-z0-9_']*`, so the
+     comment word "short-circuiting" produced a phantom helper named `circuiting`, and prose like "the refs
+     were the state" produces `state`/`were`. Several NEEDS-SCAFFOLD verdicts in the coverage table are
+     artifacts of reading comments as code, and must be re-verified chain by chain before they are treated as
+     real blockers.
+ (2) The real `find_index` case is a SEMANTIC one, not a scaffolding one. In `iota_rec`, landed main finds a
+     ctor index with `Array.iteri (fun i ct -> if Name.equal … then j := i)` — which keeps the LAST matching
+     index — while probe A's `find_index` returns the FIRST. Well-formed inductives have distinct ctor names,
+     so they agree; a malformed export with duplicate ctor names would not. That is the `find_index`
+     faithfulness lesson again in a new place: the port is verdict-neutral on every well-formed fixture and
+     *possibly* different on an adversarial one, so it is only acceptable with the full 193-fixture
+     differential (bad fixtures included) proving it. Recorded as an option, not applied.
+
+PART 164 (THE CONSTRUCTION-LAW BILL, GROUPED BY KIND OF MUTATION — because the price depends on the CLASS of
+mutation, not on the count; report only, nothing landed). Tool: probe-drafts/law-cost.py (same comment/
+string-stripping census as the mutation ledger). Landed main 8278fb85, 357 banned tokens:
+
+  file                     LOOP-STATE   CACHE   ARRAY-VALUE   CONCURRENCY   total
+  kernel.ml                     79          7         1          0          87
+  bean_backend.ml               70         20        11          0         101
+  bean.ml                        2          0         0          0           2
+  bean_scanner.ml                8          0         0          0           8
+  mean.ml                        4          0         0          2           6
+  mean_backend.ml                4          6         0          0          10
+  mean_scanner.ml               16         22         1          0          39
+  mean_shared.ml                49         13         6         36         104
+  TOTAL                        232         68        19          38        357
+
+  (LOOP-STATE = ref / := / incr / decr / `<-`;  CACHE = Hashtbl. / mutable / Stack / Queue / Lazy / Atomic;
+   ARRAY-VALUE = Array.set|blit|fill|make, String.blit|set;  CONCURRENCY = Mutex. / Condition. / Domain.run.
+   Counting note: this census strips comments, so probeP's kernel reads 56 here and 57 in the whole-file
+   kernelscan count — one token lives in a comment. Both are reported, neither is a gate.)
+
+WHAT THE CLASS SPLIT BUYS (measured, not assumed):
+(1) **Kernel loop-state splits almost exactly 50/50 between cheap and expensive.** probeP removed 31 loop-state
+    tokens for +5 kernel lines (6.2 tokens per line); probe A removed 33 more, but those are the ones whose
+    state is *shared across calls* (the verdict memos and the context table), and they are what sit inside the
+    143 lines of intrinsic threading rewiring. Same token class, same file, a ~30x difference in price per
+    line, decided purely by whether the state is local to one computation or shared across many.
+(2) **CACHE is the class that actually costs the redesign, and probe A already proves it is payable.** Kernel
+    CACHE tokens: landed 7 -> probe A **0** — every `Hashtbl.` memo table in the kernel became threaded
+    values/persistent maps. That removal is real; the 203-line kernel bill *is* that removal plus the loop-state
+    that came with it (0.2 tokens per line overall). probeP leaves all 7 CACHE tokens untouched, which is why it
+    is cheap and why it does not satisfy the law by itself.
+(3) **bean has no outsourced route for its 101 tokens.** bean is Stdlib-only and builds with bare `ocamlopt`,
+    so the contracted-TCB option (a promise-based or hash-consed cache doing the caching *for* us) is not
+    available there: all 70 loop-state + 20 cache + 11 array-value tokens must be paid in pure rewriting,
+    against 176 lines of bean-tier headroom (584 of 760). bean_backend's `Nat` layer is where 41 of those
+    tokens live (probe-drafts/bean-nat-purity-design.md).
+(4) **The 38 CONCURRENCY tokens exist only in the mean tier** — `mean_shared.ml` 36, `mean.ml` 2 — which is
+    precisely where the contracted TCB (Domainslib promises) is legal. The law and the TCB contract point the
+    same way there: concurrency is only allowed via Domainslib, and Domainslib is contracted for mean only.
+    bean has zero concurrency tokens today, and the law must not be the reason it stays that way by accident —
+    any future bean parallelism is an owner question, not an implementation detail.
+(5) **Where the walls bind.** kernel+mean headroom on landed main is **27 lines**; kernel+bean headroom is 222.
+    So the law's kernel-side bill is constrained by the *mean* wall, and the only known way to buy mean-side
+    room is probe C v3 (`mean_shared.ml` retirement, estimated net **−56** lines, not measured). Without it,
+    kernel purity work beyond probeP's 31 tokens has 22 lines of room left after probeP itself (+5 used).
+
+PART 165 (DIET IS EXHAUSTED ON LANDED MAIN — AND THE KERNEL'S OWN FUNCTOR INTERFACE MANDATES A MUTATION
+CHANNEL, which is a bigger deal for the construction law than any loop). Two measured results.
+
+(a) DIET EXHAUSTED. diet-scan.py over the mean tier and bean tier flagged 41 "unreferenced" bindings spanning
+175 raw lines (mean_backend 26/42, mean_shared 12/95, mean_scanner 3/38, bean_scanner 1/25, bean_backend
+24/47). Cross-file truth test (/tmp/opencode/diet_truth.py, comment-stripped text, every audited file): **not
+one of them is dead.** They are either members of the kernel's `module type BACKEND` (which declares 26 vals:
+nat_arity, def_eq_other, mk_nat_lit, mk_str_lit, other_show, ctor_form, expand_other, expr_hash, level_hash,
+node_frag, node_has_fvar, node_closed, set_scan_stamp, …) or they are cross-file used (`register`, `claim`,
+`publish`, `wait_until`, `pick`, `log_len`, `log_at`, `bl`, `mark_eof`, `fail`, `record`, `process`). The only
+genuinely unreferenced hit, `reduction` (1 line, mean_scanner:176), is **a word inside a comment** that my
+binding scanner mistook for a header — the same comment-as-code failure mode as PART 163's `circuiting`.
+Consequence for the ratchet: on landed main there is no verdict-neutral diet left to eat. The kernel+bean
+headroom (222 lines) is not needed, and the kernel+mean headroom (27 lines) cannot be *increased* by diet —
+only by retiring a whole module (probe C v3, est. net −56 lines) or by an owner wall ruling. Any kernel purity
+work past probeP's 31 tokens therefore has at most 27 − 5 = **22 lines** of room on the mean wall.
+
+(b) THE INTERFACE MANDATES MUTATION. kernel.ml:181, inside `module type BACKEND`:
+      val node_frag : expr -> int      val set_scan_stamp : int -> unit
+    Both backends implement it as a mutable epoch (`bean_backend.ml:162-195`: `let scan_stamp = ref (-1)`,
+    `set_scan_stamp i = scan_stamp := i`, intern keyed on `(!scan_stamp >= 0, k)`, arena cleared at
+    `arena_cap`; `mean_backend.ml:59-119`: same stamp feeding `era` in the hash-cons key), and the scanners
+    drive it: `bean_scanner.ml:166,228` and `mean_scanner.ml:172` call `B.set_scan_stamp (-1 / 1)` around
+    declaration handling. Its purpose is real and measured: it tags which interned nodes are scanner-born (and
+    therefore recyclable) versus kernel-born (and therefore retained) — the arena discipline that keeps bean
+    inside its memory lane on the heavy fixtures.
+    So "no mutation anywhere" is not achievable by rewriting loops and caches inside a module only: the shared
+    kernel↔backend↔scanner epoch is part of the *interface*. Removing it means redesigning `module type
+    BACKEND` and the arena-era mechanism in both backends at once — a semantic interface change, well beyond a
+    diet, and it would have to be re-verified against the memory behaviour it exists to protect.
+
+*** STOP-AND-ASK Q6 (new; recorded, NO action taken) ***: is the scan-stamp epoch (`set_scan_stamp` /
+`node_frag`) an accepted exception to the construction law — a bounded scheduling epoch rather than data
+mutation, which is what it functionally is — or must the `BACKEND` signature change so no mutable channel
+crosses the functor boundary? The options and their costs, for the record: (1) accept it and document it as
+the single sanctioned epoch (0 lines, leaves 2+1+… tokens in the census and a hole in the "no mutation
+anywhere" wording); (2) replace it with explicit state passed by the scanner through the backend calls (touches
+the 26-val signature and both backends' interning, unmeasured cost, likely the same class of expense as probe
+A's threading); (3) move the arena epoch into the intern table's own value semantics per backend (bean stays
+Stdlib-only, so no TCB available there). I am changing nothing: this is your law's boundary case, and the
+purity gate (Q2) would flag it either way.
+
+PART 166 (MEASURED CORRECTION TO MY OWN HEADLINE, AND THE SHARPEST FORM OF THE WALL-vs-LAW PROBLEM). I wrote
+that retiring `mean_shared.ml` would take probe A's kernel+mean from 2,200 to 2,054. That assumed a zero-line
+replacement, and I have now written the replacement (draft: probe-drafts/probeC-v3-mean_shared.ml, uncompiled,
+unwired, Stdlib+Yojson only) to find out. Measured:
+
+  mean_shared landed : 146 raw lines (124 code)   105 banned tokens (27 Mutex./Condition.)
+  probe C v3 draft   : 187 raw lines (133 code)     0 banned tokens
+
++9 code lines, +41 RAW lines once its comments are counted — and raw is what `scripts/loc-check.sh` counts. The
+105 tokens really do go to zero and every hand-rolled lock in the repo disappears, but the file does not
+shrink. Reason: the mutable machinery I assumed was boilerplate is load-bearing. Random access over ~10^5
+ordinals needs a structure, and the pure form of it — chunked copy-on-write arrays (reads are `arr.(i)`, a
+write copies one 512-word chunk plus the chunk table) — is ~25 lines of machinery that `Array.make` + `.(i) <-`
+gave for free. `Map.Make(String)` is the same length as the `Hashtbl` calls it replaces. Threading state adds
+record-update boilerplate everywhere. The design doc carries the full correction.
+
+WALL ARITHMETIC AFTER THE CORRECTION (raw-LOC basis): with the landed mean tier (779), the kernel+mean wall
+allows kernel <= 1,221; probe A's kernel floor is 1,340-1,390 (PART 158), i.e. **119-169 lines over**. Retiring
+mean_shared entirely (hypothetical, no replacement) would allow kernel <= 1,367 — probe A fits only at the very
+best end of its own floor. With this draft in place the mean tier becomes 820 and the kernel ceiling drops to
+1,180. So the pure mean-side rewrite makes probe A's mean wall WORSE: it is worth doing for 105 tokens and 27
+locks at ~9 code lines, but it pays no wall debt.
+
+THE GENERALISATION, stated because every measurement so far points the same way: no construction-law
+conversion has yet been measured to REDUCE raw LOC anywhere in this repo. kernel loop-state purity (probeP):
++5 lines. Kernel whole-design (probe A): +203. Mean scheduler purity (probe C v3 draft): +41 raw / +9 code.
+Diet found on landed main: 5 kernel lines (PART 156) and 0 mean/bean lines (PART 165). The law costs lines,
+and the walls are already at 1,778/1,973 of 2,000. That is the actual tension the project is in, and it is a
+decision, not an engineering puzzle: either the walls move, or the mean tier leaves the audited total, or the
+law's scope moves (Q6's epoch exception and bounded caches being the concrete candidates), or probe A does not
+land on the mean side. I am choosing none of these.
+
+PART 167 (memo_min LADDER v2 COMPLETE: 60 rows, two reps, and the environment rule is now proven rather than
+asserted; scratch-only, no landed knob moved). /tmp/opencode/ladder2.log. rep1 ran while the box was loaded
+(load 5-12, swap in use); rep2 ran on a quiet box (final stamp avail=8.9 GB, swap 4.8 Gi, **load 1.34**).
+Format rc / wall / peak MB, rep1 | rep2:
+
+  app-lam              M=32 rc0 0.6s 20MB | rc0 0.4s 20MB     M=128 rc0 0.6s 20MB | rc0 0.6->0.4s 20MB
+                       all gated rungs ~0.4-0.6s;  M=1e9 (memo OFF) **rc=124 in BOTH reps** (30.0s, 19MB)
+  grind-ring-5         32: 56.2|38.1   64: 59.6|36.8   128: 98.2|**35.0**   256: 84.2|38.3   512: 38.6|38.3   OFF: 41.6|41.5
+  fueled-chain         32: 247.6|370.0 64: 240.1|305.6 128: 236.0|**234.1** 256: 333.8|235.3 512: 595.9|235.0 OFF: 560.9|286.9
+  magma-list-deep-n21  32: 261.2|95.4  64: 160.5|**89.2** 128: 144.1|112.1  256: 173.7|167.8 512: 109.9|177.5 OFF: 81.4|168.8
+  magma-list-pair-n7   32: 160.3|239.6 64: 157.0|155.5 128: 153.4|153.2     256: 141.8|141.6 512: 127.0|127.3 OFF: 124.5|**126.4**
+
+(1) **Peak RSS is invariant under machine load; wall clocks are not.** Across reps, peak RSS moved at most
+    0.6 % on every fixture (app-lam 0.4 %, grind 0.5 %, fueled-chain 0.6 %, deep-n21 0.5 %, pair-n7 0.3 %) while
+    the same configuration's walls swung by 2.7x (deep-n21 at M=32: 261.2 s vs 95.4 s) and 1.5x (fueled-chain at
+    M=32: 247.6 vs 370.0). PART 160's rule — peak RSS is the comparable metric, walls are not — is now measured,
+    not assumed. rep2 is the decision-grade row set.
+(2) **The sharing memo is load-bearing, reproducibly.** memo_min = 1e9 (nothing ever passes the gate, since
+    weight_cap = 1_000_000) gives app-lam rc=124 — it overruns its 30 s default lane — in BOTH reps and in both
+    ladders, four independent confirmations. Dropping the gate is off the table as a LOC payment route.
+(3) **No single global gate is optimal, quantified.** rep2 walls: gate 128 is best on grind-ring-5 (35.0) and
+    fueled-chain (234.1); gate 64 is best on magma-list-deep-n21 (89.2, 128 costs +25 %); pair-n7 improves
+    monotonically as caching is removed (153.2 at 128 -> 126.4 with no caching, -18 %), and pair-n7's peak also
+    falls 2,176 -> 2,032 MB. app-lam wants caching at any level and fails without it. Peak RSS falls with a
+    stricter gate on every fixture (pair-n7 2,198 -> 2,032 MB, grind 1,009 -> 976 MB, deep-n21 961 -> 945 MB), so
+    memory and time disagree about what "better" means, and the lanes pin time.
+(4) DECISION: probe A's scratch config stays at **memo_min = 128** — the only rung measured where all five
+    fixtures verify (rc=0) with comfortable margins (worst: pair-n7 153.2 s of a 600 s lane; deep-n21 112.1 s),
+    and it is the best or second-best rung on 4 of 5 fixtures. A per-fixture or shape-dependent gate would be
+    faster on 2 of 5 (64 for numeral-heavy, no caching for insert-dominated pair-shaped work) but it is extra
+    machinery in a file that is already over its wall, and choosing a policy per fixture shape is a design call
+    for the owner, so it is recorded as an option and not implemented. Nothing landed; probe A's landed green
+    config is unchanged, and any knob change needs the 5-leg gate plus a 193-pin sweep, which Q1 blocks anyway.
+
+PART 168 (MEASUREMENT-INTEGRITY FINDING, caught by its own tell-tale numbers: the Sutherland-original stretch
+produced TWO FALSE ACCEPTS, and the repo now has a rule because of it). The asset was re-acquired cleanly —
+`Content-Length: 7,699,933,588` matched the pinned size, the download matched, and the local file's sha256 came
+out exactly `61a8938ad5f5e57397c1c0e3b954916af546d9004ade01c3555744a681b05381`. The frame itself:
+1 frame, **Window Size 1.000 GiB**, Decompressed Size **57.3 GiB = 61,570,595,788 B**, ratio 7.996, XXH64.
+Then the measurement failed, and it failed in the worst possible way:
+  bean streamed-original rc=0 | zstd: "Decoding error (36): Frame requires too much memory for decoding" | wall=0.00s peak=3616kB
+  mean streamed-original rc=0 | (same)                                                    | wall=0.00s peak=6740kB
+The whole pipeline — including `zstd -dc` — ran under one `ulimit -v 4000000`. This frame needs a 1 GiB window
+plus its tables, so zstd refused and died immediately; bean and mean then read **end of input**, and exiting 0
+on an empty export is bean's honest verdict (nothing to check). My script recorded the checker's exit code and
+nothing else, so it wrote down `rc=0` for a program that consumed zero bytes. Had I not looked at
+`wall=0.00s peak=3.6 MB`, that would have been filed as "bean verified the 61.5 GB Sutherland export".
+RULES ADOPTED (now encoded in /tmp/opencode/suth_stretch2.sh, which is queued behind the running gate):
+ 1. a streamed row is VOID unless the **decompressor's own exit code** is 0 — per-stage PIPESTATUS, not the
+    pipeline's last status;
+ 2. a row whose wall is under 60 s on a 57 GiB stream is VOID by construction — a real verification of that much
+    input cannot be that fast;
+ 3. the **checker keeps the 4 GB lane envelope**, and the decompressor runs in its own larger envelope
+    (9 GB), measured and reported separately: the question P5 asks is whether bean/mean verify within 4 GB,
+    not whether zstd does. Disclosed rather than hidden.
+ 4. pre-flight before any 2400 s run: stream zstd for 20 s in the intended envelope; `rc=124` (still streaming
+    when stopped) means healthy, any other non-zero means the frame cannot be streamed there.
+ 5. binaries are only ever taken from trees an earlier gate step built: this run will use the fresh
+    `probeP_base` (pristine `8278fb85`) copies, because the repo's own `_build/default/bean/bean.exe` is dated
+    Dec 4 and **predates the probe B landing commit** — a stale binary would have produced a confidently wrong
+    row. The stretch script builds nothing.
+THE GENERAL HAZARD, recorded because it applies beyond this run: a checker that exits 0 on empty or truncated
+input makes every upstream pipeline failure look like an ACCEPT. bean does exactly that (vacuously: no
+declarations, nothing rejected), which is the right semantics for an empty export and the wrong signal for a
+broken pipe. Any future `… | checker -` measurement must therefore witness the producer's exit code and a
+nonzero amount of consumed work, not just the checker's code.
+
+PREP (Q2 EVIDENCE PACKAGE ASSEMBLED — the purity leg's own numbers, measured four ways; scripts/purity-check.sh
+is NOT touched, the ruling is the owner's). Tool: probe-drafts/q2-evidence.py. Counts are occurrences:
+
+  tier      A: live leg      B: live + incr/decr   C: code text only   D: code text + incr/decr   A-C noise
+  kernel          79                 88                   78                     87                    1
+  bean           118                135                  100                    111                   18
+  mean           152                160                  151                    159                    1
+  TOTAL          349                383                  329                    357                   20
+
+THREE SEPARATE QUESTIONS, now with numbers attached to each:
+(1) TOKEN-LIST COMPLETENESS. The committed PATTERNS omit `incr`/`decr`, and they are not exotic here: 34
+    occurrences on landed main — kernel 9, bean_scanner 12, mean_shared 7, bean_backend 4, bean.ml 1, mean.ml 1
+    (zero in mean_backend/mean_scanner). Adding them raises the leg's own reported total from 349 to 383.
+(2) COMMENT/STRING NOISE. The leg greps raw .ml files, so prose is counted: 20 occurrences on landed main are
+    in comments or strings and absent from code text (18 of them in the bean tier). So the live leg's 349 is not
+    "349 real mutations": it misses 34 real ones and adds 20 that are not code. Both errors point opposite ways,
+    which is why "the number went down" is not by itself evidence of progress.
+(3) TOKEN BAN vs WRITE-SITE BAN (this is the one with a live case in the kernel). `Array.make` inventory:
+      - kernel has exactly ONE: `kernel.ml:1105  Decl.Recursor { r with n_minors = nmin; rec_fields =
+        Array.make (Array.length i.ctors) [] }` — built once in a record update and never written again, i.e.
+        immutable-by-construction, which the owner's own ruling text says is legal ("a value built by a single
+        construction expression and never written again … is an immutable value"). A pure token ban would flag
+        the one legal use in the kernel.
+      - bean_backend has 12 `Array.make` sites and every one is a mutable accumulator written afterwards with
+        `.(i) <-`; mean_scanner has a mutable record field (`{ a = Array.make 4096 V.dummy }` grown by
+        `t.a <- …`); mean_shared has six `ref (Array.make 1024 …)`. A write-site rule flags all of those and
+        spares the kernel's.
+      - `Array.init` sites (mean.ml:55, mean_scanner.ml:44, mean_shared.ml:33) are creation-only in the first two
+        cases and a mutation carrier in the third — the distinction only matters if the token list grows to cover
+        `Array.init`, which today it does not.
+WHAT THE CANDIDATE WOULD REPORT UNDER EACH RULE: probeP (the 6-chain purity candidate, gate running now) reads
+kernel 79 -> 49 under the live leg and 87 -> 56 under code-text+incr/decr; tree total 349 -> 319 (leg as
+committed) or 357 -> 326 (completed, code-text basis). Same 31 tokens removed either way — the ranking of
+options does not depend on which counting rule is chosen, only the headline numbers do.
+For the record, the four rulings Q2 needs, in the order they can be applied without touching a wall: add
+`incr`/`decr` to the pattern list; strip comments/strings before counting; decide `Array.make` semantics
+(token vs write-site); and only then decide whether `PURITY_STRICT=1` becomes the default (today it is report
+mode, and with 357 honest occurrences on landed main a strict leg would fail immediately — that is why the
+leg's own comment ties strictness to "the end of the PLAN path to conformance").
+
+PART 169 (TWO MEASUREMENT-INTEGRITY FAILURES IN ONE TICK, and the probe C fidelity audit that found three
+behaviour gaps before any build). probeP verification v1 is REJECTED as evidence; the gate legs it produced
+stand, its heavy rows do not.
+
+WHAT v1 APPEARED TO SHOW (and would have been filed as a verdict inversion): the paired heavies printed
+  rep1 app-lam       base rc=0 wall=1.25s peak=24592kB
+  rep1 app-lam       cand rc=1 wall=1.25s peak=24592kB   <- "candidate REJECTS a good fixture"
+  rep1 grind-ring-5  base rc=0 wall=48.20s peak=1049544kB
+  rep1 grind-ring-5  cand rc=1 wall=48.20s peak=1049544kB  <- identical peak to the kB
+Identical peak RSS to the kilobyte between an accept and a reject was the tell-tale. Nothing candidate ran.
+
+MECHANISM, proven from the scripts and the logs (verify_probeP.sh:57-60):
+  for tree in base cand; do exe="/tmp/opencode/probeP_${tree}/_build/.../bean.exe"
+                            ( cd "/tmp/opencode/probeP_${tree}" && ulimit -v "$lim" && /usr/bin/time ... )
+  BASE is /tmp/opencode/probeP_base but CAND is /tmp/opencode/probeP, so tree=cand builds the path
+  /tmp/opencode/probeP_cand, which never existed (ls: No such file or directory). `cd` fails, the `&&` chain
+  short-circuits, and $? = 1 — which is indistinguishable from bean's REJECT code. Two details made it look
+  real: (1) in bash, `A && B >/dev/null 2>err` attaches the redirections to B ALONE, not to the subshell, so
+  cd's error never reached err — it escaped to the wrapper log (/tmp/opencode/probeP_queue.log lines 22, 25,
+  28, 31: "verify_probeP.sh: line 59: cd: /tmp/opencode/probeP_cand: No such file or directory"); (2) err was
+  a single shared file read with `tail -1` without truncation, so the cand row printed the CONTROL's stale
+  "wall=… peak=…" from the previous row. A fabricated verdict, with fabricated timings.
+STATUS: v1's four gate legs on both trees stand (control: dune-runtest / 193-pin corpora / bare-ocamlopt /
+loc-check all rc=0; candidate: the same four rc=0, kernel 1,199 lines, mutation census TREE TOTAL 326 vs 357
+landed). The heavy rows are VOID and the measurement phase was re-run as /tmp/opencode/verify_probeP2.sh
+(Builds were already green and are not repeated; no build activity during the new measurement.)
+
+v2 GUARDS (each one would have caught v1's failure, and one is a regression test for it): R1 assert the binary
+and the fixture exist and record each fixture's byte size and sha; R2 `cmp` the fixture bytes across base,
+cand and the repo pin before any timing is trusted; R3 per-row stderr file, truncated before the run, and a row
+is VOID without a fresh `wall=` line; R4 a row is VOID if the run could not start (126/127, or wall 0.00s);
+R5 paths come from the same $BASE/$CAND variables the gate legs used, never from string surgery on a loop
+variable. The script also replays v1's exact broken invocation as a SELF-TEST: it yields rc=1 with no timing
+line, i.e. classified VOID rather than "reject" — the trap is demonstrated, not asserted.
+RULE FOR THE REPO: a `cd` failure, a missing binary, or a missing fixture can all produce exit code 1, which
+is bean's reject code. Any harness that reports exit codes as verdicts must therefore assert the inputs
+exist and witness that the program actually ran (a fresh timing line, or a consumed-work signal) before
+mapping a code to a verdict. Same class as PART 168's zstd false accept; different mechanism, same root cause:
+the harness trusted a number it did not verify was produced by the program it meant to measure.
+
+PROBE C v3 AUDIT FINDINGS #2-#4 (reading the draft against landed mean_shared.ml; no build needed; the draft
+now parses clean under `ocamlopt -stop-after parsing`):
+ #2 `register` has THREE landed cases, not two (mean_shared.ml:52-91): n_reg >= o -> return false; n_reg =
+    o-1 -> initialise; n_reg < o-1 -> the REGISTRATION BARRIER, `Condition.wait cv mtx; loop ()`. A pure
+    function cannot wait. At k=1 the barrier is unreachable (mean_scanner.ml:272-274 allocates ordinals as
+    `sc.ord <- sc.ord + 1` and registers at once, so n_reg = o-1 by construction) — and if it were reached it
+    would hang forever, since one domain scans, claims and checks. The draft now returns an explicit recorded
+    stall instead of silently initialising out of order: an unreachable hang becomes a decline. Flagged as a
+    change on a path no measurement covers, not assumed safe.
+ #3 `claim … block=true` (mean_shared.ml:112-114) waits on the condition variable whenever work is in flight
+    OR a worker has not reached EOF. `n_eof < k_workers` is true for the WHOLE scanning phase (mean.ml:42
+    calls mark_eof only at end of input), so at k=1 the blocking branch is armed throughout scanning whenever
+    the ready queue yields nothing claimable — and nothing can ever wake it. mean_scanner.ml:220-222 (`help`,
+    reached from the Nat-literal gate at line 231) is the block=true call site. In the draft `block` becomes
+    information (parameter `_block`): claim returns None, and the caller must stop helping and keep scanning.
+    That forces a change at the call sites plus deletion of `wait_until` — outside this file.
+ #4 revdeps ORDER diverges: landed builds `ds` in a Hashtbl and prepends edges in `Hashtbl.iter` order
+    (lines 74-85), which the language leaves unspecified; the draft folds `refs` in list order. `publish`
+    walks revdeps in that order when releasing deps and pushing newly-ready work, so the ready-queue order —
+    and thus which declaration is checked first — can differ. Verdict-relevant only where two failing
+    declarations share a line (the tie rule keeps the FIRST recorded, and its class decides exit 1 vs 2). The
+    draft's order is deterministic; landed's never was. To be settled by the 193-fixture differential.
+MEAN-SIDE CONFORMANCE IS NOT A ONE-FILE JOB (measured): 23 `Shared.*` references — 16 operations needing state
+threading (mean.ml: record x2, bl, pick, mark_eof, k_workers; mean_scanner.ml: claim x2, register, publish,
+fail, pending, record, log_len, log_at, wait_until) and 7 record-field reads (Shared.ord/line/kind/jd). Plus
+mean_scanner's own mutable state (4 `mutable` fields on `sc` at line 69 and 5 `sc.<field> <-` writes, its
+`Hashtbl` name table, and the `Dyn` id caches at lines 60/63) = 39 banned tokens; mean.ml 6 (including
+`Domain.spawn` + `Domain.join`, which exist to get a big domain stack for deep kernel recursion); mean_backend
+10. Mean tier code-text total 159.
+Q2 GETS A FOURTH DEFECT, with a live case: 11 of the repo's 68 `Hashtbl.*` tokens (bean_backend 5,
+mean_backend 6) are **`Hashtbl.hash`** — a pure function from a value to an int that allocates no table and
+mutates nothing. The committed PATTERNS ban `Hashtbl\.` and therefore count them as violations, while
+mean_backend's only genuine mutations are 2 `ref` + 2 `:=` (one pair being the Q6 `scan_stamp` epoch at lines
+59-60). A token ban and a write-site rule disagree here, and the token ban is the one that is wrong.
+
+PREP (probe C v3 call-site redesign written while the paired heavies measure; no build, no measurement, nothing
+landed). A pure `Shared` is the small part of mean-side conformance. Region bill from mutation-map.py on landed
+main: mean_shared 104 tokens/36 regions, mean_scanner 39/17 (Scan::todo 9, consts_t 7, reg 3, seen 2, drain 2,
+Dyn::cap 2, Dyn::set 1), mean_backend 10/5 (6 of them `Hashtbl.hash`, i.e. pure functions), mean.ml 6/3 (of
+which 2 are `Domain.spawn`+`Domain.join`). The six consequences recorded in probe-drafts/probeC-v3-design.md:
+`sc` stops being a mutable record (~20 signatures in mean_scanner.ml); the three `Dyn` id caches need the same
+chunked copy-on-write treatment, and their `get`-raises-"reference to undefined id" rule is verdict-bearing so
+it must survive textually while the *allocation* cost gets measured on fueled-chain/pair-n7; `consts_t`/`refs_t`
+are module-level tables shared across scanner instances and feed the `refs` list whose order is exactly finding
+#4's open question (proposal: one id-ascending order, proven on 193 fixtures); `help`/`wait_until` become
+"advance until claim yields None, then let `natlit`'s own `nat_gate` check raise the recorded Scan", turning a
+landed hang into a decline at the literal's line — a verdict-visible change on a path no fixture reaches, so
+owner-visible; `block` disappears from `drain_gen`, collapsing the EOF-drain and per-line-drain calls into one;
+and `Domain.spawn`/`join` exist to buy a domain stack for deep kernel recursion, so replacing them with the
+contracted TCB needs a three-way stack-depth experiment on deep-n21/deep-n36 before it is attempted. That
+experiment was NOT run this tick because a compile is build activity and a heavy measurement was in flight.
+
+PART 170 (THE WALL COUNTS COMMENTS, MEASURED — and a defect in my own PART-169 guard set).
+
+(1) WHAT `scripts/loc-check.sh` ACTUALLY COUNTS: `n="$(wc -l < "$root/$f")"` — physical lines, comments and
+    blank lines included, per audited file, summed per tier. Nothing strips comments, nothing weights them.
+    Decomposing the candidates I have measured (raw / comment-stripped code / comment+blank):
+      landed kernel.ml        1,194 / 841 / 353
+      probeP kernel.ml        1,199 / 846 / 353   -> its whole +5-line cost is CODE; comments unchanged
+      probe A kernel.ml       1,397 / 925 / 472   -> **119 of its +203 raw lines (59 %) are comment/blank**
+      landed mean_shared.ml     146 / 124 /  22
+      probe C v3 mean_shared    230 / 137 /  93   -> **71 of its +84 raw lines (85 %) are comment/blank**
+    mean_scanner's 11 mutation-bearing regions are 63 raw lines of its 321; their pure replacements (draft
+    probe-drafts/probeC-v3-mean_scanner-regions.ml, 138 raw / 78 code / 0 banned tokens on code text) are 56
+    code lines plus 22 lines of ONE shared copy-on-write array module that both the scheduler and the three
+    `Dyn` id caches use. So the mean tier's purity bill is about +15 code lines for mean_scanner and +13 for
+    mean_shared, and about +25 to +30 CODE lines in total — against a mean tier whose raw line count moved
+    779 -> ~888 as drafted.
+    THE CONSEQUENCE, stated plainly: on a code basis the construction law costs ~+84 kernel lines (probe A),
+    ~+13 mean scheduler lines, ~+15 mean scanner lines, +5 kernel purity-increment lines (probeP). On the raw
+    basis the gate enforces, the same conversions cost +203 and +84, because the law's own requirement —
+    "audit-readability is part of the law", and a pure threading design is inexplicable without its
+    explanations — is paid in exactly the currency `wc -l` counts.
+
+*** STOP-AND-ASK Q7 (new; recorded, NO action taken) ***: the wall and the law are in direct measured
+conflict — `scripts/loc-check.sh` counts raw physical lines (`wc -l`, comments included), while the owner's
+ruling makes audit-readability part of the construction law, and a state-threaded pure design is inexplicable
+without its explanations. Measured: probe A's kernel carries 119 comment/blank lines more than landed's, and
+the mean-side wall allows it 272 comment/blank lines against the 472 it carries; probe C v3's pure scheduler
+is +13 code lines but +84 raw. The three ways out are each a ruling, not an engineering choice:
+  (a) change the wall's counting basis to comment-stripped code lines — a mechanical leg I could write and
+      measure in minutes, but it LOOSENS a wall, so it is owner-only and I have not touched it;
+  (b) documentation discipline instead: keep terse in-source comments and move the design argument to
+      probe-drafts/. This touches no wall and I can do it in scratch: it would cut probe A's raw kernel cost
+      from +203 to roughly +84-120, and mean_shared's from +84 to ~+15-20;
+  (c) keep both as they are and narrow the law's scope (Q6's scan-stamp epoch, bounded caches, Q1's wall
+      relief being the other live options).
+I am choosing none. What I did do is measure the two bases so the choice can be made with numbers — and the
+first version of this paragraph got that arithmetic wrong (see the PART 170 CORRECTION below for the table):
+probe A's kernel is 925 code lines, which is already 272 lines inside the mean-side allowance, so the overrun
+is 200 lines of prose; and on a comment-stripped basis probe A would not be marginal at all (1,535 against a
+2,000 cap). That is precisely why a basis change is owner-only.
+
+(2) MY OWN v2 GUARD SET MISSED THE ENVELOPE. verify_probeP2.sh computes `lim=4000000` (or 2000000) for each
+    fixture but the run subshell never applies it: `( cd "$d" && exec /usr/bin/time … timeout "$wall" … )`. The
+    PART 169 rewrite fixed path/identity/stale-file integrity and, in doing so, dropped the `ulimit -v` that
+    v1's `&&` chain had. Effect: rep1/rep2 of the paired heavies ran UNBOUNDED. What that invalidates and what
+    it does not: exit codes and peak RSS stand (every peak was under the lane anyway — 24 MB on app-lam,
+    1.05 GB grind, 2.72 GB fueled-chain, 1.00 GB deep-n21, 1.67 GB pair-n7), but those rows are NOT
+    lane-enforced and their walls are not lane walls. The lane-enforced evidence for both trees already exists
+    from the corpora-check gate legs, which do apply the envelope, and that is where the perf-neutrality claim
+    properly comes from (control vs candidate peaks: fueled-chain 2,669,712 -> 2,718,312 kB (+1.8 %),
+    grind-ring-5 1,049,060 -> 1,047,264 (−0.2 %), deep-n21 1,001,248 -> 1,003,664 (+0.2 %), pair-n7 1,672,924
+    -> 1,638,392 (−2.1 %), pair-n21 2,398,092 -> 2,441,844 (+1.8 %), deep-n36 2,037,480 -> 1,981,316
+    (−2.8 %)): probeP is peak-neutral within ±2.8 % on every fixture, and it preserves every verdict,
+    including the two beyond-harness timeouts. The paired-heavies rows are therefore corroborating, not load-
+    bearing. Fix: the corrected script will re-apply `ulimit -v "$lim"` inside the run subshell; it is NOT being
+    edited while the script is executing (editing a running bash file can corrupt its remaining commands).
+
+PART 170 CORRECTION (caught by re-reading my own paragraph: "no documentation trick alone lands probe A" mixed
+two counting bases, and the arithmetic says the opposite. Correcting it in the open.) The wall is
+kernel + mean_tier <= 2,000 RAW lines. probe A's kernel is 925 code lines + 472 comment/blank lines = 1,397 raw.
+So the question is not "does prose cost lines" but "how many comment lines does the mean-side wall allow":
+
+  mean tier (raw)                                   kernel allowed   comment/blank allowance for probe A kernel
+  779  = landed mean tier                                  1,221       296   (landed kernel itself carries 353)
+  803  = probe A's own mean tier, as drafted in probeK   1,197       272
+  863  = landed mean + probe C v3 mean_shared as drafted 1,137       212   (that draft is 230 raw, 93 comment)
+  ~798 = landed mean + a terse pure mean_shared          1,202       277
+  bean side, for comparison: bean tier 680 (probe A) -> kernel <= 1,320 -> allowance 395;
+                             bean tier 584 (landed)  -> kernel <= 1,416 -> allowance 491.
+
+So probe A's kernel is over the mean-side allowance by 200 lines (472 carried vs 272 allowed), and those 200
+lines are prose, not logic — its logic is 925 code lines, which is 272 lines *inside* the allowance. The
+binding number is the mean tier: every pure mean-side change I write (probe C v3 as drafted: +84 raw) takes
+comment budget away from the kernel. Two facts follow, both measured, neither one an action:
+  * If the wall's basis became comment-stripped code lines, probe A would not be marginal at all:
+    925 kernel code + 610 mean-tier code (51 + 177 + 258 + 124) = 1,535 against a 2,000 cap. Q1 would
+    dissolve. That is exactly why a basis change is owner-only and why I have not proposed a number for it
+    beyond measuring one.
+  * If instead prose moves out of the audited source into probe-drafts/ (option b, touches no wall, is
+    entirely within my remit as scratch preparation), probe A fits both walls on paper: kernel ~1,130 raw
+    (925 code + ~205 terse comments) gives 1,130 + 803 = 1,933 mean-side and 1,130 + 680 = 1,810 bean-side.
+    What that costs is auditability at the point of reading, which is what the law asks for — so it is a
+    ruling, not a trick, and I have not applied it to any candidate.
+
+PART 171 (probeP VERIFICATION: THE PAIRED HEAVIES ARE DONE — 20 rows, both trees, every verdict identical,
+peaks neutral within 2.2 %; and the wall-clock lesson is now visible inside a single row set).
+/tmp/opencode/probeP_check2.log. Peak RSS kB and wall s, control (pristine 8278fb85 copy) vs candidate
+(probeP, 6-chain threading-free purity increment), rep1 / rep2:
+
+  app-lam              peak 24,220 / 24,236   vs  24,316 / 24,244   (+0.40 % / +0.03 %)   rc 0/0 both
+  grind-ring-5         peak 1,049,656 / 1,049,664 vs 1,046,540 / 1,046,420 (−0.30 % / −0.23 %) rc 0/0
+  fueled-chain         peak 2,704,644 / 2,721,488 vs 2,718,992 / 2,671,680 (+0.53 % / −1.83 %) rc 0/0
+  magma-list-deep-n21  peak 1,001,500 / 1,002,660 vs 1,003,308 / 1,002,740 (+0.18 % / +0.01 %) rc 0/0
+  magma-list-pair-n7   peak 1,668,224 / 1,653,936 vs 1,632,692 / 1,639,316 (−2.13 % / −0.88 %) rc 0/0
+
+Walls, same rows, same binaries, same fixtures, same order: fueled-chain control 288.45 s then 274.01 s;
+candidate **125.98 s then 321.33 s** (2.6x on one binary and one input); deep-n21 control 51.14 s then
+116.42 s (2.3x) while its peak moved 0.01 %. Opening stamp load 11.85, closing stamp load 2.17. So the
+PART 160/167 rule is now visible *within a single row set*: peak RSS is the comparable metric, wall clocks on
+this box are not comparable at all. Caveat recorded in PART 170: this script failed to apply the 4 GB ulimit
+(peaks were all under it anyway), so the lane-enforced comparison is the corpora-check gate-leg pair, which
+gives the same conclusion (probeP peak-neutral within 2.8 %, all 193 verdicts reproduced, both beyond-harness
+fixtures still timing out at 600 s).
+
+MEAN SIDE still running: the candidate kernel must reproduce the same 193 verdicts through `mean`
+(`scripts/mean-corpus-sweep.sh` on the probeP tree); it is mid-sweep on the two beyond-harness fixtures
+(600 s walls each), which is why the Sutherland stretch and then STACKTEST are chained behind it rather than
+run alongside it.
+
+PREP (probe C v3 open item 6 turned into a runnable experiment, NOT run yet — queued behind the chain).
+Question: mean/mean.ml:54-58's `Domain.spawn`/`Domain.join` are the mean tier's only raw concurrency (2 banned
+tokens), and mean already LINKS domainslib (`mean/dune`) while using NONE of it. So the law's options are not
+just "move concurrency to the contracted TCB" — they include "delete it". /tmp/opencode/stacktest.sh (+
+patch_mean_ml.py) builds two scratch variants of pristine landed main and measures three shapes side by side on
+magma-list-deep-n21 (2 reps), fueled-chain, magma-list-pair-n7 and magma-list-deep-n36 (beyond-harness, 600 s
+pin), all in the 4 GB lane with the ulimit actually applied and the PART-169 VOID guards in force:
+  control  = landed `Domain.spawn` + `Domain.join`
+  variant A = the single worker runs on the MAIN THREAD (concurrency deleted: 2 banned tokens gone, no TCB)
+  variant B = the worker runs on a Domainslib 0.5.2 pool (`Task.setup_pool ~num_domains:1`, `Task.run`,
+              `Task.teardown_pool`; this version has no `make_pool` and no `inherit_parent_stack_size`)
+What each outcome means: if A accepts deep-n21 like the control, mean's whole concurrency apparatus is dead
+weight at k = 1 — the only measured route so far where the construction law REMOVES lines rather than adding
+them. If A declines or crashes where the control accepts, the domain is load-bearing for stack depth, deletion
+is off the table, and variant B becomes the only lawful route (with its own stack-size question, since 0.5.2
+pool domains are ordinary spawned domains). A stack overflow in mean is not silent: `run_safe` maps unknown
+exceptions to a recorded "Scan" decline and an escaping one exits 2, so the difference shows up as a verdict
+row, not a hang. Scratch only; nothing applied to the repo.
+
+PART 172 (probeP VERIFICATION IS COMPLETE AND GREEN ON EVERY LEG — and the Sutherland decode failure had a
+different cause than the one I recorded, which I am correcting because the wrong cause would mislead the next
+attempt).
+
+MEAN SIDE, LAST LEG: `scripts/mean-corpus-sweep.sh` on the probeP candidate tree (its kernel is the patched
+one, mean's backend unchanged): **193 fixtures, 0 divergences from the bean pins**, leg rc=0. Combined with the
+four gate legs (dune-runtest, 193-pin corpora, bare-ocamlopt, loc-check) green on both trees, the mutation
+census (326 candidate vs 357 landed) and the 20-row paired heavies of PART 171, probeP is now measured as:
+verdict-neutral across 193 fixtures through bean AND through mean, peak-neutral within 2.2 % on the heavies
+(2.8 % on the lane-enforced gate legs), kernel +5 raw lines, 31 banned tokens removed. The only thing standing
+between that and a landing is STOP-AND-ASK Q5/Q1 — it spends 5 of the 27 kernel+mean headroom lines. No
+landing attempted.
+
+THE DECODE FAILURE, CORRECTED (PLAN part 168 said the 4 GB ulimit was the cause. It was not). The full set of
+measured attempts on the Sutherland-original frame (window 1.000 GiB = windowLog 30, content 61,570,595,788 B):
+  `zstd -dc` under ulimit 9 GB        -> rc=1 "Decoding error (36): Frame requires too much memory for decoding"
+  same under 12 GB                    -> identical refusal
+  `zstd -dc -M0` / `-M65536`          -> identical refusal
+  stdin mode (`zstd -dc < F`) at 9/6/4 GB, and `cat F | zstd -dc` -> identical refusal
+  python `zstandard` 0.22.0 stream_reader -> identical refusal from libzstd itself
+  `zstd -dc --long=30` under **2 GB**  -> STREAMS FINE: 34,855,321,600 B in 25 s
+  `zstd -dc --long=30` under 9 GB      -> 35,140,927,488 B in 25 s (~1.4 GB/s)
+The cause is libzstd's decoder-side **max window size limit** (default windowLog 27 = 128 MB): this export was
+compressed with long-distance matching, so its 1 GiB window exceeds the default and every decoder must opt in
+(`--long=30` for the CLI, `max_window_size` for a library caller). Memory availability was never the constraint
+— the envelope made no difference at all (2 GB vs 9 GB streamed the same amount). v1's *rule* (witness the
+producer's exit code, not just the checker's) is what made this visible at all; v1's *diagnosis* was wrong, and
+a wrong diagnosis would have sent the next attempt chasing ulimits.
+
+STRETCH v3 METHOD (queued, not yet run): decompress ONCE to /tmp/opencode/grh/suth_original.ndjson, with the
+produced size asserted against the frame header's declared content size (61,570,595,788 B), the decompressed
+sha256 recorded as the asset's ground truth, and a free-space guard (111.7 GB free, needs 61.57 GB). Then run
+bean (pristine copy), mean (pristine copy) and bean-probeA on the FILE in the 4 GB lane envelope with a 2400 s
+torture wall and the VOID guards, and finally leanchecker on the same file in the official 4 GB envelope with a
+1200 s cap — so the "beyond-harness" claim gets a directly measured row instead of an inference from the
+pair-n21/deep-n36 behavior. A file input removes the entire PART-168 failure class: there is no producer exit
+code to witness and no empty stream that can verify vacuously.
+
+TWO SCRIPT BUGS FOUND AND FIXED IN THE OPEN (both failed loudly, which is the point of the guards):
+ 1. `suth_stretch3.sh`'s frame-header extraction used `sed 's/.*Decompressed Size: [^()]*(\([0-9]*\)).*/\1/p'`
+    against a line whose parenthesised bytes are "(61570595788 B)" — the closing paren does not follow the
+    digits, so the extraction returned EMPTY and the script refused to proceed on an unverified asset. Fixed to
+    `grep -oE '\([0-9]+ B\)' | tr -dc 0-9`; verified it now yields 61570595788. The guard did its job: the
+    script stopped instead of measuring against an unchecked input.
+ 2. `stacktest.sh`'s Domainslib variant first failed to build with "Error: Unbound module Task": domainslib
+    0.5.2 is a WRAPPED dune library, so its modules are `Domainslib.Task` / `Domainslib.Chan`. Fixed, rebuilt
+    clean (source now has 0 `Domain.*` and 3 `Domainslib.Task.*` references), and the three-way stack-depth
+    measurement is running: control (Domain.spawn+join) vs variant A (worker on the main thread) vs variant B
+    (Domainslib pool) on magma-list-deep-n21 (2 reps), fueled-chain, magma-list-pair-n7 and magma-list-deep-n36,
+    each in the 4 GB lane with the ulimit actually applied.
+
+PART 173 (STACKTEST, PARTIAL — 11 of 15 rows in; the remaining deep-n36 rows decide the conclusion, so no
+conclusion is drawn yet). /tmp/opencode/stacktest.log. mean's single worker run three ways, each in the 4 GB
+lane with the ulimit actually applied, pristine 8278fb85 control tree plus two scratch variants:
+
+  magma-list-deep-n21   control (Domain.spawn+join) rc=0 accept  97.55 s @1,060,908 kB / 130.08 s @1,048,192
+                        variant A (MAIN THREAD)     rc=0 accept  98.46 s @1,089,412 /  66.01 s @1,090,244
+                        variant B (Domainslib pool) rc=0 accept  68.17 s @1,043,340 /  68.22 s @1,046,664
+  fueled-chain          control rc=0 accept 150.74 s @2,932,192   A rc=0 accept 146.68 s @2,959,104
+                        B rc=0 accept 149.50 s @2,866,044
+  magma-list-pair-n7    control rc=0 accept  82.10 s @2,351,160   A rc=0 accept  83.81 s @2,324,040
+                        B rc=0 accept 130.49 s @2,364,008
+  magma-list-deep-n36   (3 rows pending, 600 s beyond-harness wall each)
+
+So far: **every verdict identical across all three shapes** (deep-n21 twice, fueled-chain, pair-n7), peaks
+within ~4 % (variant A is 2-3 % higher on deep-n21, 1 % lower on pair-n7). The PLAN's recorded reason for the
+spawn — "the spawn exists to get a big domain stack for deep kernel recursion" — has NOT survived at these
+three fixtures. It has not been refuted either, and the difference between those two statements is the whole
+question:
+
+VERDICT PARITY IS NOT CAPACITY PARITY. This box gives the main thread `ulimit -s` = 8192 KB, i.e. an 8 MB soft
+stack limit (`/proc/self/limits`: "Max stack size 8388608 bytes"), while the OCaml 5.4 runtime header defines
+`Max_stack_def (128 * 1024 * 1024)` — a 16x larger ceiling associated with spawned domains. If deleting the
+spawn shrinks the recursion budget, then "no raw Domain.spawn anywhere" would trade a law violation for a NEW
+failure mode on deeper inputs. The failure mode also matters: `Stack_overflow` reaching mean's `run_safe`
+becomes a recorded decline (a legitimate verdict), but an overflow on the main thread's fixed C stack can
+instead arrive as SIGSEGV — exit 139, a crash class, which the gate treats as never-a-verdict. A change that
+converts declines into crashes is not a purity win, so it must be measured as capacity, not inferred from
+three fixtures.
+PREPARED AND QUEUED (not run yet: a compile is build activity and a measurement is in flight):
+/tmp/opencode/stackdepth.sh + stackdepth.ml measure the ceiling per mode — a deliberately non-tail-recursive
+walk (`go n` with work after the recursive call) at depths 10^4, 10^5, 3×10^5, 10^6, 3×10^6, 10^7, 3×10^7 in
+main / domain / Domainslib modes, each depth in its OWN process (a SIGSEGV must not take the search down), each
+under `ulimit -v 4000000` with a 180 s cap, classifying survived / Stack_overflow (rc=2) / SIGSEGV (rc=139).
+That probe is what decides whether the mean side can satisfy the law by DELETION (removing concurrency, and
+with it mean_shared's 27 locks, for FEWER lines rather than more) or only by RE-EXPRESSION through the
+contracted TCB. No change has been made to any mean source outside scratch.
+
+PREP (the mean-side construction-law work split into its two independent halves, and the first half already
+priced — scratch only, NOT built, NOT measured on fixtures yet). probe C v3 changes two things at once:
+(a) SEMANTICS — the three states where landed mean_shared waits on a condition variable, and (b)
+REPRESENTATION — refs and in-place arrays becoming copy-on-write values, which is where the +41/+84 raw lines
+went. Measuring them together confounds them. So /tmp/opencode/patch_mean_lockfree.py + patch_mean_ml.py main
+produce a candidate tree (/tmp/opencode/meanpure1) that changes (a) ONLY: every `ref` and `.(i) <-` is still
+there, while Mutex and Condition no longer exist in the mean tier at all. Kernel and bean are byte-identical
+to the control tree, so any verdict change is attributable to mean-side semantics alone.
+
+MEASURED BEFORE ANY BUILD (code-text census, same basis as the PART 164 ledger):
+  mean.ml        6 -> 4 tokens      65 -> 63 raw lines   (Domain.spawn + Domain.join gone; lineno ref/incr,
+                                                          sc.watermark <-, k_workers := remain)
+  mean_shared   104 -> 69 tokens    146 -> 141 raw       (27 lock operations gone; the barrier wait, the
+                                                          blocking-claim wait and wait_until replaced)
+  mean_scanner   39 -> 39 tokens    321 -> 325 raw       (help rewritten: drain claimable work then STOP; +4
+                                                          raw are the explanatory comment)
+  mean_backend   10 -> 10 tokens    247 -> 247 raw       (untouched; 6 of its 10 are `Hashtbl.hash`, i.e. pure)
+  MEAN TIER     159 -> 122 tokens (-37)                  779 -> 776 raw lines (-3)
+That is the first construction-law step measured anywhere in this repo that REMOVES lines rather than adding
+them, and it removes more than twice as many tokens as probeP. It is a scratch measurement of shape, not a
+verdict: the semantics it changes are exactly the three states the corpus never reaches, so it is only real if
+193 fixtures say so.
+
+THREE REPLACEMENTS, each one a deliberate choice on an unreachable-at-k=1 path (PLAN parts 166/169):
+ 1. `register` ordinal gap: landed `Condition.wait cv mtx; loop ()` -> record a stall at n_reg+1 and return
+    false. Landed could only hang (one domain, nobody to wake it).
+ 2. `claim` while work is in flight or EOF unreached: landed waits when the block flag is set -> restage and
+    return None. `n_eof < k_workers` is true for the whole scan phase at k=1, so that branch was armed
+    throughout scanning whenever the ready queue yielded nothing claimable. `block` becomes `_block`.
+ 3. `wait_until`: landed loops on `sts o = Pending`, and `sts` reads Pending even for ordinals never
+    registered -> `()`, and mean_scanner.help no longer recurses: it drains claimable work and stops, after
+    which `natlit`'s own `nat_gate` check raises the recorded Scan decline. A hang becomes a decline — a
+    verdict-visible change on a path no fixture reaches, so it remains owner-visible.
+A first application of the patcher FAILED LOUDLY on its own guard (18 of 19 replacements matched; a 19th was
+missing: `if !n_reg >= o then (Mutex.unlock mtx; false)` — the early return still referenced the deleted
+lock, so the tree would not have compiled). Fixed by adding the missing pair, and the scratch tree now contains
+zero lock tokens in any form, comments included (the two remaining prose mentions were rewritten, because
+`scripts/loc-check.sh`-style raw counting charges comments — PART 170).
+
+QUEUED (behind stackdepth, behind stretch3, behind stacktest): /tmp/opencode/verify_meanpure1.sh — build both
+trees, prove kernel and bean byte-identical, run the four gate legs plus the mutation census on the candidate,
+then `scripts/mean-corpus-sweep.sh` (193 fixtures through the patched mean), then paired mean heavies
+(deep-n21 x2, fueled-chain, pair-n7 at the 300 s lane; deep-n36 at the 600 s beyond-harness wall) control vs
+candidate with the 4 GB ulimit actually applied and the PART-169 VOID guards. Nothing is landed: this spends no
+wall budget (776 < 779 means it would actually pay 3 lines back) and it touches no stop condition until a
+verdict says otherwise — but landing it would be a semantic change to mean's stuck-state behaviour, which is a
+STOP-AND-ASK matter (it joins Q1-Q7 as the decision this feeds).
+
+PART 174 (STACKTEST COMPLETE — 15 of 15 rows. Conclusion, stated exactly as far as the evidence goes: at every
+fixture tested, mean's concurrency is behaviourally redundant; whether it is CAPACITY-redundant is a separate
+measurement, queued next). /tmp/opencode/stacktest.log, all rows 4 GB ulimit actually applied, pristine
+8278fb85 control vs variant A (worker on the main thread, `Domain.spawn`/`join` deleted) vs variant B (worker on
+a Domainslib 0.5.2 pool):
+
+  magma-list-deep-n21 x2  control accept 97.55/130.08 s @1,060,908 / 1,048,192 kB
+                          A accept      98.46/ 66.01 s @1,089,412 / 1,090,244
+                          B accept      68.17/ 68.22 s @1,043,340 / 1,046,664
+  fueled-chain            control accept 150.74 s @2,932,192   A accept 146.68 @2,959,104   B accept 149.50 @2,866,044
+  magma-list-pair-n7      control accept  82.10 s @2,351,160   A accept  83.81 @2,324,040   B accept 130.49 @2,364,008
+  magma-list-deep-n36     control **timeout(600 s)** 600.06 s @2,262,492   A timeout 600.06 @2,539,480
+                          B timeout 600.10 @2,102,848      (the beyond-harness pin, reproduced by all three)
+
+15/15 verdicts identical across the three shapes, including the two beyond-harness timeouts; not one crash class
+(no SIGSEGV, no Stack_overflow-as-decline, no OOM) in any row. The PLAN's standing justification for the spawn —
+"the spawn exists to get a big domain stack for deep kernel recursion" — did not show up as a difference at any
+depth this corpus reaches. Two honest limits on that sentence: (1) deep-n36 times out, so it never proves the
+deepest recursion was ever attempted, and (2) capacity is not measured by verdict parity: main thread stack
+limit here is 8 MB (`ulimit -s` 8192 KB) against the runtime's `Max_stack_def` 128 MiB associated with domains.
+So the queue's next measured step is the capacity probe itself (/tmp/opencode/stackdepth.sh: non-tail-recursive
+walk at 10^4..3x10^7 depths in main / domain / tcb modes, each depth its own process, classified survived /
+Stack_overflow rc=2 / SIGSEGV rc=139). If main and domain ceilings are comparable, mean-side conformance can
+proceed by DELETION — removing `Domain.spawn`/`join` and the 27 lock operations, measured at -37 banned tokens
+and **-3 raw mean-tier lines** (779 -> 776), the first law step here that reduces lines. If the main-thread
+ceiling is materially lower, deletion trades a law violation for a new failure mode (declines becoming
+crashes), and the contracted-TCB route (variant B, which is verdict-identical here too) becomes the lawful one.
+Either way no source outside scratch has been changed and nothing is landed.
+
+PART 175 (THE SUTHERLAND-ORIGINAL STRETCH IS MEASURED — the P5 item's last unmeasured row. Plus two real
+engineering lessons from the mean-side patcher, one of them an OCaml parsing rule I had to establish by
+experiment because the compiler's error message points at the WRONG place).
+
+P5 / SUTHERLAND (asset: /tmp/opencode/grh/suth_original.ndjson.zst, 7,699,933,588 B, sha256
+61a8938ad5f5e57397c1c0e3b954916af546d9004ade01c3555744a681b05381, one frame, window 1.000 GiB = windowLog 30,
+declared content 61,570,595,788 B; exporter lean4export 3.1.0, lean githash 819816b2e0a3, version **4.33.1** —
+so the 4.36.0 leanchecker is a NEWER checker on an OLDER export). v3 decompressed it with `zstd -dc --long=30`
+under a 4 GB ulimit: **exactly 61,570,595,788 B in 820.23 s at peak 1,053,140 kB**, size asserted against the
+frame header, decompressed sha256 recorded as **5ea74b912147c5c93cc2b6d70cc727cf908df2f62ac6a20480a3fa02f6be244e**
+and re-verified by v4. Rows (4 GB lane envelope, ulimit actually applied, 2400 s torture wall, pristine
+8278fb85 binaries, file input so there is no producer exit code to witness):
+  bean (landed)        rc=2 **decline**  71.33 s @2,057,084 kB (rep2: 111.89 s @2,055,440) -> a real verdict
+                       on a 61.57 GB export, and stretch4 captured its REASON: "bean: declined: recursion
+                       depth exceeded (bean limit) (open) (at line 585136)" — the kernel's own
+                       `if !rec_depth > 12000 then raise (Declined …)` guard at kernel/kernel.ml:267. So bean
+                       does not mis-verify this export and does not crash on it: it declines because its
+                       sanctioned recursion ceiling is below the nesting this export reaches at line 585,136.
+                       (The "(open)" in that message is a historical marker in the kernel's own text, not a
+                       corpora gap tag; `grep -c gap tests/corpora/expected.tsv` is still 0.)
+  mean (landed)        rc=2 **decline**, reason captured: "mean: declined: recursion depth exceeded (bean
+                       limit) (open) (at line 585136)" — the SAME guard, the SAME export line, because mean
+                       runs the same shared kernel. v3's row (57.88 s @2,055,496 kB) was VOID by the wall
+                       floor; the 2400 s re-run declined too (rc=2), so the void was about the floor, not about
+                       the verdict: the export is declined by both checkers at the same declaration.
+  bean (probe A)       rc=2 **decline**  89.56 s @2,460,148 kB  -> the scratch pure kernel declines too
+  leanchecker 4.36.0   stretch4, 4 GB ulimit: rc=1 44.23 s @1,658,696 kB, stderr "INTERNAL PANIC: out of
+                       memory" -> VOID (rc=1 is a verdict code but a panic is a crash class; 44 s cannot have
+                       read 61.57 GB). v3's independent row: 19.87 s @1,661,104 kB, same panic.
+  THE MEMORY AXIS, TESTED (PART-172 lesson applied): 8 GB ulimit -> rc=1 **179.16 s @5,623,044 kB**, same
+  "INTERNAL PANIC: out of memory". Doubling the envelope moved the wall 4.1x and the peak 3.4x and STILL ended
+  in the same panic, so this is not the 4 GB lane refusing the export: leanchecker 4.36.0 needs more than 8 GB
+  of resident memory on the Sutherland-original export. That is the honest ceiling statement for the biggest
+  export in the corpus: our checkers decline it (recursion guard), the reference checker cannot check it in
+  8 GB — and neither outcome is a verdict about the export's kernel validity.
+STRETCH4 (in flight) adds the missing evidence rather than assuming it: each row's stdout/stderr REASON text
+(a decline without its reason is not evidence — v3 discarded it), mean re-run at the full torture wall, and
+leanchecker at 4 GB and then 8 GB, because "out of memory" is a resource-flavoured error and the PART-172
+lesson is to vary the resource axis before attributing it. This is the first directly measured outcome for the
+Sutherland stretch: previously the beyond-harness claim for pair-n21/deep-n36 was an inference; now the biggest
+export in the corpus has measured declines from both of our checkers and a crash-class OOM panic from the
+official one. No fixture, tag or pin changes: these are torture outcomes, not gate rows.
+
+THE MEAN-SIDE SEMANTICS CANDIDATE COULD NOT BUILD, AND WHY MATTERS. verify_meanpure1's build leg failed on
+`let wait_until _o = ()` with "Syntax error" **pointing at the following `let` keyword**, not at the defect.
+Two OCaml rules, established by controlled experiments in /tmp/opencode/synt/ (a.ml..l.ml), because the message
+does not state them:
+  1. a definition whose body's LAST TOKEN is a semicolon cannot be followed by the next structure item;
+  2. a definition body ending in a bare application (`… in loop ()`) or an undelimited operator application
+     cannot be followed by the next item either. In both cases the compiler reports the error at the NEXT
+     item's `let` (or at `end`), several lines away from the cause. Fix: end the body with an expression —
+     append `()` for case 1, parenthesise for case 2. NOT rules: `begin … end` followed by `let` is fine; an
+     infix-ended body (`o = 0`) followed by `let` is fine.
+Why the patcher tripped over this: landed mean_shared ends several bodies with
+`Condition.broadcast cv; Mutex.unlock mtx` — that trailing parenthesised call was the delimiting expression.
+Deleting the locks deleted the delimiter, so five bodies became illegal and every error pointed somewhere else.
+A first fixup made it WORSE: I wrapped bodies in `begin … end` and appended `()` where there was no semicolon,
+which produced `None end ()` and a genuine type error ("This expression has type 'a option; it is not a
+function"). `/tmp/opencode/fixup_meanpure.py` now encodes the two rules with exactly-N-match guards (3 guards,
+all applied); the candidate's four mean files parse clean, and the census stands at **159 -> 122 banned tokens
+(-37) and 779 -> 776 raw mean-tier lines (-3)** with kernel and bean byte-identical to the control.
+RE-PINNED FOR THE RECORD: the deep-n21 `bean-arith-slow-(open)` gap is CLOSED (PLAN 2524 re-pin, re-confirmed
+by `grep -c gap tests/corpora/expected.tsv` = 0), so queue item 2 has no work left; the diet-to-2,000 ratchet
+is unblocked by gap-zero and is where meanpure1's -3 lines and probeP's +5 lines have to be reconciled —
+1,973 - 3 = 1,970 would give probeP the room its arithmetic currently lacks. That reconciliation is Q1/Q5 and
+stays STOP-AND-ASK: meanpure1 changes mean's stuck-state behaviour (a hang becomes a decline) on paths no
+fixture reaches, so it may only land if the 193-fixture differential says so AND the owner rules on it.
+CHAIN IN FLIGHT: stretch4 (measuring) -> stackdepth (capacity ceiling, main vs domain vs TCB at depths
+1e5..1e8) -> verify_meanpure1 (build + 4 gate legs + 193-fixture mean differential + paired heavies).
+
+PART 176 (Q7 OPTION (b) — "documentation discipline" — IS NOW PRICED WITH A REAL, CODE-PRESERVING TRANSFORM.
+Scratch only; Q7 remains STOP-AND-ASK and nothing was landed or re-scoped.)
+
+Two new tools, both read-mostly and both guarded: `probe-drafts/comment_inventory.py` (per-block LOC census) and
+`probe-drafts/extract_prose.py` (moves comment blocks of N+ physical lines out of the source into a companion
+markdown document VERBATIM, leaving a one-line anchor that cites the document and the original line range).
+
+Applied to probe A's scratch kernel (/tmp/opencode/probeK_diet2, from /tmp/opencode/probeK):
+  min N=4: 1,397 -> 1,211 raw lines (-186, 39 blocks)              min N=2: 1,397 -> 1,103 (-294, 112 blocks)
+Against the walls that bind probe A (kernel <= 1,550; kernel+bean <= 2,000 with bean 680 -> kernel <= 1,320;
+kernel+mean <= 2,000 with mean 803 -> kernel <= 1,197):
+  as it stands        1,397 -> kernel+bean 2,077 (over 77)   kernel+mean 2,200 (over 200)
+  prose moved, N=4    1,211 -> kernel+bean 1,891 (fits)      kernel+mean 2,014 (over 14)
+  prose moved, N=2    1,103 -> kernel+bean 1,783 (fits)      kernel+mean 1,906 (fits, 94 spare)
+So the option-(b) route closes probe A's overrun entirely at N=2, and at N=4 it is 14 lines short. The cost is
+auditable, not hidden: at N=2, 112 of 168 comment blocks leave the source, i.e. most of the short local notes
+too — which is the point an owner has to weigh, because the law's audit-readability clause and the wall's
+raw-line accounting pull in opposite directions (PART 170).
+
+WHY THIS IS A MEASUREMENT AND NOT A TRICK: the transform is provably code-preserving. `ocamlopt -stop-after
+parsing` accepts both variants; and after stripping comments and discarding blank lines the two files have
+**identical 925-line code sequences** — one diff hunk, differing only in trailing spaces on a line whose comment
+was removed (`ignore (wf ty levels);` with 1 vs 3 trailing spaces). 925 also agrees exactly with the code-line
+count recorded in PART 170, which cross-checks both tools. A behaviour check is queued, not run:
+/tmp/opencode/verify_probeK_diet.sh builds both scratch trees and runs the 193-fixture corpora leg through bean
+on each (plus dune-runtest on the diet tree), chained behind verify_meanpure1 so nothing contends.
+
+MEAN TIER, MEASURED AGAINST THE SAME QUESTION (the arithmetic that reconciles Q1/Q5/Q7): meanpure1 pays 3 raw
+lines back (779 -> 776, -37 banned tokens, kernel and bean byte-identical to control, four mean files now parse
+clean after the syntax fixups); probeP spends 5. Recorded in `probe-drafts/q1q5-landing-brief.md`: landed
+1,973 kernel+mean -> meanpure1 1,970 -> probeP 1,975 (25 lines spare). Probe A needs the kernel to lose 200 raw
+lines, and 100 % of that deficit is prose, not capability — 916 code lines is 84 more than landed, while
+472 comment/blank lines is 110 more than landed's 363. Whether the wall may see the prose-free number (Q7a), or
+whether the prose must live outside the audited file (Q7b, priced above), or whether the prose is simply the
+price of the law (Q7c), is the owner's call and no route has been chosen.
+
+PART 177 (THE STACK-CAPACITY QUESTION IS ANSWERED, AND IT ANSWERS IT DIFFERENTLY THAN EXPECTED: the main
+thread is NOT limited to 8 MB for OCaml recursion — and a binary's sha256 is the wrong oracle for a
+comment-moving transform).
+
+STACKDEPTH (18 rows, /tmp/opencode/stackdepth.log; deliberately non-tail-recursive walk, work after the
+recursive call, each depth in its own process, ulimit -v 4000000, 300 s cap; env stamp: `ulimit -s` = 8192 KB,
+/proc/self/limits "Max stack size 8388608", ocaml 5.4 caml/config.h `Max_stack_def (128 * 1024 * 1024)`):
+
+  depth          main                    domain                  Domainslib pool
+  1e5            survived 4,300 kB      survived 4,836 kB       survived 4,468 kB
+  1e6            survived 11,324 kB     survived 11,692 kB      survived 11,632 kB
+  3e6            survived 35,752 kB     survived 35,868 kB      survived 36,176 kB
+  1e7            survived 134,116 kB    survived 134,164 kB     survived 134,604 kB
+  3e7            survived 265,196 kB    survived 265,320 kB     survived 265,460 kB
+  1e8            survived 1,051,720 kB  survived 1,051,760 kB  survived 1,052,000 kB
+
+18/18 survived, no Stack_overflow, no SIGSEGV, and the three modes are indistinguishable on peak RSS (within
+0.3 %). What that settles: **OCaml 5's main domain is a domain** — its OCaml frames live on a segmented fiber
+stack that grows at runtime, so the shell's 8 MB `ulimit -s` is NOT the OCaml recursion ceiling. Combined with
+STACKTEST's 15/15 verdict parity, the capacity objection to deleting mean's `Domain.spawn`/`join` (PART 173's
+"16x smaller ceiling") is REFUTED as stated: main and spawned-domain recursion budgets are the same mechanism
+at the same sizes. Two honest limits: no ceiling was reached at all, so the value of `Max_stack_def` is still
+untested (1e8 frames cost ~1.05 GB, i.e. ~10 B/frame, far past 128 MiB — so either the 5.4 default is not
+Max_stack_def or frames are smaller than the 16 B/word estimate); and this probe measures frames of ONE shape,
+not the kernel's actual frame sizes. STACKDEPTH2 (queued) attacks both: depths 3e8..1e9 to find the ceiling, and
+a local `OCAMLRUNPARAM=b` (max_stack = 8 MiB) variant to identify the mechanism — a scratch runtime probe, not a
+checker measurement, so setting OCAMLRUNPARAM there is deliberate and is not a checker envelope.
+CONSEQUENCE FOR THE LAW: with no capacity penalty measured, the mean side can satisfy "no raw Domain.spawn" by
+DELETION (variant A), which is also the only measured construction-law step that REDUCES lines (-37 mean-tier
+banned tokens, -3 raw lines, 779 -> 776). The remaining gate on that route is semantic, not mechanical: the
+three stuck-state replacements (register barrier, blocking claim, wait_until) turn latent deadlocks into
+recorded declines, and meanpure1's 193-fixture mean differential plus paired heavies decide whether the corpus
+sees any difference at all. That differential is queued.
+
+BUILD DISCIPLINE FOUNDATION (a repo fact, and it explains a build failure I hit): there is no `warn-error`
+stanza in any dune file and `dune-project` is just `(lang dune 3.11)` — so the promotions come from **dune's own
+default dev profile**, which promotes warning 39 among others. Measured: the lock-free mean candidate first
+failed to build with `Error: warning 39 [unused-rec-flag]: unused rec flag` at mean/mean_shared.ml:53, because
+deleting `Condition.wait cv mtx; loop ()` from `register`'s barrier left `let rec loop` with no recursive call.
+Rule earned: **in this repo, deleting a use makes the build red** — every removal must also clean up what it
+orphaned (rec flags, unused bindings, unused opens). The patcher now deletes `let rec loop ()` -> `let loop ()`
+in the same replacement, so the change is atomic. `claim`'s loop keeps its `rec` (measured: it still recurses
+through three branches).
+
+THE WRONG ORACLE, CAUGHT BEFORE IT MISLED ANYTHING. verify_probeK_diet's diet tree produced
+`corpora-check: good/perf/discarded-argument-match.ndjson expected=accept got=timeout` — a red corpora leg on a
+transform I had proved code-identical. I checked the obvious oracle and it says "different":
+  probeK bean.exe   sha256 e9c4527c11d4c289…      probeK_diet2 bean.exe   sha256 91b0be8944675235…
+  probeK mean.exe   sha256 f4e9aa0c5eb780f5…      probeK_diet2 mean.exe   sha256 38e0281f248305d3…
+Those executables are NOT byte-identical, and cannot be: the transform deletes physical lines, so every
+following code line changes its line number, and OCaml embeds source positions in the debug info (Caml_string
+tables plus the even/odd code-position tables used by backtraces). Byte-identity is the wrong test for a
+prose-moving change. The right test is written and queued: `probe-drafts/artifact_equivalence.sh` compares the
+linker-visible **symbol tables** (`nm -S --defined-only`: name+size+section, sorted) — a comment-only transform
+must not add, remove or rename a symbol or change its size or section. That script also reports the sha256s
+without treating them as the criterion. Meanwhile the timeout itself is being treated as unproven: the control
+tree (probeK, unmodified probe A) is running the same corpora leg now, and this box is at 8.0 GB MemAvailable
+with load 3.7-9.8 while a 600 s-lane fixture runs — a lane timeout under contention is exactly the failure mode
+PART 169/172 taught me to re-measure before believing. No conclusion about the diet transform is drawn from it.
+
+PART 178 (A FIXTURE JUST TIMED OUT IN A 30 s LANE, AND I AM NOT TREATING IT AS EVIDENCE YET — I am measuring
+it four ways instead. Also: two upstream drafts refreshed, drafts only.)
+
+THE OBSERVATION. verify_probeK_diet (scratch Q7 option-(b) check, two probe A trees) printed, on the DIET tree:
+  `corpora-check: good/perf/discarded-argument-match.ndjson expected=accept got=timeout`
+That fixture carries no slow-ok tag, so corpora-check ran it in the honest DEFAULT lane: 2 GB / 30 s
+(scripts/corpora-check.sh:36-37). The fixture is 29,304 B / 596 lines (lean 4.29.1 export). Landed bean accepts
+it in 5.8 s / 31 MB (PLAN part 118). So a 596-line export timing out at 30 s is not "slow", it is pathological —
+and probe A is the pure-functional kernel the whole no-mutation route depends on.
+
+WHY I REFUSE TO CONCLUDE FROM IT (three reasons, each one earned earlier in this plan): (1) the control tree
+(unmodified probe A) is running the identical leg now and had already accepted fueled-chain 370 s, grind-ring-5
+57 s and deep-n21 147 s in the same contended batch — if the control also times out on discarded-argument-match,
+the diet transform is not the cause; (2) this box ran that batch at 8.0 GB MemAvailable with load 3.7-9.8 while
+600 s-lane fixtures were executing, and PART 169/172 established that a lane wall on a contended box is an
+artifact to re-measure, not a finding; (3) the transform under test is proven code-identical (925 comment-
+stripped non-blank lines identical; parses clean), so a behaviour change from it would have to come from line
+numbers alone — possible (source positions do get embedded: PART 177) but not something to assume.
+
+THE COUNTER-DIAGNOSIS, AND IT IS A GOOD ONE. PLAN parts 117-118 record exactly this fixture's history: it used
+to be a >300 s timeout with an 18 MB footprint because bean re-ran the args-first defeq search 21,100 times over
+25 distinct stuck pairs, and `failed_before`/`cache_failure` (the Lean-faithful `m_failure` memo) fixed it. I
+checked whether probe A LACKS that memo — it does not: probeK/kernel/kernel.ml:368-371 has failed_before/
+cache_failure (a persistent Map under a bridge ref) and :363-365 the success-only `memo_def_eq`, same as landed's
+:285-286. So the missing-memo hypothesis is dead. The one defeq/memo knob landed does not have and probe A does
+is the SIZE GATE at probeK/kernel/kernel.ml:427-433 (`let memo_min = 128`: cache only subterms of weight >=
+memo_min), and PART 167 already proved this memo is load-bearing in the other direction (memo_min = 1e9 ->
+app-lam rc=124, four confirmations). So the knob to turn is memo_min, and it gets turned in scratch only.
+MEASURED STEPS QUEUED, strictly chained (each waits for the one before, nothing contends, no builds inside a
+measurement phase): verify_probeK_diet (finishing: control corpora leg) -> verify_meanpure1 (the semantics-only
+lock-free mean: 4 gate legs + 193-fixture mean differential + paired heavies; patcher now fixed for the dune
+dev-profile warning-39 promotion, PART 177) -> stackdepth2 (find the actual stack ceiling at 3e8..1e9 and test
+whether Max_stack_def is the mechanism, via a local OCAMLRUNPARAM=b variant — runtime probe, not a checker
+envelope) -> verify_diet_pair (symbol-table artefact equivalence via probe-drafts/artifact_equivalence.sh, then
+discarded-argument-match paired 2x2 on both trees uncontended in the 4 GB/600 s lane) -> discarded_pair (FOUR
+bean binaries — landed, probeP, probeA, dietA — 2 reps each in the honest 2 GB / 30 s lane plus a 2 GB / 600 s
+diagnostic, round-robin, stamped) -> memo_gate_probe (probe A at memo_min=128 vs probe A at memo_min=0, gate
+open = landed's caching behaviour, same fixture, same lanes). Whatever the outcome: it is scratch evidence about
+probe A. It does not move landed's memo_min (PART 167's ruling stands until measured otherwise), it moves no
+wall, and it changes no pin.
+
+UPSTREAM DRAFTS REFRESHED (DRAFT ONLY — publishing remains owner-only): `upstream-draft/README.md` no longer
+calls `mean.yaml` a `disable: true` placeholder (it is a real draft at `8278fb85`: builds with dune, 193/193
+verdicts, no divergence; whether mean is submitted at all stays an owner decision because its audited tier
+depends on the contracted TCB), and it now carries the measured honesty paragraph from PART 175 — bean AND mean
+decline the 61.57 GB Sutherland-original export at the identical shared-kernel recursion guard, while Lean
+4.36's own checker OOM-panics at 4 GB (44.2 s / 1.66 GB) and at 8 GB (179.2 s / 5.62 GB) — so a decline there is
+never representable as a disagreement with Lean. `checkers/mean.yaml`'s "Measured" comment now cites the
+PART-174 re-measurement (with peak RSS as the comparable column and the 2.7x wall-swing caveat) instead of the
+older wall list. Working copy still holds records and drafts only — `PLAN.md`, `amusing.md`,
+`scripts/purity-check.sh`, `upstream-draft/*` — and no OCaml change has landed since probe B.
+
+PART 179 (A HARNESS TRAP IN MY OWN SCRIPTS, AND A REAL NEW FINDING ABOUT PROBE A — recorded while the
+measurement that will decide it is still running.)
+
+THE FINDING (in flight, and it is significant): verify_probeK_diet's CONTROL leg — the UNMODIFIED probe A
+scratch tree, /tmp/opencode/probeK — ran the corpus gate and reported
+  `corpora-check: good/perf/discarded-argument-match.ndjson expected=accept got=timeout`  ->  rc=1
+i.e. **probe A's pure-functional kernel times out on a fixture that landed bean accepts in 5.8 s / 31 MB**, in
+the honest default lane (2 GB / 30 s; the fixture has no slow-ok tag). probeA and probeK_cand_sat — the tree
+that measured 193/193 green — have BYTE-IDENTICAL kernels (verified by diff), so this is not a new regression
+from a later slice; and the failure is NOT the diet transform (that tree's leg is still running and has not
+reported it). Two earlier probe A sweeps in the same log family failed a DIFFERENT fixture (`app-lam`
+timeout, probeK_s9/gate logs) — the memo-gate sensitivity PART 167 measured — so probe A's corpora status has
+never been a single stable number.
+WHAT I AM NOT DOING: not concluding. (a) That leg ran while other measurement batches were live on a box with
+8 GB MemAvailable, ~5 GB swap used and load 3.7-9.8, and PART 172 measured 2.7x wall swings on ONE binary on
+ONE input here; a 30 s lane on a 5.8 s fixture needs a >5x slowdown, which is inside the range of this box's
+behaviour. (b) The decisive measurement is already queued and it is uncontended and binary-explicit:
+discarded_pair (landed / probeP / probeA / dietA, 2 reps each in the 2 GB / 30 s lane, plus a 2 GB / 600 s
+diagnostic to see the real wall) and memo_gate_probe (probe A at memo_min=128 vs the identical tree at
+memo_min=0, which is landed's caching behaviour). If probe A genuinely regresses there, the counter-diagnosis
+is ready: the hypothesis that probe A lost the defeq FAILURE memo is already dead by inspection
+(probeK/kernel/kernel.ml:368-371 has failed_before/cache_failure, :363-365 the success-only memo_def_eq, same
+as landed's :285-286), leaving the size gate (`memo_min = 128`, kernel.ml:427-433) as the one defeq/memo knob
+landed does not have. If it is contention, the same pair of runs will show four binaries agreeing.
+
+THE HARNESS TRAP (a repo fact that makes some scratch gate legs ambiguous — found while reading the script,
+not while trusting a log): `scripts/corpora-check.sh:12-13` and `scripts/mean-corpus-sweep.sh:9-10` both open
+with `cd "$(dirname "$0")/.."` and then use the relative path `_build/default/bean/bean.exe`. So the binary a
+gate leg tests is ALWAYS the one in the tree the SCRIPT belongs to, never one the caller chose; and because a
+scratch copy of the repo has no `dune-project` above it (there is none in /tmp/opencode — measured), the copy
+of the script inside a scratch tree belongs to whichever workspace dune resolved that tree to. Consequence:
+"which binary did this leg run?" is not answerable from the log line alone, and a stale repo `_build` (the repo's
+own bean.exe is dated Dec 4, main is dated Dec 6) can silently be the thing measured. This does not invalidate
+the mean sweeps I recorded — those printed per-fixture `want=/got=` lines from the sweep script itself, in the
+candidate tree — but it does mean the diet verifier's two corpora legs needed this paragraph to be
+interpretable at all. (Fact checked while writing this: `git log -1 main` = `8278fb85` committed
+**2026-12-05 13:21**, while the repo's own `_build/default/bean/bean.exe` is dated **Dec 4 22:57** — the stale
+repo binary predates `main`. Any leg that silently used it measured pre-probe-B code. **Superseded in part by
+PART 193a: an artifact older than a commit is not by itself evidence of staleness — dune is content-fingerprinted
+and `dune build` rc=0 without rebuilding is the evidence of currency.** The trap that remains real is the
+script-relative binary resolution described above.) NEW TOOL so this never
+recurs: `probe-drafts/tree_gate.sh`, which takes the binary as an
+ARGUMENT, reads the fixture table from the tree under test, applies the committed lanes unchanged
+(2 GB / 30 s default; 4 GB / 600 s slow-ok), reports exit codes only, and prints the binary's absolute path and
+mtime on every mismatch line. A batch of four tree_gate runs (probeK, probeK_diet2, probeP, probeP_base) is
+queued at the END of the chain, uncontended. Nothing here renegotiates a lane or a pin: a mismatch is reported,
+never re-pinned, and nothing has been landed — main is still `8278fb85` (committed 2026-12-05), gap tags 0.
+
+PART 180 (THE DIET TRANSFORM PASSES THE CORPUS GATE CLEANLY — AND THE FIXTURE THAT TIMED OUT TIMED OUT IN THE
+*CONTROL* TREE, NOT THE DIET TREE. Both facts measured in the same verifier run, and the second one sharpens
+PART 179 rather than softening it.)
+
+verify_probeK_diet finished. Its two corpora legs, same table, same committed lanes, seconds apart:
+  control  /tmp/opencode/probeK          (unmodified probe A) : 1 failure -> **rc=1**, the failure being
+                                          `discarded-argument-match expected=accept got=timeout`
+  diet     /tmp/opencode/probeK_diet2    (prose moved out)    : **"all 193 pinned fixtures match" -> rc=0**
+plus, on the diet tree: `dune-runtest` rc=0 (all suites, kernel2 21/21 in 4.298 s) and the footprint legs
+  kernel 1,102 raw | **kernel+bean 1,782 of 2,000** | **kernel+mean 1,905 of 2,000**.
+So the transform is *not* the cause of the timeout: an identical-code tree passed all 193 while the untouched
+tree did not, in the same batch. That leaves two live hypotheses and they are now separated by timing, not
+argument: (H1) contention — the control leg ran while other batches were live (8.0 GB MemAvailable, load up to
+12.2 on this box), the diet leg ran afterwards on a quieter machine (8.8 GB, load 2.19); (H2) probe A's kernel
+sits close enough to the 30 s default lane on that fixture that either tree could flip it run to run. The
+uncontended, binary-explicit pairs already queued decide it: discarded_pair (landed / probeP / probeA / dietA,
+2 reps each in 2 GB / 30 s, plus a 2 GB / 600 s diagnostic to read the true wall) and memo_gate_probe (probe A
+at memo_min=128 vs the identical tree at memo_min=0). NOTE THE HONEST LIMIT ON PART 179'S CONTROL LEG: the
+timeout was reported as `got=timeout` with no wall or peak printed, because corpora-check only prints timing for
+slow-lane fixtures — so the control leg does not even tell me *how far* past 30 s it went. That gap is exactly
+what the 600 s diagnostic row is for.
+
+Q7 OPTION (b), NOW PRICED ON THE MEAN TIER AS WELL (scratch only, `probeK_diet3` = `probeK_diet2` + prose moved
+out of the mean files at min-block-size 2): every mean file parses; the comment-stripped, non-blank code is
+IDENTICAL in all four (mean.ml 51, mean_scanner 258, mean_backend 195, mean_shared 124 code lines; **0 diff
+lines** in each). Raw: mean tier 803 -> 711 (mean.ml 65->55, mean_scanner 321->294, mean_backend 271->226,
+mean_shared 146->136). Whole-tree census: kernel 1,102 raw with 916 code lines, 18 blanks and exactly 168
+comment lines (all 168 blocks now 1 line — the anchors), i.e. every remaining comment is a single line.
+  probe A as built   kernel+bean 2,077 (over 77)   kernel+mean 2,200 (over 200)
+  prose out (kernel) kernel+bean 1,782 (218 spare) kernel+mean 1,905 (95 spare)
+  prose out (kernel+mean) kernel+bean 1,782        kernel+mean **1,813 (187 spare)**
+So the documentation-discipline route does not merely close probe A's overrun, it clears all four walls with
+room to spare — measured, code-preserving (proved three ways now: parse-clean, identical comment-stripped code,
+and a clean 193-fixture corpus leg plus rc=0 dune-runtest on the diet tree). What it does NOT settle is the
+owner question Q7 itself: whether the wall may be read without the prose at all, or whether prose must live in
+companion documents with anchors in the source, or whether the prose is simply the price of the construction
+law. Moving 112 of 168 kernel comment blocks and most of the mean tier's 72 out of the audited files is a real
+loss of in-place auditability, and that judgement is the owner's. Nothing landed; probe A remains scratch-only;
+no wall, lane, fixture or pin moved.
+
+IN FLIGHT: verify_meanpure1 (the semantics-only lock-free mean candidate) is mid-corpus-leg: dune-runtest rc=0
+with kernel2 21/21 in 2.929 s, and its bean corpus rows are matching so far (fueled-chain accept 124 s
+@2,682,672 kB, grind-ring-5 accept 19 s @1,049,856, deep-n21 accept 51 s @1,004,224, deep-n36 timeout 600 s
+@1,982,856 as pinned). Its decisive legs are the 193-fixture MEAN sweep through the patched scheduler and the
+paired mean heavies. Then: stackdepth2 -> verify_diet_pair -> discarded_pair -> memo_gate_probe -> tree_gate ×4.
+
+PART 180a (two small honesty items about the tools that produced PART 180). (1) `extract_prose.py` opened its
+companion prose document in **write** mode, so extracting four mean files in a loop silently kept only the last
+file's 10 lines and destroyed the other 82 — a loss-free tool whose output was lossy, found by reading the
+artifact rather than trusting the code's intent. Fixed to append mode with a per-file section header; the
+authoritative documents are now `probeA-kernel-prose-min2.md` (112 kernel blocks) and `probeA-prose.md`
+(28 mean blocks); the superseded stub `probeA-mean-prose.md` says so in its own text. (2) An independent
+integrity check was then written and run: re-parse each companion document and compare every recorded block
+against lines a–b of the ORIGINAL probeK source. Result: **140 recorded blocks, 0 verbatim failures** — the
+extraction provably loses nothing. (3) A measurement-visibility gap worth knowing: `scripts/corpora-check.sh`
+prints wall/peak only for `slow-ok` rows, so PART 179's default-lane failure line (`expected=accept got=timeout`)
+carries no timing at all — it cannot tell me how far past 30 s the run went. That is why the queued diagnostic
+rows run the same fixture at a 600 s wall: to get the number the gate refuses to print.
+
+PART 181 (THE LOCK-FREE MEAN CANDIDATE IS GREEN ON ALL FOUR GATE LEGS AND PAYS 3 LINES BACK — measured; its
+semantic differential is still running, and that is the leg that actually decides anything.)
+
+`verify_meanpure1` on the candidate tree (/tmp/opencode/meanpure1 = pristine `8278fb85` copy + probeP's kernel
+patch + mean's worker on the main thread + no `Mutex`/`Condition` anywhere in the mean tier), with kernel and
+bean files diff-proven byte-identical to the control:
+
+  leg dune-runtest      rc=0   (all suites; kernel2 21/21 in 2.929 s)
+  leg corpora-193-pin   rc=0   "all 193 pinned fixtures match" — bean's own corpus, unchanged code, which is
+                                what proves the tree is not secretly a different program
+  leg bare-ocamlopt     rc=0
+  leg loc-check         rc=0   bean tier 584 | kernel 1,194 | kernel+bean 1,778 | **kernel+mean 1,970**
+  leg mutation-census   rc=0   TREE TOTAL **319** (landed 357); mean_shared 68 (landed 104)
+
+The footprint line is the one to read: landed main is kernel+mean **1,973**, so the mean-side change pays 3 raw
+lines back — it is still the only construction-law step measured in this repo that reduces raw LOC — and it does
+so while removing 38 tokens from the tree total. That is the arithmetic that makes probeP's +5 payable (Q5):
+1,973 − 3 = 1,970, and 1,970 + 5 = 1,975, inside the 2,000 wall with 25 lines to spare.
+
+A METHOD RULE I APPLIED RATHER THAN ASSUMED: two increments measured in one tree do not license inferring
+either one's footprint. The green legs above describe probeP's kernel AND the lock-free mean TOGETHER, so the
+mean-only number (1,194 + 776 = 1,970) is asserted here only because `scripts/loc-check.sh` printed it on that
+tree — and a dedicated candidate built from the pristine control with the mean patch ONLY (`meanpure2`,
+kernel/bean diff-proven identical) is queued to measure it independently with all four gate legs plus the census
+(/tmp/opencode/verify_meanpure2.sh, last in the chain).
+
+STILL MISSING, AND IT IS THE PART THAT MATTERS: the 193-fixture **mean** sweep through the patched scheduler
+(23 rows in, zero divergences so far — checked with an explicit mismatch filter, after an ERE backreference
+mistake briefly produced a meaningless count: `grep -E` has no `\\1`, only BRE does) and the paired mean heavies
+against the control. Until those print, this is a candidate with green build/gate legs and an unmeasured
+semantics differential, not a landing candidate. And even if it comes back clean, landing it is a
+STOP-AND-ASK: it replaces three stuck states that today wait on a condition variable (the registration barrier,
+the blocking claim, `wait_until`) with explicit non-waiting replacements, i.e. a latent deadlock at k = 1 becomes
+a recorded decline. That is a semantic trade-off on paths the corpus does not reach, so it is Q1/Q5/Q7
+territory and no landing has been attempted.
+
+PART 182 (THE SEMANTICS DIFFERENTIAL IS IN: 193 FIXTURES, ZERO DIVERGENCES THROUGH THE PATCHED MEAN SCHEDULER.
+And the decision it feeds is now written as its own owner question, Q8.)
+
+`scripts/mean-corpus-sweep.sh` on the lock-free mean candidate: **`mean-sweep: 193 fixtures, 0 divergences from
+bean pins`, leg rc=0.** So the three stuck-state replacements — `register`'s ordinal-gap barrier (was
+`Condition.wait`), `claim`'s blocking branch (was `Condition.wait`), and `wait_until` (was a loop on
+`sts o = Pending`, a status that reads Pending even for ordinals never registered), together with running the
+single worker on the main thread instead of a spawned domain — change **no verdict on any of the 193 fixtures**,
+which is the measurement that the PART-166/169 argument predicted and that an argument alone could not
+establish. Paired mean heavies against the control are still running (deep-n21 x2, fueled-chain, pair-n7 in the
+300/600 s lane; deep-n36 at the 600 s beyond-harness wall). Status of the candidate, precisely: four gate legs
+green, bean corpus 193/193 green on the same tree, mutation census 319 vs 357, footprint 1,970 vs 1,973, and now
+a clean 193-fixture mean differential. What is NOT established: that the changed stuck-state semantics are
+acceptable in principle, and what they do on inputs outside this corpus.
+
+*** STOP-AND-ASK Q8 (new; recorded, NO action taken) ***: may the mean side satisfy the construction law by
+DELETION — mean's worker on the main thread (no `Domain.spawn`/`join`), and no `Mutex`/`Condition` anywhere in
+the mean tier — accepting that three unreachable-at-k=1 waiting states are replaced by explicit non-waiting
+behaviour? Evidence, measured, for the ruling:
+  FOR: (a) 193 fixtures, 0 divergences through mean AND through bean on the same tree (PART 182/181); (b) all
+  four gate legs rc=0 with kernel and bean diff-proven byte-identical to the control; (c) it is the only
+  measured construction-law step that REDUCES raw LOC: mean tier 779 -> 776, kernel+mean 1,973 -> 1,970, tree
+  mutation total 357 -> 319 (mean_shared 104 -> 68); (d) STACKTEST 15/15 verdict parity across control /
+  main-thread / Domainslib shapes including both beyond-harness timeouts (PART 174), and STACKDEPTH 18/18
+  survived with peaks identical within 0.3 % — OCaml 5's main domain is a domain, so deleting the spawn costs
+  no recursion capacity (PART 177); (e) the deleted code is a latent deadlock: at k = 1 the one domain that
+  scans, claims and checks can never be woken, so `Condition.wait` there can only hang.
+  AGAINST / UNRESOLVED: (i) it is a semantic trade-off on unmeasured paths — a hang becomes a recorded decline
+  (a legitimate verdict), but "cannot hang" is a behaviour change I am not entitled to accept for the owner;
+  (ii) my capacity probe measured ONE frame shape, not the kernel's real frames, and found no ceiling at all
+  (1e8 frames cost ~1.05 GB, far past `Max_stack_def` 128 MiB), so the mechanism behind the ceiling is still
+  unmeasured — `stackdepth2` is queued to find it; (iii) if a future mean runs with k > 1 workers, the deleted
+  barrier and blocking claim are exactly the machinery a concurrent scheduler needs, so this ruling is a decision
+  about mean's intended shape, not only about today's numbers; (iv) `mean/dune` still links `domainslib`, and if
+  the concurrency is deleted the dependency should be revisited (a tier change, and the arena draft's
+  `threads: 1` note already describes single-worker measurements).
+  ARITHMETIC IF YES: meanpure1 alone pays 3 lines (1,970, measured on the combined tree; being re-measured on a
+  mean-only tree by `verify_meanpure2`), which makes probeP's +5 payable at 1,975 with 25 lines spare — i.e.
+  Q8's answer also answers Q5's blocking arithmetic. If NO, the alternative is re-expression through the
+  contracted TCB (Domainslib `Task.setup_pool`/`run`/`teardown_pool`), which STACKTEST showed is
+  verdict-identical here but which costs lines rather than paying them (probe C v3 draft: 146 -> 230 raw).
+No landing attempted, no source outside scratch touched, no fixture/pin/lane/wall moved.
+
+PART 183 (THE FIXTURE THAT BROKE PROBE A'S CORPORA LEG IS *BORDERLINE ON THE 30 s WALL*, NOT PATHOLOGICAL —
+measured, uncontended, and it changes what the open question is. Plus two more of my own script bugs, both the
+same family, both caught by their own harness rather than by a measurement absorbing them.)
+
+MEASURED (verify_diet_pair, uncontended pair, 4 GB envelope with the ulimit applied, 600 s diagnostic wall):
+  probe A control (`/tmp/opencode/probeK` bean)  rc=0 accept  33.31 s @20,796 kB  /  18.60 s @20,992 kB
+  probe A diet    (`probeK_diet2` bean)          rc=0 accept  18.30 s @20,572 kB  /  30.40 s @20,700 kB
+So `discarded-argument-match` — which the gate runs at 2 GB / 30 s because it carries no slow-ok tag — takes
+18 to 33 seconds on this box under either probe A kernel, at a peak of 21 MB. That is not a blowup and not a
+memory story: the fixture sits ON the 30 s wall. Which means the PART 179/180 pair (control tree reported
+`got=timeout`, diet tree reported 193/193 match, same batch) was not a tree difference at all — both trees are
+near the boundary, and a run either side of 30 s decides the gate outcome. The open question is now sharper and
+answerable: what is the CURRENT landed kernel's wall on this fixture on this box? Landed's recorded 5.8 s /
+31 MB is from 2026-11-30 (PART 118) and main has moved since; CI green at `8278fb85` proves it clears 30 s on
+GitHub's runner, not here. `discarded_lane.sh` (queued) measures exactly that: four kernels — landed, probeP,
+probeA, dietA — 3 reps each in the gate's OWN lane (2 GB / 30 s) plus a 600 s diagnostic at the same 2 GB
+envelope, round-robin with environment stamps. If landed also lands near 30 s here, the fixture is borderline
+for everyone on this box and the probe A "regression" evaporates; if landed is comfortably under while probe A is
+not, probe A has a real (but modest, ~5x) cost on this fixture and that belongs in the probe A cost accounting.
+NO pin is being moved either way: the pin is `accept`, the lane is the owner's, and a lane is never renegotiated
+by an agent.
+
+TWO SCRIPT BUGS, SAME FAMILY, BOTH FOUND BY THE HARNESS FAILING LOUDLY (and both are the bash analogue of the
+OCaml delimiter rule in PART 177 — a compound command followed by a bare word is not a sequence):
+ 1. `verify_meanpure1.sh:60`: `… || { say "FIXTURE DIFFERS: $f"; exit 1; } say "fixture $f: …"` — `say` directly
+    after a brace group. The script died with `syntax error near unexpected token 'say'` AFTER its most valuable
+    legs had already printed (all four gate legs rc=0, and `mean-sweep: 193 fixtures, 0 divergences from bean
+    pins`, rc=0). Consequence: the paired mean heavies never ran, and because the wrapper chain keyed on this
+    script's lifetime, `stackdepth2` was skipped too. Both are now re-queued explicitly (artifact-equivalence
+    comparison, heavies-only rerun with SKIP_LEGS=1, stackdepth2, discarded_lane) as one sequential chain.
+ 2. `probe-drafts/artifact_equivalence.sh:18`: `…; exit 1; done }` — `done` inside a brace group. The symbol-
+    table equivalence test therefore never ran, and verify_diet_pair silently continued to part (2) and produced
+    its paired rows anyway. That is the dangerous shape: a harness that fails one part and keeps going. Fixed,
+    and `bash -n` is now run on these scripts before queueing them.
+LESSON, recorded because it bit me three different ways today (OCaml bodies, bash compound commands, and a
+`w`-mode file open in a "loss-free" tool): a measurement script must be syntax-checked and its parts must fail
+visibly, because the failure mode that costs the most is not a wrong number — it is a missing number that looks
+like a finished run.
+
+PART 184 (THE MEAN-SIDE QUESTION IS NOW PRICED AS TWO ROUTES WITH OPPOSITE SIGNS, and a dead dependency turned
+up while pricing it. Written up in `probe-drafts/q8-decision-brief.md`; nothing executed.)
+
+Three shapes of `mean/mean.ml`, all built and measured in scratch (code-text census, comments stripped):
+  landed (`8278fb85`)      6 banned tokens (`Domain.spawn`, `Domain.join`, 4 ref/assign)   65 raw lines
+  DELETION (main thread)   **4** tokens, 0 `Domain.*`                                       **63** raw lines
+  CONTRACTED TCB           **7** tokens (3 `Domainslib.*` in place of the 2 `Domain.*`)     65 raw lines
+So the law-abiding options are not equivalent: deletion takes tokens and lines OUT; the contracted-TCB variant
+adds a token, keeps the lines, and at scheduler scale costs far more (probe C v3's pure `Shared` draft is
+146 -> 230 raw, +84, which would put kernel+mean at roughly 2,057 — beyond the 2,000 wall, i.e. the TCB route
+spends more than the headroom probeP needs, for behaviour this corpus cannot distinguish from landed: STACKTEST
+15/15 verdict-identical including both beyond-harness timeouts). Deletion's arithmetic, measured on a real
+candidate tree: mean tier 159 -> 121 tokens, 779 -> 776 raw, **kernel+mean 1,970**, tree mutation total
+357 -> 319; and afterwards probeP's +5 is payable at 1,975 with 25 lines of spare wall.
+
+SIDE EFFECT FOUND WHILE PRICING IT: `mean/dune` links `domainslib`, and under the deletion route nothing in
+mean's audited tier uses `Domain.*` or `Domainslib.*` at all — the dependency is dead weight. Dropping it would
+narrow mean's contracted TCB to `hc`, `yojson`, `zarith`, which is precisely the axis on which mean's upstream
+eligibility as a separate entrant is judged (`upstream-draft/README.md` records that its TCB dependencies are why
+submitting mean at all is its own owner decision). Under the TCB route the dependency stays — and for the first
+time would actually be used. I am recording this as a consequence of Q8, not acting on it: a dependency change in
+the audited tier is the owner's to rule on alongside the semantic question it hangs off.
+
+PART 185 (PROBE A'S CORPORA LEG PASSES WHEN THE BINARY IS NAMED — the PART 179 timeout is now identified as a
+boundary artifact, measured twice, on a quiet machine.)
+
+`probe-drafts/tree_gate.sh` (binary passed as an ARGUMENT, table read from the tree under test, committed lanes
+unchanged, exit codes only) on the probe A trees:
+  tree_gate[probeK]        binary=…/probeK/_build/default/bean/bean.exe        mtime 2026-12-06 13:13:22
+                           **0 mismatch(es) against probeK's table**  (193 fixtures)
+  tree_gate[probeK_diet2]  binary=…/probeK_diet2/_build/default/bean/bean.exe  mtime 2026-12-06 23:54:45
+                           **0 mismatch(es)**
+Read together with PART 183's uncontended pair (probe A accepted `discarded-argument-match` in 33.31 s and
+18.60 s at ~21 MB peak; the diet variant in 18.30 s and 30.40 s), the conclusion is the narrow one the evidence
+supports: probe A's kernel is **verdict-correct on all 193 pins** and its only exposure is that one fixture
+sitting on the 2 GB / 30 s wall, where the gate's own output cannot even say how far past 30 s a run went. So
+PART 179's control-leg timeout was not a probe A pathology and not a diet-transform effect: it is a borderline
+fixture crossing a 30 s wall on a contended box. That is a measurement-hygiene finding, not a capability one,
+and it does not license anything about probe A's landing (Q1/Q7 are about LOC walls, and probe A's are over).
+Two legs still pending in the same batch: probeP's tree (the +5 kernel lines) and probeP_base (pristine
+`8278fb85` copy), which give the identical-lane baseline for the same fixture. `discarded_lane.sh` will then
+measure that fixture in the GATE'S OWN LANE for all four kernels, 3 reps each — the number that decides whether
+"borderline for everyone on this box" or "probe A costs ~5x here" is the true statement.
+NEW TOOL also queued: `probe-drafts/mean_tree_sweep.sh`, the same no-ambiguity discipline on the mean side
+(binary as an argument, pins from the tree under test, lanes unchanged, divergences reported never absorbed),
+queued against `meanpure2`'s mean binary so the mean-only increment gets its own differential rather than
+borrowing the combined tree's.
+
+PART 186 (AN INDEPENDENT WRITE-SITE AUDIT, AND WHAT IT SAYS ABOUT THE AUDIT FIREWALL AND ABOUT THE LOCK-FREE
+MEAN CANDIDATE. New tool `probe-drafts/write_site_audit.py`; the tree was not modified except one file mode.)
+
+FIRST, A SMALL LANDMINE DISARMED. `scripts/purity-check.sh` was created mode 100644 (`-rw-rw-r--`), so invoking
+it the way every other gate leg is invoked — `scripts/purity-check.sh` — fails with `permission denied` (rc 126).
+My queued `main_gate_now.sh` calls it exactly that way, so it would have reported a red-looking purity leg on a
+leg that is REPORT MODE and whose only job is to print an inventory. Fixed by `chmod +x` on my own uncommitted
+file (now 100755, like corpora-check/loc-check/ocamlopt-check). A related fact to verify BEFORE any future commit
+of that path: `git ls-files -s scripts/purity-check.sh` currently reports mode 100644 with blob
+`e69de29bb2d1d6434b8b29ae775ad8c2e48c5391`, which is git's canonical EMPTY blob — i.e. the git view of this
+jj working copy has an empty purity-check.sh in it while the file on disk is 2,221 bytes. Nothing is being
+committed now, but a landing that carried that path would have to be content-verified, not assumed.
+
+THE AUDIT FIREWALL'S TOKEN LIST IS BLIND TO 28 OF THE REPO'S OWN WRITE SITES. `scripts/purity-check.sh:22` bans:
+`Mutex. Condition. ref := mutable <- Array.(set|blit|fill|make|make_blocking) String.(blit|set) Hashtbl.
+Stack. Queue. Lazy Atomic. Domain.(spawn|join|run)`. It does **not** contain `incr`/`decr`, and it does **not**
+contain `Domainslib.`. `probe-drafts/mutation-map.py` is the same list PLUS `incr/decr`, applied to
+comment-stripped code. That fully accounts for the two numbers this plan has been quoting: 349 (purity-check,
+comments included) − 20 comment hits = 329, and 329 + 28 (`incr`/`decr` in code text) = 357 (mutation-map's tree
+total). Two facts follow, and both are Q2 territory:
+  (a) `incr`/`decr` are used 28 times in audited CODE (34 counting comments) — e.g. `kernel.ml:60 incr k`,
+      `bean_backend.ml:36 incr st`, `:29`/`:85 decr k`. A `PURITY_STRICT=1` gate built on the committed token list
+      would not move its count if someone added more `incr`s, because the mutating operator itself is unbanned.
+  (b) the law's positive half — "concurrency only via the contracted TCB (Domainslib promises)" — is likewise
+      unenforceable by that leg: `Domainslib.` is not in the list, and the audit measures **zero** `Domainslib.*`
+      uses anywhere in the audited tree today while `mean/dune` links the library. So the dependency is provably
+      unused (which independently confirms PART 184's "dead weight" finding) and a future switch to the contracted
+      TCB would be invisible to the audit.
+
+TOKEN COUNT IS NOT WRITE-SITE COUNT. `write_site_audit.py` classifies code-text occurrences per file:
+  landed `8278fb85`:  write=**159**  store_creation=145  pure_token=24  lock=27  sync=9  concurrency=2
+    of the 159 writes: `:=` 84, `<-` 35, `incr/decr` 28, Hashtbl writes 12; of the 24 "banned-shaped but pure":
+    `Hashtbl.hash` 11 (hashing, law-legal) and Hashtbl reads 13; store creations: `ref` 85, Array build 35,
+    `Hashtbl.create` 19, `mutable` fields 5. `Obj.magic`/`Obj.obj` sites listed for human read (4 shown: three
+    kernel hash functions using `Obj.magic (Obj.repr e)` for hashing — law-legal by the "may hash" clause — and
+    `mean_scanner.ml:195 Obj.obj`).
+  probeP candidate: write=139 (−20), lock 27, sync 9, concurrency 2 unchanged.
+  probe A (`probeK`): write=141, lock 27, sync 9, concurrency 2 unchanged (its kernel threading work; bean tier untouched).
+  lock-free mean (`meanpure1`): lock=**0**, sync=**0**, concurrency=**0**, but **write=159 — unchanged**, store_creation 144.
+THE MEAN-SIDE CONSEQUENCE, stated plainly because it changes how Q8 should be read: the lock-free candidate
+satisfies the "no `Mutex`/`Condition`/raw `Domain`" half of the law and pays 3 lines, and it removes all 38
+lock/sync/concurrency operations the mutation census was counting — but under a **write-site** reading of "no
+mutation anywhere" it changes **nothing**: the mean tier keeps 56 write sites and 51 store creations
+(`mean_shared` 34 writes + 30 store creations, `mean_scanner` 17 + 18 with its 4 `mutable` fields, `mean.ml` 3 + 1).
+Both readings of the law are real readings and they rank the candidates differently: token-census 357→319 says
+meanpure1 is the best law step in the repo; write-site census 159→159 says it is not a purity step at all. This is
+the sharpest form of Q2 (token vs write-site semantics) and it now has numbers attached.
+
+PART 186a (Q2 PREP DRAFT: `probe-drafts/purity-check-v3.sh` — prepared, NOT wired into any gate). It prints the
+three numbers a ruling has to choose between, on the same tree: TOKEN reading on raw files **383**, TOKEN reading
+on comment-stripped code **357** (this is `mutation-map.py`'s number; the repo leg's 349 is the same list minus
+`incr/decr` and with comments counted), and WRITE-SITE reading **159**. It adds `Domainslib.[A-Za-z_]` to the
+token list so the law's positive half is auditable at all, and it separates banned-but-pure uses (`Hashtbl.hash`
+11, Hashtbl reads 13) so a strict gate cannot punish hashing. `PURITY_STRICT=1` is honoured but the metric is an
+argument (`METRIC=token|write|both`) because the metric IS the owner's ruling; the default stays report.
+On the lock-free mean candidate it prints 345 / **319** / **159** — i.e. the candidate improves two readings and
+leaves the third untouched, which is the whole Q2/Q8 entanglement in one line of output. One tool-honesty detail
+found while writing it: the audit reports `Obj.magic`/`Obj.obj` as **5 occurrences across 4 lines**
+(`kernel.ml:336, 414, 472` — :472 holds two — and `mean_scanner.ml:195`), and "may hash, never compare" is a
+clause a human adjudicates per site, so the tool now states occurrences and lines separately instead of calling
+both "sites".
+
+PART 186b (THE CONTRACTED TRUST BASE, TIER BY TIER, AS THE BUILD FILES ACTUALLY DECLARE IT — read straight from
+the dune stanzas, because Q8's side effect and the upstream eligibility story both hinge on this and it had never
+been written down as a table).
+  kernel/dune     : `(name kernel)` — **no `libraries` stanza at all**. The shared functor's trust base is Stdlib
+                    alone, and the write-site audit agrees: 0 `Domain.*`, 0 `Domainslib.*`, 0 lock, 0 sync in the
+                    kernel (its 49 write sites are all `ref`/`:=`/`<-`-style sequential state).
+  bean/dune       : `bean_backend (libraries kernel)`, `bean_scanner (libraries kernel)`, and `bean` built by bare
+                    `ocamlopt` (the `ocamlopt-check` leg enforces "no -I flags, no findlib"). So bean's TCB is
+                    Stdlib + kernel: no third-party code at all.
+  mean/dune       : `mean_backend (libraries kernel zarith hc)`, and the `mean` executable
+                    `(libraries kernel mean_backend hc zarith yojson domainslib)`.
+So mean is the ONLY tier with third-party dependencies, and `domainslib` is the only entry in the whole build that
+the audited code does not use: `write_site_audit.py` counts 0 `Domainslib.*` occurrences across kernel+bean+mean
+while `mean.ml` uses `Domain.spawn`/`Domain.join` (2 sites). Under Q8's deletion route that entry becomes
+provably dead in the audited tier (drop or keep, a one-line change in `mean/dune`); under the contracted-TCB route
+it becomes used for the first time — and the audit firewall as committed (v1, and even my v2 draft) cannot see the
+difference, because `Domainslib.` is not in either token list. That is the concrete reason Q2 should be answered
+before Q8 is executed: whichever way mean's concurrency goes, the gate leg has to be able to see it.
+
+PART 187 (GATE-LANE CONSISTENCY VERIFIED RATHER THAN ASSUMED; probeP's corpus leg confirmed binary-explicitly; and
+one consolidated decision sheet written so the owner can rule from numbers in one read.)
+
+THE LOOP PROMPT AND THE PLAN DISAGREE ABOUT THE SLOW LANE, AND THE PLAN IS RIGHT. The recurring prompt still
+quotes the 2026-11-30 ruling "slow-ok-tagged fixtures 4 GB / **300 s**". PLAN records a later **owner decision
+(2026-12-01): "The slow lane's wall is raised 300 s → 600 s (4 GB ceiling unchanged)"** because fueled-chain
+accepted in 158–172 s locally but exceeded 300 s on CI's 2-vCPU runner. I checked the script rather than reasoning
+about it: `scripts/corpora-check.sh:36-37` implements `*slow-ok* -> ulimit_v=4000000; wall=600` and
+`* -> ulimit_v=2000000; wall=30`, and every scratch tool I built (`probe-drafts/tree_gate.sh:31-32`,
+`mean_tree_sweep.sh`) mirrors those constants verbatim. So no lane in this project is drifting between the gate and
+the probes, and nothing has been renegotiated by me: `discarded-argument-match` stays untagged in the default
+2 GB / 30 s lane, its borderline behaviour documented in PART 183/185 rather than re-pinned. (A prompt that
+understates the committed wall is worth naming: if I had followed the prompt I would have reported honest 600 s
+lane rows as gate violations.)
+
+probeP's corpus leg is now confirmed with the binary named explicitly: `tree_gate[probeP]`,
+binary=/tmp/opencode/probeP/_build/default/bean/bean.exe (mtime 2026-12-06 19:49:48), **0 mismatch(es) against its
+193-fixture table**. Together with probeK (0) and probeK_diet2 (0) that makes three of four probe trees
+corpora-verified under the PART 179 trap removed; probeP_base (pristine `8278fb85` copy) is the control still
+running. Raw-line census measured directly on each tree, `wc -l`, same basis as `loc-check`:
+  probeP_base kernel 1,194 | bean 584 | mean 779 | k+b 1,778 | k+m **1,973**   (= landed main, exactly)
+  probeP      kernel 1,199 | bean 584 | mean 779 | k+b 1,783 | k+m **1,978**   (22 spare)
+  meanpure1   kernel 1,194 | bean 584 | mean 776 | k+b 1,778 | k+m **1,970**   (30 spare)
+  probeK      kernel 1,397 | bean 680 | mean 803 | k+b 2,077 | k+m 2,200       (over by 77 / 200)
+  probeK_diet2 kernel 1,102 | bean 680 | mean 803 | k+b 1,782 | k+m 1,905      (fits)
+
+NEW: `probe-drafts/owner-decision-sheet.md` — Q1–Q8 plus `amusing.md`, each with its measured numbers, its options,
+and the dependency graph between them. The headline there is that these are mostly ONE arithmetic question wearing
+different hats: **Q7** (what does the wall count) largely dissolves **Q1** (may probe A land), and **Q8** (mean by
+deletion or by contracted TCB) sets the headroom **Q5** (land probeP) spends; and **Q2** (token list vs write
+sites) has to be answered before Q8 is executed, because the committed audit leg cannot see `Domainslib.` at all.
+Prepared only: no gate changed, no lane moved, no candidate landed, nothing published.
+
+PART 188 (Q7 OPTION (a), PRICED: IF THE WALL COUNTED CODE INSTEAD OF COMMENTS, EVERY WALL IN THIS PROJECT STOPS
+BINDING — INCLUDING PROBE A'S. Measured with `probe-drafts/comment_inventory.py` over every `.ml` in each tree;
+raw columns re-checked against `scripts/loc-check.sh` and identical.)
+
+  landed main   raw: kernel 1,194 | bean tier 584 | mean tier 779 -> k+b 1,778 | k+m 1,973   (27 spare: binding)
+                code: kernel 832 | bean 444 | mean 582           -> k+b 1,276 | k+m 1,414   (comment lines: k 345, b 91, m 157)
+  probeP        raw 1,199 / 1,783 / 1,978    code: kernel 837 -> k+b 1,281 | k+m 1,419
+  meanpure1     raw 1,194 / 1,778 / 1,970    code: mean tier 565 -> k+b 1,276 | k+m 1,397
+  probe A       raw 1,397 / 2,077 / 2,200    code: kernel 916, bean 509, mean 599 -> **k+b 1,425 | k+m 1,515**
+  probe A diet  raw 1,102 / 1,782 / 1,905    code: kernel 916, bean 509, mean 599 -> **k+b 1,425 | k+m 1,515**
+
+Two things fall out. (1) A fourth, independent proof that the prose-moving transform preserves code: `probeK` and
+`probeK_diet2` have **identical code-bearing counts in every tier** (916 / 509 / 599) — only the comment-line
+column moves (kernel 463 -> 168). Parse-clean, comment-stripped diff-zero, corpora 193/193, tree_gate 0 mismatches,
+and now an invariant code-line census. (2) Under option (a) — count code, not comments — **probe A as built is
+inside every wall with 575 lines to spare on kernel+bean and 485 on kernel+mean**, and so is everything else: the
+kernel cap 1,550 vs 832-916 code lines, bean cap 760 vs 444-509, and the "27 lines of headroom" that has been the
+binding constraint of this whole plan becomes a 586-line margin. The diet-to-2,000 ratchet, the mean-tier fold
+economics and the Q5 "can the 5 lines be paid" question all stop being constraints. That is not a reason to prefer
+(a): it is the honest size of what (a) means. A wall that no candidate comes near is a wall that no longer encodes
+anything about the codebase — and today's 27-line binding margin is doing real work as an audit constraint. The
+trade-off is therefore not "which number is fairer" but "what is the wall for", and it is
+**owner-only** (Q7), with option (b) already measured as the middle path that keeps the raw wall meaningful while
+moving 112 kernel and 28 mean comment blocks into anchored companion documents.
+
+PART 189 (WHAT THE ARENA WOULD ACTUALLY DO WITH OUR CHECKERS — MEASURED FROM THE ARENA'S OWN LIVE SOURCES, NOT
+FROM OUR LANE ASSUMPTIONS. This changes the honesty of the upstream drafts and opens STOP-AND-ASK Q9.)
+
+Everything below was fetched today from `leanprover/lean-kernel-arena`: `schemas/checker.json`, `lka.py`, the
+`master` tree, the pinned tests tarball (sha256 re-verified identical to `fixtures.lock`: `98a69742…bee0d`, 193
+files), and the published `results.json` (10.4 MB, timestamp 2026-12-06 07:51 UTC, git_revision 99217941, 37
+checkers, 278 tests, 10,286 recorded runs). Caches kept in `/tmp/opencode` (`arena_checker_schema.json`,
+`arena_lka.py`, `arena_master/`, `arena_tests.tar.gz`, `arena_results.json`).
+
+(1) THE DRAFTS ARE SCHEMA-VALID, MECHANICALLY CHECKED. New tool `probe-drafts/validate_arena_yaml.py` validates
+both drafts against the live schema: required `run` + `language` present; `additionalProperties: false` respected
+(no invented keys — the closed set is `version|language|description|url|ref|rev|dir|build|run|timeout|disable|
+declines|threads`); `ocaml` is in the language enum; `timeout: 600` and `threads: 1` are integers ≥ 1. Verdict:
+PASS for both. There is **no OCaml entrant among the 37 live checkers**, so the drafts' "first OCaml entrant"
+claim is verified, not hoped.
+
+(2) THE ARENA'S WALL IS NOT OUR LANE, AND OUR `timeout:` FIELD CANNOT RAISE IT. `lka.py:1769-1772`:
+`timeouts = [t for t in (test.get("timeout"), checker.get("timeout")) if t is not None]; timeout = min(timeouts)`
+— so a checker's own `timeout: 600` can only *lower* the wall. On expiry the process group is killed and
+`status = "timeout"`, which `lka.py:1786-1790` maps to **`correctness = "error"`** — not to a neutral outcome and
+not to a decline. Separately, `lka.py:1727-1729` shows a `declines:` entry records
+`correctness: "declined"` **without running the checker at all**.
+
+(3) THE PER-TEST WALLS ARE DERIVED FROM *LEAN'S OWN* WALLS, and on our six heavies they are far tighter than our
+600 s lane. From master's `tests/*.yaml` (`compare-perf: true`, set by `set-timeouts.py`, which distributes a
+budget as `timeout = c · w^ALPHA` over the official checker's wall time w):
+
+  fixture              arena wall   official lean wall / RSS      bean, measured today, uncontended 4 GB lane
+  fueled-chain            40 s      0.1 s / 106.6 MB              **accept 123.27 s @ 2,726,016 kB  -> would be KILLED**
+  grind-ring-5            50 s      1.4 s / 266.1 MB              accept 19.19 s @ 1,049,804 kB     fits
+  magma-deep-n21          70 s      2.3 s / 721.8 MB              accept 50.89 s @ 1,001,756 kB     fits
+  magma-pair-n7           60 s      1.7 s / 476.6 MB              **accept 180.53 s @ 1,657,480 kB  -> would be KILLED**
+  magma-pair-n21         240 s     20.8 s / **4,259.8 MB**        timeout 600.11 s @ 2,227,872 kB    timeout either way
+  magma-deep-n36         360 s     42.8 s / **8,362.7 MB**        timeout 600.06 s @ 1,999,344 kB    timeout either way
+  (bean's rows are from `verify_meanpure2`'s corpora leg on a tree whose kernel and bean files are diff-proven
+  byte-identical to landed `8278fb85`, so they are fresh landed-bean walls.)
+
+(4) `magma-list-pair-n21` AND `magma-list-deep-n36` ARE NOT BEYOND-HARNESS FOR LEAN IN GENERAL. The published
+results show `official` **accepting** both (20.8 s at 4.26 GB and 42.8 s at 8.36 GB RSS), and the largest RSS
+anywhere in the published results is 15.76 GB. Our `beyond-harness` tag means: *beyond the official sweep envelope
+`ulimit -v 4000000` we commit to measuring under* — measured on 2026-11-30 lean 4.36 bad_alloc / OOM at 4 GB. The
+drafts already say "beyond the official sweep envelope", which is true, but it must stay phrased exactly that way
+now that I know Lean's own checker clears them above 4 GB. Any wording that implied Lean cannot verify them would
+be false, and I am not permitted to soften a fixture's story in either direction.
+
+(5) bean is not competitive on the heavies by the arena's own scoreboard: median accepted walls there are 0.1–33.5
+s and the slowest accepted runs are 45.1 s (metalean-fast, pair-n21) and 218.7 s (tenet-hs, deep-n36). 2-3 of the
+37 entrants hit `timeout` on each of these six fixtures, so a timeout upstream is an ordinary outcome — but it is
+recorded as `error`, and it is not the verdict our gate honestly reports.
+
+*** STOP-AND-ASK Q9 (new; recorded, NO action taken) ***: the arena's per-test wall budgets make two fixtures that
+bean honestly **accepts** in our sanctioned lane record as `timeout` (i.e. `correctness: error`) upstream —
+fueled-chain (40 s limit vs bean's measured 123.27 s) and magma-list-pair-n7 (60 s limit vs bean's measured 180.53 s today; 68–154 s on earlier batches — the fixture is honest but slow on this box). The options
+are each owner-only, and I have taken none:
+  (a) submit as drafted and let those two record honestly as timeouts;
+  (b) pre-declare them in `declines:` — mechanically easy, but it makes upstream record "declined" **without
+      running bean at all**, which misrepresents a checker that does accept them given time. My judgement: this
+      crosses "never accept a good fixture via an unsound shortcut" and makes a good fixture's honest verdict
+      worse; I am recording it as available, not recommending it;
+  (c) bean-arith perf work to fit the arena's budgets (40 s on fueled-chain, 60 s on pair-n7 — i.e. roughly a 3x and a 3x-plus speed-up on two fixtures the owner has already ruled DONE in our lane). This is NEW perf
+      scope: owner ruling (a) of 2026-11-30 says fixtures that verify cleanly in *our* lane are DONE and get no
+      perf work, so (c) needs a fresh ruling, and the 27-line kernel+mean headroom is the payment ceiling;
+  (d) ask upstream to raise those two tests' `timeout:` fields (an upstream-metadata change on someone else's
+      corpus, and `set-timeouts.py` recomputes them from lean's walls anyway);
+  (e) don't submit the heavies at all — but the arena corpus is one set of tests, not a subset we choose, so this
+      means not submitting bean/mean as they stand.
+  What I have done: nothing to the drafts' keys (both still PASS schema validation), and the drafts' comments now
+  carry the measured per-test walls above so the submission story cannot be read as claiming a 600 s lane we will
+  never be given.
+
+PART 190 (THE MEAN-ONLY INCREMENT IS NOW MEASURED ON ITS OWN TREE, AND IT REPRODUCES THE COMBINED TREE'S NUMBERS
+EXACTLY — so the arithmetic Q8/Q5 rest on is no longer inferred.)
+
+`verify_meanpure2` built `/tmp/opencode/meanpure2` = a pristine `8278fb85` copy + the mean patch ONLY, and proved
+before building that `kernel/kernel.ml`, `bean/bean.ml`, `bean/bean_scanner.ml`, `bean/bean_backend.ml` and
+`mean/mean_backend.ml` are **byte-identical to the control** (`diff -q`, any difference aborts the run). All legs
+green, uncontended, build phase first and daemons down:
+  leg dune-runtest      rc=0
+  leg corpora-193-pin   rc=0   (bean's own corpus, unchanged code)
+  leg bare-ocamlopt     rc=0
+  leg loc-check         rc=0   kernel 1,194 | bean tier 584 | kernel+bean 1,778 | **kernel+mean 1,970**
+  leg mutation-census   rc=0   TREE TOTAL **319**
+Per-file mean tier: `mean.ml` 65 → 63, `mean_shared.ml` 146 → 141, `mean_scanner.ml` 321 → **325** (+4),
+`mean_backend.ml` unchanged at 247 — net **779 → 776**. The +4 on the scanner is where the deletion route pays for
+removing the waiting states: `register`'s ordinal-gap return and `claim`'s restage branch are more lines than the
+`Condition.wait` calls they replace, and only the scheduler's lock bookkeeping nets it down. The two candidates
+`meanpure1` (pristine + probeP kernel + mean patch) and `meanpure2` (pristine + mean patch) land on **identical
+per-file counts** 63/141/325/247 = 776 and identical census 319, which is the cross-check I wanted: the −3 lines
+and the −38 tokens are properties of the mean patch, not of the tree it happened to be measured in.
+
+Consequence for the owner arithmetic, now measured rather than assembled: mean-only landing gives **1,970** (30
+lines of headroom); mean-only plus probeP's +5 kernel lines gives **1,975** (25 spare); both inside the 2,000
+wall. What remains unmeasured on this candidate is behaviour, not arithmetic: its own 193-fixture mean differential
+(`probe-drafts/mean_tree_sweep.sh`, binary as argument) is queued, and the paired mean heavies are running now.
+
+PART 191 (THE PROSE-MOVING TRANSFORM NOW HAS AN ARTIFACT-LEVEL PROOF: THE TWO `bean.exe` FILES HAVE IDENTICAL
+SYMBOL TABLES AND IDENTICAL SECTION SIZES, WHILE THEIR SHA256s DIFFER.)
+
+`probe-drafts/artifact_equivalence.sh` compared the gate binaries of `probeK` (1,397-line kernel) and
+`probeK_diet2` (1,102-line kernel — 295 raw lines of prose moved to `probe-drafts/probeA-kernel-prose-min2.md`):
+
+  defined symbols: A=6477  B=6477
+  VERDICT: symbol tables IDENTICAL (name+size+section) -> the transform is code-preserving
+  sections, both binaries: .text=665886  .rodata=25412  .data.rel.ro=440  .data=370324  .bss=3392
+  sha256 (reported, NOT the criterion): e9c4527c… vs 91b0be89…   (they differ, as expected)
+
+This is the fifth, independent proof of the same claim and the strongest one, because it is the compiler's own
+output rather than my parsing of the source: identical defined-symbol sets, identical per-symbol sizes and sections,
+identical `.text`/`.rodata`/`.data`/`.bss` byte counts. `.text` being equal in size is what a comment-only change
+must produce; it is also why `sha256` is the wrong oracle for a line-deleting transform (source positions are
+embedded in the binary) and why the tool prints the hashes but explicitly does not judge on them. The whole Q7
+option-(b) case now rests on: parse-clean; comment-stripped code identical; code-bearing line counts identical
+(916/509/599); corpora 193/193 rc=0 and `tree_gate` 0 mismatches; and now identical artifacts.
+
+Also in the chain, still running: the paired MEAN heavies for `meanpure1` (control vs candidate, round-robin, no
+builds inside the measurement phase), then `stackdepth2`, then `discarded_lane`, then `main_gate_now`, then
+`mean_tree_sweep` on `meanpure2`. Nothing here lands or publishes anything.
+
+PART 192 (OUR CORPUS IS 2½ MONTHS BEHIND THE ARENA'S LIVE CORPUS — MEASURED BY SHA256, NOT BY IMPRESSION. This
+is the largest thing I found while preparing item 5, and it is an owner question, so I have changed nothing.)
+
+Two different upstream "corpora" exist and I had been treating them as one:
+  * The **released** corpus: `round-2026-09` (the only release the repo has: GitHub's releases list returns exactly
+    one). `tests/corpora/fixtures.lock` pins its tarball and I re-verified today: sha256
+    `98a69742b538296c5f413d0527dfeef8c4d1815fe64b12c8623cd33de63bee0d`, 3,497,743 B, 193 files — our 193 fixture
+    files match it. This is what our gate measures.
+  * The **live** corpus: what the arena actually runs and publishes now. `results.json` (10.4 MB, timestamp
+    2026-12-06 07:51 UTC, git_revision `99217941`, 37 checkers, 278 tests, 10,286 runs) carries per-test
+    `sha256`, `yaml_file`, `outcome`, `timeout`, and export provenance — 251 of 278 tests are tagged
+    **lean 4.36.0 / export 3.1.0**. The site's own download (`arena.lean-lang.org/lean-arena-tests.tar.gz`, 8,788,614
+    B, sha256 `c097054b…2725fd`, 238 `.ndjson` files, "excluding tests larger than 10 MB") is that live set.
+Measured comparison, our 193 against the live 238 by name and sha256:
+  * all **193 of our fixture names exist** in the live set;
+  * only **13 are byte-identical**; **180 differ** (e.g. `perf/args-before-unfold` differs at the *same* file size,
+    45,602 B; `init-prelude` 3,714,854 → 3,811,816 B; `perf/app-lam` 1,276,513 → 1,276,862 B);
+  * the live set has **45 fixtures our corpus does not contain at all** (e.g. `perf/grind-field-kernel-cancel`,
+    `perf/irrelevance-refutes`, `perf/loop-unfolded-once`, `bugs/nat-shift-huge`), and upstream declares 140 accept /
+    98 reject across the 238.
+Consequence: every "193/193 reproduced" statement in this plan is true **of the round-2026-09 release corpus**, and
+the drafts' `rev:` pin plus that claim must be read that way, because a submission is judged on the live bytes. I
+have NOT bumped `fixtures.lock` (that is a corpus re-pin, owner-only), and I have not added or retagged anything.
+
+PREPARED, SCRATCH ONLY, QUEUED AT THE END OF THE MEASUREMENT CHAIN: `probe-drafts`-style runner
+`/tmp/opencode/corpus_drift.sh` with manifest `/tmp/opencode/drift_manifest.tsv` (238 rows: fixture path, name,
+the outcome *upstream declares*, our lane tag, the arena's per-test wall, whether we pin it, file size). It runs
+the already-built landed bean (`probeP_base`, whose kernel/bean are diff-proven identical to main) over the live
+fixtures in our committed envelopes (default 2 GB / 30 s; 4 GB / 600 s for rows we tag `slow-ok` or unseen rows
+whose arena wall is ≥ 200 s), verdicts from exit codes only, and reports bean's verdict against **the outcome the
+arena declares** — labelled pinned/unpinned so a diagnostic is never mistaken for a gate row. Also queued:
+`/tmp/opencode/arena_wall_probe.sh`, which asks the narrower question for the 24 fixtures that map 1:1 to an
+upstream test carrying a `timeout:` — would bean survive the arena's own wall (`min(test, checker)`, killed runs
+record `correctness="error"`)? Distribution of governing walls across those 24: sixteen at 40 s, one at 50 s, one
+at 60 s, two at 70 s, 240 s and 360 s; the other 28 mapped fixtures have no per-test wall, so our declared 600 s
+applies. Note a coincidence worth watching: `perf/discarded-argument-match` — the fixture that sits on *our* 30 s
+lane for probe A (18.3–33.3 s) — has an arena wall of **40 s**, so it is borderline against both harnesses.
+Also recorded: a gate blind spot that this analysis exposed — `scripts/corpora-check.sh` prints wall/peak only for
+`slow-ok` rows, so for the 187 light fixtures I cannot prove from gate output that they fit under a 40 s arena wall,
+even though they all pass our 30 s lane here. Making the gate print every wall is a gate artifact (owner ruling),
+so the queued `arena_wall_probe.sh` answers it with diagnostics instead.
+
+*** STOP-AND-ASK Q10 (new; recorded, NO action taken) ***: our corpus is pinned to `round-2026-09` while the arena
+now runs re-exported fixtures (lean 4.36.0 / export 3.1.0): 180 of our 193 differ in bytes and 45 live fixtures are
+ones we have never run. Options, all owner-only: (a) submit against the live corpus as-is and let the drift be
+discovered by the arena run; (b) re-verify bean/mean on the live corpus first (the queued drift probe is exactly
+the first stage of that, scratch-only) and then decide; (c) bump `fixtures.lock` to the live set — a corpus re-pin
+that would move all 193 pins and is not mine to make; (d) keep the frozen release corpus and say so explicitly in
+the drafts (they currently pin `rev: 8278fb85` and cite 193/193, which is true of the frozen corpus and should be
+labelled as such). My recommendation is (b)→(d): measure the drift, and make the drafts state which corpus the
+claim is about. No action taken on any of them.
+
+PART 193 (PROBE A's `discarded-argument-match` QUESTION IS CLOSED WITH UNCONTENDED, GATE-LANE NUMBERS — and the
+answer indicts the BOX, not probe A. Plus the recursion ceiling is located, and one of my own probes used the
+wrong knob.)
+
+`discarded_lane.sh` ran the fixture on FOUR kernels, 3 reps each, in the gate's own lane (2 GB / 30 s, ulimit
+actually applied, verdicts from exit codes), round-robin, then a 600 s diagnostic at the same 2 GB envelope:
+
+  rep1     landed 21.64 s   probeP 6.21 s   probeA 11.71 s   dietA 11.69 s
+  rep2     landed  6.10 s   probeP 6.13 s   probeA 11.70 s   dietA 11.88 s
+  rep3     landed  6.07 s   probeP 6.11 s   probeA 11.61 s   dietA 11.58 s
+  600 s    landed  6.08 s   probeP 6.10 s   probeA 11.69 s   dietA 11.70 s      (all rc=0 accept)
+  peaks:   landed 36.5–37.0 MB            probeA / dietA 20.4–20.8 MB
+
+Three things are now measured rather than argued. (1) **Probe A's cost on this fixture is ~1.9x, not >5x**: 11.6 s
+against landed's 6.1 s, in every rep, with **~18 s of margin under the 30 s lane**, and probe A using **45 % less
+memory** here (20.6 vs 36.8 MB). (2) **Landed bean is itself lane-borderline on a loaded box**: landed-rep1 came in
+at **21.64 s**, 3.6x its own 6.07–6.10 s, and that row was taken under `load 11.91` while the later reps ran at
+`load 2.47`. A 30 s lane on this box is a coin flip for a 6 s fixture once the machine is busy — which is exactly
+the shape of the PART 179 failure. (3) The diet transform is verdict- and cost-neutral against probe A (11.58–11.88
+vs 11.61–11.71 s, 20.4–20.8 vs 20.4–20.8 MB), as expected from identical artifacts (PART 191). So PART 179's
+`corpora-check: discarded-argument-match got=timeout` on the probe A control tree is closed as **contention on a
+borderline fixture**, with probe A clearing the lane uncontended; the earlier "18.3–33.3 s" range quoted in
+PARTs 183/185 came from 4 GB / 600 s diagnostic rows run under load and is superseded by these gate-lane rows.
+Nothing was re-pinned: the pin is `accept`, the lane is the owner's, and every row above is rc=0.
+
+CEILING, LOCATED (not memory, not the shell's `ulimit -s`): `stackdepth2` ran 3e8 / 6e8 / 1e9 non-tail-recursive
+frames in `main` and `Domain.spawn` modes — **all twelve rows `rc=2 Stack_overflow`** (in mean that is a recorded
+decline, a legitimate verdict), each at peak RSS **1.0513–1.0542 GB**, i.e. the failure happens at the same memory
+plateau where 1e8 frames succeeded (PART 177: 1.0517–1.0520 GB). So it is a stack limit, reached identically on the
+main domain and on a spawned one — the deletion route (Q8) costs no recursion capacity, now measured at the ceiling
+itself and not just below it.
+
+PROBE DEFECT, recorded honestly: `stackdepth2` labelled its `OCAMLRUNPARAM=b` leg as "max_stack=8 MiB". **`b` is
+the backtrace flag.** It is not a stack-size knob, so those six rows measured backtraces on/off (results
+identical, peaks identical) and told us nothing about capacity — a probe whose label overstates its variable.
+**SUPERSEDED, AND IT BROKE THE PROBE (see PART 199):** the sentence below claimed "OCaml 5's real mechanism is
+`Domain.spawn ~stacksize:` in bytes". That is **false on the 5.4.0 switch**: `domain.mli:33` is
+`val spawn : (unit -> 'a) -> 'a t` (no optional `stacksize`), nothing in the installed stdlib or in Domainslib
+exposes a stack-size option, and the default is compile-time (`caml/config.h:197 #define Max_stack_def
+(128 * 1024 * 1024)`). `stacksize.sh` failed to build for exactly this reason, and the replacement question — does
+the ceiling depend on the OS stack limit? — is probed by `stackulimit.sh`. What survives from this paragraph is what
+was measured (1e8 frames survive, 3e8+ overflow identically in main and spawned-domain modes at the same RSS), not the
+mechanism I asserted. Original text kept for the record: OCaml 5's real mechanism is `Domain.spawn ~stacksize:` in
+bytes, so `/tmp/opencode/stacksize.ml` +
+`stacksize.sh` are prepared and queued: `main` / `domdefault` / `dom128` / `dom512` / `dom1g` at depths
+1e8 → 1e9, one process per attempt, 4 GB envelope, exit codes only. That answers whether the ceiling *moves*, which
+is what decides whether the kernel's sanctioned `rec_depth > 12000` guard (the decline we record on the 61.57 GB
+Sutherland export at export line 585,136) is protecting against something that could be raised at all. Scratch
+runtime probe only; no checker measurement, no pin, no lane.
+
+IN FLIGHT: `main_gate_now` (fresh local 5-leg gate on landed main; corpora leg on pair-n21 running) →
+`mean_tree_sweep` on `meanpure2` → `arena_wall_probe` → `corpus_drift` (238 live-corpus fixtures) →
+`stacksize`.
+
+PART 193a (A CORRECTION TO MY OWN PART 179 SUSPICION, made possible by `main_gate_now` actually running.) PART 179
+recorded that the repo's own `_build/default/bean/bean.exe` is dated **2026-12-04 22:57** while `main` was committed
+**2026-12-05 13:21**, and treated "the stale binary predates main" as a warning. `main_gate_now` now shows what a
+current build does with those artifacts: `leg dune-build rc=0` on the current tree, and afterwards
+`bean.exe mtime 2026-12-04 22:57:17`, `mean.exe mtime 2026-12-05 12:55:30` — i.e. dune examined the sources and
+judged the existing artifacts consistent with them, so it rebuilt nothing. Dune's incremental build is
+content-fingerprinted, and a commit timestamp is not a source-change timestamp (jj rewrites commit dates when
+commits are described or rebased). So **an artifact older than the commit is not evidence of staleness**; the
+evidence of currency is a `dune build` that returns 0 without rebuilding, or a fresh build in a clean tree. What
+PART 179 correctly identified remains the real trap: `scripts/corpora-check.sh` and `scripts/mean-corpus-sweep.sh`
+resolve their binary **relative to the script's own tree**, so "which binary did this leg run?" is not answerable
+from the log line — that is why every differential in this plan now passes the binary as an argument
+(`tree_gate.sh`, `mean_tree_sweep.sh`, `discarded_lane.sh`, `arena_wall_probe.sh`, `corpus_drift.sh`).
+
+PART 194 (A FRESH, UNCONTENDED, LOCAL 5-LEG GATE ON LANDED MAIN — ALL SIX LEGS GREEN TODAY, AND IT CALIBRATES THE
+WALL-CLOCK VOLATILITY THIS PLAN KEEPS WARNING ABOUT.)
+
+`/tmp/opencode/main_gate_now.sh` on `/home/psnively/mean-bean` at `8278fb85`, build phase first then legs, daemons
+down, environment stamped before and after:
+  leg dune-build          rc=0
+  leg dune-runtest        rc=0        (all four suites, kernel2 21/21)
+  leg corpora-193-pin     rc=0        "corpora-check: all 193 pinned fixtures match"
+  leg bare-ocamlopt       rc=0
+  leg loc-check           rc=0        kernel 1,194 | bean tier 584 | kernel+bean 1,778 | kernel+mean 1,973
+  leg purity (report)     rc=0        mode=report, total audited occurrences 349 (the token reading)
+  leg mutation-census     rc=0        TREE TOTAL 357 (mean_shared 104, 36 mutation regions)
+Bean's heavy rows in their committed lanes, taken once, uncontended: fueled-chain accept **121.83 s @2,714,160 kB**,
+grind-ring-5 accept **19.01 s @1,049,008**, magma-list-deep-n21 accept **50.98 s @1,001,592**, magma-list-pair-n7
+accept **74.75 s @1,657,928**, magma-list-deep-n36 **timeout 600.06 s @2,043,820** and magma-list-pair-n21
+**timeout 600.08 s @2,450,412** — both as pinned (`beyond-harness`), no crash class in any row. The last leg, the
+**mean sweep over the same tree, completed: `mean-sweep: 193 fixtures, 0 divergences from bean pins`,
+`leg mean-193-divergence rc=0`** — all eight legs of the batch green, and the mean heavy rows agreeing with bean's
+verdicts on both beyond-harness timeouts (deep-n36 600.07 s @2,287,932 kB, pair-n21 600.11 s @3,118,324 kB).
+
+THE VOLATILITY DATA POINT, recorded because it is the one this plan keeps claiming and rarely shows in one batch:
+`magma-list-pair-n7` measured **180.53 s @1,657,480 kB** earlier today in `verify_meanpure2`'s corpora leg and
+**74.75 s @1,657,928 kB** here — **a 2.4x wall swing with peak RSS agreeing to 0.03 %**. That is the clearest
+available demonstration of why peak RSS is the comparable metric and wall clocks on this box are not, and it also
+sharpens the upstream wall question (Q9): bean's *honest* accept on pair-n7 lands anywhere between ~75 s and ~180 s
+depending on the box, while the arena's per-test wall on that fixture is **60 s**. On this box pair-n7 cannot be
+made to fit 60 s by choosing a quieter moment — it is 25 % over even in its best measured run today. Same for
+fueled-chain: 121.8–148.2 s today against a 40 s arena wall. So Q9 option (c) — perf work to fit the arena's
+budgets — is not a small tuning exercise on these two fixtures; it is a different capability class, and it is the
+owner's call whether that work is in scope at all given ruling (a) of 2026-11-30 (fixtures that pass in our lane get
+no perf work).
+
+Chain: `main_gate_now` mean sweep leg in flight → `mean_tree_sweep`(meanpure2) → `arena_wall_probe` →
+`corpus_drift` → `stacksize`. Nothing landed, nothing published, no pin/lane/tag moved.
+
+PART 195 (THE `scripts/purity-check.sh` INDEX ANOMALY IS EXPLAINED AND CLOSED: jj's COMMIT CARRIES THE RIGHT BYTES
+AND THE RIGHT MODE; THE EMPTY BLOB LIVED ONLY IN THE GIT INDEX.)
+
+The flag on file was: `git ls-files -s scripts/purity-check.sh` reported `100644 e69de29b…` — git's canonical EMPTY
+blob — while the file on disk is 2,221 bytes. Measured now, in the colocated repo (both `.jj` and `.git` present):
+  * `git ls-files -s` → `100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391` (0-byte staged entry), and
+    `git cat-file -s` on that blob = 0, while `wc -c` on the file = 2,221;
+  * `git status --porcelain` → ` A scripts/purity-check.sh`: the worktree content differs from the index entry;
+  * `jj status` lists the file as `A` (added) and `jj diff --git -r @` prints **`new file mode 100755`** for
+    `scripts/purity-check.sh` (and 100644 for `amusing.md`) — jj records the executable bit;
+  * the decisive check, against the jj working-copy commit's own tree: `git ls-tree -r dce27c0b…` gives
+    `100755 blob 7b4c6ba7…` and `git cat-file -s` on **that** blob = **2,221 bytes**.
+So the empty-blob entry is a stale entry in the colocated **git index** (jj does not use git's index to represent
+working-copy content; `git ls-files` reads an index jj left in a neutral state). Nothing was staged or committed
+wrong, and a future `jj commit` → `jj bookmark set main` → `jj git push --bookmark main` carries the 100755 / 2,221-byte
+file. The durable rule: in a colocated jj repo, **`git ls-files` / `git status` are not evidence about jj's stored
+content**; the evidence is `jj diff --git` (modes) and `git ls-tree` on the jj commit's tree (bytes).
+
+PART 196 (Q9'S NUMBERS, PRICED EXACTLY — INCLUDING ONE FACT THAT MAKES THE UPSTREAM WALL QUESTION WORSE, NOT BETTER:
+THE ARENA'S LIVE EXPORTS ARE *BIGGER* THAN OURS, AND ITS PER-TEST WALLS ARE DERIVED FROM LEAN'S OWN WALL TIMES.)
+
+`probe-drafts`-adjacent tool `/tmp/opencode/q9_table.py`, reading the published `results.json` (2026-12-06) and the
+live test tarball. `max_rss` in that file is in **bytes** (fueled-chain official run: 106,635,264 B = 106.6 MB).
+Across all 278 published tests, only **57 carry a per-test `timeout:`**; the distribution is 25×40 s, 1×50, 4×60,
+4×70, 110, 5×120, 2×130, 2×220, 2×230, 2×240, 270, 360, 370, 600. The six heavies, with bean's walls from today's
+fresh uncontended gate leg (PART 194) and the arena's per-test wall:
+
+  fixture                    ours bytes   live bytes   lean wall   lean rss   arena T   bean s   bean vs arena wall
+  perf/fueled-chain            488,145     878,023      0.1 s      0.11 GB      40     121.8    **NO, +82 s**
+  perf/grind-ring-5         10,184,724  10,408,972      1.4 s      0.27 GB      50      19.0    yes (31 s margin)
+  perf/magma-list-deep-n21   1,171,189   1,224,405      2.3 s      0.72 GB      70      51.0    yes (19 s margin)
+  perf/magma-list-pair-n7      596,351     610,238      1.7 s      0.48 GB      60      74.8    **NO, +15 s**
+  perf/magma-list-pair-n21     595,800     609,686     20.8 s      4.26 GB     240     600.1    **NO, +360 s** (pinned timeout)
+  perf/magma-list-deep-n36   1,226,251   1,279,481     42.8 s      8.36 GB     360     600.1    **NO, +240 s** (pinned timeout)
+
+Four things follow. (1) Only two of the six heavies fit the arena's wall, and one of those (deep-n21, 51.0 s against
+70 s) has less than a 2× margin, on a box where the same fixture has been seen at 67 s under load. (2) The arena's
+walls are calibrated to **lean**, not to entrants: on fueled-chain lean takes 0.1 s and gets a 40 s wall, while bean
+takes 121.8 s on a *smaller* export — bean is ~1,200x lean's wall there, so Q9 option (d) ("ask upstream to raise
+our timeouts") is asking the arena to give an entrant a 15x-extension of a budget defined by the reference
+checker's own speed. (3) **Every live export is larger than the one we pinned** (fueled-chain 488,145 → 878,023 B,
++80 %), so on the live corpus bean's wall would likely be *worse* than the numbers above: Q9 and Q10 are the same
+problem, and the corpus question has to be answered before the wall question means anything. (4) The live corpus also
+changes the *content* of "beyond-harness", but less than it looks: `lka.py` applies **no memory cap at all** (no
+`RLIMIT`/`ulimit` anywhere in it; only a wall timeout) — `max_rss` is reported in bytes as `max_rss_kb * 1024`
+(lines 463/507/593). So the published official run of live `deep-n36` (42.8 s, 8.36 GB peak) says the reference
+checker **accepted it with no memory limit**; whether it would survive a 4 GB cap on that export is **unmeasured**,
+exactly as the Sutherland ceiling's true requirement is unmeasured. What remains true is that "beyond-harness" is a
+statement about **our pinned exports inside our 4 GB / 600 s envelope**, not about Lean's ability, and the drafts
+must say that. No fixture, tag, pin or lane changed; nothing published.
+
+PART 197 (Q7 BECOMES A SINGLE MECHANICAL TABLE, AND THE MEAN-SIDE INCREMENT BECOMES A TRANSPORTABLE PATCH. Both are
+preparation: nothing was landed, no wall was changed, and no build or sweep was run during this step.)
+
+`probe-drafts/q7_wall_readings.py` walks the **same file sets as `scripts/loc-check.sh`** and prints, for every tree
+this plan has measured, both counting bases with the margin against each cap (`raw` = physical lines, what the
+committed gate charges today; `code` = comment-stripped, blank-stripped lines). Margins are cap minus lines:
+
+  tree                      kernel raw/code        k+b raw/code          k+m raw/code            over a cap?
+  landed `8278fb85`         1,194 / 832            1,778 / 1,276         1,973 / 1,414           raw: none  code: none
+  `probeP_base` (control)   1,194 / 832            1,778 / 1,276         1,973 / 1,414           raw: none  code: none
+  `probeP`                  1,199 / 837            1,783 / 1,281         1,978 / 1,419           raw: none  code: none
+  `meanpure1`               1,194 / 832            1,778 / 1,276         1,970 / 1,397           raw: none  code: none
+  `meanpure2`               1,194 / 832            1,778 / 1,276         1,970 / 1,397           raw: none  code: none
+  `probeK` (probe A)        1,397 / 916            **2,077 / 1,425**     **2,200 / 1,515**       **raw: k+b, k+m**  code: none
+  `probeK_diet2`            1,102 / 916            1,782 / 1,425         1,905 / 1,515           raw: none  code: none
+
+The control row is the useful new fact for Q7 itself: `probeP_base` — a pristine `8278fb85` copy — reproduces landed
+main's counts in **both** readings, per file (kernel 1,194/832; bean 304+252+28 / 231+195+18; mean
+247+65+321+146 / 170+46+248+118), so the two columns are a property of the sources, not of how a tree was built. And
+the table states the whole of Q7 in one line: **on the raw basis exactly two measurements in the whole project are
+over a cap — probe A's kernel+bean (−77) and kernel+mean (−200); on the code basis nothing in the project is over any
+cap, with 575 and 485 lines of slack.** Everything else in this plan's wall arithmetic (the "27 lines spare" binding
+constraint, the diet-to-2,000 ratchet, whether probeP's 5 lines can be paid) is a consequence of which column the
+gate reads. `probe-drafts/q7_wall_readings.py` makes both columns printable on demand; full output at
+`/tmp/opencode/q7_wall_readings.txt`. Arithmetic not yet measured as a tree, recorded as arithmetic only: probe A's
+diet kernel (1,102) plus the mean-side patch (mean tier 803 → 800) would be 1,902 raw / 1,512 code.
+
+`probe-drafts/meanpure.patch` — the Q8 "deletion" increment as a **163-line transportable patch**, sha256
+`9a67725cc56648c44ef9fde1fdb04cb49ae1bf61ac5c22e3bbe767ed64c8ae73`, touching only `mean/mean.ml`,
+`mean/mean_scanner.ml`, `mean/mean_shared.ml` (`mean_backend.ml` untouched), with per-file raw-line deltas
+**mean.ml −2 (65→63), mean_scanner.ml +4 (321→325), mean_shared.ml −5 (146→141), total −3**. Measured here, not
+carried over: `meanpure1`'s and `meanpure2`'s four mean files are **byte-identical to each other**, so the patch is
+tree-independent (it produces the same sources on a pristine tree and on the probeP tree), and the resulting sha256s
+are recorded in `probe-drafts/apply_meanpure.sh` (mean.ml `2f806ee4…`, mean_scanner.ml `ac01abae…`, mean_shared.ml
+`df2b72df…`) for apply-and-verify without a rebuild. That script deliberately performs **no build and no fixture
+run** — the build-and-gate path is `verify_meanpure2.sh`, and builds must not contend with the measurement chain.
+
+PART 198 (THE MEAN-SIDE INCREMENT IS NOW VERIFIED ON A PRISTINE TREE BY THE BINARY-EXPLICIT RUNNER; AND MY OWN TWO
+PROBES TAUGHT ME SOMETHING ABOUT BEAN THAT MATTERS FOR ANY SUBMISSION: `exit 2` IS BOTH A VERDICT AND A BUG.)
+
+`probe-drafts/mean_tree_sweep.sh /tmp/opencode/meanpure2/_build/default/mean/mean.exe /tmp/opencode/meanpure2`
+finished: **`mean_tree_sweep: 193 fixtures, 0 divergences from bean's pins`**. The runner takes the executable as an
+argument, stamps its mtime (`2026-12-07 03:16:47`), reads pins from the tree under test, classifies verdicts from
+exit codes only, and prints only divergences — so an empty log except header and tally means all 193 agreed, both
+beyond-harness timeouts included. Combined with `verify_meanpure2`'s eight legs (PART 190), the mean-side deletion
+increment (Q8 option "deletion") is now verified twice on a pristine `8278fb85` base: by the in-repo harness and by
+the binary-explicit runner, with kernel/bean proven byte-identical to main beforehand.
+
+**Finding 1, and it is about submission integrity, not about these probes.** `arena_wall_probe.sh`'s first version
+came back "24 fixtures with an arena per-test wall: 24 survive it, 0 would be KILLED" — every row `rc=2` (bean's
+**decline** code) at `wall=0.00s`, `peak≈3.5–3.8 MB`. That was not a result: I passed `good/init-prelude.ndjson`
+instead of `tests/corpora/arena/good/init-prelude.ndjson`, and bean cannot open the file. Measured three ways on the
+landed binary:
+
+    bean good/init-prelude.ndjson      -> bean: good/init-prelude.ndjson: No such file or directory   rc=2
+    bean /definitely/not/here.ndjson   -> bean: /definitely/not/here.ndjson: No such file or directory rc=2
+    bean  (no argument)                -> usage: bean FILE|-   (exit 0 accept, 1 reject, 2 declined)   rc=2
+
+`bean/bean.ml:11-13` (wrong argument count) and `bean/bean.ml:15-16` (`open_in` failure) both `exit 2`, and 2 is also
+the code bean uses for a genuine semantic decline (`Kernel.Declined`, `Scan` refusal). In our gate a missing file is
+obvious — the wall is 0.00 s and the peak is 3.6 MB — but **in the arena's bookkeeping a missing input is recorded as
+"declined"**, an honest-looking verdict, because the arena reads exit codes 0/1/2 as accepted/rejected/declined and
+nothing else as error (PLAN PART 189). So a harness bug in a submission would launder itself into a legitimate
+verdict. That is the same failure family this plan has met three times already (a checker that exits 0 on empty
+input, a failed `cd` that returns 1 which is bean's *reject* code). The discriminator is stderr: a real decline
+prints `bean: declined: <reason> (at line N)`; an input problem prints `bean: <path>: No such file or directory` or
+`usage:`. Both scratch runners now grep stderr for exactly that and report `VOID`, and `arena_wall_probe.sh` counts
+VOID rows separately and refuses to certify them. Recorded as a requirement for the drafts: **before any submission,
+prove the fixture paths bean receives exist** — the exit-code contract alone cannot tell a decline from a typo.
+
+**Finding 2, a bash trap that quietly mislabelled a 238-row sweep.** `corpus_drift.sh` reads its manifest with
+`IFS=$'\t' read -r path name outcome tag T lane pinned size`. Tab is IFS **whitespace**, so bash collapses runs of
+delimiters and **an empty middle column shifts every later column by one**. 232 of 238 manifest rows had an empty
+`tag` or empty arena-`T` field, so in those rows `our_lane_tag`, `arenaT`, `pinned_by_us` and `size` printed values
+belonging to other columns (e.g. `init-prelude` reported `pinned_by_us=3811816 our_lane_tag=40`). Damage measured
+rather than assumed (`/tmp/opencode/drift_damage.py`): the *outcome* column is before the empties, so the
+agree/DIFFER classification is sound; the lane actually applied was correct for all 193 pinned rows (they map to
+`default` either way); exactly **5 rows ran in the wrong lane** — `perf/ite-taken-branch`, `perf/proj-applied-struct`,
+`perf/short-circuit-and`, `perf/unfold-before-literal-fallback`, `perf/unfold-before-literal` — each was meant for
+4 GB / 600 s (their arena wall is 220–270 s) and ran at 2 GB / 30 s instead, so their `timeout` rows are lane
+artifacts, not capability statements. Fixed: `drift_manifest_v2.tsv` writes `-` instead of empty fields (no column
+can collapse), the runner takes a `LOG=` override, and a full clean re-run is queued. Durable rule: **a TSV read with
+`IFS=$'\t'` must never contain empty fields** — use a placeholder or parse with a real parser.
+
+Preliminary drift signal, from the 126 rows completed so far (118 agree, 8 differ), to be re-confirmed on the clean
+re-run before it means anything: on the **live** bytes bean disagrees with the outcome upstream declares on
+`bugs/str-lit-utf8` (bean rejects, upstream accepts), `bugs/nat-shift-huge` and `perf/gf3-matrix-product` (bean
+declines, upstream accepts), and on `perf/fueled-chain` bean **crashed** (`rc=134`, SIGABRT, 203.46 s at
+3,736,404 kB — a crash class, never a verdict) where on our pinned export it accepts in 121.83 s at 2,714,160 kB.
+The live `fueled-chain` export is 878,023 B against our 488,145 B, which is PART 196's "the live exports are bigger"
+fact turning into a concrete behaviour change. `magma-list-deep-n36` and `magma-list-pair-n21` time out on the live
+bytes too, as they do on ours. Chain: `corpus_drift` (in flight, 126/238) → `stacksize` → fixed `arena_wall_probe` →
+`corpus_drift` v2 (log `/tmp/opencode/corpus_drift_v2.log`). Nothing landed, nothing published, no pin/tag/lane moved.
+
+PART 199 (A CLAIM I MADE WAS WRONG, IT BROKE A PROBE, AND THE CORRECTED FACT CHANGES WHAT CAN EVEN BE ASKED: ON THIS
+SWITCH THERE IS NO PER-DOMAIN STACK-SIZE KNOB AT ALL.)
+
+`/tmp/opencode/stacksize.sh` failed in its build phase (`BUILD FAILED`, ocamlopt):
+
+    File "stacksize.ml", line 41, characters 30-64:
+    Error: The function Domain.spawn has type (unit -> 'a) -> 'a t
+           It is applied to too many arguments
+
+because the probe used `Domain.spawn ~stacksize:(128 * mb)`, following my sentence in PART 193 that "OCaml 5's real
+mechanism is `Domain.spawn ~stacksize:` in bytes". **That sentence is false on the 5.4.0 switch this project builds
+on**, and the measurement that matters is not my recollection but the installed interface:
+
+    ~/.opam/5.4.0/lib/ocaml/domain.mli:33          val spawn : (unit -> 'a) -> 'a t      # no optional stacksize
+    grep -rn stacksize $(ocamlc -where)/*.mli *.ml   -> nothing domain-related (only compiler-libs `ev_stacksize`
+                                                       frame sizes and parsing.ml's parser stack)
+    grep -rn stack ~/.opam/5.4.0/lib/domainslib/*.mli -> nothing (Task.setup_pool offers no stack option)
+    ~/.opam/5.4.0/lib/ocaml/caml/config.h:197       #define Max_stack_def (128 * 1024 * 1024)
+
+So the ceiling this plan has been probing is **compile-time defaulted, not per-spawn adjustable** through the stdlib
+or through Domainslib. Three consequences, stated where they bite. (1) The PART 193 sentence is corrected here, and
+`stackdepth2`'s other defect (labelling `OCAMLRUNPARAM=b`, the backtrace flag, as "max_stack=8 MiB") and this one are
+the same kind of error: a probe whose label describes a mechanism I had not verified. (2) What survives is what was
+*measured*: `stackdepth` (part 177) and `stackdepth2` (part 193) put 1e8 non-tail-recursive frames at the same
+~1.052 GB plateau and 3e8/6e8/1e9 frames at `rc=2 Stack_overflow` in **both** main-domain and `Domain.spawn` modes.
+Deleting mean's spawn (the Q8 "deletion" route) therefore costs no measured recursion capacity — but there is no
+"raise the stack if it becomes a problem" fallback either, which is one more reason the kernel's sanctioned
+`rec_depth > 12000` decline guard (the instrument behind our honest decline on the 61.57 GB Sutherland export) is the
+right place for this, not a runtime tuning knob (relevant to **Q6**). (3) One unanswered mechanism question: 1e8
+frames surviving at ~1.05 GB peak is *not* compatible with this box's `ulimit -s` = 8192 KB, so whatever binds the
+ceiling is not simply the OS stack limit — and that distinction matters for a main-thread worker, whose stack *is*
+the process stack. New probe prepared and queued: `/tmp/opencode/stackulimit.ml` + `stackulimit.sh`, mode
+(`main`, `domain`) × `ulimit -s` (8192, 65536, 524288, unlimited) × depth (1e6…3e8), one process per attempt,
+`ulimit -v 4000000` throughout, verdicts from exit codes only (0 survived / 2 Stack_overflow = a legitimate recorded
+decline in mean / 139 SIGSEGV and 134 SIGABRT = crash class / 124 wall). If the flip depth moves with `ulimit -s` in
+`main` but not in `domain`, the main-thread route makes mean's recursion budget deployment-dependent.
+
+THE ARENA-WALL COLLISION IS NOW MEASURED ON LANDED BEAN, NOT INFERRED (fixed `arena_wall_probe.sh`, in flight). With
+the fixture path fixed and the VOID guard in place, the same binary that passes our gate gives, against the arena's
+own per-test wall `T` and at `2T`:
+
+    perf/fueled-chain   arena T=40 s  -> rc=124 KILLED at 40.04 s (1,318,408 kB)   || killed at 2T=80.06 s (1,936,192 kB)
+    perf/grind-ring-5   arena T=50 s  -> rc=0 accept  19.03 s @1,049,628 kB        || 19.21 s
+    perf/magma-list-deep-n21 T=70 s   -> rc=0 accept  51.02 s @1,003,004 kB        || 51.12 s
+    perf/discarded-argument-match T=40 s -> rc=0 accept 6.07 s @37,008 kB          || 6.09 s
+    init-prelude T=40 s 0.97 s | beta-ladder 5.99 s | app-lam 0.33 s | let-ladder 0.15 s | church-numerals 0.05 s
+    (deep-n36, pair-n21, pair-n7 and the rest of the 24 rows still running; the deep-n36 diagnostic is being tried at
+     2T = 720 s, which will tell us whether our 600 s `timeout` pin is marginal or far off — a diagnostic only, no
+     re-pin, and peak RSS remains the comparable metric)
+
+So **Q9's central claim is now measured on the landed binary**: on `fueled-chain` bean's honest accept does not fit
+the arena's 40 s wall even at double it, and the arena records a wall-killed run as `correctness="error"`; while
+`grind-ring-5` (19 s vs 50 s) and `deep-n21` (51 s vs 70 s) fit with margin, and `discarded-argument-match` — the
+fixture that made PART 179 look like a probe-A problem — sits at 6.07 s inside the arena's 40 s, the same order as
+our own 30 s lane. **`magma-list-deep-n36` was killed at the arena's own 360 s wall AND at 720 s** (`rc=124` at
+360.06 s @1,877,976 kB and at 720.23 s @1,891,772 kB): the peak is under half the 4 GB envelope, so this fixture's
+`timeout` pin is **time-bound, not memory-bound** — bean's true wall there is above 720 s, not a borderline 600 s.
+That is the fact that decides whether a longer lane would ever help, and it says it would not on this fixture.
+Nothing re-pinned, nothing published. Chain in flight: fixed `arena_wall_probe` (39 of 48 rows) →
+`corpus_drift` v2 (clean 238-row re-run, `corpus_drift_v2.log`) → `stackulimit`.
+
+PART 200 (Q9 IS NOW A COMPLETE MEASURED TABLE, NOT AN EXTRAPOLATION: ON THE ARENA'S OWN WALLS, LANDED BEAN RUNS
+INSIDE 20 OF THE 24 PER-TEST WALLS AND IS KILLED BY 4 — AND THE FOUR THAT FAIL FALL INTO TWO DIFFERENT CLASSES.)
+
+`arena_wall_probe.sh` (fixed: correct fixture path, VOID guard on unopened input) finished against landed bean
+(`probeP_base`, kernel/bean diff-proven identical to main), every row at our 4 GB official envelope, verdicts from
+exit codes only: **`24 fixtures with an arena per-test wall: 20 ran inside it, 4 would be KILLED by it, 0 VOID`**.
+
+  fixture (arena wall)                 at T                                        at 2T
+  init-prelude (40 s)                  accept   0.97 s @143,708 kB                0.97 s
+  perf/app-lam (70 s)                  accept   0.33 s @24,468 kB                 0.32 s
+  perf/args-before-unfold (40 s)       accept   0.01 s                            0.01 s
+  perf/beta-ladder (40 s)              accept   5.99 s @1,095,768 kB              5.97 s
+  perf/church-numerals (40 s)          accept   0.05 s                            0.04 s
+  perf/discarded-argument-match (40 s) accept   6.07 s @37,008 kB                 6.09 s
+  perf/discarded-argument (40 s)       accept   0.03 s                            0.03 s
+  perf/folded-constant-first/last (40) accept   0.02 s / 0.02 s                   0.01 s / 0.02 s
+  perf/identical-nesting (40 s)        accept   0.00 s                            0.00 s
+  perf/irrelevance-before-eval (40 s)  accept   0.00 s                            0.00 s
+  perf/let-ladder (40 s)               accept   0.15 s                            0.15 s
+  perf/repeated-subproblem (40 s)      accept   0.02 s                            0.02 s
+  perf/shared-subterm (40 s)           accept   0.04 s                            0.04 s
+  perf/shift-cascade (40 s)            accept   0.03 s                            0.03 s
+  perf/unroll-versus-evaluate (40 s)   accept   0.01 s                            0.01 s
+  perf/refute-cheap-first/last (40 s)  reject   0.00 s / 0.04 s   (want=reject)   —
+  perf/grind-ring-5 (50 s)             accept   19.03 s @1,049,628 kB             19.21 s
+  perf/magma-list-deep-n21 (70 s)      accept   51.02 s @1,003,004 kB             51.12 s
+  ---- KILLED BY THE ARENA'S WALL ----
+  perf/magma-list-pair-n7 (60 s)       KILLED 60.05 s @1,602,936 kB              **accept at 74.69 s @1,661,656 kB**
+  perf/fueled-chain (40 s)             KILLED 40.04 s @1,318,408 kB              KILLED 80.06 s @1,936,192 kB
+  perf/magma-list-pair-n21 (240 s)     KILLED 240.07 s @1,709,452 kB             KILLED 480.07 s @2,242,508 kB
+  perf/magma-list-deep-n36 (360 s)     KILLED 360.06 s @1,877,976 kB             KILLED 720.23 s @1,891,772 kB
+
+This closes the gate blind spot I recorded in PART 192. I could not previously show from gate output that the light
+fixtures fit a 40 s arena wall, because `corpora-check.sh` prints wall/peak only for `slow-ok` rows. Now it is
+measured on the binary itself: **all sixteen 40-second fixtures pass, the slowest at 5.99 s — a 6.7x margin** — and
+the two 70 s fixtures at 0.33 s and 51.02 s. The arena would record those 20 as plain accepted/rejected.
+
+The four failures split into two classes, and the split matters for what could even be done:
+
+* **Marginal (one fixture).** `magma-list-pair-n7` is killed at 60.05 s and **accepted at 74.69 s** at the same
+  envelope and a matching peak (1.60 / 1.66 GB). Bean's true wall there is ~75 s against a 60 s wall: **25 % over**.
+  Note the cross-check: today's independent gate-lane measurement of the same fixture on the same binary gave
+  74.75 s @1,657,928 kB (PART 194), and the 180.53 s seen earlier the same day was load, not the fixture. So the
+  honest number is ~75 s, and this is the **only** one of the four where a 1.25x speed-up is the size of the gap —
+  i.e. the only one where "perf work" is even the same kind of request. It is also a fixture that, per your
+  2026-11-30 ruling (a), passes cleanly in its own lane and therefore earns no perf work. Deciding whether an
+  external budget changes that is strictly yours, so **no work was done on it**.
+* **Out of reach for tuning (three fixtures).** `fueled-chain` needs >80 s for a 40 s wall (3x+); `pair-n21` was
+  killed at 480 s and peaked at only 2.24 GB of the 4 GB envelope; `deep-n36` was killed at 720 s and peaked at only
+  1.89 GB. Those two are **time-bound, not memory-bound** — more memory would not help, and a longer wall would need
+  to be roughly 2-3x the arena's own, which is calibrated to lean's speed (20.8 s and 42.8 s on the live exports,
+  PART 196). On these three, Q9's real options are (a) submit and let them record `timeout`/`error`, or (d) ask
+  upstream for a per-checker budget, or (e) do not submit them — not (c) perf work.
+
+No pin, tag, lane or wall moved; nothing was published; nothing landed. Still in the chain: `corpus_drift` v2 (clean
+238-row live-corpus re-run, in flight) → `stackulimit` (does the recursion ceiling depend on `ulimit -s`?).
+
+PART 201 (I AUDITED MY OWN SUBMISSION TEXT FOR TRACEABLE NUMBERS, AND THE AUDIT FOUND ONE NUMBER WORTH FIXING.)
+
+`probe-drafts/draft_claim_audit.py` reads `upstream-draft/checkers/{bean,mean}.yaml` and `upstream-draft/README.md`,
+pulls out every per-fixture wall/RSS claim, and matches it against the authoritative runs of this session
+(`main_gate_now.log`, `arena_wall_probe.log` run 2, `mean_sweep2.log`, `q7_wall_readings.txt`). Output kept at
+`probe-drafts/draft_claim_audit.txt`. Most lines matched or were honestly labelled as an earlier session's measurement
+(e.g. bean.yaml quotes "141.4 s and 129.0 s" explicitly as "re-measured in one session on 2026-12-06, two reps quoted
+where a fixture showed run-to-run variance"). One line was wrong, and it was wrong in the direction that makes the
+entrant look worse than it is: both YAMLs carried **`bean accept 180.5 s` for `magma-list-pair-n7`** — a figure that
+PART 194 already showed is **box load**, not the fixture. Corrected in both drafts, in place, with provenance:
+
+  magma-pair-n7   arena 60 s   official 1.7 s / 477 MB   bean KILLED at 60 s; accepts at 2T=74.69 s / 1.66 GB  -> 25 % over
+
+and now accompanied by the two facts that make it checkable: pair-n7's quiet wall is ~75 s across three uncontended
+runs today (74.69 s in the arena probe, 74.75 s in the gate lane, 75.72 s on the live export), and
+`pair-n21`/`deep-n36` peak at about half the 4 GB envelope yet are killed at **double** their walls, so their limit is
+time, not memory. Both files still pass live-schema validation. This is a correction of a stale measurement in a
+draft, not a change to any fixture's honest verdict, any lane, or any pin — and nothing was published.
+
+Durable rule, added to the audit tool's docstring in spirit: **a number in submission text must name the run it came
+from**, and a wall quoted from a loaded box is not the fixture's wall. Two uncontended runs in different envelopes are
+how you tell them apart; a single run cannot. The audit is re-runnable against any draft against any evidence set.
+
+Chain: `corpus_drift` v2 still running (238-row live-corpus re-run) → `stackulimit` queued behind it. Nothing landed,
+nothing published, `main` = `8278fb85`, gap tags 0.
+
+PART 202 (THE CLEAN LIVE-CORPUS RE-RUN IS 138/238 IN: 127 AGREE, 11 DIFFER — AND THE 11 FALL INTO THREE DIFFERENT
+KINDS, ONE OF WHICH IS A POSSIBLE DEFECT THAT I HAVE NOT ACTED ON.)
+
+`corpus_drift` v2 (the fixed manifest, no column collapse, VOID guard, correct lanes) is mid-run. Rows so far, bean vs
+**the outcome the arena declares for those exact live bytes**, verdicts from exit codes only:
+
+  bugs/nat-shift-huge              bean decline   0.06 s @16,876 kB     upstream accept    (unpinned; no arena wall)
+  bugs/str-lit-utf8                bean REJECT    0.13 s @30,028 kB     upstream accept    (unpinned; no arena wall)
+  perf/gf3-matrix-product          bean decline    0.15 s @33,032 kB     upstream accept    arena wall 70 s
+  perf/fueled-chain                bean rc=3 OOM 164.86 s @3,729,156 kB upstream accept    pinned, arena wall 40 s
+  perf/grind-field-kernel-cancel   bean timeout   30.04 s @1,024,916 kB  upstream accept    arena wall 120 s
+  perf/proj-lazy-struct            bean timeout   30.06 s @1,639,224 kB  upstream accept    arena wall 40 s
+  perf/ite-taken-branch            bean timeout  600.14 s @2,433,932 kB  upstream accept    arena wall 230 s
+  perf/short-circuit-and           bean timeout  600.06 s @1,806,460 kB  upstream accept    arena wall 220 s
+  perf/unfold-before-literal-fallback bean timeout 600.06 s @1,770,932 kB upstream accept    arena wall 270 s
+  perf/magma-list-pair-n21         bean timeout  600.07 s @2,204,468 kB  upstream accept    pinned, arena wall 240 s
+  perf/magma-list-deep-n36         bean timeout  600.06 s @1,921,104 kB  upstream accept    pinned, arena wall 360 s
+
+Kind 1 — **our lane is stricter than the arena's wall** (`grind-field-kernel-cancel` 30.04 s @1.02 GB against a 120 s
+arena wall; `proj-lazy-struct` 30.06 s @1.64 GB against 40 s). These rows say our default 2 GB / 30 s lane cut a run
+that had plenty of memory headroom; they do **not** say bean cannot verify the export, and the arena would give bean
+4x that wall. Kind 2 — **bean genuinely exceeds the arena's own wall** (`ite-taken-branch`, `short-circuit-and`,
+`unfold-before-literal-fallback`: all cut at our 600 s lane, peaks 1.77–2.43 GB, arena walls 220–270 s). Kind 3 —
+**verdict-level disagreements**, which are the ones that matter for submission: two declines (`nat-shift-huge`,
+`gf3-matrix-product` — legitimate under bean's documented caps, a decline being an honest verdict) and **one REJECT on
+`bugs/str-lit-utf8`, an export the arena accepts**. A reject on a good export is not a capability limit; if it stands
+it is a defect in our checker, and it is exactly the kind of thing that must not travel to a submission unnoticed.
+
+`perf/fueled-chain` on the live bytes is its own finding: bean exited **3**, which by bean's own contract is a raised
+`Out_of_memory` and is deliberately *never* reported as a verdict (`bean/bean.ml:5-6`), at 3,729,156 kB peak inside the
+4 GB envelope — where on our **pinned** bytes the same binary accepts in 121.83 s @2,714,160 kB. The live export is
+878,023 B against our 488,145 B. Same fixture name, different bytes, different outcome class.
+
+PREPARED AND QUEUED, NOTHING ACTED ON: `/tmp/opencode/drift_divergence_probe.sh` (queued behind `stackulimit`, syntax
+checked, uses the already-built landed binaries plus `leanchecker` 4.36.0 at the official 4 GB envelope) runs a
+**three-way** comparison on the eight live divergent fixtures — bean, mean (same shared kernel, different ingest), and
+the reference checker on the same bytes — plus a bean-at-the-arena's-own-wall diagnostic for the five lane-cut rows.
+The discriminator is explicit: bean rejects + mean accepts ⇒ bean-side ingest; bean rejects + mean rejects ⇒ the shared
+kernel calls it bad; leanchecker accepts on those bytes ⇒ the reference checker disagrees with us. A fourth list item
+asks whether the lane-cut timeouts clear inside the arena's wall. I will not re-scope, re-tag or re-pin anything on the
+strength of these rows: corpus changes and fixture semantics are owner-only (**Q10**).
+
+Also added: `probe-drafts/OWNER-COVER.md`, a one-page index of all ten open questions with my recommendation for each,
+what each one unlocks, the two non-question flags (the `exit 2` ambiguity and this `str-lit-utf8` reject), and the
+artifact that would execute each ruling. The long form remains `probe-drafts/owner-decision-sheet.md`.
+
+Chain in flight: `corpus_drift` v2 (138/238) → `stackulimit` → `drift_divergence_probe`. Nothing landed, nothing
+published, `main` = `8278fb85`, gap tags 0, no pin/tag/lane moved.
+
+PART 203 (THE RECURSION CEILING IS NOW EXACT, AND IT IS DEPLOYMENT-INDEPENDENT: 134,217,686 FRAMES SURVIVE,
+134,217,687 OVERFLOW — IDENTICALLY ON THE MAIN DOMAIN AND A SPAWNED DOMAIN, AND IDENTICALLY FOR EVERY `ulimit -s`
+FROM 8 MB TO UNLIMITED.)
+
+`stackulimit.sh` finished: 48 rows, mode `main`/`domain` × `ulimit -s` ∈ {8192, 65536, 524288, unlimited} KB × depth ∈
+{1e6, 1e7, 5e7, 1e8, 2e8, 3e8}, one process per attempt, `ulimit -v 4000000` throughout, exit codes only. The probe is
+the replacement for `stacksize.sh`, which could not build because my premise was false (PART 199). Its recursion is
+deliberately **not** tail-recursive (`go n` does work after the recursive call), so each level is a real frame.
+
+Result: **the flip depth does not move at all.** In all eight combinations 1e8 frames survive and 2e8 overflow with
+`rc=2 Stack_overflow`, and the peak RSS at the flip is the same number every time (1,050,940–1,051,764 kB). A bisect
+then located the boundary exactly:
+
+    last surviving depth = 134,217,686      first overflowing depth = 134,217,687      (gap = 1)
+    confirmed in mode=main AND mode=domain (134,217,686 survives in both, 134,217,687 overflows in both)
+
+Two arithmetic facts that make the number readable, stated as measurements and not as a mechanism claim:
+134,217,686 = **2^27 − 42**, and 2^27 = 134,217,728 is exactly the numeric value of the compile-time constant
+`caml/config.h:197  #define Max_stack_def (128 * 1024 * 1024)`. The peak-RSS plateau at the flip is 1,051,3xx kB ≈
+**1.003 GiB**, i.e. 2^27 × 8 bytes ≈ 1 GiB of stack plus ~50 MB of everything else. So the ceiling is consistent with
+a budget of 2^27 **stack units**, not with 128 MiB of bytes: if `Max_stack_def` were bytes the ceiling would sit about
+8× lower than measured. What this probe does *not* settle is the unit itself, because it never measured the per-level
+stack cost of its own `go` (one frame here may be one word, or more). A follow-up probe that varies frame shape and
+re-bisects would settle it — recorded as the next step, not claimed here.
+
+What is settled, and what it changes:
+
+* **Deployment independence.** `ulimit -s` from 8 MB (this box's soft limit) to unlimited changes nothing, in either
+  mode. That measures the claim I have been leaning on since PART 177/178 ("the shell's 8 MB `ulimit -s` is NOT the
+  OCaml recursion ceiling") instead of assuming it, and it removes an objection I had against **Q8's deletion route**:
+  running mean's k=1 worker on the main thread does **not** make mean's recursion budget depend on how the box is
+  configured, so a deployment with a smaller stack limit cannot turn a recorded decline into something else.
+* **The kernel's `rec_depth > 12000` guard is four orders of magnitude below the real ceiling** (1.34e8 frames at this
+  frame shape). It is a policy cap — chosen so a run declines in milliseconds instead of burning ~1 GiB and minutes —
+  not a hardware wall it is scraping. It also cannot be raised by any per-domain knob, because none exists (PART 199);
+  raising it would mean changing the constant at build time, which is not a bean-side option at all.
+* Mode independence is re-confirmed at the exact boundary, not just in the coarse 1e8/3e8 ladder: `Domain.spawn` buys
+  no extra recursion depth, which is the measured form of the capacity point in the Q8 argument.
+
+Nothing in the repo touched; the probe lives in `/tmp/opencode` and uses `ref`s, like every other scratch probe here.
+
+PART 204 (THE LIVE-CORPUS RE-RUN ENDED 203 AGREE / 35 DIFFER OF 238, AND THE THREE-WAY PROBE THEN FALSIFIED THE
+KIND-1 EXPLANATION I HAD GIVEN FOR FIVE OF THOSE ROWS.)
+
+`corpus_drift` v2 (fixed manifest, VOID guard, correct lanes) finished: **238 live fixtures — bean agrees with the
+outcome the arena declares for those exact bytes on 203, differs on 35, crash class 1, void 0** (the crash-class row
+is one of the 35, not a 239th). The 35 decompose: 8 timeouts against `accept`, 6 timeouts against `reject`, 15
+declines against `reject`, 2 declines against `accept`, **1 reject against `accept`**, **2 accepts against `reject`**,
+and 1 `rc=3` (`fueled-chain`, PART 202). Of the 15 decline-against-`reject` rows, **11 are fixtures our own corpus
+already pins as `decline`** (`bad/bugs/large-elim-param`, `large-elim-prop-bool`, `level-imax-leq`, `nat-rec-rules`,
+`orphan-rec`, `tutorial/050`, `051`, `052`, `053`, `056`, `061`, `073`), so on those our recorded verdict and bean's
+behaviour agree; what differs is the arena's expectation.
+
+`drift_divergence_probe.sh` then ran bean, mean and our own `leanchecker` 4.36.0 on the eight divergent live fixtures
+(2 GB / 30 s lane for bean/mean, official `ulimit -v 4000000` for leanchecker, exit codes only), plus a **bean-at-the-
+arena's-own-wall** leg for the five rows I had classified as "our lane is stricter than the arena's wall". All fixtures
+were sha256-matched against the arena's published `results.json` before running, so these are the scored bytes.
+
+  fixture                       bean              mean                leanchecker 4.36.0        bean at the arena's wall
+  bugs/str-lit-utf8             REJECT 0.13 s     REJECT 0.15 s       **ACCEPT 0.64 s**         —
+                                both: "body type mismatch (at line 10749)"
+  bugs/nat-shift-huge           decline 0.06 s    decline 0.07 s      accept 0.04 s             —
+                                both: "Nat.shiftLeft outside bean's verified claims"
+  perf/gf3-matrix-product       decline 0.16 s    rc=3 OOM 1.87 s     **rc=134 SIGABRT 6.17 s** —
+                                bean: "Nat.pow outside bean's verified claims";  @669,216 kB
+  perf/grind-field-kernel-cancel timeout 30.03 s   timeout 30.04 s     accept 17.14 s            **KILLED 120.05 s** @1,509,088 kB
+  perf/proj-lazy-struct         timeout 30.05 s   **rc=134** 25.93 s   accept **0.02 s**         **KILLED 40.05 s** @1,770,784 kB
+  perf/ite-taken-branch         timeout 30.03 s   timeout 30.03 s     **rc=134 SIGABRT** 11.33 s **KILLED 230.05 s** @1,913,576 kB
+  perf/short-circuit-and        timeout 30.02 s   timeout 30.02 s     accept 11.52 s             **KILLED 220.04 s** @1,600,456 kB
+  perf/unfold-before-literal-fallback timeout 30.01 s timeout 30.01 s accept 13.77 s             **KILLED 270.03 s** @1,164,336 kB
+
+**I was wrong about Kind 1, and the correction is the point.** PART 202 said the `grind-field-kernel-cancel` and
+`proj-lazy-struct` rows "do not say bean cannot verify the export, because our 30 s lane cut a run with memory to
+spare and the arena would give bean 4× that wall". Tested at the arena's own wall, bean is **still killed on all five**
+rows — 120.05 s, 40.05 s, 230.05 s, 220.04 s, 270.03 s — so those are Kind 2 (bean genuinely exceeds the arena's
+budget), not a lane artefact. Peaks (1.16–1.91 GB) confirm memory was never the binding resource. The lesson is the
+same one as PART 200 in the other direction: a lane that is *narrower* than the external budget does not prove the
+external budget is reachable; you have to run at that budget.
+
+Three further findings from the same table, none of them a lane question:
+
+* **`str-lit-utf8` is a shared-kernel disagreement, not a bean-scanner bug.** bean *and* mean — different ingests, same
+  kernel — reject it with the identical message at the file's last line (10749), and our reference checker accepts the
+  same bytes in 0.64 s. Whatever the cause, it is not "bean's own parser".
+* **Our reference checker itself crashes on two published tests at the official 4 GB envelope.** `leanchecker` 4.36.0
+  `bad_alloc`s (`rc=134`) on `perf/gf3-matrix-product` and on the live `perf/ite-taken-branch`, yet the arena declares
+  `accept` for both — because the arena applies **no memory cap** (PART 196). This is the `pair-n21` pattern (owner
+  ruling (b)) appearing on fixtures we had never run, and it is a direct argument that `beyond-harness` statements are
+  about the envelope, not about Lean.
+* **`proj-lazy-struct` shows the sharpest capability gap in the whole corpus:** leanchecker accepts it in **0.02 s at
+  53 MB**; mean runs out of memory at 25.93 s and bean is still running at 40 s on a 45,972 B export.
+
+Also queued (in flight when this was written): `bad_arena_wall.sh`, which asks the submission-relevant question for the
+six `bad/perf/*-bad` fixtures bean timed out on — does bean reach a verdict inside the arena's own 110–130 s wall, and
+does our `leanchecker` reproduce the published `reject`? Why it matters is now settled from the arena's own source
+(`lka.py:1785–1801`): `status=timeout → correctness="error"`, `status=declined → "declined"` **whatever the expected
+outcome is**, and a matching reject is `"correct"`; tests with `outcome: either` (30 of the 278) are excluded from
+scoring. So a decline is never scored as a wrong verdict, and a timeout is the worst category we can produce.
+
+PART 205 (THE MOST SERIOUS FINDING OF THE PROJECT SO FAR: LANDED MAIN **ACCEPTS TWO EXPORTS THAT DERIVE `False`** AND
+**REJECTS ONE EXPORT THE REFERENCE ACCEPTS** — THREE WRONG VERDICTS ON BYTE-IDENTICAL PUBLISHED FIXTURES, NONE OF THEM
+IN OUR CORPUS.)
+
+`reject_dir_probe.sh` ran bean, mean and our own `leanchecker` 4.36.0 on the 17 live fixtures where bean does not
+reject what the arena expects rejected, plus `good/bugs/str-lit-utf8`. Before running, each file's sha256 was compared
+with the arena's published `results.json` entry: `inductive-split-all 4d6ad32490ec…`, `quot-bad-type 3ee49c21f36b…`,
+`str-lit-utf8 85b733d00d80…`, `large-elim-param df7d23ff199c…` — **all MATCH**, so these are the scored bytes, run on
+the landed binaries (`probeP_base`, kernel/bean diff-proven identical to `8278fb85`).
+
+  fixture (arena expects)              bean            mean            our leanchecker 4.36.0
+  bad/bugs/inductive-split-all (reject) **ACCEPT 0.00 s** **ACCEPT 0.00 s** **reject 0.04 s**
+  bad/bugs/quot-bad-type       (reject) **ACCEPT 0.00 s** **ACCEPT 0.00 s** **reject 0.05 s**
+  good/bugs/str-lit-utf8       (accept) **reject 0.13 s** **reject 0.15 s** **accept 0.05 s**
+
+Since our own copy of the reference agrees with the arena on all three, the disagreements are **ours to explain**, not
+provenance artefacts. Both accepted exports are published "proof of `False`" tests, and the arena publishes the exact
+enforcement point each one probes:
+
+* **`quot-bad-type`** — the export carries a `quot` record named `Quot` whose *type is forged to `False`*; the theorem
+  `inconsistent : False := Quot.{0}` is then trivially well typed. The test text names the two sound options: check the
+  exported `quot` type against Lean's fixed quotient signatures (and that `Eq` is declared), or synthesize the genuine
+  `Quot` declarations rather than trusting the export. Our kernel does neither: `kernel/kernel.ml:1133` handles
+  `Decl.Quot { levels; ty; _ } -> ignore (wf ty levels)` — the exported quotient type is **well-formedness-checked
+  only**, and `False` is perfectly well formed. (bean does re-derive the iota rules kernel-side, `kernel.ml:304–306`,
+  523–531, which is why the forged-*type* path is the one that gets through.)
+* **`inductive-split-all`** — one `inductive` record holds two types `A : Type` with `A.mk : (B → False) → A` and
+  `B : Type` with `B.mk : A → B`, but each entry claims `all: [itself]` instead of `all: [A, B]`; the cycle makes both
+  non-positive as a system while each looks positive alone. The test text names the failure mode: grant mutual
+  visibility to everything in one record while running positivity per-`all`-list. Our side: `bean/bean_scanner.ml:202`
+  reads **only the first element** of `all` to link a recursor to its inductive, and nothing compares the `all` lists
+  of the entries sharing a record. Per-constructor positivity *is* implemented (`kernel.ml:1136–1140`), which is why
+  each type passes alone. The contrast is measured in the same sweep: the sibling `bad/bugs/inductive-forged-all`,
+  where the `all` lists *do* reference other types, is **rejected by bean and agrees with the reference** — so bean
+  checks `all`-list contents and does not check **group consistency**.
+
+The third finding is the mirror image: `str-lit-utf8` checks that a string literal reduces to `String.ofList` of
+`Char.ofNat` **per Unicode scalar**, not per raw UTF-8 byte (`"é€😀"` against codepoints 0xE9, 0x20AC, 0x1F600), and it
+is the documented failure mode of another checker (`rpylean`, `W_LitStr.build_str_expr` iterating bytes). bean and mean
+reject it at line 10749 with the identical message, so this is the **shared kernel's** treatment of string literals,
+not a scanner quirk — consistent with `bean/bean_scanner.ml:47`'s own note that "exports write raw UTF-8; only latin
+escapes here". bean's UTF-8 decoding exists in the backend (`bean_backend.ml:278 utf8_codes`), so the open question is
+where the kernel's literal-reduction path diverges. I have **not** traced bean's decision path by measurement: what is
+established is the verdict, the bytes, the reference's opposite verdict, and the code-level facts above.
+
+*** STOP-AND-ASK Q11 (new; recorded, NO action taken) ***: landed `8278fb85` produces three **wrong verdicts** against
+the reference on published exports — two **accepts of proofs of `False`** (`quot-bad-type`, `inductive-split-all`) and
+one **rejection of a good export** (`str-lit-utf8`). Under the arena's own scoring (`lka.py:1785–1801`) those three
+would be recorded `incorrect`, whereas every one of our 15 declines and every timeout lands in a different category
+(`declined`, `error`) that is not a wrong verdict. Your rules say a decline or timeout is acceptable and a wrong verdict
+is not, and the construction law says the kernel is the thing that must be right — so I am not treating this as a
+capability limit. I have taken **no action** because a fix is a kernel semantic change and each candidate has a stop
+condition attached to it: (a) a canonical-signature check for `quot` could turn an *accepted* fixture into a
+decline/reject if a real export writes the quotient type in an equivalent-but-different shape; (b) a group-consistency
+check on `inductive` records could do the same to mutual blocks in the `good/` corpus; (c) both spend the **27 lines**
+of kernel+mean headroom, which is the binding wall; (d) admitting these three fixtures into `tests/corpora/` is a
+fixture re-scope, which is owner-only. Ask: rule on (i) whether I may **diagnose by instrumented scratch runs** (no
+kernel edit — read-only tracing on a scratch tree), (ii) whether I may **prepare candidate patches in scratch** with
+the full 193-fixture sweep + mean sweep run against them to see whether any good fixture's verdict worsens, and (iii)
+whether a soundness fix that passes those sweeps may land without a further ruling, or only with one. Nothing was
+landed, no fixture was added, nothing published. The strongest single sentence for the record: **a kernel that accepts
+a proof of `False` is wrong even if no fixture we pinned ever exercises it, and we now know the arena contains such a
+test.**
+
+Chain still uncontended: `bad_arena_wall.sh` running the six `bad/perf/*-bad` rows at the arena's own 110–130 s walls.
+Next prepared-and-queued measurement, not yet run: `framecost` (does the 134,217,686-frame ceiling move with frame
+shape — i.e. is the budget frames or stack words?).
+
+PART 206 (THE ARENA'S OWN PUBLISHED SCOREBOARD SAYS PART 205'S THREE WRONG VERDICTS ARE OUTLIERS, NOT HARD TESTS —
+AND IT ALSO SHOWS THAT 2-4 OF THE 37 ENTRANTS ALREADY LAND IN `error` AND `declined` ON OUR HEAVY FIXTURES.)
+
+`arena_results.json` is not just a test catalogue: it carries **10,286 recorded (checker, test) results across 37
+entrants, dated 2026-11-14 → 2026-12-06**, each with `status`, `correctness`, `exit_code`, `wall_time`, `max_rss` (the
+published field is bytes; MB below are /1048576). That is the first place to look before calling any disagreement a
+capability limit. For the three fixtures of PART 205:
+
+  test (expected)                  published outcomes of the 37 entrants
+  bugs/quot-bad-type    (reject)   **35 reject · 2 decline · 0 accept**   — nobody in the arena accepts it
+  bugs/inductive-split-all(reject) **35 reject · 1 decline · 1 accept**   — the only accepting entrant is nanoclo-fortran
+  bugs/str-lit-utf8     (accept)   30 accept · **3 rejected (incorrect)** · 3 decline · 1 timeout
+
+So `quot-bad-type` is a test that **every** published entrant either rejects or declines: bean's accept would be a
+solitary failure. `inductive-split-all` has one prior failure among 37. `str-lit-utf8` is a known trap (the test text
+names `rpylean`'s byte-vs-codepoint bug) that 30 of 37 nevertheless pass. These are not tests where "hard problems
+split the field"; they are tests where the field is nearly unanimous and we would be on the wrong side of it.
+
+The same file answers the Q9/Q4 question "would we look abnormal for timing out or declining?" — no, and by how much:
+
+  fixture (all expected `accept`)   status distribution across 37 entrants                    slowest accepted wall
+  perf/fueled-chain                 30 correct · 3 declined · 3 timeout(error) · 1 incorrect   7.45 s (eink0rn)
+  perf/grind-ring-5                 30 correct · 3 declined · 2 timeout · 2 incorrect          3.44 s (pestka-wasm)
+  perf/magma-list-deep-n21          30 correct · 4 declined · 2 timeout · 1 incorrect          6.19 s (tenet-hs)
+  perf/magma-list-pair-n7           30 correct · 3 declined · 3 timeout · 1 incorrect          3.67 s (nanobruijn)
+  perf/magma-list-pair-n21          30 correct · 4 declined · 2 timeout · 1 incorrect         45.14 s (metalean-fast)
+  perf/magma-list-deep-n36          29 correct · 4 declined · 3 timeout · 1 incorrect        218.72 s (tenet-hs)
+
+Two things follow. First, **our four projected `error` rows and fifteen `declined` rows are not anomalous** — on each of
+these six tests 2–4 entrants are already in each of those categories, and on every one 29–30 entrants are `correct`.
+Second, **the entrants who are `correct` on `pair-n21` and `deep-n36` get there with a lot of memory**: the published
+`max_rss` on `pair-n21` reaches 10.46 GB (nanoclo-fortran) and on `deep-n36` 12.57 GB (tenet), because upstream applies
+no memory cap at all (PART 196). Those are not 4 GB runs. Combined with PART 200 (bean killed at 720 s on `deep-n36`
+while peaking at 1.89 GB) the honest reading is unchanged: our limit on those fixtures is bean's algorithm, not the
+envelope, and no re-pinning or lane change is implied. It also sharpens Q9's option (c): fitting those walls is not a
+tuning question, it is a different algorithmic capability, and the entrants who pass there are not doing it faster than
+lean — they are doing it with gigabytes.
+
+Nothing in the repo touched; the file is already on disk at `/tmp/opencode/arena_results.json` and every number above is
+read out of it by name.
+
+PART 205 ADDENDUM (WHERE THE TWO ACCEPTS COME FROM IN OUR CODE, AND WHICH PINS A FIX MUST NOT BREAK.)
+
+Two code facts, read rather than inferred, sharpen PART 205:
+
+* `kernel/kernel.ml:1185–1192  add_block`: *"Mutual block (lean4export emits types+ctors+recs together): insert all,
+  derive, then check — mutual ctor types mention their peers."* The implementation is exactly that: every entry of one
+  export record goes into the environment **before** any deriving or checking. That is the "grants mutual visibility to
+  everything in one record" behaviour the `inductive-split-all` test description names, and nothing in the path compares
+  the entries' `all` lists with each other. `bean/bean_scanner.ml:202` reads only `all`**[0]**, to link a recursor to
+  its inductive. Positivity itself is implemented (`kernel.ml:1136–1140`), which is why each of `A` and `B` passes on
+  its own.
+* Our corpus does exercise quot, but only honest quot: `good/tutorial/126_quotMkType`, `127_quotIndType`,
+  `128_quotLiftType`, `129_quotSoundType`, `130_quotLiftReduction`, `131_quotIndReduction` are pinned **accept**, and
+  they pass today. So a canonical-signature check for `Quot` has a concrete, already-measured regression target: those
+  six pins must stay `accept`, and all 193 must stay as pinned. That is the cheapest possible way to answer the stop
+  condition in PART 205(a) — run the fix in a scratch tree against the existing 193 and see whether any good fixture's
+  verdict worsens, without landing or re-scoping anything.
+
+PART 207 (AT THE ARENA'S OWN WALLS, BEAN IS KILLED ON FIVE OF THE SIX `bad/perf` FIXTURES AND REJECTS ONE — SO ON
+THOSE FIVE OUR LANE WAS NOT THE LIMITER, AND THE SIXTH WAS.)
+
+`bad_arena_wall.sh` ran landed bean at each fixture's own arena wall (4 GB envelope, exit codes only) and ran our
+`leanchecker` 4.36.0 on the same bytes:
+
+  fixture (arena expects reject)            bean at the arena's wall                     our leanchecker
+  bad/perf/loop-unfolded-once-bad (120 s)   **reject 37.93 s** @742,648 kB                reject 11.03 s @68,528 kB
+  bad/perf/ite-taken-branch-bad (110 s)     KILLED 110.10 s @867,144 kB                   **rc=134 crash class** 40.66 s @1,639,024 kB
+  bad/perf/proj-applied-struct-arg-bad(120) KILLED 120.04 s @546,592 kB                   reject 6.91 s @1,451,424 kB
+  bad/perf/proj-applied-struct-bad (130 s)  KILLED 130.07 s @573,984 kB                   reject 14.33 s @1,451,668 kB
+  bad/perf/short-circuit-and-bad (120 s)    KILLED 120.06 s @963,148 kB                   reject 15.51 s @1,552,632 kB
+  bad/perf/unfold-before-literal-bad (130 s)KILLED 130.04 s @595,692 kB                   reject 10.50 s @1,451,584 kB
+
+So the Kind-1 correction in PART 204 was right but not universal: **one** of the seven lane-cut rows really was a lane
+artefact — `loop-unfolded-once-bad` reaches its correct verdict (`reject`, "body type mismatch at line 84733") in
+37.93 s, which our 30 s default lane cuts and the arena's 120 s wall does not. The other five are genuine: bean is
+killed at the arena's own wall while peaking at only **0.55–0.96 GB** of a 4 GB envelope, and the reference reaches the
+right verdict in 6.9–15.5 s on the same bytes. Those five would be recorded `status=timeout` → `correctness="error"`.
+`ite-taken-branch-bad` is worth a second look: our `leanchecker` **crashes** (`rc=134`) on it at the official envelope
+in 40.66 s at 1.64 GB — the same published test family where the reference itself bad_allocs (PART 204:
+`gf3-matrix-product`, live `ite-taken-branch`), so the arena's "accept/reject" for that family is coming from a run with
+no memory cap at all.
+
+Lane arithmetic, stated without proposing a change: a 30 s → 40 s default lane would rescue exactly one fixture
+(`loop-unfolded-once-bad`) out of the seven lane-cut rows measured across PART 204 and this one, and would rescue none
+of the five killed at 110–130 s. Lane budgets are owner-only, so this is offered as arithmetic, not as a request.
+
+PART 208 (THE CEILING IS A FIXED **WORD** BUDGET, MEASURED EXACTLY: 2^27 STACK WORDS = 1 GiB, AND A FRAME'S WORD COST
+DIVIDES THE DEPTH YOU GET. 134,217,686 / 67,108,842 / 33,554,420 / 19,173,954 / 9,586,976 FRAMES FOR 1 / 2 / 4 / 7 / 14
+WORDS PER FRAME — ALL AT THE SAME 1,024 MiB OF STACK.)
+
+`framecost.sh` (new: `/tmp/opencode/framecost.ml` + `framecost.sh`, bare `ocamlopt -O2`, official `ulimit -v 4000000`
+on every attempt, one process per attempt, exit codes only) answers the question PART 203 deliberately left open: is the
+recursion ceiling a number of *frames* or a number of *stack words*? It runs the same non-tail recursion with k live
+locals forced across the recursive call, k = 0, 1, 3, 6, 9 (x86-64 OCaml has 6 callee-saved registers, so k ≥ 7 must
+spill), and bisects the last surviving depth for each shape:
+
+  shape   last surviving depth   2^27 ÷ depth   implied frame cost   stack at the flip   peak RSS
+  g0         134,217,686            1.0000            1 word            1,024 MiB         1,027 MiB
+  g1          67,108,842            2.0000            2 words           1,024 MiB         1,027 MiB
+  g3          33,554,420            4.0000            4 words           1,024 MiB         1,027 MiB
+  g6          19,173,954            7.0000            7 words           1,024 MiB         1,027 MiB
+  g9           9,586,976           14.0000           14 words           1,024 MiB         1,027 MiB
+
+Depth × frame-cost is constant to within 0.001 %, and every shape reaches overflow at the **same** stack size: 1,024 MiB
+= 134,217,728 words × 8 bytes = 2^27 words. So the reading is settled, and it is the one that was *not* the obvious
+one: `caml/config.h:197  #define Max_stack_def (128 * 1024 * 1024)` is a count of **stack words**, i.e. 1 GiB of stack,
+not 128 MiB of bytes. The residual left over from 2^27 (42, 44, 48, 50, 64 words across the shapes) is the small
+non-recursive part of each stack, which is why the boundary depths are not exact powers of two.
+
+Why this matters here rather than being a curiosity:
+
+* It puts a hard number under the kernel's `rec_depth > 12000` guard. The smallest ceiling measured above is 9,586,976
+  frames, for a 14-word frame — **~800× the guard**. Real checker frames (bean's whnf/infer pairs) are multi-word, so
+  bean and mean have depth in the millions, not in the hundreds of millions, and not in the tens of thousands either. The
+  guard is a policy choice that makes an over-nested export decline in milliseconds instead of filling 1 GiB of stack and
+  taking seconds; it is nowhere near the runtime's own limit.
+* It settles the unit *and* the deployment question together: the budget is compile-time, mode-independent (PART 203
+  confirmed main and spawned domains behave identically at the boundary) and independent of `ulimit -s`. The only way to
+  change it is to change the constant, which is not something bean or mean can do.
+* It gives a way to measure any future recursion-heavy bean path against a real bound instead of guesswork: bisect the
+  depth for the actual frame shape, then compare against 2^27 words. That is the instrument the deep-n21-style
+  capability work should use if it ever needs deeper recursion than the guard allows.
+
+Chain state: nothing in flight. `main` = `8278fb85`, gap tags 0, nothing landed, nothing published, no pin/tag/lane
+moved. STOP-AND-ASK **Q1–Q11** open; Q11 (three wrong verdicts, two accepts of `False`) is the one awaiting your ruling.
+
+PART 209 (THE QUOT ACCEPT IS LOCALISED BY A DIFFERENTIAL ON DOCTORED BYTES: BEAN DOES NOT SYNTHESIZE `Quot`, AND THE
+TYPE IT GIVES `Quot.{0}` IS THE ONE THE EXPORT CLAIMS.)
+
+`quot_mechanism_probe.sh` runs bean and mean on two **doctored scratch copies** of `bad/bugs/quot-bad-type` — these are
+not fixtures and no result here is a verdict about the published test; they exist only to discriminate which code path
+admits the proof. The published export's relevant lines are: expr 42 = `False` (line 63), the quot record
+`{"quot":{"kind":"type","levelParams":[11],"name":17,"type":42}}` (line 70), expr 47 = `Quot.{0}` (line 72), and
+`{"thm":{…"name":18,"type":42,"value":47}}` i.e. `inconsistent : False := Quot.{0}` (line 73).
+
+  variant (scratch bytes)                bean                              mean
+  published export                       **accept**                        **accept**
+  V1 quot record deleted                 **reject: "unknown constant Quot" (line 72)**   same message, same line
+  V3 quot record's type 42 → 43 (`∀ _, False`)  **reject: "body type mismatch" (line 73)**  same message, same line
+
+V1 settles the first half: with the record gone, `Quot` is unknown to bean, so bean **does not synthesize the genuine
+quotient declarations itself** — the export record is the only place it learns `Quot`. V3 settles the second half:
+change the exported type and the theorem's body stops matching it, at the theorem's own line, so the exported type is
+exactly what bean uses when it types a reference to `Quot`. Together they confirm the code reading in PART 205:
+`kernel/kernel.ml:1133  Decl.Quot { levels; ty; _ } -> ignore (wf ty levels)` well-formedness-checks the exported
+quotient type and nothing more, and a well-formed forged type (`False`) therefore types `Quot.{0}` as `False`.
+
+That also prices the two remedies the arena's own test text offers. Synthesizing the genuine `Quot` declarations
+kernel-side would make bean ignore the exported type entirely (and would change what happens in the V1 case); checking
+the exported type against Lean's fixed quotient signatures is the smaller change, and its regression target is already
+measured: the six quot pins `tutorial/126`–`131` (all `accept`, all passing today) plus the full 193. I am **not**
+building either: Q11 asks for your ruling on scratch patching and on landing, and a change that could alter a good
+fixture's verdict is yours to authorise.
+
+PART 210 (BEAN DOES NOT HANDLE HONEST MUTUAL INDUCTIVE BLOCKS AT ALL — AND ONE OF OUR AGREEMENTS WITH THE REFERENCE
+IS AN ACCIDENT, NOT A DETECTION. `proj-of-imax-prop` IS A TEST WE PASS FOR THE WRONG REASON.)
+
+`split_all_mechanism_probe.sh` (doctored scratch bytes again — not fixtures, not verdicts) rewrites the published
+`bad/bugs/inductive-split-all` record so that every entry declares the *honest* mutual block, `all: [7, 10]` on both
+types and both recursors:
+
+  bytes                                        bean / mean
+  published split encoding (each `all: [self]`) **accept**  ← derives `False`
+  honest mutual encoding (`all: [7,10]`)        **reject: "recursor with an unexpected name" (line 59)**
+
+So the sound encoding is rejected and the unsound one is accepted. The mechanism is exactly the one in the PART 205
+addendum: `bean/bean_scanner.ml:202` takes the inductive from `all`**[0]** and then demands the recursor's *name* match
+that inductive (`I.rec` plus `_N` variants), so a genuine two-type block whose second recursor is named `B.rec` fails
+the name test. This matches the kernel's own comment at `kernel/kernel.ml:900` ("Mutual/nested blocks stay declined by
+the scanner (P2-C2/C3)"). **bean therefore has no working support for honest mutual inductive declarations**, and
+`add_block` (`kernel.ml:1185–1192`) — which exists to handle them — is never reached in that shape.
+
+How exposed is that? Measured over all 238 live exports: exactly **two** contain an `inductive` record with a
+multi-element `all` list — `bad/bugs/inductive-forged-all` (1 such entry) and `bad/bugs/proj-of-imax-prop` (4 entries
+with `all: [23,24]`) — and both are tests the arena expects `reject`, on which bean **agrees**. So this gap costs us no
+wrong verdict on the corpus as it stands. But the two agreements are not the same kind, and one is not an agreement in
+the sense that matters:
+
+* `inductive-forged-all` — bean rejects with **"constructor result mismatch" at line 20**: `Fake.mk : False` instead of
+  `Fake`. That is the flaw the test exists to probe. Right verdict, right reason.
+* `proj-of-imax-prop` — bean rejects with **"recursor with an unexpected name" at line 139**. The test exists to probe
+  something else entirely: whether a kernel recognises that `Sort (imax 1 0)` normalizes to `Prop` and therefore forbids
+  a data projection out of it (the published description is explicit about the syntactic-vs-normalized sort test).
+  bean never gets there: its scanner bails on the mutual block's recursor naming first. **We record the expected verdict
+  by accident.** Any good export that used the same honest mutual encoding would be rejected by us, and any reshaping of
+  this one would move our agreement out from under us.
+
+This is the fourth distinct thing in the Q11 area, and the one that changes how a submission should be *described*:
+"193/193 pinned fixtures match" and "203/238 live fixtures agree with the reference" are both true as measurements, and
+neither says our agreements are for the reasons the tests exist. I have taken no action: adding mutual-block support is
+a kernel capability change (semantic, and it interacts with the 27-line kernel+mean headroom), and it belongs with
+**Q11** rather than being attempted in scratch without a ruling.
+
+PART 211 (THE `str-lit-utf8` FALSE REJECTION IS NOT A UTF-8 BUG — BEAN'S DECODER IS CORRECT — IT IS A MISSING POSITION
+IN THE LITERAL MACHINERY: THERE IS NO STRING-LITERAL→CONSTRUCTOR RULE ON THE DEFEQ PATH, AND AN ASCII-ONLY VARIANT OF
+THE SAME EXPORT FAILS IN EXACTLY THE SAME WAY.)
+
+The natural hypothesis came from the test's own description: Lean reduces a String literal per **Unicode scalar**, and
+`rpylean` failed this test by iterating raw UTF-8 bytes. So I checked ours, and it is not that. `bean/bean_backend.ml:277–294`
+(`utf8_codes`, `str_chain`) decodes 1-, 2-, 3- and 4-byte sequences and builds Lean's exact
+`String.ofList (cons (Char.ofNat c) …)` — per codepoint, correctly.
+
+`strlit_mechanism_probe.sh` (doctored scratch bytes, not a fixture, not a verdict) discriminates the two candidate
+causes. The published export puts the literal at line 10718 (`{"ie":8534,"strVal":"é€😀"}`, raw UTF-8) and the three
+scalars it must reduce to at lines 10723/10729/10735 (`natVal` 233 / 8364 / 128512), with a `rfl` theorem at line
+10749. Variant U1 makes the literal ASCII (`"abc"`) and the three scalars 97/98/99, so byte iteration and codepoint
+iteration give the *same* list and only the defeq machinery remains under test:
+
+  bytes                                   bean                        mean
+  published export                        reject "body type mismatch" (10749)   same
+  U1 ASCII literal + scalars 97/98/99     reject "body type mismatch" (10749)   same
+
+So the encoding is not the cause: the shape **`literal = String.ofList [Char.ofNat …]` never matches in bean**, UTF-8
+or not. Our reference checker accepts the published bytes in 0.05 s.
+
+The code says why. `kernel/kernel.ml:188–193` states the design in three positions — *"the kernel supplies the POSITION
+(fold before delta in whnf; offset rule in defeq; literal-to-ctor at iota), the backend supplies the MEANING"* — and
+measured against the code, those are exactly the three positions bean implements:
+
+* whnf fold: `nat_fold` (`kernel.ml:613`);
+* **defeq**: the Nat-only offset rule, `kernel/kernel.ml:805–807` (`O_zero`/`O_pred` on both sides);
+* iota: `ctor_form` at `kernel/kernel.ml:505`, the **only** place a literal is converted to constructor form.
+
+`bean_backend.ml:295–298` `ctor_form` *does* handle string literals (`| StrLit s -> Some (`Whnf (str_chain s))`), but it
+is reached only from iota, where a literal is the **major** argument of a recursor. In this fixture the literal is an
+*argument of `Eq`*, so the check happens in defeq, where no analogous string rule exists: `StrLit` meets a
+`String.ofList (cons (Char.ofNat 233) …)` spine with nothing converting it. The missing thing is a fourth position —
+literal-to-ctor (or a string offset rule) **in defeq** — not a decoder fix.
+
+Why the gate never saw it: our pinned corpus contains `strVal` literals in only four fixtures (`init-prelude` 25,
+`grind-ring-5` 33, `magma-list-deep-n21` 8, `magma-list-deep-n36` 8 — 74 occurrences), and `String.ofList` appears as a
+name in five of them, but **no pinned fixture states an equality between a String literal and an explicit `ofList`
+spine**. The iota position is exercised; the defeq position is not. That is the coverage shape behind PART 205's third
+wrong verdict, and it is the same lesson as PART 210 in a different part of the kernel: a green 193/193 says nothing
+about code paths the corpus does not reach.
+
+No action taken. Fixing this means adding a literal rule to the defeq path — a kernel semantic change, in the
+27-line kernel+mean headroom, with a real risk of making a currently-accepted fixture behave differently — so it belongs
+to **Q11** and waits for your ruling.
+
+PART 212 (A REASON LEDGER OVER ALL 71 PINNED `bad/` FIXTURES: 71/71 VERDICTS MATCH, BUT THE MESSAGES SAY WHICH RULES
+WE ACTUALLY ENFORCE — AND THEY SHOW ONE ACCIDENT, ONE OPEN AREA WE DECLINE IN FORCE, AND ONE MESSAGE FAMILY THAT IS
+BOTH OUR RIGHT ANSWER AND OUR WRONG ONE.)
+
+`bad_reason_ledger.sh` runs the landed bean over every pinned `bad/` fixture in the committed default lane and records
+the verdict **and the first rejection/decline message with its export line**: **71 rows, 71 verdict matches, 0
+mismatches, 0 VOID** (`/tmp/opencode/bad_reason_ledger.log`, re-runnable). The census of messages:
+
+  15  body type mismatch
+  11  recursor synthesis mismatch (bean cannot yet certify this variant) (open)     ← all 11 are our pinned `decline`s
+   5  projection from a non-structure type
+   4  recursor with an unexpected name
+   4  inductive type arity
+   3  projection extracts data from a Prop
+   3  expected a sort
+   3  constructor field has a non-positive occurrence
+   2  inductive type not sort-valued · 2 duplicate level parameter · 2 argument type mismatch
+   1  each: unsafeLoop rejected · unknown constant selfProof · universe level arity mismatch · recursor without inductive
+
+Six rows fire what I would call a **pipeline** message — an abort that happens before the rule the fixture exists to
+test. I checked all six against the arena's published description of each test:
+
+  fixture                          bean's message                     on target?
+  bugs/proj-of-imax-prop           recursor with an unexpected name   **NO** — the test probes whether `Sort (imax 1 0)`
+                                                                       is *recognized* as `Prop`; we never get there (PART 210)
+  other/extra-rec                  recursor with an unexpected name   yes — the test smuggles a recursor named `rogue`
+  tutorial/136_misnamed_rec_user   recursor with an unexpected name   yes — "the name must be `misnamed_rec.rec`"
+  tutorial/137_dup_rec_def2        recursor with an unexpected name   yes — reserved name given to another constant
+  tutorial/014_selfProof           unknown constant selfProof         yes — "a theorem cannot refer to itself"
+  bugs/orphan-rec                  recursor without inductive         yes as a decline — the recursor claims no inductive
+
+So one of 71 agreements is an accident, and it is the same fixture PART 210 found independently. That is the honest
+number to carry into any submission: **we match the reference on all 71 bad fixtures, and we can name the rule we
+enforced in 70 of them.**
+
+Two structural facts the census makes visible that the verdict-only ledger could not:
+
+* **Our 12 declines are one family.** Eleven are the same message, and the message contains the word **(open)** — bean
+  is saying "this recursor variant is outside what I can certify" rather than deriving the genuine recursor and
+  rejecting the forgery. `tutorial/073_BogusRecursor`'s own description spells out the two acceptable behaviours
+  (validate the handed-in recursor, or re-derive it and reject the proof) and says "either way, this test must be
+  rejected"; we do neither and decline. Under `lka.py`'s scoring that records `declined`, not `incorrect`, so it is not
+  a wrong verdict — but it is a capability statement, and a submission should say it that way.
+* **"body type mismatch" is both our right answer and our wrong one.** It is the message behind 15 correct rejections
+  here (`k-rec-conv`, `rec-k-lie`, `ruleKbad`, `105_proofIrrelevanceBad`, the eta tests, …) and it is *also* the message
+  behind the false rejection in PART 205/211 (`str-lit-utf8`, where the reference accepts). A shared message is not
+  evidence of a shared reason, which is exactly why a verdict-only "193/193" cannot be read as a correctness claim. The
+  15 rows are listed in the ledger and are the next tranche to check against the published descriptions, one by one.
+
+No action taken: no fixture, pin, tag or lane moved. The ledger is a measurement tool over the pinned corpus with the
+landed binary; running it is not a gate run and I am not presenting it as one.
+
+PART 213 (A CLAIM IN BOTH UPSTREAM DRAFTS TURNED OUT TO BE FALSE, AND I REMOVED IT: "NO FALSE ACCEPTS HAVE EVER BEEN
+OBSERVED" IS NOW A BOUNDED STATEMENT.)
+
+Both `upstream-draft/checkers/bean.yaml` and `checkers/mean.yaml` carried the sentence that all known divergences are
+"of the over-strict kind (reject/decline where Lean accepts)" followed by **"no false accepts have ever been observed"**
+across the 193-fixture differential, the grh campaigns and a 10 M-case fuzz campaign. Every part of that was true as
+stated about *those* campaigns — and PART 205 made the sentence false as a general claim, because we now have two
+measured accepts of published proofs of `False`. A claim that a partial audit supports and a measurement refutes is
+exactly what submission text must not keep.
+
+Both drafts now say what was measured, where, and what remains open: the differential record stands for the corpus we
+pin; on the arena's live corpus (each export sha256-matched to its published test) bean *and* mean accept
+`bugs/quot-bad-type` and `bugs/inductive-split-all`, reject `bugs/str-lit-utf8`, and mean additionally reaches
+`out of memory` (exit 3, never a verdict) on `perf/gf3-matrix-product` where bean declines — and none of those fixtures
+is in the corpus we pin. Both files cite PLAN parts 205 and 211 and state that nothing is submitted until **Q11** is
+resolved. Both still pass live-schema validation (`validate_arena_yaml.py`, PASS/PASS), and `draft_claim_audit.py`
+still traces every quoted number.
+
+This is a correction of submission text, not an action on any verdict, pin, lane, wall or fixture: publishing remains
+yours alone (**Q4**, **Q9**, and the sign-off rule), and nothing has been sent anywhere. The rule it came from is the
+PART 201 one, extended: *a claim in submission text is only as good as the widest measurement it makes*, and a claim
+about a corpus is not a claim about the arena's corpus.
+
+PART 214 (THREE AUDITS THAT PUT NUMBERS ON THE "DO WE REJECT FOR THE RIGHT REASON?" QUESTION: A PAIR TEST, A
+POSITION CENSUS OVER ALL 59 REJECTS, AND A CORPUS-WIDE SCAN OF THE ONE KERNEL RULE THAT IS STRICTER THAN LEAN'S.)
+
+(a) **Pair test** (`probe-drafts/pair_audit.py` → `/tmp/opencode/pair_audit.log`). A verdict cannot distinguish "our
+rule caught the flaw" from "our pipeline stopped earlier and happened to land on the expected verdict", so the testable
+substitute is the arena's own family structure: pair each pinned `bad/` fixture with its well-formed counterpart
+(same suite directory, arena `accept` outcome, descriptive-name ratio ≥ 0.62 after stripping the `NNN_` prefixes —
+without stripping them the ratio is meaningless: `132_dup_defs` matched `032_peano3`). **16 pairs** from 71 bad fixtures
+and 150 accept-side candidates; both sides run on the same export generation (pinned pairs), default lane, exit codes
+only:
+
+  discriminating (bad rejected, good accepted) **14**   declines-as-pinned **2**   over-strict on the good side **0**
+  accepts-the-bad-side **0**   verdict mismatch **0**   pairs with a side absent **0**
+
+The two non-discriminating rows are `tutorial/056_reduceCtorType.mk` and `tutorial/061_typeWithTooHighTypeField.mk`,
+both bean declines with "recursor synthesis mismatch … **(open)**", both pinned `decline` — and the audit also prints
+the arena's own expectation for each name: **the arena expects `reject` on both** while we pin `decline`. That is the
+PART 212 decline family seen from the other side: our pipeline gets *past* everything the good counterpart contains,
+so the decline is the capability, not an early abort. 55 bad fixtures have no accept-side counterpart in their suite,
+so this method simply does not decide them, and the log says so.
+
+(b) **Position census** (`/tmp/opencode/decl_vs_proof_probe.py` → `/tmp/opencode/decl_vs_proof.log`). bean reads an
+export in order, so "does bean reject the first k lines?" is monotone in k; bisecting k finds the **first record bean
+objects to**. Over all 71 pinned bad fixtures (12 slow-lane families kept out so this cannot contend with a heavy
+measurement): **59 rejects, 12 declines, 0 VOID, 0 prefix artifacts, 0 monotonicity violations**, and in **59 of 59
+rows the export line bean reports is exactly the first rejecting record** (`minimal_k == reported_line`) — a property
+worth knowing: our error line numbers are the location of the failing check, not a later symptom.
+
+  **46** reject at the export's **last record** — which is where these tests put their false claim (`nat-lit-add-bad`
+  asserts `Nat.add 123456789 987654321 = 1111111111`; `refute-cheap-first/last` "the declaration to check claims
+  `(false, count #n) = (true, count #(n+1))`"; `100_ruleKbad`, `101_ruleKAcc`, `116_funEtaBad`, `125_accRecNoEta`,
+  `k-rec-conv` are bogus-proof tests) or their bad declaration (the `dup_*` and positivity tests).
+  **13** reject **mid-file**, and each of those 13 was checked against the arena's own published description:
+
+    fixture                       bean's rule at the first rejecting record                       on target?
+    bugs/ctor-num-fields          constructor arity mismatch (the export lies with `numFields: 0`)   **yes**
+    bugs/level-imax-normalization body type mismatch at the `down` def (the universe-collapsing def) yes
+    bugs/nat-rec-k-lie            body type mismatch at the bogus `∀ n, g n` claim                  yes
+    bugs/nested-unused-param      projection from a non-structure type (the malformed `C.0 (C.0 w)`) yes
+    bugs/proj-of-stuck-prop       inductive type arity — see (c)                                    **yes**
+    bugs/proj-of-subst-prop       inductive type arity — see (c)                                    yes
+    bugs/rec-of-subst-prop        inductive type arity — see (c)                                    yes
+    other/extra-rec               recursor with an unexpected name (the smuggled `rogue`)           yes
+    other/orphan-ctor             constructor without inductive                                     yes
+    tutorial/136_misnamed_rec_user recursor with an unexpected name                                 yes
+    tutorial/140_falseFromUnsafe  unsafeLoop: 'unsafe' safety is rejected                           yes
+    tutorial/141_falseFromPartial partialLoop: 'partial' safety is rejected                        yes
+    bugs/proj-of-imax-prop        recursor with an unexpected name — the mutual-block naming gap    **NO** (PART 210)
+
+  So my initial worry about the "inductive type arity" trio is **retired**: they are detections on the axis. The
+  count of accidental agreements among the 71 pinned bad fixtures stays at **exactly one**.
+
+(c) **Why the trio is on target, read from both sides.** `inspect_reject_record.py` on the offending records: in
+`proj-of-stuck-prop` line 4742 the `inductive` declares `Native64ResultSortOwner` with `numParams 2, numIndices 0`
+and a type that after two binders is `Native64ResultSortGate.rec` applied to **8 arguments** — a *computed* sort in
+the position where a sort must be. bean's rule (`kernel/kernel.ml:1159–1165`: "the inductive type must be exactly
+params+indices Pi binders over a bare Sort", the comment citing Lean's own "final result must be a sort") whnfs that
+application, does not reach a Sort, and refuses the declaration. The arena's description of these three tests is
+exactly "a kernel can disagree with itself about whether the structure lives in `Prop`". bean disagrees in the safe
+direction, at the declaration, before the exploit's projection is ever reached.
+
+(d) **Coverage of that rule, counted over 431 exports** (`/tmp/opencode/bare_sort_scan.py` → `bare_sort_scan.log`):
+inductive declarations whose type is *not* syntactically `binders → bare Sort` occur in **5 fixtures only** — the
+three above plus `tutorial/046_inductBadNonSort` and `047_inductBadNonSort2` (the two "inductive type not sort-valued"
+rows of PART 212) — all of them `bad/`, all rejected. **No good fixture anywhere in the pinned or live corpus has that
+shape.** So bean's slightly-stricter-than-Lean form of the rule is paid for by nothing today: it is never exercised by
+an export Lean accepts. (Scanner note: the first run reported seven extra "missing" rows because the arena's live
+exports put a space after `"ie":` — a formatting artifact, fixed by allowing whitespace; the count above is post-fix.)
+
+Recorded so a submission can say the strongest true thing: on the pinned corpus we match the reference on **71/71**
+bad fixtures, we can name the rule we enforced in **all 59 rejections**, the rule is the one the test probes in **58 of
+59**, our 12 declines are one disclosed capability family, and exactly one agreement (`proj-of-imax-prop`) is
+accidental. No action taken: no fixture, pin, tag or lane moved; every tool here is read-only over the corpus.
+
+PART 215 (THE ONE PLACE BEAN READS AN EXPORTED COMPUTATION RULE, CENSUSED; `rec-missing-ih` RESOLVED AS A SOUND
+REJECTION; AND A PUBLISHED TEST WE DECLINE FOR A PURELY LEXICAL REASON.)
+
+**Where bean trusts, and where it does not.** `bean/bean_scanner.ml:4–8` states the design — *"Derive-don't-trust:
+export flags/metadata (k, rules, num*, hints) are only used to *decline* … Semantics are re-derived kernel-side"* — and
+the census shows how much of that is real:
+
+* `bean_scanner.ml:216` — `let rules = if nmot <= 1 then [||] else …`. For a **single-motive** recursor the export's
+  `rules` array is **never read at all**; the recursor enters only through `derive_recursor`/`synth_recursor` with
+  `is_def_eq` against the export (`kernel/kernel.ml:1107–1114`), and `flat_rules = [||]` means `flat_iota`
+  (`kernel.ml:588–600`) has no exported rule to execute. `rec_fields = [||]` with "the kernel derives the recursive
+  positions" (`bean_scanner.ml:222`), and `n_params` is re-derived (`:221`).
+* The **only** path that executes a rule the export wrote is the flattened multi-motive path, after
+  `derive_flat` re-verifies each rule is type-preserving (`kernel/kernel.ml:1064–1104`, whose comment says bean's
+  re-verification is *stronger* than Lean's two checks).
+
+`recursor_motive_census.py` (`/tmp/opencode/recursor_motive_census.log`) counts that exposure: **pinned corpus 812
+recursor records — 789 single-motive, 13 zero-motive, and just 10 multi-motive spread over 4 fixtures**
+(`bad/bugs/nested-unused-param` 2, `bad/bugs/proj-of-imax-prop` 2, `good/init-prelude` 3, `good/perf/grind-ring-5` 3).
+Live corpus: 1,706 records, 1,658 single-motive, **35 multi-motive in 14 fixtures**. So "bean runs a rule the export
+supplied" is a 1.2 % population in our pinned corpus, and every one of those records passes a kernel-side
+type-preservation proof first.
+
+**`rec-missing-ih` is therefore not an accidental agreement, and I can say why.** PART 214 flagged the asymmetry: its
+sibling `proj-of-stuck-prop` is refused at the declaration (line 4742) while `rec-missing-ih` is refused only at its
+last record (line 5526, "argument type mismatch", with `P(5525) = accept` measured), and the arena describes the defect
+as a *generated recursor whose reduction rule drops the induction hypothesis* — a declaration-flavoured flaw. The byte
+census settles it: **all 22 recursor records in that export have `numMotives = 1`**, so by `bean_scanner.ml:216` bean
+never reads the forged rules; it re-derives the recursor, and the exploit fails against the recursor bean built for
+itself. Different stop location, sound mechanism. Combined with the live corpus, bean's rejection of the flat-path
+rule-forgery tests `nested-rec-hijack`, `nested-rec-rule-nfields` and `rec-rule-proof-irrel-nested` (all `agree`, all
+multi-motive) says the trusting path is both narrow and covered.
+
+**Every bean decline on the live corpus, with its reason** (`/tmp/opencode/decline_reasons_live.sh` →
+`decline_reasons_live.log`, 17 rows, re-runnable): **13** "recursor synthesis mismatch (bean cannot yet certify this
+variant) (open)", **1** "recursor without inductive" (`orphan-rec`), **2** deliberate claim limits ("literal
+application of `Nat.shiftLeft` … outside bean's verified claims" on `nat-shift-huge`; the same for `Nat.pow` on
+`gf3-matrix-product`), and **1 that is not semantic at all**:
+
+  `bugs/nested-name-capture` — **declined: "non-ASCII \u escape" at line 53**
+
+Line 53 of that export is `{"in":52,"str":{"pre":0,"str":"\u03b1"}}`: the binder name **α**, which Lean's exporter
+escaped rather than writing as raw UTF-8. bean's JSON string decoder accepts `\u0000`–`\u007f` only
+(`bean_scanner.ml:47` "exports write raw UTF-8; only latin escapes here"; `:52` raises), so bean declines the whole
+433-line test before checking a single declaration. `unicode_escape_scan.py`
+(`/tmp/opencode/unicode_escape_scan.log`) shows how isolated it is: **it is the only export in either corpus that
+contains any `\u` escape at all** — 2 escapes, both non-ASCII, both in name entries — and no pinned fixture contains
+one. So our comment "exports write raw UTF-8" is true of every export we pinned and false of one export the arena
+publishes. The test itself is about name capture of the temporary `_nested.Cov_1.rec` during nested-inductive checking
+— a subject in the same family as our `all`-list gap — and we never reach it.
+
+**The accept census is closed.** Across all 238 live exports, the only fixtures bean **accepts** that the reference
+rejects are the two from PART 205 (`bugs/quot-bad-type`, `bugs/inductive-split-all`): `corpus_drift_v2.log` contains
+exactly two `bean=accept` divergences and no others.
+
+STOP-AND-ASK (new item under **Q11**, no action taken): the `\u`-escape decline is a one-line-shaped scanner fix —
+decode `\uXXXX` to UTF-8 instead of declining — but it changes what bean *accepts as input*, would add a verdict on a
+published test we currently decline, and is exactly the kind of change I am not authorised to make without a ruling.
+It is also the first case in this project where a fix would make a live fixture's honest verdict *better*, not worse,
+which I am flagging rather than deciding. Nothing was modified: the three tools here (`decline_reasons_live.sh`,
+`recursor_motive_census.py`, `unicode_escape_scan.py`) are read-only over the corpora with the built landed bean.
+
+*** STOP-AND-ASK Q12 (new; recorded, NO action taken) ***: **bean declines a published arena test for a purely lexical
+reason, and the fix is a bean-tier change I am not authorised to make.** `bugs/nested-name-capture` (433 lines, arena
+expects `reject`, the reference rejects it) is declined by bean at **"non-ASCII \u escape" at line 53**, because that
+line is the binder name `{"in":52,"str":{"pre":0,"str":"\u03b1"}}` — Lean's exporter escaped `α` instead of writing raw
+UTF-8, and `bean/bean_scanner.ml:52` accepts `\u0000`–`\u007f` only, on the assumption stated at `:47` that "exports
+write raw UTF-8; only latin escapes here". bean therefore never checks a single declaration of that test.
+
+What is measured, so the decision is priced rather than argued:
+* **blast radius zero on the pinned corpus** — `unicode_escape_scan.py` finds **no** `\u` escape in any of the 193 pinned
+  exports, and in the live corpus exactly **one** export contains one (2 escapes, both non-ASCII, both name entries). So
+  no currently-pinned verdict, and no currently-agreeing live verdict, can change.
+* the change is **bean-tier only** (the JSON string decoder in `bean_scanner.ml`, not the kernel): a handful of raw
+  lines against bean tier **584 / ≤ 760** and kernel+bean **1,778 / ≤ 2,000**, with the binding kernel+mean wall
+  **1,973 / 2,000** untouched.
+* the direction is the one your rules are relaxed about: it can only make a **declined** fixture get a real verdict on a
+  `bad/` test the reference rejects — never make a good fixture's honest verdict worse — but it *is* a semantic change
+  to what bean accepts as input (surrogate pairs, `\u0000`, and whether a decoded name must round-trip byte-identically
+  with Lean's own decoding are all judgement calls), and inventing a UTF-8 encoder in the scanner is your call, not mine.
+
+Ask: rule on whether bean should decode non-ASCII `\u` escapes at all, and if yes, whether the decoded form must be raw
+UTF-8 (what `bean_backend.ml:278 utf8_codes` already consumes) or whether bean should keep declining and simply disclose
+the limitation in the submission text. I have taken no action: no scanner file was touched, no fixture was added, and
+`nested-name-capture` is not in our corpus.
+
+PART 216 (THE AXIS CENSUS FINISHED: OF THE 59 BAD-FIXTURE REJECTIONS, BEAN'S FIRED RULE IS THE ONE THE TEST NAMES IN
+53, A DIFFERENT REAL RULE IN 5, AND THE TEST'S RULE IN 1 LESS THAN I CLAIMED — AND THE ONE CASE I PROBED DIRECTLY
+SHOWS BEAN HAS NO SAME-BLOCK DUPLICATE-NAME CHECK YET STILL REFUSES THE COLLISION.)
+
+`reject_axis_census.py` (`/tmp/opencode/reject_axis_census.log`) prints, for all 59 pinned rejections, bean's message
+at the first rejecting record next to the arena's own description of the test, and classifies each pair:
+
+  **53 axis match · 5 different rule, still legitimate · 1 accidental**   (mid-file group: 12 axis + 1 accidental;
+  last-record group: 41 axis + 5 other-rule)
+
+The five "different rule" rows are not wrong verdicts — bean objects to something real in the same file — but they are
+**not evidence that the axis the test names is enforced**: `constlevels` (bean: "let value type mismatch"; the test is
+about a constant with the wrong number of level parameters breaking an unfold), `tutorial/087_projOutOfRange` (bean:
+"expected a sort or function type" vs "out of range projection"), `tutorial/096_projIndexData` and
+`tutorial/097_projIndexData2` (bean: "projection from a non-structure type" vs "projecting data out of an *indexed*
+structure is not allowed"), and `tutorial/138_dup_ctor_rec` (bean: "universe level arity mismatch" vs "a constructor
+and a recursor with the same name"). These five, plus `proj-of-imax-prop`, are the rows to re-check first if the
+corpus is ever re-pinned against newer exports (**Q10**): they are where a re-shaped export could change our verdict.
+
+**`138_dup_ctor_rec` was worth a direct probe, and the probe found an enforcement fact about our scanner.** Its block
+(line 24) gives the constructor and the recursor **the same name id 2** (`dup_ctor_rec.rec`), and bean rejects the file
+with "universe level arity mismatch" — nothing about names. Reading the code: `bean/bean_scanner.ml:224`'s duplicate
+check is `List.iter (fun (n, _) -> if K.Env.lookup sc.env n <> None …) items`, i.e. it tests every block item against
+the environment *before* `add_block` runs, so **two items inside one block never collide in that check**; and
+`Env.add` is `Map.add` (`kernel/kernel.ml:318`) with `add_block` folding types, then ctors, then recs
+(`kernel/kernel.ml:1187–1193`) — a same-block collision would be absorbed by shadowing. `dup_name_differential.py`
+(`/tmp/opencode/dup_name_differential.log`) tests that on a bean-accepted good fixture (`042_pUnitType`, single type /
+single ctor / single rec, its constructor referenced nowhere else):
+
+  variant                                          bean
+  V0 published bytes                                **accept** (control)
+  V1 constructor renamed to the recursor's name     **decline: "recursor synthesis mismatch … (open)"**
+  V2 recursor renamed to the constructor's name     **reject: "recursor with an unexpected name"**
+  V3 published `138_dup_ctor_rec`                   reject: "universe level arity mismatch"
+  V4 V3's constructor given a fresh name            decline (inconclusive: the export's own recursor type still names
+                                                     the old name id, so the doctored bytes are internally inconsistent)
+
+So bean has **no explicit same-block duplicate-name rule**, but in every collision shape I could construct it still
+refuses the export — V2 through the scanner's recursor-naming rule, V1 through the recursor-synthesis gate (as a
+*decline*, exit 2), and 138 through a downstream level error. The honest statement is narrower than "bean checks
+duplicate names": bean refuses collisions, but *which* check refuses them is incidental, and one shape (V1) lands in the
+decline family rather than as a rejection. I have changed nothing: a same-block duplicate-name check would be a
+scanner rule (bean tier 584 / ≤ 760, so it fits the wall), and adding a rule that turns today's declines into
+rejections is a semantic change for you to authorise, not me — it belongs with **Q11**, and no candidate patch exists.
+
+PART 216 (THE AXIS CENSUS, FINISHED: OF THE 59 BAD-FIXTURE REJECTIONS BEAN'S FIRED RULE IS THE ONE THE TEST NAMES IN
+53, A DIFFERENT REAL RULE IN 5, AND NOT THE TEST'S RULE IN 1 — AND A DIRECT PROBE SHOWS OUR SCANNER HAS NO
+SAME-BLOCK DUPLICATE-NAME CHECK, THOUGH EVERY COLLISION I COULD CONSTRUCT WAS STILL REFUSED.)
+
+`reject_axis_census.py` (`/tmp/opencode/reject_axis_census.log`) prints, for each of the 59 rejections, bean's message
+at the first rejecting record next to the arena's own description of the test, and classifies the pair. The
+classification is my reading of those printed strings and every row can be re-checked against them:
+
+  **53 axis match · 5 different-but-real rule · 1 not the test's rule**  — mid-file group 12 axis + 1 not; last-record
+  group 41 axis + 5 different-rule.
+
+The five "different rule" rows agree with the reference today because bean objects to something real in the same file,
+but they are **not evidence that the axis the test names is enforced**: `bugs/constlevels` (bean: "let value type
+mismatch" vs a test about a constant carrying the wrong number of level parameters breaking an unfold);
+`tutorial/087_projOutOfRange` ("expected a sort or function type" vs "out of range projection");
+`tutorial/096_projIndexData` and `097_projIndexData2` ("projection from a non-structure type" vs "data projection out of
+an *indexed* structure"); `tutorial/138_dup_ctor_rec` ("universe level arity mismatch" vs "a constructor and a recursor
+with the same name"). Those five plus `bugs/proj-of-imax-prop` are the first rows to re-check if the corpus is ever
+re-pinned against newer exports (**Q10**): they are where a re-shaped export could move our verdict out from under us.
+
+**Why 138 fired a level rule, and what that reveals about the scanner.** The fixture's whole content is one block (its
+line 24, 24 lines total): the constructor is named `dup_ctor_rec.rec` and the recursor is named `dup_ctor_rec.rec` —
+**the same name id 2**, with the recursor's type expr 11 applying the motive to `dup_ctor_rec.rec` as if it were the
+constructor. bean rejects with "universe level arity mismatch", a name-blind symptom. Reading why the collision itself
+is never reported: `bean/bean_scanner.ml:224`'s duplicate guard is
+`List.iter (fun (n, _) -> if K.Env.lookup sc.env n <> None then raise (Bad ("duplicate declaration " ^ n))) items`,
+which tests each block item against the environment **before** `add_block` runs — so two items *inside one block* are
+never compared with each other — and `Env.add` is `Map.add` (`kernel/kernel.ml:318`) folded types-then-ctors-then-recs
+(`kernel/kernel.ml:1187–1193`), which overwrites silently. **`dup_name_differential.py`**
+(`/tmp/opencode/dup_name_differential.log`) tests the collision on a bean-accepted good substrate (`042_pUnitType`: one
+type, one ctor `PUnit.unit`, one rec `PUnit.rec`, and the constructor referenced nowhere else in the file):
+
+  variant                                          bean
+  V0 published bytes                                **accept** (control: the substrate is sound)
+  V1 constructor renamed to the recursor's name     **decline: "recursor synthesis mismatch … (open)"**
+  V2 recursor renamed to the constructor's name     **reject: "recursor with an unexpected name"**
+  V3 published `138_dup_ctor_rec`                   reject: "universe level arity mismatch"
+  V4 V3 with the constructor given a fresh name      decline (inconclusive by construction: the export's own recursor
+                                                     type still names the old name id, so the bytes are inconsistent)
+
+What is established and what is not: **no collision I could construct was accepted** — bean refused all three real
+variants — but *which* check refused them is incidental (the scanner's recursor-naming rule in V2, the recursor-synthesis
+gate in V1, a name-blind level error in V3), and V1 refused as a **decline** rather than a rejection. So the accurate
+claim is: bean's ingestion has no same-block duplicate-name guard, collisions are caught only as side effects of other
+rules, and one shape lands in the decline family. I am **not** claiming a soundness hole: none was demonstrated, and
+demonstrating one would mean constructing an export whose collision is otherwise consistent — a different exercise than
+these byte swaps.
+
+STOP-AND-ASK (added under **Q11**, no action taken): a same-block duplicate-name guard is a bean-tier addition (the
+guard sits in `bean_scanner.ml` where the duplicate check already is; bean tier 584 / ≤ 760 and kernel+bean 1,778 /
+≤ 2,000 both have room), and it would turn some today-declined or incidentally-rejected exports into explicit
+rejections. That is a new enforcement rule, i.e. a semantic change, so it is yours to authorise or decline; I have
+written no patch and touched no scanner file. What I would want from you is the ruling on whether "reject duplicate
+names inside a block" is a rule bean should have at all, given Lean's own `addInductive` behaviour on such exports.
+
+PART 217 (THE NAME-COLLISION EXPOSURE IS TWO RECORDS WIDE CORPUS-WIDE; THE DECLINE FAMILY DECOMPOSES INTO TWO SHAPE
+CLASSES; AND `inductive-split-all` IS ACCEPTED FOR A REASON I CAN NOW POINT AT IN ONE LINE OF THE SCANNER.)
+
+**Name collisions: finished from the corpus side.** `block_name_collision_scan.py`
+(`/tmp/opencode/block_name_collision_scan.log`) resolves every declaration name through its `pre` chain and asks: does
+any single `inductive` record declare the same full name twice? Across **193 pinned exports / 808 inductive records and
+238 live exports / 1,687 inductive records there are exactly two such records**, both in `bad/`, identical in both
+corpora:
+
+  `bad/tutorial/138_dup_ctor_rec` line 24 — `dup_ctor_rec.rec` declared as a **ctor and as a rec** (name id 2 both)
+  `bad/tutorial/139_DupConCon`     line 34 — `dup_ind_con_con.mk` declared as **two ctors** (name id 3 twice)
+
+bean rejects both (pinned pins: `reject`, `reject`), but by different rules, and the difference is worth having on
+record: **139 is caught by a genuine axis rule** — `bean: rejected: duplicate constructor (at line 34)`, raised by the
+kernel's own ctor-name fold (`kernel/kernel.ml:1167–1169`, "ctor names distinct: the kernel env has exactly one slot per
+name"), which is exactly the axis the test names. **138 is caught incidentally**, by the name-blind "universe level
+arity mismatch", on top of the ingestion facts PART 216 measured (`bean/bean_scanner.ml:224` tests block items against
+the *pre-block* environment, `Env.add` is `Map.add` at `kernel/kernel.ml:318`). No good fixture in either corpus
+contains a collision, so bean's missing cross-kind guard costs us nothing on the accept side; it is an unexercised
+rule, not an observed over-strictness.
+
+**The decline family, decomposed by the shape of the record bean objected to** (`recursor_capability_map.py` →
+`recursor_capability_map.log`; every decline row from `bad_reason_ledger.log` and `decline_reasons_live.log` dissected at
+the export line bean names). bean's single-motive gate is `synth_recursor` + `is_def_eq s.ty r.ty`
+(`kernel/kernel.ml:1110–1116`); the 12 pinned declines and 17 live declines break down as:
+
+| shape of the record bean declined | pinned | live |
+|---|---|---|
+| recursor with **`numMotives = 0`** (`050/051/052/053/056/061/073`) | **7** | 7 |
+| recursor with `numMotives = 1` whose type bean's synthesis does not reproduce (`large-elim-param` lv=2, `large-elim-prop-bool` lv=1, `level-imax-leq`, `nat-rec-rules`, plus live-only `rec-type-proof-irrel` (1 index) and `unit-rec-rule`) | **4** | 6 |
+| recursor record with **`all = []`** → `Scan "recursor without inductive"` (`orphan-rec`) | **1** | 1 |
+| deliberate claim limits (`Nat.shiftLeft`, `Nat.pow`) | 0 | 2 |
+| **lexical**: `non-ASCII \u escape` (`nested-name-capture`, Q12) | 0 | 1 |
+
+So the "one disclosed capability family" is really **two shape classes plus two odd cases**: zero-motive recursor
+records, and one-motive records over inductives where bean's elimination-level or index handling diverges; the corpus's
+13 zero-motive recursor records (PART 215's histogram `numMotives={0: 13, 1: 789, …}`) are precisely where the
+capability ends — precisely, since a follow-up scan names all 13: **one zero-motive record per fixture, 13 fixtures, all
+of them `bad/`, and bean refuses every one of them** — 8 as declines (the 7 above plus `orphan-rec`, whose record also
+has `all = []`) and 5 as rejections (`bad/other/extra-rec`, `tutorial/054_indNeg`, `057_indNegReducible`,
+`117_reflOccLeft`, `118_reflOccInIndex`). Identical counts in both corpora. **No export bean accepts contains a
+zero-motive recursor record**, which is the cleanest form of the capability boundary I have: bean has no support for
+`numMotives = 0` at all, and it fails closed rather than open.
+
+**Shape census over both corpora, with the verdict bean actually produced** (verdicts from the measurement logs —
+`expected.tsv` for pinned, `corpus_drift_v2.log` bean= columns for live — nothing was re-run):
+
+| shape | pinned exports | their verdicts | live exports | their verdicts |
+|---|---|---|---|---|
+| plain (single-motive, single-type, no nesting, no quot) | 182 | 111 accept / 57 reject / 12 decline / 2 timeout | 214 | 119 / 71 / 16 / 8 |
+| **`all` list length > 1** (an honest mutual block) | **1** | 1 reject (`proj-of-imax-prop`) | 1 | 1 reject |
+| **>1 type in one inductive record** | 1 | 1 reject | **2** | 1 reject (`proj-of-imax-prop`) + **1 accept (`inductive-split-all`)** |
+| nested inductive (`numNested > 0`) | 3 | 2 accept / 1 reject | 13 | 3 accept / 4 reject / 1 decline / 5 timeout |
+| multi-motive flat record | 4 | 2 accept / 2 reject | 14 | 3 accept / 5 reject / 1 decline / 5 timeout |
+| quot record present | 9 | 9 accept | 17 | 10 accept / 6 timeout / 1 rc=3 |
+
+**The false accept, localised to one scanner line.** `bad/bugs/inductive-split-all` (73 lines) is the *only* export in
+either corpus that declares a multi-type inductive record and is **accepted** by bean. Its line 59 declares `A` and `B`
+in one record, but each recursor's `all` list names only itself — `A.rec all=[7]`, `B.rec all=[10]` — the "split" the
+test is named for. bean reads **only the head of `all`**: `bean/bean_scanner.ml:202`,
+`let ind = match jarr (fld "all" r) with x :: _ -> get sc.names (jnum x) "name"`. The rest of the list is discarded, so
+bean treats the pair as two independent single-inductive blocks, certifies `A.rec` against the recursor bean
+synthesises for `A` alone, and accepts. The mirror image is PART 210's result: when the `all` lists are written honestly
+(`all=[7,10]` on both), both recursors' head is `A`, so the name rule at `bean_scanner.ml:207–214` demands both be
+called `A.rec` and the export is refused with "recursor with an unexpected name". That is why the kernel's own comment
+at `kernel/kernel.ml:898–900` ("Mutual/nested blocks stay declined by the scanner") is true for the honest shape and
+false for the split one, and why this export is the one published proof of `False` bean accepts.
+
+`quot-bad-type` sits in the quot row: all 9 pinned quot-bearing exports are accepted, and the one live `bad/`
+quot-bearing export is the false accept (PART 209's differential already localised it to the `Quot` record's *type*).
+
+STOP-AND-ASK (added under **Q11**, no action taken — no patch written, no file touched): the shape map makes one candidate
+rule stateable without implementing it. **Require every recursor's `all` list to cover the record's whole type list**
+(Lean's invariant for a mutual block), instead of reading only its head at `bean_scanner.ml:202`. Priced from the
+census above: it can change **exactly one verdict in either corpus** — `inductive-split-all`, currently a false accept,
+would be refused, matching leanchecker 4.36.0 and 35/37 arena entrants — with **zero** effect on any pinned fixture
+(neither pinned multi-type-block export would move: `proj-of-imax-prop` is already `reject` and stays refused for its
+own reason) and no effect on any accepted good fixture, because no good export in either corpus contains a multi-type
+inductive record. It is a semantic rule about what a legal export is, it is yours to authorise or reject, and honest
+mutual-block *support* (bean deriving a real mutual recursor, which is what `all=[7,10]` exports need) is a larger
+capability question in the same ruling. I am not writing it.
+
+PART 218 (ONE MORE PIECE OF EXPORT METADATA AUDITED FOR TRUST: THE PARAMS/INDICES SPLIT IS LOAD-BEARING IN BEAN — AND
+IT IS LOAD-BEARING IN THE SAME DIRECTION IN THE REFERENCE, MEASURED ON THE SAME BYTES.)
+
+`numParams` and `numIndices` are read verbatim from the export (`bean/bean_scanner.ml:191–192`) and used as a **split
+point**, not as a permission: `ind_telescope` takes `let np = i.n_params and ni = i.n_indices` (`kernel/kernel.ml:927`)
+and that boundary then decides which binders are parameters and which are indices in `valid_ind` (`kernel.ml:911–916`:
+param arguments must be literal param vars, index arguments must not mention the inductive), in `positivity`, in the
+minor types and induction-hypothesis types of `synth_recursor` (`kernel.ml:1000, 1022–1029`), and in the constructor
+arity check (`kernel.ml:1144`). `check_decl` guards only the **sum** — `List.length doms <> n_params + n_indices`
+raises "inductive type arity" (`kernel.ml:1163–1164`) — so an export that moves a binder across the boundary while
+keeping the total passes that guard. Nothing had ever measured what happens next.
+
+`param_index_split_probe.py` (`/tmp/opencode/param_index_split_probe.log`) measures it. Four bean-accepted good fixtures
+containing an indexed inductive record (`tutorial/043_eqType` 2/1, `other/nat-lit-add` 2/1,
+`tutorial/076_sortElimPropRec` 1/2, `tutorial/045_rbTreeDef` 1/2 with three ctors), each in three forms: **V0**
+published (control), **V1** `numParams−1 / numIndices+1`, **V2** `numParams+1 / numIndices−1` — same bytes otherwise.
+bean on the committed default lane, leanchecker 4.36.0 at the official envelope (`ulimit -v 4000000`), verdicts from
+exit codes only:
+
+  fixture / variant                bean                              leanchecker
+  043_eqType V0                    **accept**                        accept
+  043_eqType V1, V2                decline (recursor synthesis mismatch, open)   **reject** (both)
+  nat-lit-add V0                   accept                            accept
+  nat-lit-add V1, V2               decline (same family)           reject (both)
+  076_sortElimPropRec V0           accept                            accept
+  076_sortElimPropRec V1, V2       decline (same family)           reject (both)
+  045_rbTreeDef V0                 accept                            accept
+  045_rbTreeDef V1                 decline (same family)           reject
+  045_rbTreeDef V2                 **reject** ("constructor field has a non-valid occurrence")  reject
+
+**Tally: 8 variants; bean's verdict moved in 8/8, the reference's in 8/8; 0 bean-only, 0 leanchecker-only.** So the
+split is not inert metadata — moving one binder across it changes the verdict in both checkers — and bean's treatment
+agrees with the reference on every one of those byte-strings: **in no variant did bean accept something the reference
+rejected**. In 7 of 8 the *category* differs (bean declines, the reference rejects — the same capability family as the
+PART 217 decline census, arriving through the `synth_recursor` defeq gate) and in 1 of 8 both reject. Note also what did
+**not** fire: the sum guard at `kernel.ml:1163` never triggered, because these variants keep the total; what stopped
+them was the recursor defeq gate and, for `rbTreeDef` V2, the positivity/occurrence rule.
+
+Honest limits: V1/V2 are adversarial constructs built from published bytes, not arena tests and not fixtures — they say
+nothing about any published verdict, and they were run once each in their envelopes. They measure bean's *sensitivity*
+to a piece of export metadata and whether that sensitivity points the same way as the reference's. On this axis it
+does, which is the answer I wanted before claiming anything about the derive-don't-trust boundary being complete: the
+boundary holds for computation rules (PART 215: single-motive exports' rules are never read), for `k`, for Prop-ness and
+K-target-ness (`kernel.ml:893–900`), and now for the params/indices split — where the metadata *is* used, it is used in
+the direction the reference uses it, and the fall-back is a decline or rejection, never an accept. No repo file, pin,
+tag or lane was touched; nothing here is landed or proposed.
+
+PART 219 (THE ACCEPT SIDE AUDITED AT LAST: BEAN WAS ASKED WHETHER IT WOULD HAVE *NOTICED* A DEFECT IN THE 116 GOOD
+FIXTURES IT ACCEPTS — 431 DOCTORED MUTANTS, 428 REFUSED, 3 SURVIVORS, AND ALL THREE SURVIVORS ARE ACCEPTED BY THE
+REFERENCE ON THE SAME BYTES.)
+
+The doctrine so far has only ever interrogated the bad side (PARTs 212/214/217: every rejection located, its rule named,
+and compared with what the arena says the test probes). "Accepted" needed its own test: a checker can pass a good file
+without ever checking the declaration the file is about. `good_mutation_audit.py`
+(`/tmp/opencode/good_mutation_audit.log`) perturbs bean's accepts. **Scope:** 120 accept-pinned fixtures; the 4
+lane-tagged ones (`fueled-chain`, `grind-ring-5`, `magma-list-deep-n21`, `magma-list-pair-n7`) are excluded and listed
+in the log — judging a 4 GB / 300 s fixture in the default lane would produce a timeout, which is noise. **116
+fixtures**, each with its published bytes re-run as a **control** (116/116 accepted again: the pins reproduce) and up
+to five single-field mutations:
+
+  operator                                  what it breaks          mutants  verdicts
+  **M5** value := the declaration's own type   closed for closed       113   **113 reject, all "body type mismatch"**
+  **M4** value := another declaration's value  closed for closed        29   20 "body type mismatch", 9 level-parameter
+  **M1** value := an arbitrary earlier expr    blunt                   103   34 body mismatch, **56 "unbound de Bruijn index"**, 11 level, **2 accept**
+  **M2** type := an arbitrary earlier expr     blunt                   103   27 "expected a sort", **56 unbound index**, 7 body mismatch, 11 level, 1 sort-or-function, **1 accept**
+  **M3** a constructor's `numFields` ±1        axis of `ctor-num-fields` 83  **83 reject, all "constructor arity mismatch"**
+
+  **total 431 mutants: 428 reject, 3 accept, 0 declines, 0 timeouts.** bean never bailed out to exit 2 on a mutant.
+
+**Why two operators are called sharp.** A declaration's `value` and `type` are closed terms (`is_closed`,
+`kernel/kernel.ml:1130`), so M4/M5 replace closed-with-closed and *cannot* create a binding artifact; a refusal then has
+to come from a type rule. The blunt M1/M2 do create them: **112 of their 206 refusals are "unbound de Bruijn index"**,
+i.e. term well-formedness killed the file before the defeq check was ever reached. On the sharp subset the answer is
+unambiguous: **142/142 closed-for-closed substitutions refused, 133 of them by the defeq rule `body type mismatch`** —
+M5 (`value := its own type`, 113 mutants) is refused by the defeq rule in every single case. So bean's defeq check is
+demonstrably load-bearing across the accepted corpus, not assumed.
+
+**The three survivors, measured against the reference rather than argued.** Each was re-run through leanchecker 4.36.0
+on the same bytes, and **the reference accepts all three** (`survivors re-measured: {'accept': 3}`), which makes them
+innocuous mutations rather than findings: `tutorial/003_arrowType` (`value 2 → 1`) declares type `Sort 1` (its line 4 is
+`{"ie":0,"sort":1}`), and both `Prop → Prop` (expr 2) and `Prop` (expr 1) inhabit `Sort 1` — the mutant is simply
+another well-typed definition; `tutorial/080_nRecReduction` (`value 169 → 168`) replaces `app(143, 168)` with its own
+argument, which the reference also treats as well-typed; `tutorial/008_forallSortWhnf` (`type 7 → 11`) replaces the
+declared `Sort 0` with `app(app(8,9), Sort 0)`, again accepted by the reference. Had any of them been rejected by
+leanchecker while bean accepted it, that would have been a false-accept candidate in a file bean was supposed to have
+fully checked, and it would have gone to a mechanism differential and a STOP-AND-ASK. It did not happen.
+
+Honest limits: one mutation per field per fixture (the LAST declaration), five operators, bean side only — the mean tier
+was not swept; mutants are adversarial constructs derived from published bytes, not fixtures, and nothing in this PART
+says anything about a published verdict. What it does establish is the accept-side counterpart of the PART 214/217
+censuses: **of 431 ways to break a file bean accepts, bean noticed 428, and for the 133 sharp cases it noticed through
+exactly the rule that matters.** Nothing landed, no pin, tag or lane was touched, and no mutant was added to the corpus.
+
+PART 220 (THE SAME 431 ADVERSARIAL MUTANTS, RUN THROUGH BEAN **AND** MEAN IN ONE UNCONTENDED BATCH: 547 PAIRED RUNS,
+**0 DIVERGENCES**, AND ALL 428 REFUSALS CARRY THE SAME MESSAGE *AND THE SAME REPORTED EXPORT LINE* IN BOTH CHECKERS.)
+
+PART 219 measured bean only. The standing mean claim — "mean sweep: 193 fixtures, 0 divergences from bean pins" — is
+about published bytes. The stronger version of that claim is adversarial: bean and mean are **different ingests**
+(`bean_scanner.ml`/`bean_backend.ml` versus `mean_scanner.ml`/`mean_shared.ml` — 8 versus 39 banned-token occurrences in
+the current ledger, i.e. genuinely separate code) sitting on one shared kernel, so a divergence in what each one
+*notices* is possible in principle and invisible in a clean published sweep.
+
+`mutants_both_sides.py` (`/tmp/opencode/mutants_both_sides.log`, manifest
+`/tmp/opencode/mutants_both_sides.tsv`) rebuilds the PART 219 mutants by **importing** `good_mutation_audit.py`'s
+`mutants()` — one definition, no drift — and runs each published fixture (control) and each mutant through both
+checkers, sequentially, in the committed default lane, verdicts from exit codes only. Scope as in PART 219: 116
+lane-untagged accept-pinned fixtures, the 4 lane-tagged ones excluded. Whole batch: **81 s of wall clock, one
+contended-free chain, no build activity.**
+
+  controls (published bytes): **116/116 accepted by both** — no control failure.
+  verdict pairs over 547 runs:  **428 (bean=reject, mean=reject)  ·  119 (bean=accept, mean=accept)**
+    the 119 accepts are the 116 controls plus the three PART 219 innocuous survivors; 0 declines, 0 timeouts.
+  **agree = 547, diverge = 0.**
+  **Among the 428 agreeing refusals, the message *and the reported export line* are identical in bean and mean:
+  428 identical, 0 different.**
+
+Rule census, which is the same string on both sides in every row: 174 `body type mismatch` (113 of them from M5
+`value := the declaration's own type`), 112 `unbound de Bruijn index`, 83 `constructor arity mismatch`, 31 `invalid
+reference to undefined universe level parameter`, 27 `expected a sort`, 1 `expected a sort or function type`.
+
+What this establishes, stated at its true strength: the two checkers' agreement is not an accident over 193 particular
+files — on 431 perturbations inside files both accept, they land on the same verdict, the same rule, and the same record.
+That is the accept-side counterpart of the PART 214/217 bad-side censuses, and it is the strongest evidence in the
+project that the shared-kernel design transfers semantics intact across two independent ingests. It says **nothing**
+about soundness on published exports: the three live false accepts of **Q11** (`quot-bad-type`, `inductive-split-all`,
+`str-lit-utf8`) are *shared* bean/mean errors, not bean-only ones, and this audit does not touch them — it only shows
+that where bean and mean differ in code, they do not differ in verdict on these bytes. Limits recorded: good fixtures
+only, default lane, one rep per mutant, adversarial constructs rather than fixtures. One caveat so the 0 is not
+over-read: bean and mean **do** differ on published bytes in the *category* dimension — on `perf/gf3-matrix-product`
+mean reaches `out of memory` (exit 3, never a verdict) where bean declines (PARTs 205/213, disclosed in both upstream
+drafts) — so "0 divergences over 431 mutants" is a measurement about these bytes, not a theorem about the two tiers.
+Nothing landed; no pin, tag or lane was touched.
+
+PART 221 (THE `quot-bad-type` MECHANISM IS NOW CLOSED AT THE BYTE LEVEL — AND THE PROBE FOUND SOMETHING I HAD NOT
+ASSESSED: OUR `leanchecker` IS A **TWO-STAGE** CHECKER, THE DEFAULT LEAN KERNEL IS LENIENT ABOUT DECLARED QUOTIENT
+TYPES, AND BEAN DIVERGES FROM LEAN IN **BOTH** DIRECTIONS.)
+
+`quot-bad-type` (73 lines) in full, read out of its own bytes: line 60 `inductive Eq`, line 68 `inductive False` (no
+ctors), line 70 `quot kind=type name=Quot type=e42` where **e42 is `{"const": {"name": 15}}`, i.e. the type `False`**,
+line 73 `thm inconsistent : False := Quot`. The whole exploit is one declaration: the primitive quotient constant is
+given the type `False`, so the theorem's body infers `False` and matches its declared type. bean's quot gate is
+kind↔name equality plus "a genuine single-ctor `Eq` in the environment" (`bean/bean_scanner.ml:237–250`); the constant is
+then stored as `Decl.Quot { levels; ty }` and `check_decl` does `ignore (wf ty levels)` (`kernel/kernel.ml:1133`) —
+the declared type is type-checked, never compared with anything canonical.
+
+`quot_invariant_probe.py` (`/tmp/opencode/quot_invariant_probe.log`) runs eight scratch exports through bean, mean and
+leanchecker 4.36.0 (bean/mean = the pristine-`8278fb85` binaries; default lane; leanchecker at 4 GB / 600 s; exit codes
+only). Capturing leanchecker's **stdout**, which earlier probes threw away, is what produced the new fact:
+
+  variant                                        bean    mean    leanchecker
+  A0 published `quot-bad-type`                   accept  accept  **reject** — "Lean default kernel rejects the solution:
+      while replaying declaration 'inconsistent': (kernel) declaration type mismatch, 'inconsistent' has type
+      **{α : Prop} → (α → α → Prop) → Prop** but it is expected to have type False"
+  C1 quot record deleted                         reject  reject  reject  — bean: "unknown constant Quot (at line 72)"
+  C2 exploit thm deleted (`Quot : False` alone)  accept  accept  **reject** — "Lean default kernel **accepts** the
+      solution | **Quotient post-check rejects** the solution: Quotient constant mismatch on: Quot"
+  **C3 canonical `Quot` type transplanted**      **reject** reject reject — bean: "**body type mismatch (at line 84)**"
+      (the canonical Pi re-interned from `126_quotMkType` expr 43; leanchecker now rejects at the kernel stage)
+  E1 `126_quotMkType` with `Quot : Sort 2`       reject  reject  reject — bean: "expected a function type (at line 73)";
+      leanchecker: "Lean default kernel **accepts** | Quotient post-check rejects: Quotient constant mismatch on: Quot"
+  E2 same on `Quot.mk`                           reject  reject  reject — bean "expected a function type (at line 121)",
+      post-check "Quotient constant mismatch on: Quot.mk"
+  E3 kind=type record claiming kind "lift"       decline decline reject — bean "quot constant with unexpected name"
+  **E4 `Quot.mk` record deleted from 126**       **reject** **reject** **accept** — bean: "unknown constant Quot.mk (at line 120)";
+      leanchecker: "Lean default kernel accepts the solution"
+
+**What this establishes.** (1) Our `leanchecker` is **two stages**: the Lean default kernel, then a **"Quotient
+post-check"** that reports "Quotient constant mismatch on: `Quot` / `Quot.mk`". Every rejection in this table that is not
+a kernel rejection comes from that post-check. (2) **The Lean default kernel ignores the declared types of the four
+primitive quotient constants** — C2/E1/E2/E3 are *accepted* by it, and the canonical type appears in A0's kernel message
+(`{α : Prop} → (α → α → Prop) → Prop`) even though the export declares `False`. So bean's tolerance of `Quot : False` is
+**faithful to Lean's kernel**; bean's wrong verdict on `quot-bad-type` comes from the opposite choice: bean *stores and
+uses* the export's declared type, so the exploit type-checks. (3) bean diverges from Lean in **both** directions at the
+same time: it is **under-strict** where Lean is lenient-by-substitution (bean never compares a declared quot type with a
+canonical one) and **over-strict** where Lean is lenient-in-fact — `E4` shows Lean accepts an export that omits
+`Quot.mk` while bean rejects it, because bean infers the declared type of `Quot.ind`, which mentions `Quot.mk`. E1/E2 are
+also two different-rules agreements in the PART 214 sense: bean and the reference both refuse, for unrelated reasons.
+(4) **`C3` is the fix simulated without writing any code**: replace the declared `Quot` type with the canonical one and
+bean refuses the very same file — `body type mismatch (at line 84)` — for the same reason Lean's kernel does. That is the
+measured price tag for the quot half of **Q11**.
+
+**Blast radius census** (both corpora, quot records enumerated): **9 pinned quot-bearing exports, all 9 declare all four
+kinds (`type`/`ctor`/`lift`/`ind`); 17 live quot-bearing exports, 16 declare all four.** The one exception is
+`quot-bad-type` itself, which declares only `type`. So bean's undeclared-constant requirement (E4) binds on **no**
+published export today, and a canonical-signature rule would target exactly one published export. Both halves of that
+sentence matter: the fix is narrow, and the over-strictness is currently unexercised rather than absent.
+
+*** STOP-AND-ASK (reprices **Q11**'s quot item; no action taken, no file touched) ***: the quot fix is no longer
+hypothetical, it has two concrete shapes and I am not choosing between them. **(a) Lean-faithful substitution** — bean
+ignores the export's declared types for the four primitive constants and builds canonical ones (that is what Lean's
+kernel does, and what C3 simulated end to end). It costs a canonical `Quot`/`Quot.mk`/`Quot.ind`/`Quot.lift` telescope in
+the **kernel**, including the elimination level `max u 1`, against the binding kernel+mean wall with **27 lines** spare. The
+reduction side is already bean's own: `quot_reduce` (`kernel/kernel.ml:527–533`) implements Lean's `quot_reduce_rec`
+(`Quot.lift` at elim 5, `Quot.ind` at elim 4, reducing when the quotient is `Quot.mk` on three args) by name and
+position, not from any exported rule — so the missing piece is only the **types** of the four constants, and any canonical
+telescope built there must match exactly those arities, which is a consistency obligation the fix has to honour rather
+than something it can choose freely.
+**(b) verify-and-refuse** — keep the declared types but check them against canonical signatures, i.e. implement what the
+arena's *post-check* does. Cheaper in semantics, same telescope cost, and it would make bean's verdict on C2/E1/E2 match
+the reference's for the same reason. A precedent for either shape already exists in bean: `bean_scanner.ml:160–165`
+reserves `Quot`, `Quot.mk`, `Quot.lift` and `Quot.ind`, so any *non*-quot declaration taking one of those four names is
+declined ("X is reserved for the primitive quotient type") — bean already refuses the names; what it never checks is that
+the quot declarations themselves carry the canonical types. Separately, **E4 is a finding in its own right**: bean rejects an export shape Lean
+accepts, so if the corpus is ever re-pinned against newer exports (**Q10**) a quot-bearing export missing one of the four
+constants would be a bean-side false rejection. I have written no patch for either option and touched no scanner or
+kernel file.
+
+PART 222 (STAGE CENSUS OVER THE WHOLE PINNED CORPUS: **NOT ONE** OF OUR 191 MEASURABLE PINS IS PRODUCED BY THE
+QUOTIENT POST-CHECK STAGE PART 221 DISCOVERED — AND SIX FIXTURES ARE REJECTED BY THE REFERENCE **WITHOUT ANY MESSAGE**.)
+
+PART 221's discovery raised a direct question about our own gate: every pin in `tests/corpora/expected.tsv` was taken
+from the *combined* leanchecker tool, and bean implements a kernel, not a post-check. So how many of our 59 bad-fixture
+rejections are the reference speaking through a stage bean does not have? `lean_stage_census.py`
+(`/tmp/opencode/lean_stage_census.log`, manifest `lean_stage_census.tsv`) measures it: leanchecker 4.36.0 over the pinned
+corpus at the official envelope (`ulimit -v 4000000`, 600 s), **stdout captured**, sequential and uncontended, joined with
+the pin and with bean's message from `bad_reason_ledger.log`.
+
+  **187 default-lane pins: accepts 116 · kernel_rejects 65 · rejects-with-no-message 6 · post-check-stage rejections 0 ·
+  anomalies 0.** Plus the four lane-tagged pins leanchecker can run (`lean_stage_slowok.sh`): `magma-list-deep-n21`
+  accept 1.35 s / 552 MB, `magma-list-pair-n7` accept 1.05 s / 384 MB, `grind-ring-5` accept 1.20 s / 223 MB,
+  `fueled-chain` accept 0.06 s / 67 MB — all four "Lean default kernel accepts the solution". `fueled-chain`'s 0.06 s
+  agrees with the independently recorded 0.1 s at line 5403 of this plan, which is the cross-check that says the fast
+  number is real rather than a skipped file. **Total measured: 191 of 193 pins; the two owner-pinned beyond-harness
+  fixtures are not run** (the reference cannot produce a verdict on them in this harness).
+
+  pin × stage: `accept → accepts 120`, `reject → kernel_rejects 53 + silent 6`, `decline → kernel_rejects 12`.
+
+**The headline is a negative result.** Across the whole corpus, **the quotient post-check stage never fires on a pinned
+fixture.** Our gate is kernel-versus-kernel, and PART 221's discovery — real as it is — invalidates no pin and changes no
+comparison baseline: the post-check is what rejected bean's doctored `Quot : False` variants, not anything in
+`tests/corpora/arena/`. It also bounds the Q11 quot fix: its target (`bad/bugs/quot-bad-type`) is a *live-corpus* test,
+not one of our pins.
+
+**Six silent rejections, all in the `dup_*` family.** leanchecker exits 1 and prints *nothing* for
+`tutorial/132_dup_defs`, `133_dup_ind_def`, `134_dup_ctor_def`, `135_dup_rec_def`, `138_dup_ctor_rec`, `139_DupConCon`.
+For those six the reference's *rule* is unobservable from the tool — only the verdict is — which is exactly why the
+exit-code discipline in the gate exists. bean refuses all six: 132 through the ordinary-declaration guard (`duplicate declaration dup_defs (at line 7)`,
+`bean/bean_scanner.ml:163` — its two `def` records share the name at lines 6 and 7), 133/134/135 through the block-item
+guard (`:224` — each has a `def` at line 6 or 7 whose name is then re-declared inside the `inductive` record at line 27:
+`dup_ind_def`, `dup_ctor_def.mk`, `dup_rec_def.rec`), 139 through the kernel's own ctor-name fold
+(`kernel/kernel.ml:1167–1169`), and 138 through the name-blind level error discussed in PARTs 216/217. The census therefore lands the PART 217 collision finding on the reference's side too: the
+duplicate-name axis exists in the reference, it just speaks without a message.
+
+**And all twelve pinned declines are cases the reference decides.** Every `decline` pin is a `kernel_rejects` for
+leanchecker, so none of our 12 declines marks a fixture the reference also refuses to judge — each is a bean capability
+gap with a known right answer, which is the honest way to state the decline family in submission text.
+
+Two measurement-integrity notes, both caught by their own tell-tale numbers. (1) The first version of
+`lean_stage_slowok.sh` sent `/usr/bin/time`'s stderr to `/dev/null`, so wall and peak RSS were silently lost; re-run with
+the stats captured. (2) The first stage classifier labelled `rc=1` with empty stdout as "accepts", which surfaced in the
+cross-tab as **`pin=reject × accepts = 6`** — a contradiction with the gate, resolved only by looking at the six rows and
+finding they are leanchecker's *silent* rejections. A census that contradicts a green gate is a bug in the census, and
+that is the rule that caught it. Limits: stage attribution comes from leanchecker's own wording plus exit codes; silent
+rejections have no attributable rule; the two beyond-harness pins are unmeasured by construction. Nothing in the repo
+changed — no pin, tag or lane was read as an instruction or written.
+
+PART 223 (ACCEPT-SIDE DELETION AUDIT: **498 EXPORTS WITH ONE DECLARATION REMOVED — bean AND THE REFERENCE DISAGREE IN
+ONE DIRECTION ONLY, AND ZERO ROWS SHOW bean ACCEPTING WHAT THE REFERENCE REJECTS**.)
+
+PART 219/220 *added* defects to files bean accepts. PART 221 stumbled on the opposite probe shape by accident: deleting
+the `Quot.mk` record from `126_quotMkType` makes bean reject while leanchecker 4.36.0 accepts. Deleting a declaration
+record is the cleanest available test of a question this plan has never answered directly: **which declaration records
+does bean actually require, and is that the same set the reference requires?** A Lean export is a list of declarations,
+and each one is either needed by a later record or it is not, so exactly four outcomes are possible — and two of them are
+findings.
+
+`decl_deletion_audit.py` (`/tmp/opencode/decl_deletion_audit.log`, manifest `decl_deletion_audit.tsv`) measures it over
+the **116 lane-untagged `accept` pins**: 115 fixtures have ≤ 30 top-level declaration records (`def`/`thm`/`axiom`/
+`opaque`/`inductive`/`quot`) and **every one of their declaration records is deleted in turn**; `good/init-prelude`
+(1,777 declaration records) is sampled deterministically — its 4 `quot` records plus every 100th declaration in file
+order, 22 variants. **498 variants plus 116 controls**, bean at its lane (2 GB / 30 s), leanchecker 4.36.0 at the
+official envelope (`ulimit -v 4000000`, 600 s) with stdout captured, sequential and uncontended, exit codes only. All
+116 controls reproduced `accept` in both checkers in the same batch; no VOID, no wall, no OOM, no crash-class row.
+
+    bean          leanchecker      rows
+    accept        accept            134   the deleted declaration was dead weight
+    reject        reject            344   both require it
+    reject        accept             11   BEAN-ONLY requirement  (PART 221's E4 class)
+    decline       reject              9   bean's guard declines where the reference decides
+    accept        reject              0   ← the soundness-relevant class is empty
+
+**All 134 "both accept" rows are provably dead.** `deletion_deadness_check.py` (`/tmp/opencode/deletion_deadness_check.
+log`) reads the export bytes: for each such row it takes every name id the deleted record introduces (an `inductive`
+record introduces its type, constructors and recursors at once) and looks for them in the *remaining* records, treating
+`const.name` nodes, a constructor's `ind` link, a recursor's `all` list and a type's `ctors` link as references, and
+`def`/`thm`/`quot`/`inductive` name fields separately as re-declarations. Result: **134 unreferenced, 0 still referenced,
+0 re-declared.** bean never once accepted an export containing a constant use with no declaration behind it — the exact
+failure mode `quot-bad-type` is about, probed from the other side.
+
+**The mean side agrees record for record.** `decl_deletion_mean_leg.py` (`/tmp/opencode/decl_deletion_mean_leg.log`,
+`.tsv`) rebuilds the identical 498 variants and runs bean *and* mean: **498/498 identical verdicts, 0 divergences** — so
+the 11 bean-only rows are shared kernel behaviour, not bean-tier scanner code, which is what locates them for **Q10**.
+The same leg re-runs bean on all 498 variants as a determinism check on PART 223 itself: 498/498 verdicts reproduce and
+498/498 messages reproduce once the audit manifest's own 110-char truncation is accounted for (exactly 1 message is
+longer than 110 characters, longest 116; the single "mismatch" my comparison reported was that truncation, verified by
+re-comparing the two manifests on prefixes).
+
+**The 9 decline rows are bean's guards, and every one has a known right answer.** 6 are "quotients require a genuine
+single-ctor `Eq` in the environment" (deleting the `Eq` inductive from each of `126`–`131`), 2 are "Nat literal before
+genuine Nat is in the environment" (`102_aNatLit`, `103_natLitEq`), 1 is "recursor synthesis mismatch" (`perf/app-lam`);
+leanchecker **rejects** all 9. Together with PART 222's cross-tab (all 12 pinned declines are kernel-stage rejections
+for the reference) the decline family now has no row where the reference also refuses to judge.
+
+**The 11 bean-only rows are all quotient records, in seven fixtures.** `init-prelude` (deleting `Quot.mk`, bean:
+"unknown constant Quot.mk (at line 14564)"), and `tutorial/126` (del 73), `127` (del 73, 121), `128` (del 73, 100),
+`129` (del 73), `130` (del 73, 100), `131` (del 73, 121). `bean_only_rejection_mechanism.py`
+(`/tmp/opencode/bean_only_rejection_mechanism.log`) maps each reported variant line back to the published record and
+walks its expression DAG: 7 land on a `quot` record whose **declared type** mentions the deleted constant (e.g. deleting
+`Quot.mk` in 131 → bean reports the `Quot.ind` record at published line 121, whose declared type mentions `Quot` and
+`Quot.mk`), and 4 land on a later `def`/`thm` whose **body** mentions it. PART 224 then tests the two readings that
+table admits.
+
+PART 224 (TWO FOLLOW-UP PROBES SETTLE WHAT PART 223'S 11 BEAN-ONLY ROWS ARE: **THE REFERENCE *DOES* CHECK OPAQUE
+BODIES — bean IS NOT STRICTER THERE — AND THE REFERENCE KNOWS THE QUOTIENT GROUP CANONICALLY WHILE bean DEMANDS THE
+EXPORT DECLARE IT**. The second finding reprices **Q11**'s two options in opposite directions.)
+
+`opaque_body_probe.py` (`/tmp/opencode/opaque_body_probe.log`). Four of PART 223's 11 rows name a `def`/`thm` rather
+than a quot record, and two of those declarations are exported with `hints: "opaque"` (`127_quotIndType` line 124:
+`def quotIndType` hints=opaque, type e86, value e87 = `const Quot.ind us=[2]`; `128_quotLiftType` line 124 the same
+shape). bean re-checks every body it stores — `check_decl` runs `body_checked levels ty body` for `Definition`,
+`Opaque` and `Theorem` (`kernel/kernel.ml:1157–1158`), and its own comment says "opaque-hinted defs: value
+re-checked, defeq-transparent (export semantics, corpus-pinned)" (`kernel/kernel.ml:308–310`). If the reference skipped
+opaque bodies, bean would be strictly stricter than the reference in a whole class. It does not, measured on
+`127_quotIndType` with only the body changed:
+
+    variant                                       bean    mean    leanchecker 4.36.0
+    A1 opaque body replaced by a well-formed expr of the WRONG type          reject reject **reject** —
+        "while replaying declaration 'quotIndType': (kernel) declaration type mismatch"
+    A2 same defect, hints `{"regular": 0}` instead of `"opaque"`             reject reject reject (same message)
+    A3 opaque body replaced by a const to a NEVER-DECLARED name              reject reject **reject** —
+        "(kernel) unknown constant 'bogusConst'" (bean/mean: "unknown constant bogusConst (at line 126)")
+    A4 same as A3, non-opaque                                                reject reject reject
+    B1 an export that PROVES FALSE with the unsound step inside an opaque body: `def exploit : False := Quot`
+       hints=opaque, `thm inconsistent : False := exploit` (built on PART 221's C3, canonical `Quot` type)
+                                                                            reject reject **reject** —
+        "while replaying declaration 'exploit': (kernel) declaration type mismatch"
+    B2 as B1, non-opaque                                                    reject reject reject
+
+**A1 versus A2 and A3 versus A4 differ in exactly one field, the hint, and the reference's verdict does not change.** So
+the reference inspects opaque declaration bodies, resolves constants inside them, and bean's "value re-checked" choice
+matches it — bean is not over-strict here, and the sharpest form (B1) shows the reference cannot be walked into accepting
+a proof of `False` by burying the unsound step in an opaque body. All six rows agree across bean, mean and the reference.
+`opaque_and_dangling_census.py` (`/tmp/opencode/opaque_and_dangling_census.log`) sizes the surface statically: the pinned
+corpus has 6,833 declaration records of which **105 defs are hints=opaque** plus 22 separate `opaque` records; the live
+corpus has 18,523 declaration records, **128 hints=opaque defs** and 29 `opaque` records — and **zero dangling constant
+references in either corpus**: no published export uses a constant no record in the same file declares. That is the
+second, independent reason PART 223's bean-only class is currently unexercised (the first is PART 221's quot census: 9/9
+pinned and 16/17 live quot-bearing exports declare all four kinds). Integrity note on that script: its *combined*
+"declaration records by (kind, hints)" table is a merge, not a sum — the live corpus overwrites the pinned counts where a
+(kind, hints) pair appears in both — so only the per-corpus lines above are quotable, and they are the numbers used here.
+
+`builtin_quot_resolution_probe.py` (`/tmp/opencode/builtin_quot_resolution_probe.log`) then asks why the reference
+tolerated those 11 deletions at all, on `127_quotIndType`, deleting quot records one at a time:
+
+    variant                                    bean    mean    leanchecker 4.36.0
+    Q0 published                                        accept accept accept
+    R1 `quot kind=type Quot` record deleted             reject reject **reject** — "unknown constant 'Quot'"
+    R2 `Quot.mk` record deleted                         reject reject **accept**
+    R3 `Quot.lift` record deleted (unused here)         accept accept accept
+    R4 `Quot.ind` record deleted                        reject reject **accept**
+    Q1 all four quot records deleted                    reject reject reject — "unknown constant 'Quot'"
+    Q3 all four deleted + a new `def usesLift : <Quot.lift's own declared type> := Quot.lift`
+                                                        reject reject reject — "unknown constant 'Quot'"
+    Q4 the four quot records and the def deleted        accept accept accept   (negative control)
+    Q5 the `inductive Eq` record deleted                **decline** decline **reject** — "while replaying declaration
+        'Quot': (kernel) unknown constant 'Eq'"
+
+Read together with PART 221 the mechanism is now pinned down: **the reference treats the four quotient constants as a
+group it supplies canonically** — it ignores the export's declared types for them (PART 221: A0, C2, E1, E2), it needs
+only `Quot` itself declared (R1, Q1, Q3) and tolerates omitting `Quot.mk`, `Quot.lift` and `Quot.ind` (R2, R4, and 10 of
+PART 223's 11 rows), its canonical `Quot.lift` type mentions `Eq` (Q5: the export's own `Quot.lift` type mentions `Eq`
+and `Quot`, yet the rejection is reported on declaration `Quot`), and it then post-checks whatever the export *did*
+declare ("Quotient constant mismatch on: `Quot` / `Quot.mk`"). bean instead stores the export's declared types and
+requires every quotient constant a declaration mentions to have been declared — which is simultaneously its false accept
+(`quot-bad-type`) and its false-rejection shape (R2/R4).
+
+*** STOP-AND-ASK (reprices **Q11** again, sharper; no action taken, no file touched) ***: the two candidate shapes now
+have opposite consequences for the *over-strict* side, which is the side that matters for **Q10** re-pinning. **(a)**
+Lean-faithful substitution — bean supplies the canonical quotient group itself, as the reference does: it fixes
+`quot-bad-type` (PART 221's C3 proved the verdict change end to end) **and removes the 11-row bean-only rejection class**,
+at the cost of a canonical `Quot`/`Quot.mk`/`Quot.lift`/`Quot.ind` telescope in the kernel against the 27-line
+kernel+mean headroom, honouring the arities bean's own `quot_reduce` (`kernel/kernel.ml:527–533`) already depends on.
+**(b)** verify-and-refuse — bean keeps the export's declared types and checks them against canonical signatures: it fixes
+`quot-bad-type` and **leaves the 11-row class in place**. bean already reserves the four names for non-quot declarations
+(`bean_scanner.ml:160–165`) and already declines when a genuine `Eq` is missing, so both shapes have precedents in the
+bean tier. I have written no patch for either and touched no scanner or kernel file.
+
+PART 225 (THE SAME DELETION PROBE RUN AGAINST THE **LIVE** ARENA CORPUS — 472 MORE VARIANTS, SAME SHAPE OF ANSWER:
+**ZERO** bean-accepts-where-the-reference-rejects ROWS, AND THE ONLY bean-only REJECTIONS ARE THE QUOTIENT RECORDS AGAIN.)
+
+Q11's three wrong verdicts were found on live exports, and **Q10** asks what our gate would look like if it were re-pinned
+against that newer set, so the deletion probe had to be repeated where the bytes are new. `live_deletion_audit.py`
+(`/tmp/opencode/live_deletion_audit.log`, manifest `live_deletion_audit.tsv`) takes the live exports whose recorded bean
+verdict in `drift_manifest_v2.tsv` is `accept` in the **default** lane, with ≤ 30 declaration records and ≤ 6,000 lines:
+**114 exports, 472 variants**, every declaration record deleted in turn, plus 114 in-batch controls (all 114 accepted the
+published bytes again). Excluded and listed: 26 exports, among them `init-prelude` (1,840 declarations),
+`bugs/str-lit-utf8` (295), `bugs/nat-shift-huge` (163), and the slow-lane accepts, which are owner envelopes. Same
+binaries (`probeP_base`, pristine `8278fb85`), same envelopes (bean 2 GB / 30 s; leanchecker 4.36.0 at `ulimit -v
+4000000` / 600 s, stdout captured), same exit-code discipline, uncontended.
+
+    bean          leanchecker      rows
+    accept        accept            126
+    reject        reject            328
+    reject        accept             10   BEAN-ONLY requirement
+    decline       reject              8
+    accept        reject              0   ← again empty
+
+All 10 bean-only rows are `quot` records in the six `tutorial/126`–`131` fixtures — byte-for-byte the same mechanism as
+PART 223's pinned rows and PART 221's E4 — and the deadness cross-check repeats exactly: of the 126 both-accept variants,
+**126 are provably unreferenced after the deletion, 0 still referenced, 0 re-declared**
+(`deletion_deadness_check_live.log`; the script now takes the manifest, fixture root and log as arguments, and its pinned
+re-run still reproduces PART 223's 134/134/0/0).
+
+**What this buys.** For **Q11**: declaration deletion is not a route to a wrong verdict on the newer corpus either — across
+970 deletion variants in total (498 pinned + 472 live) bean has never accepted a file the reference rejects. For **Q10**:
+the false-rejection class that re-pinning would have to survive is *only* the quotient-record requirement, and it fires on
+**no published export in either corpus**, because every quot-bearing export we have (9/9 pinned, 16/17 live, the
+exception being `quot-bad-type` itself) declares the constants the others mention. So the risk that re-pinning turns a
+reference-`accept` into a bean rejection is currently zero on known bytes and confined to one rule — which is the same
+rule **Q11** option (a) would remove and option (b) would keep. Limits: the live sweep covers 114 of the 140
+bean-accepted live exports (26 excluded by the declaration/line cap or by lane, listed in the log); the two
+beyond-harness families are not in scope at all; and a variant is doctored bytes, never a fixture. Nothing in the repo,
+and no pin, tag or lane, was read as an instruction or modified.
+
+PART 226 (THE 12 PINED DECLINES JOINED AGAINST THE ARENA'S OWN ACCOUNT OF EACH TEST: **ALL 12 SIT ON TESTS THE ARENA
+DECLARES `reject`, NONE IS `either`, AND ON 11 OF 12 ONLY ONE OF 37 ENTRANTS ALSO DECLINED** — WHICH IS THE HONEST,
+PRICED FORM OF THE CAPABILITY DISCLOSURE.)
+
+`decline_vs_test_description.py` (`/tmp/opencode/decline_vs_test_description.log`) is a static join, not a measurement:
+bean's decline rule and reported export line come from the already-recorded `bad_reason_ledger.log` (its 12
+`want=decline got=decline` rows), the pins from `tests/corpora/expected.tsv`, and the test descriptions, declared
+outcomes and entrant tallies from the acquired `/tmp/opencode/arena_results.json` (278 tests, 10,286 entrant runs). No
+checker was run and nothing in the repo was read as an instruction or modified.
+
+  * **Declared outcome, all 12: `reject`.** None is `outcome: either` (the 30 arena tests excluded from scoring), so no
+    decline sits on a test with no published right answer.
+  * **Entrant behaviour:** on 11 of the 12, exactly **1 of 37 entrants declined** and 36 rejected; on
+    `bugs/level-imax-leq` **all 37 entrants rejected**. A decline is therefore not "everyone struggles here": it is bean's
+    own position, on tests where the entrant field nearly unanimously produces the rejection.
+  * **What each test says it probes** (first line of the arena's own description) is exactly bean's derive-don't-trust
+    zone: `bugs/large-elim-param` (large-elimination restriction mis-implemented), `bugs/large-elim-prop-bool` (a `Prop`
+    inductive given the `Type` recursor), `bugs/level-imax-leq` (`leq(imax(u,v)+1, imax(u,v))`), `bugs/nat-rec-rules`
+    (recursor-rule validation), `bugs/orphan-rec` (a recursor claiming no inductive), `tutorial/050`–`053` (constructor
+    parameters / result parameters / result levels swapped, type occurring in an index position), `tutorial/056` (the
+    kernel must *not* reduce a constructor's own type), `tutorial/061` (fields from higher universes), `tutorial/073`
+    ("a kernel must not blindly trust the recursors it is handed").
+  * bean's side of every row is one of two messages: "recursor synthesis mismatch (bean cannot yet certify this variant)
+    (open)" ×11 and "recursor without inductive" (`bugs/orphan-rec`) ×1.
+
+*** STOP-AND-ASK (priced candidate under **Q11**, NOT written; no file touched) ***: those descriptions make a second
+candidate visible. Every decline this project has measured — the 12 pins here, the 9 rows in PART 223's deletion audit,
+and the 8 in PART 225's — is a fixture the **reference rejects**, so a rule that turns "bean cannot certify this
+recursor" from a `decline` into a `reject` would move 12 pinned rows and 17 live rows from "declined" to agreement with
+the reference. It is not free: the same guard fires on exports bean *cannot* see through, and if any export the reference
+*accepts* ever reaches that guard, the change converts a defensible decline into a false rejection — a stop condition I am
+not permitted to weigh on my own. Measured so far the risk is empty (no measured decline row has ever had a reference
+accept), but "measured so far" is exactly the phrase that needs your ruling. I have written no patch and touched no
+scanner or kernel file.
+
+PART 227 (STAGE CENSUS OVER EVERY QUOT-BEARING EXPORT IN EITHER CORPUS: **NOT ONE PUBLISHED TEST ANYWHERE IS REJECTED BY
+THE "QUOTIENT POST-CHECK" STAGE — AND `quot-bad-type` IS REJECTED BY THE REFERENCE'S *KERNEL*, SO BEAN'S QUOT FALSE
+ACCEPT IS A KERNEL-VS-KERNEL DISAGREEMENT, NOT A MISSING-STAGE EXCUSE**.)
+
+PART 221 discovered that our `leanchecker` 4.36.0 is two-stage (the Lean default kernel, then a "Quotient post-check"
+reporting "Quotient constant mismatch on: `Quot` / `Quot.mk`"), and PART 222 showed that stage fires on no pinned
+fixture. The remaining question is the one a submission has to answer, because bean implements a kernel and no
+post-check: **is there a published export whose rejection comes only from that stage?** Such a test would be one bean
+structurally cannot reproduce — it would have to accept it (a false accept) or refuse it for an unrelated reason. Only
+exports that declare quotient constants can possibly trigger that stage, and they are a small enumerable set, so this is
+settled by measurement rather than argument.
+
+`quot_stage_census.py` (`/tmp/opencode/quot_stage_census.log`, manifest `quot_stage_census.tsv`, 2,258 s uncontended):
+all **26 quot-bearing exports** — 9 pinned, 17 live — through bean and mean in their lanes and leanchecker 4.36.0 at the
+official envelope (`ulimit -v 4000000`, 600 s) with stdout captured, classified as accepts / kernel_rejects /
+kernel_accepts_then_post_check_rejects / post_check_only / silent / unclassified.
+
+  **Reference stage tally over the 26: accepts 21 · kernel-stage rejections 3 · unclassified 2 · post-check-stage
+  rejections 0.**
+
+**The nine pinned quot-bearing fixtures are green on all three sides** — `tutorial/126_quotMkType`, `127_quotIndType`,
+`128_quotLiftType`, `129_quotSoundType`, `130_quotLiftReduction`, `131_quotIndReduction`, `init-prelude`, and the two
+slow-lane heavies `perf/fueled-chain` and `perf/grind-ring-5`: bean accept, mean accept, reference accepts, each measured
+in its own lane. On the live set the same six tutorials plus `init-prelude`, `perf/grind-ring-5` and
+`perf/loop-unfolded-once` also agree accept-side, and `perf/loop-unfolded-once-bad` is a **new agreement on a fixture we
+do not pin**: bean and mean reject with "body type mismatch (at line 84733)" and the reference rejects at the kernel
+stage.
+
+**`bugs/quot-bad-type`, the false accept, is a kernel-stage rejection.** bean accept, mean accept, leanchecker
+`kernel_rejects`. Whatever the mechanism difference PART 221 measured, the disagreement is kernel against kernel: the
+post-check is not what bean is missing, and cannot be offered as an explanation. It is also the only quot-bearing export
+in either corpus that declares fewer than four kinds (`type` only).
+
+Seven rows disagree somewhere between the three checkers; **all seven are live-only rows, none is one of our pins**, and
+six of them are the known heavy-`perf` envelope problem rather than a verdict error: live `perf/fueled-chain` (bean dies
+by signal — Python rendered it `rc=-6`, i.e. class 128+6 = SIGABRT, "Fatal error: allocation failure during minor GC" —
+with mean at `Out_of_memory` rc=3, while the reference accepts); live `perf/grind-field-kernel-cancel`, `ite-taken-branch`,
+`ite-taken-branch-bad`, `short-circuit-and`, `short-circuit-and-bad` (bean and mean produce no verdict inside the envelope
+used; the reference accepts three, kernel-rejects one, and **dies itself with no verdict** on `ite-taken-branch-bad`,
+exit class 134). The seventh is `quot-bad-type` above.
+
+Two integrity notes, both from my own numbers. (1) **The envelopes in this census were stricter than the committed lane**:
+it used 4 GB / **300 s** for lane-tagged rows, while `scripts/corpora-check.sh` (lines 15–19, 36) commits the slow lane at
+4 GB / **600 s**. So its `timeout` rows are not the committed lane's verdict, and `quot_stage_lane_recheck.sh` re-measures
+bean, mean and the reference at the committed envelope for the five affected fixtures; PART 228 will report those rows.
+(2) The stage classifier reports **`unclassified` twice**, and both are honest non-findings: `ite-taken-branch` (exit 1
+with wording the classifier does not recognise — consistent with the recorded leanchecker OOM/bad-alloc behaviour on that
+fixture) and `ite-taken-branch-bad` (a signal death, class 134, which is not a verdict at all). A census that cannot name
+a stage says so rather than guessing. Read-only throughout: no pin, tag, lane or repo file was read as an instruction or
+modified.
+
+PART 228 (A SUBMISSION PRICED END-TO-END ON THE LIVE BYTES — bean's 238 recorded verdicts pushed through the arena's own
+scoring rule: **203 correct, 3 wrong, 32 declined** — plus the committed-lane recheck of the quot-bearing heavies, a
+census of where OUR leanchecker disagrees with the PUBLISHED reference, and an erratum about which manifest column is
+bean's verdict.)
+
+**1. The score projection.** `bean_submission_score_projection.py` (`/tmp/opencode/bean_submission_score_projection.log`,
+manifest `.tsv`) takes bean's 238 live-corpus measurements from `corpus_drift_v2.log` (verdict, wall, peak, envelope, exit
+codes only) and runs them through the arena's own rule, re-implemented from `arena_lka.py` rather than remembered: rows at
+`:1785-1801` (`declined` → "declined" whatever the expected outcome; `error`/`timeout` → "error"; `outcome: either` →
+"either", excluded; else match/mismatch) and the published columns at `:2086-2143` (a decline, error or timeout is counted
+as `declined`; only a wrong verdict counts as `wrong`; `either` excluded). No checker was run by the script. In the live
+tarball **no fixture is `outcome: either`** — all 30 of them are outside it — so every row is scored.
+
+    arena says `accept` (140):  128 correct / **1 wrong** / 11 declined
+    arena says `reject` (98):    75 correct / **2 wrong** / 21 declined
+    `official` (Lean itself) on the same 238: 140 / 0 / 0 and 98 / 0 / 0
+
+The 3 wrong are exactly **Q11's three**: `bugs/inductive-split-all` and `bugs/quot-bad-type` (bean accepts, reference
+rejects) and `bugs/str-lit-utf8` (bean rejects, reference accepts). The 32 declined are the 17 recursor-family and
+Nat-literal declines plus the 15 `perf/*` no-verdict rows. In the published entrant field on the same 238 fixtures, 13 of
+37 entrants score 238 correct with no wrong verdicts, and bean's projection would sit behind 31 of 37, closest in shape to
+`vow-lean-kernel` (201/3/16/18) and `mini` (182/0/12/44) — both entrants that declare a 30 s checker `timeout`.
+
+**2. The wall arithmetic, applied rather than asserted.** `perf_wall_gap.py` (`/tmp/opencode/perf_wall_gap.log`) joins the
+same fixtures with what the field pays for them: Lean's own kernel decides them in 0.04–42.8 s at up to 8.36 GB, the
+fastest entrants in 0.01–0.63 s. Applying `min(test.timeout, checker.timeout)` to our own measured walls, **exactly two of
+bean's honest accepts arrive too late to survive upstream**: `perf/magma-list-pair-n7` (accepted in **75.72 s** against a
+**60 s** test wall) and `perf/proj-applied-struct` (**570.56 s** against 230 s) — those two move from `correct` to
+`declined` (variant B: 126/1/13 and 75/2/21, i.e. **201 correct**). Your two slow-lane heavies land on opposite sides of
+that line on live bytes: **`magma-list-deep-n21` fits** (56.57 s / 1.07 GB against a 70 s wall) and `grind-ring-5` fits
+(17.63 s / 0.95 GB against 50 s). Eight fixtures were a *range* rather than a number because bean gave no verdict inside
+our 2 GB / 30 s default lane while the arena would give 40–130 s; **two of those are already settled dead** by the earlier
+arena-wall probes in `drift_divergence.log` (`grind-field-kernel-cancel` killed at 120 s / 1.51 GB; `proj-lazy-struct`
+killed at 40 s / 1.77 GB), leaving **six `perf/*-bad` fixtures open** (110–130 s walls) and a best case of **207 correct**.
+
+**3. The committed-lane recheck, rows measured so far.** `quot_stage_lane_recheck.sh` (bean, mean and the reference all at
+4 GB / **600 s**, the wall `scripts/corpora-check.sh:15-19,36` actually commits — the PART 227 census had used 300 s) run
+sequentially and uncontended, exit codes only, environment stamped:
+  * `good/perf/grind-field-kernel-cancel`: bean **rc=124** 600.06 s / 2,665,572 kB; mean **rc=124** 600.33 s /
+    3,304,596 kB; leanchecker 4.36.0 **rc=0 accept in 51.71 s at 339,280 kB** ("Lean default kernel accepts the
+    solution"). So this is a bean/mean capability gap at the committed envelope, not a lane artefact — bean needs >600 s
+    where the reference needs 52 s, and the arena would give it 120 s, at which it was already seen killed.
+  * `good/perf/ite-taken-branch`: bean **rc=124** 600.24 s / 1,938,224 kB; mean **rc=124** 600.33 s / 2,879,476 kB;
+    leanchecker **rc=1 reject in 7.74 s at 1,639,324 kB with no stdout at all**.
+  `ite-taken-branch-bad`, `short-circuit-and` and `short-circuit-and-bad` were still running when this entry was written;
+  their rows are appended below when the run completes (`/tmp/opencode/quot_stage_lane_recheck.log`).
+
+**4. Where OUR reference disagrees with the PUBLISHED reference (read this before using leanchecker as an oracle on live
+bytes).** `reference_instability_census.py` (`/tmp/opencode/reference_instability_census.log`) joins our three recorded
+leanchecker 4.36.0 sources (all at 4 GB / 600 s) against the published `official` rows: **5 local runs do not reproduce
+the published verdict, 3 of them produce no verdict at all.** The sharpest is `perf/ite-taken-branch`: published
+`accepted` in 16.37 s at 1.79 GB, ours `rc=1 reject` twice (7.74 s / 1.64 GB, silently) and `rc=134 std::bad_alloc` once.
+`perf/gf3-matrix-product` crashes locally (rc=134, 669 MB) against a published accept at 3.81 GB. The reason is that
+`lka.py:1766-1770` passes the entrant **only a wall — no memory limit at all** — so the published rows are no-limit
+behaviour and our 4 GB sweep envelope asks a stricter question. Consequence for **Q10**: if the corpus were re-pinned
+against live bytes using *our* leanchecker as the oracle, `perf/ite-taken-branch` would be pinned `reject` on an envelope
+the arena does not use; the oracle for a re-pin or a submission claim has to be the published row, or the envelope has to
+be lifted. Also recorded: `drift_divergence_probe.sh` **discards leanchecker's stdout**, which PART 221/222 showed can be
+the only place a reference verdict appears (six pinned fixtures reject with no output at all); the two newer scripts
+capture stdout. **Provenance was checked before blaming the envelope**: all five disagreement fixtures are published
+against **lean 4.36.0 / export 3.1.0**, the same version as our local `leanchecker`, so a version difference does not
+explain them — and separately **27 of the 278 published rows are not 4.36.0 verdicts at all** (14 lean 4.29.1, 5 4.35.0,
+5 4.34.1, 2 4.29.1/export 0.1.0, 1 4.34.0-rc2, against 251 at 4.36.0/export 3.1.0), so any sentence of the form "the
+reference (4.36.0) agrees with bean" has to name which tests it means.
+
+**5. ERRATUM — which column is bean's verdict.** `drift_manifest_v2.tsv` is the **input** to `corpus_drift.sh`, read as
+`path name outcome tag T lane pinned size`: its third column is **what the arena declares**, not what bean did (140 accept
+/ 98 reject across the 238, with no decline or timeout rows). bean's own verdicts exist only in the sweep log, where the
+census is **130 accept / 76 reject / 17 decline / 14 timeout / 1 `Out_of_memory`(rc=3)**. Two of my own sentences were
+wrong because of this: PART 225's scope sentence ("live exports whose recorded bean verdict … is `accept`") describes a
+selection made on the arena's declared outcome, and its "114 of the 140 bean-accepted live exports" should read **114 of
+the 130 live exports bean actually accepts**; my first draft of the projection read that column as bean's verdict and
+produced a hollow "238 correct", which is how the mistake was caught. **PART 225's measurements are unaffected**: its 114
+chosen exports were each re-accepted by bean in-batch (114/114 controls), so it did measure bean-accepted exports; only
+the description named the wrong column. PLAN's PART 192 entry, which described the manifest correctly, needs no change.
+
+**6. A second exit-class trap, caught in this part.** Python's `subprocess` renders a signal death as a **negative**
+return code (`-6` = SIGABRT). Normalising must be **128 + signal number = 128 − rc**, i.e. `-6 → 134`; `rc + 128` gives
+122, which is not a real exit class, and a verdict table that renders `rc=-6` or `rc=122` silently hides the fact that a
+checker died. The census manifests now carry the normalised class.
+
+**7. Draft hygiene (DRAFT ONLY, nothing published).** Both drafts' `run:` lines now prove the fixture exists:
+`if [ ! -f "$IN" ]; then echo "…: fixture not found: $IN" >&2; exit 3; fi; ./bean "$IN"` (and the mean equivalent),
+because `bean/bean.ml:11-16` and `mean/mean.ml:50-53` exit **2** — which upstream records as `declined` — both on a
+semantic decline and on a wrong argument count or an unopenable input, so a path bug in a submission script would be
+published as a capability claim. Exit 3 maps to `status=error`, "not a verdict". The guard's semantics were proven with a
+stub (rc=3 on a missing file, proceeds on a real fixture) without invoking a checker, and both YAMLs still **PASS** the
+live schema (`/home/psnively/probe-drafts/validate_arena_yaml.py` against `/tmp/opencode/arena_checker_schema.json`:
+required keys present, no disallowed keys, `language=ocaml`, `timeout=600`, `threads=1`).
+
+*** STOP-AND-ASK unchanged, and this part makes three of the questions concrete ***: **Q10** now has a priced submission
+(203 correct / 3 wrong / 32 declined, or 128+75 correct on the arena's own two columns) and a priced oracle problem (the
+reference's live-corpus verdicts are envelope-dependent); **Q9** now has the complete list of accepts that survive the
+arena's walls (all except `pair-n7` and `proj-applied-struct`); **Q11** remains first in the dependency chain because the
+3 wrong verdicts are the only rows a submission would be *wrong* about — declines and timeouts are disclosed capability,
+wrong verdicts are not. Nothing in the repo was modified beyond these records and the two draft YAMLs, no pin, tag or lane
+was touched, and nothing was landed or published: `main` is still `8278fb85` (jj `zkyssvuq`), gap tags 0, walls 1,194 /
+584 / 1,778 / 1,973.
+
+*** STOP-AND-ASK **Q13** (new, raised by PART 228; no action taken) ***: **when this project says "the reference", which
+envelope is meant?** The choice is yours because it decides what a re-pin or a submission claim may assert. (a) **The
+published arena rows** — no memory limit, whatever wall the test carries, and 27 of 278 produced by a Lean other than
+4.36.0; this is what a submission is actually scored against. (b) **Our own leanchecker 4.36.0 at 4 GB / 600 s** — the
+envelope every reference claim in PARTs 214–227 was actually measured at, and the one our gate's `beyond-harness` tags
+were assigned against. They differ on at least `perf/ite-taken-branch`, which the published reference accepts and ours
+rejects silently. My own audits stay valid either way in the soundness direction (PARTs 223/225 found **zero**
+bean-accept/reference-reject rows at envelope (b), and a memory cap turns a verdict into a crash rather than into a
+different verdict), but the *positive* claims — "the reference accepts this", "193/193 reproduced", "leanchecker agrees" —
+are envelope-(b) claims unless the published row is quoted. Nothing has been re-pinned, re-tagged or published on the
+strength of either reading.
+
+PART 229 (THE COMMITTED-LANE RECHECK IS COMPLETE: FIVE QUOT-BEARING `perf/*` FIXTURES WERE GIVEN THEIR CHANCE AT
+4 GB / 600 s — **bean AND mean produce no verdict on all five**, while the reference decides four of them in
+4.78–51.71 s at ≤ 1.64 GB. That settles the live-corpus submission projection at **201 correct, 3 wrong, with four rows
+still open** and turns five `timeout` rows from lane artefacts into measured capability gaps.)
+
+`quot_stage_lane_recheck.sh` finished (`/tmp/opencode/quot_stage_lane_recheck.log`): bean, mean and leanchecker 4.36.0
+all at **4 GB / 600 s** — the wall `scripts/corpora-check.sh:15-19,36` actually commits — sequential, uncontended, exit
+codes only, stdout captured, environment stamped at both ends (start `available=9 GB`, load 8.10; end `available=9 GB`,
+load 4.25). Binaries: pristine `8278fb85` in `probeP_base`.
+
+    fixture (live bytes)                 bean                      mean                      leanchecker 4.36.0
+    good/perf/grind-field-kernel-cancel  rc=124 600.06s  2.67 GB  rc=124 600.33s  3.30 GB  rc=0 accept   51.71s 0.34 GB
+    good/perf/ite-taken-branch           rc=124 600.24s  1.94 GB  rc=124 600.33s  2.88 GB  rc=1 reject    7.74s 1.64 GB  (no stdout)
+    bad/perf/ite-taken-branch-bad        rc=124 600.11s  1.98 GB  rc=124 600.34s  2.78 GB  rc=134 SIGABRT 19.53s 1.64 GB
+    good/perf/short-circuit-and          rc=124 600.05s  1.80 GB  rc=124 600.09s  3.24 GB  rc=0 accept   12.00s 1.55 GB
+    bad/perf/short-circuit-and-bad       rc=124 600.05s  1.81 GB  rc=124 600.12s  3.12 GB  rc=1 reject    4.78s 1.57 GB
+
+  * `grind-field-kernel-cancel` and `short-circuit-and` are the two clean statements: the reference **accepts** in 51.71 s
+    at 339 MB and 12.00 s at 1.55 GB ("Lean default kernel accepts the solution") while bean and mean burn the whole
+    600 s wall at 1.8–3.3 GB. bean's peak is well under the ceiling, so these are **time** gaps, not memory gaps — and
+    they are not lane artefacts: the same fixture at 4 GB / 600 s is the most generous envelope this project commits to.
+  * `ite-taken-branch` and `short-circuit-and-bad` show the reference *rejecting* quickly (7.74 s silently; 4.78 s with
+    "(kernel) declaration type mismatch, 'short_circuit_and_bad' has type …"), and bean still gives no verdict. bean
+    agrees with nothing here, because it never reaches a verdict; the honest upstream outcome is `timeout` → `declined`.
+  * `ite-taken-branch-bad` is the reference itself dying: **rc=134 SIGABRT at 19.53 s / 1.64 GB**, twice now
+    (`quot_stage_census.py` and this run), against a published row of `rejected` in 5.98 s / 1.77 GB. That is the sixth
+    local-vs-published disagreement in `reference_instability_census.log` (4 of them being local runs with **no verdict
+    at all**), all on tests published against lean 4.36.0 / export 3.1.0 — the same version as our binary.
+
+**The projection, final arithmetic** (`bean_submission_score_projection.log`, re-run with these rows folded in): bean's
+238 live verdicts scored by `lka.py`'s own rule give **128 / 1 wrong / 11 declined** on the accept side and
+**75 / 2 wrong / 21 declined** on the reject side (203 correct). Applying `min(test.timeout, checker.timeout)` moves the
+two accepts that arrive too late (`magma-list-pair-n7` 75.72 s vs 60 s; `proj-applied-struct` 570.56 s vs 230 s) into
+`declined`: **variant B = 126 / 1 / 13 and 75 / 2 / 21, i.e. 201 correct**. Seven of the fifteen no-verdict rows are now
+settled by measurement — five by this committed-lane recheck, two earlier by bean-at-the-arena-wall probes
+(`grind-field-kernel-cancel` killed at 120 s / 1.51 GB, `proj-lazy-struct` killed at 40 s / 1.77 GB) — leaving **four
+open rows**, all `perf/*-bad` fixtures with 120–130 s arena walls (`loop-unfolded-once-bad`,
+`proj-applied-struct-arg-bad`, `proj-applied-struct-bad`, `unfold-before-literal-bad`), so the honest range for a
+submission is **201–205 correct of 238**, with the same **3 wrong verdicts** — Q11's three — in every branch of it.
+
+Nothing was landed, pinned, re-tagged or published; `main` remains `8278fb85` (jj `zkyssvuq`), gap tags 0, walls
+1,194 / 584 / 1,778 / 1,973.
+
+PART 230 (THE OWNER RESTATES THE BRIEF IN FIVE SENTENCES, 2026-12-07. THIS IS NOW THE CONSTRUCTION LAW AND IT
+SUPERSEDES THE OPEN-QUESTION LIST WHEREVER THEY TOUCH. THE LOC WALL IS THE WALL; HOW IT IS MET IS MY PROBLEM.)
+
+The owner's brief, as given:
+  1. **Aggressively de Bruijn-auditable; 2,000 LOC maximum. Period, not negotiable, don't care how, just do it.**
+  2. **mean must approve everything Lean itself approves — and the 17-million-line Riemann hypothesis.**
+  3. **The whole codebase must be purely functional.**
+  4. **mean must use structured concurrency and no await.**
+  5. **bean = homegrown Str-based parser + homegrown bignum implementation + essentially identity functions for
+     everything else. bean OOM-ing sooner than other Arena entrants is fine: bean is not "mean, but only with
+     Stdlib".**
+
+What that does to the arithmetic (raw physical lines, `scripts/loc-check.sh` method, measured today): the audited
+tree is **2,557 lines** — kernel 1,194; bean tier 584 (bean_backend 304 + bean_scanner 252 + bean.ml 28); mean tier
+779 (mean_scanner 321 + mean_backend 247 + mean_shared 146 + mean.ml 65). **557 lines must come out.** The binding
+wall is now the TOTAL, not the per-footprint sums: the existing caps (kernel ≤ 1,550, bean tier ≤ 760, kernel+bean
+≤ 2,000, kernel+mean ≤ 1,973/2,000) are kept as ceilings and never loosened, and the total cap is strictly tighter
+than all of them. If bean stops instantiating the shared kernel — which "identity functions for everything else"
+implies — the bean footprint is parser + bignum only and the real target becomes **kernel + mean ≤ ~1,670 with bean
+≤ ~330**, i.e. a ~300-line kernel diet that pays for mean's structured-concurrency rewrite (priced earlier at
+≈ +84 raw lines for `Domainslib.Task.setup_pool`/`run`/`teardown_pool`) inside a *smaller* total. Nothing was
+landed, and no wall number was renegotiated: the total cap is the owner's, and it is tighter.
+
+Point 2's bar is now named concretely: "the 17M LOC Riemann hypothesis" is Levent Alpöge's release (175,187 modules,
+17,374,215 source lines, export `solution.ndjson` = 61,570,595,788 B / 1,080,769,508 lines / 1,484,726 declarations),
+whose checks this project already tracks; the asset is on disk at `/tmp/opencode/grh/suth_original.nd` (61,570,595,788
+B, byte-count matches the published export) plus the 5.17 GB Sernau compact rewrite at `/tmp/opencode/grh/compact.ndjson`
+and the 354 MB challenge. Lean's own kernel needed 48 h 3 min and 82.6 GiB peak on the full export, so "mean must
+approve it" is a capability statement about mean, not a checkbox — the compact rewrite inside a few GB is the honest
+first rung, and it is a **mean** rung, not a bean one.
+
+**MEASURED (2026-12-07, pristine `8278fb85` binaries in `probeP_base`, default 2 GB / 30 s lane, exit codes only): the
+three wrong verdicts that PART 223–228 attributed to bean are shared by mean.**
+
+    live export              bean            mean              reference (published)
+    bugs/quot-bad-type       rc=0 accept    rc=0 accept       REJECT (kernel stage, PART 227)
+    bugs/inductive-split-all rc=0 accept    rc=0 accept       REJECT
+    bugs/str-lit-utf8        rc=1 reject    rc=1 reject "body type mismatch (at line 10749)"   ACCEPT
+
+  So the Q11 and Q12 fixes are **mean-side obligations**, not bean-side niceties: point 2 says mean must approve what
+  Lean approves (`str-lit-utf8` is a false rejection) and mean must not approve what Lean rejects (the other two are
+  false acceptances). The authorised option-(a) canonical-quotient work therefore belongs in the shared kernel where
+  **mean** reads it; the `all`-list coverage rule and the `\uXXXX` decode move from "bean capability" to "mean
+  correctness". bean's own versions of those three verdicts stop being defects the moment bean is defined as a
+  front end that does not judge proofs.
+
+**MEASURED: mean today violates points 3 and 4 outright.** `mean/mean.ml:55-58` uses direct `Domain.spawn` /
+`Domain.join`; `mean/mean_shared.ml` is a `Mutex` + `Condition` shared table (14 lock sites; `Condition.wait` loops at
+:90, :113, :139) — an ad-hoc await mechanism. Under the brief that whole module has to become a purely-functional,
+dependency-contracted scheduler over a contracted TCB. bean and mean also still carry 357 banned-token occurrences
+(101 bean_backend, 104 mean_shared, 87 kernel, 39 mean_scanner, 10 mean_backend, 8 bean_scanner, 6 mean.ml, 2 bean.ml).
+
+Questions this retires, and the one it does not. Retired (by the owner's own words, not by me): **Q1/Q5/Q7** — the wall
+semantics ("don't care how you do it, just do it"); **Q9/Q10's bean-side half** — bean's arena timeouts, OOMs and
+`magma-*` declines no longer matter, because bean is no longer competing on capability; **Q11's form** — the question
+is no longer "how do we make bean agree with the reference" but "how do we make mean agree with Lean". Still a gate
+change I will not make unasked: bean-as-identity means bean can no longer be pinned to reject the ~59 `bad/` fixtures
+it honestly rejects today, and that is a fixture/pin change, so I asked (2026-12-07) rather than re-pin. **STOP-AND-ASK
+Q14**: which bar do bean's 193 pins hold under the new bean — mean-only corpora gate with bean keeping parser+arith
+regression tests, or bean kept in the gate with honestly re-derived pins that document it as a front end rather than a
+soundness oracle?
+
+PART 231 (ANSWER TO THE OWNER'S CLARIFICATION — WHAT THE KERNEL IS, WHICH VERDICTS COME FROM WHERE — MEASURED, AND
+THE 557-LINE ARITHMETIC LAID OUT.)
+
+The owner asked: "are you saying the kernel doesn't define the full Lean semantics, and both bean and mean have some
+semantic responsibility?" **Yes, and this is the single fact that the new brief has to be read against.**
+
+  * `kernel/kernel.ml` (1,194 lines) is **one shared functor**, `Kernel.Make (B : Kernel.BACKEND)`, instantiated
+    **twice**: `bean/bean_scanner.ml:91-92` does `Kernel.Make (Bean_backend)` and mean does the same over
+    `Mean_backend`. It holds the type theory: whnf, whnfR, `is_def_eq`, the recursor iota rules, `k_collapse`,
+    `quot_reduce`, occurs/const checks, the checked-add entry points. **bean and mean therefore share every semantic
+    verdict** — which is exactly why PART 230 measured them producing the *same* three wrong verdicts.
+  * `Kernel.BACKEND` is the seam: numerals and string literals enter as hidden `Other` nodes whose meaning is supplied
+    by the *backend* (`bean/bean_backend.ml:1-8`: "numerals/string literals live in hidden Other nodes whose kernel
+    semantics the backend supplies through the BACKEND hooks"). So arithmetic semantics live in bean_backend's
+    decimal-limb Nat (bean) vs mean_backend's fast paths (mean) — the layer the bean↔mean differential was built to
+    cross-check. bean is currently "the same type theory on a Stdlib-only data layer", which is precisely what the new
+    brief says bean should **stop** being.
+
+**MEASURED (2026-12-07): where bean's 71 non-accept pins actually come from.** An instrumented scratch bean
+(`/tmp/opencode/beanv2/bean.ml`, exception-handler *messages* tagged, exit codes untouched — tracing under the Q11(i)
+authorisation), built bare-ocamlopt on OCaml 5.4.0, run uncontended at the committed default lane (2 GB / 30 s) over
+every pinned `reject` and `decline` fixture; per-fixture class rows in `/tmp/opencode/beanv2_census.tsv`:
+
+    pinned verdict   raised by                     count
+    reject           Kernel.TypeError  (kernel.ml)   49
+    reject           Bean_scanner.Bad  (bean's parser) 10
+    decline          Kernel.Declined   (kernel.ml)   11
+    decline          Bean_scanner.Scan (bean's parser)  1
+
+  **60 of bean's 71 non-accept verdicts are the shared kernel's, not bean's.** bean's own honest contribution is 11.
+  So "bean = parser + bignum + identity" costs bean 60 of its 71 discriminating verdicts and costs mean nothing:
+  mean keeps the kernel and keeps all 193.
+
+THE 2,000-LINE ARITHMETIC (raw physical lines, the `scripts/loc-check.sh` method; composition measured today):
+
+    kernel.ml 1,194   bean tier 584 (304+252+28)   mean tier 779 (321+247+146+65)   TOTAL 2,557
+    of which ~328 lines are comment-only and ~60 blank; code-only ≈ 2,237.
+
+  **557 raw lines must come out.** The budget the brief implies: bean becomes parser + bignum + identity and stops
+  instantiating the kernel (bean_backend must be de-kernelled: it currently references `Kernel.Name`, `Kernel.BACKEND`,
+  `Kernel.TypeError` at :8-14,146-153) → bean tier ~300-350, saving **~230-280**; the remaining **~280-330** must come
+  out of kernel+mean, which also has to *pay for* (a) mean's structured-concurrency rewrite in place of
+  `mean/mean.ml:55-58`'s `Domain.spawn`/`Domain.join` and `mean_shared`'s 14 `Mutex` sites and three `Condition.wait`
+  loops (≈ +84 raw lines for a `Domainslib.Task` pool), (b) pure-functional rewrites of 357 banned-token occurrences,
+  and (c) mean's three correctness fixes (`Quot` canonical types, the `all`-list coverage rule, the `\uXXXX` decode).
+  Under the *per-checker* reading of the wall (each binary ≤ 2,000) the job is ~57 kernel lines plus the bean rewrite;
+  under the total reading it is 557. I am treating the **total reading as the target** and the per-checker reading as
+  automatically satisfied, since the brief says the number is not negotiable and how is my problem.
+
+HARNESS TRAP FOUND AND RECORDED: in **zsh**, `path` is a special array tied to `PATH`. A sweep loop written as
+`while IFS=$'\t' read -r path verdict tag; do …` silently rewrites `PATH` to the fixture paths, so every external
+command after the first iteration fails with "command not found" and every relative `[ -f ]` test reports MISSING. It
+cost one wasted census run (71 bogus MISSING rows) before I renamed the loop variable to `fx`. Sweep loops must not use
+`path`, `fpath`, or `cdpath` as loop variables under zsh.
+
+PART 233 (Q15 RULED "BOTH DIRECTIONS — MEASURED FIX INVENTORY. Every logic compromise this project has is SHARED,
+because bean and mean run the same kernel; and mean's RH mandate is blocked by semantics, not by memory.)
+
+**Ruling recorded (owner, 2026-12-07): "no logic compromises" binds both ways for BOTH binaries** — neither bean nor
+mean may accept an Arena rejection, and neither may reject an Arena acceptance. The loop automation stays armed by the
+owner's choice (30-minute ticks continue).
+
+**Measured inventory at `8278fb85` (pristine `probeP_base` binaries, committed 2 GB / 30 s lane, exit codes only; live
+layout is `arena_live/{good,bad}/<group>/<name>.ndjson`):**
+
+| fixture | arena outcome | bean | mean | verdict |
+|---|---|---|---|---|
+| `bad/bugs/quot-bad-type` | reject | rc=0 | rc=0 | **WRONG ACCEPT ×2** |
+| `bad/bugs/inductive-split-all` | reject | rc=0 | rc=0 | **WRONG ACCEPT ×2** |
+| `good/bugs/str-lit-utf8` | accept | rc=1 "body type mismatch (at line 10749)" | rc=1 same | **WRONG REJECT ×2** |
+| `bad/bugs/str-lit-utf8-bad` | reject | rc=1 "(at line 10742)" | rc=1 same | right verdict, **wrong mechanism** |
+| `bad/bugs/inductive-forged-all` | reject | rc=1 "constructor result mismatch (at line 20)" | rc=1 same | correct |
+
+  * The `str-lit-utf8` pair is the sharpest item in the set: bean and mean reject the **valid** theorem and the
+    **planted** false theorem with the *same* message two lines apart. That is the byte-wise-vs-codepoint decoder
+    defect the arena fixture was written to catch (its own description names rpylean's byte-wise
+    `W_LitStr.build_str_expr`). So the `\uXXXX`/UTF-8 decode fix (Q12) is now mandatory **and** it has a built-in
+    trap: a naive byte-wise fix would flip `str-lit-utf8-bad` into a wrong acceptance. The fix must be verified against
+    **both** files, not one.
+  * Across the whole live corpus the exposure is exactly these: 2 wrong accepts of 77 reject-side fixtures, 1 wrong
+    reject of 129 accept-side fixtures (PART 228's projection), i.e. **205 of 207 non-declined rows are already right**
+    and the four rows above are the entire soundness/completeness debt inside the arena corpus.
+  * Outside the arena tarball, on the Riemann assets, the same direction of failure continues: over-strict rejects
+    **#2 `TopologicalSpace.ext` @632,966** and **#3 `Fintype.subsingleton` @904,402** remain open (#1 and #4 fixed and
+    landed). Ground truth is measured: leanchecker 4.36 accepts `rb_904402` in 5.1 s / 195 MB and accepts the **full**
+    4.49 GB readable export uncapped — rc=0, 2,082.1 s, 6.52 GB.
+
+**MEMORY AXIS: mean already beats the reference inside 4 GB on Riemann-class inputs.** At the 4 GB envelope mean peaks
+2.154 GB (5.17 GB compact, 42.36 s), 2.178 GB (4.49 GB readable, 66.23 s); **leanchecker at the same 4 GB envelope
+INTERNAL PANICs out of memory** (rc=1 crash at 20 s / 1.6 GB RSS) and needs 6.52 GB uncapped to finish. So the brief's
+"mean cannot OOM, 4 GB is enough with streaming and windowing" is confirmed on the assets we hold and is *easier* for
+mean than for the reference — mean's blocker for "approve the 17M-line RH" is #2/#3 semantics, not memory. bean's
+linear memory scaling (>4.5 GB by ~900k declarations) is now explicitly tolerated by the brief, which retires the
+pressure behind the bean-arith `deep-n21` carve-out: bean is allowed to be the one that falls over.
+
+**THE STRUCTURAL FACT THE PLAN MUST BE BUILT AROUND:** one functor, two binaries. Every logic fix is written once in
+`kernel/kernel.ml` and lands in both footprints at once — and the two footprints have very different budgets: bean
+**222** spare lines, mean **27**. A kernel line costs both, so the binding budget is mean's 27, and it must fund four
+mandated correctness items (canonical-`Quot` type telescope, the `all`-list coverage rule, the UTF-8 decode, the
+lazy-open cure for #2/#3) plus mean's pure-functional, structured-concurrency rewrite of `mean_shared.ml` (146 lines,
+14 `Mutex` sites, 3 `Condition.wait` loops) and `mean.ml:55-58`'s direct `Domain.spawn/join`. The design option that
+makes this tractable is to make the functional scheduler **smaller** than the lock table it replaces (a purely
+functional, dependency-contracted DAG run over `Domainslib.Task` needs no lock/wait/restage machinery), and to diet the
+kernel first for whatever the correctness fixes cost.
+
+**STOP-AND-ASK Q16 (owner-only, no action taken):** "no logic compromises" is currently an audit statement, not a gate
+leg — none of `quot-bad-type`, `inductive-split-all`, `str-lit-utf8`, `str-lit-utf8-bad`, `inductive-forged-all` is in
+`tests/corpora/expected.tsv` (193 pins). Adding them (5 pins, all honest, plus optionally `rb_632966` / `rb_904402` as
+slow-ok controls) makes every future regression in either direction a red gate instead of a discovery. That is a
+fixture re-scope, so it is yours: say yes and I add them as measured pins through the normal gate, say no and the rule
+stays policed only by scratch audits.
+
+PART 234 (GATE FIXED, THEN THE FOUR DEFECTS READ OFF THE BYTES. A record-id resolver for export
+format 3.1.0, `/tmp/opencode/export_spine.py`, shows why "at line N" readings misled us: the numbers
+inside records (`fn`, `arg`, `type`, `value`, `pre`, `name`, `us`) are INTERNED IDS — an expression's
+id is its `"ie"` field, a name's is its `"in"` field — not line numbers. `good/bugs/str-lit-utf8`
+has 1,864 name ids and 8,565 expression ids in 10,749 lines.)
+
+**Gate fix, landed in the working copy, gate run in flight (measured step, uncontended).**
+`scripts/corpora-check.sh` now resolves a table row beginning `local/` to a **repo-committed**
+fixture under `tests/corpora/local/`, and its table↔tree invariant covers both roots. Two honest
+controls are pinned there, from the live corpus, default lane, exit codes only:
+
+    local/bad/bugs/str-lit-utf8-bad.ndjson      reject   sha256 3980980b789c2a4e…558d  (592,615 B)
+    local/bad/bugs/inductive-forged-all.ndjson  reject   sha256 55ac770b7cdacd1c…4e9d  (  1,597 B)
+
+  Upstream bytes stay upstream: nothing is overlaid into `tests/corpora/arena` (still the pinned
+  round-2026-09 tarball, `98a69742…be0d`). Pins: 193 → **195**, gap tags still **0**. The other three
+  Q15-mandated controls (`quot-bad-type`, `inductive-split-all`, `str-lit-utf8`) are deliberately NOT
+  pinned yet: pinning them at the reference's outcome would make the gate red before the fix exists,
+  and the landing procedure forbids landing red. They land with the increments that fix them.
+
+**The four defects, read off the export bytes (this is what the fixes must implement):**
+
+1. `good/bugs/str-lit-utf8` (reference accepts; bean rc=1, mean rc=1):
+   `strLitUtf8 : Eq String "é€😀" (String.ofList [Char.ofNat 233, Char.ofNat 8364, Char.ofNat 128512])
+   := rfl String "é€😀"` — 233 = U+00E9, 8364 = U+20AC, 128512 = U+1F600. Lean equates a String literal
+   with its **codepoint** list.
+2. `bad/bugs/str-lit-utf8-bad` (reference rejects; we also reject — right verdict, wrong mechanism):
+   `strLitUtf8Bad : Eq String "é" (String.ofList [Char.ofNat 195, Char.ofNat 169]) := rfl String "é"`
+   — 195/169 = 0xC3/0xA9, the **UTF-8 bytes** of é. A checker that expands literals byte-wise accepts
+   this. Our two rejections (10749 vs 10742) come from the *same* inability to reduce a literal at
+   all: `Kernel.BACKEND` stores `StrLit` opaquely (`bean_backend.ml:300-301`, `mean_backend.ml:241-242`)
+   and `grep StrLit|ofList|Char kernel/kernel.ml` is **empty** — the kernel is deliberately
+   literal-blind for strings, so both sides are stuck and unequal. The fix is the
+   `ctor_form`/`expand_other` hook (whose comment already names "Lean's string_lit_to_constructor")
+   plus a UTF-8 decoder in the backends. Note the export also carries `Char` well-formedness proofs
+   (`Char.ofNat_proof_2` ranges 55296/57343 surrogates, 1114112 bound) — the decoder must produce
+   codepoints, not bytes, and must keep control 2 rejected.
+3. `bad/bugs/quot-bad-type` (reference rejects at the kernel stage; bean rc=0, mean rc=0): the export
+   declares `Quot` with a `quot` record whose **declared type is the expression `False`**, then
+   `inconsistent : False := Quot.{0}`. bean and mean honour the declared type, so the proof checks.
+   Lean fixes `Quot`'s type in the kernel. Option (a) (the owner's ruling) = substitute the canonical
+   `Quot`/`Quot.mk`/`Quot.lift`/`Quot.ind` types instead of trusting the export's.
+4. `bad/bugs/inductive-split-all` (reference rejects; bean rc=0, mean rc=0): an inductive block with
+   `A : Sort 1`, `B : Sort 1`, `Amk : (∀ f : ∀ t : B, False) → A`, `Bmk : ∀ a : A, B`, recursors
+   `Arec`/`Brec` (1 motive, 1 minor, `k=false`, rules `[{ctor:8,nfields:1,rhs:28}]` and
+   `[{ctor:11,nfields:1,rhs:38}]`), and `inconsistent : False := Arec (λt:A. False) (λf. f (Bmk (Amk …)))
+   (Brec …)`. The contrast control `bad/bugs/inductive-forged-all` (`Fake : Sort 0` with
+   `Fakemk : False`, no recs; `inconsistent := Fakemk`) IS rejected correctly by both of us, so the
+   hole is specific to what the split block does not check — the `all`-list coverage rule.
+
+Nothing landed yet in `main`; the gate legs are running on the working copy now.
+
+PART 235 (LAND: THE GATE NOW POLICES OUR OWN FIXTURES. Full 5-leg gate on the working copy, all
+green: `dune build` rc=0, `dune runtest --force` rc=0 (21+21 tests), corpora-check "all 195 pinned
+fixtures match" (slow lane honest: fueled-chain accept 289s/2.72 GB, magma-pair-n21 timeout
+600s/2.20 GB, deep-n36 timeout 600s/1.89 GB), ocamlopt-check green, loc-check green (1194/584 —
+pre-patch baseline). Landed: the two-root gate (`scripts/corpora-check.sh` resolves `local/*` rows
+to committed fixtures under `tests/corpora/local/` and covers both roots in its tree invariant), the
+two committed controls (`local/bad/bugs/str-lit-utf8-bad.ndjson` reject, 592,615 B, sha256
+3980980b789c2a4e…558d; `local/bad/bugs/inductive-forged-all.ndjson` reject, 1,597 B, sha256
+55ac770b7cdacd1c…4e9d), the +2 pins (193→195, gap tags 0), the purity audit leg
+`scripts/purity-check.sh` (REPORT MODE: inventories Mutex/Condition/ref/`:=`/`Array.set`/raw-domain
+sites per tier; a non-zero exit requires PURITY_STRICT=1 — flip at the end of the conformance path),
+and the refreshed unpublished upstream drafts. Upstream bytes untouched: `tests/corpora/arena` is
+still the pinned round-2026-09 tarball 98a69742…be0d.
+
+UNICODE DECISION, owner question 2026-12-07 ("look at Unicode libraries for mean? Camomile?"):
+answer is **no library at all — Stdlib**. uutf was considered (already in the 5.4 switch, strict,
+streaming); its own README then said: "You are encouraged not to use this package. As of OCaml 4.14
+both UTF encoding and decoding are available in the standard library" (the stdlib functions are the
+same author's work). Probed empirically with `/tmp/opencode/utf8probe/probe.ml` (bare ocamlc, 21
+cases): `String.get_utf_8_uchar`/`String.is_valid_utf_8` accept exactly the legal forms (2/3/4-byte
+including U+10000 and U+10FFFF) and REJECT overlong (C080, C0AF, E08080, F08FBFBF), surrogates
+(EDA080, EDBFBF), >U+10FFFF (F4908080), F5/F7 leads, truncated tails (C3, E282, F09F98), bad
+continuation (C341), stray continuation (80); `is_valid_utf_8` agrees with the positional walk on
+every case. Camomile stays out: it is Unicode *properties* (case/normalization/categories + data
+tables) — we need range-validity and codepoint equality only. This matters because our hand-rolled
+decoders were NOT strict: `bean_backend.ml:277` indexed continuation bytes with no bounds check
+(truncated tail → Index_out_of_bounds → accidental exit 2) and neither backend rejected overlong,
+surrogate, or >10FFFF forms — under "no logic compromises, both directions" those are acceptance
+surfaces. mean takes NO new TCB entry (uutf dropped): both backends validate with the compiler's own
+decoder; bean's Stdlib-only law is untouched (Uchar is Stdlib).
+
+SCRATCH CANDIDATE 1 (not landed yet; `/tmp/opencode/fixstr1/`): (a) kernel gains Lean's try_iota
+literal-to-constructor step at the defeq stuck pair (`lit_exp`/`lit_pair` before the offset branch;
+`Direct` without re-whnf so `Nat.succ (lit c-1)` cannot refold, `Whnf` re-whnf'd = Lean's string
+case; literal-vs-literal stays decided by def_eq_other) — +22 raw lines, 14 of them the
+Lean-correspondence comment; (b) both backends replace their decoders with the stdlib walk
+(`utf8_codes` via get_utf_8_uchar, `str_chain` via fold_right) and gate `mk_str_lit` on
+`String.is_valid_utf_8` (malformed literal = outside claims = exit 2 decline, never a mangled
+codepoint) — bean_backend 304→313, mean_backend 247→246. Footprints: kernel+bean 1809/2000,
+kernel+mean **1994/2000 (6 spare)**. Side gain: 3 ref-sites removed from bean's literal region
+(41→37), 1 from mean's (4→2). Open risk being carried: expansion cost — `Whnf (str_chain s)` is
+~4 nodes/char, and mean's literal cap is 128 MB, so a size guard on expansion is required before
+this can land; census of largest strVal in the corpora is queued as an uncontended measurement.
+Verification queue when uncontended: bare-ocamlopt build of the scratch bean → the two utf8 fixtures
+(good must accept, bad must stay reject) → full 195-pin bean sweep → mean-side sweep.

@@ -1,8 +1,18 @@
 # DRAFT — upstream submission candidate for lean-kernel-arena (checkers/bean.yaml).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md).
-# Refreshed 2026-12-05 @ main 588d872b: footprint, sweep numbers and the disclosed
-# divergence status below are re-measured on that commit (gate legs rc-captured:
-# build/runtest/corpora/ocamlopt/loc all 0; corpora 193/193).
+# Refreshed 2026-12-06 @ main 8278fb85 (current tip): component footprint unchanged and
+# re-verified there (1,194 kernel + 584 tier = 1,778; loc-check green). The "measured results"
+# paragraph below quotes the same-session 2026-12-06 re-measure at 8278fb85 (two reps where a
+# fixture showed run-to-run variance), and the `-O2` canonical build was measured to be within
+# 1-2 % of the gate build (PLAN parts 151-152). `timeout`/`threads` were added today after
+# re-fetching schemas/checker.json from master; the two beyond-harness fixtures are NOT
+# pre-declared — that representation is open owner question Q4.
+# Corpus caveat MEASURED 2026-12-07 (PLAN PART 192, STOP-AND-ASK Q10): every "193/193" claim below is about the
+# corpus this entrant pins — the released `round-2026-09` tests tarball, sha256 98a69742…bee0d, 193 files, which
+# our tests/corpora/arena matches byte-for-byte. The arena's LIVE test set (results.json 2026-12-06, lean 4.36.0 /
+# export 3.1.0; site tarball lean-arena-tests.tar.gz, 238 files) contains all 193 of those names but only 13 are
+# byte-identical: 180 were re-exported and 45 live fixtures do not exist in this entrant's corpus. A submission is
+# judged on the live bytes, so these claims are stated as being about the pinned release corpus, not the live one.
 # Schema facts (schemas/checker.json @ master, verified 2026-12-01): required
 # `run` + `language`; git entrant needs `url` (+ `ref`/`rev`); additionalProperties
 # false; `ocaml` is already an allowed language. lka.py maps exit 0/1/2 to
@@ -42,31 +52,107 @@ description: |
   bean is single-threaded and declines (exit 2) instead of guessing: Nat
   literals over 10,000 decimal digits, oversized String literals, `Nat.pow` /
   `Nat.shiftLeft` counts over 10⁷, recursion past its 12,000-frame depth cap,
-  and malformed ingest. Current measured results on the arena corpus (main
-  588d872b, 2026-12-05): all 193 pinned fixtures match their expected verdicts
+  and malformed ingest. Current measured results on the arena corpus (main 8278fb85, re-measured in one
+  session on 2026-12-06, two reps quoted where a fixture showed run-to-run variance): all 193 pinned
+  fixtures match their expected verdicts
   in the gate lanes (default 2 GB / 30 s; slow lane 4 GB / 600 s —
-  `grind-ring-5` 19.0 s / 1.05 GB, `fueled-chain` 144.9 s / 2.73 GB,
-  `magma-list-deep-n21` 50.9 s / 1.00 GB, `magma-list-pair-n7` 74.6 s / 1.62 GB;
+  `grind-ring-5` 19.1 s / 1.05 GB, `fueled-chain` 141.4 s and 129.0 s / 2.71 GB,
+  `magma-list-deep-n21` 51.0 s / 1.00 GB, `magma-list-pair-n7` 82.9 s and 74.6 s / 1.63–1.66 GB;
   `magma-list-pair-n21` and `magma-list-deep-n36` run their full 600 s lane
   without crashing — beyond the official sweep envelope for Lean's own checker
   too). CI green on the same commit.
 
   Known limitations (disclosed): on the public grh-lean corpora (Sernau/Sutherland
-  RH-proof exports — compact 5.17 GB, readable 4.49 GB, original 61.6 GB) bean
-  rejects the compact export's declaration 632,966 (46.1 s / 1.91 GB in the 4 GB
-  lane) and the readable export's 904,402 — both accepted by Lean 4.36's own
-  kernel (divergences #2/#3, fully characterized in the repo's PLAN.md; a
-  lazy-open infer-discipline cure is planned). Two earlier divergences are fixed:
+  RH-proof exports — compact 5.17 GB, readable 4.49 GB, original 61.6 GB) bean rejects
+  ONE declaration — line 632,966, `{"thm":{"all":[49269],"levelParams":[11],"name":49269,
+  "type":575257,"value":575321}}` — which is BYTE-IDENTICAL in all three exports (they share
+  their import prefix line-for-line), measured 2026-12-06 at main 8278fb85 in the 4 GB lane:
+  compact 35.15 s / 1.91 GB, challenge 35.15 s / 1.91 GB, readable 49.30 s / 1.91 GB. Lean
+  4.36's own kernel accepts every one of them (compact prefix 4.04 s / 156 MB, readable prefix
+  2.76 s / 153 MB, full challenge export 58.8 s / 614 MB): divergence #2, fully characterized in
+  the repo's PLAN.md, where a second divergence (declaration 904,402) is recorded — it is MASKED
+  by #2 in full-export runs and reachable only via prefix runs. A lazy-open infer-discipline cure
+  is planned. Two earlier divergences are fixed:
   the `hints:"abbrev"` family at readable/compact 84,681 and Sutherland-original
   84,207 (era-aware interning, increment 12) and record 1,299,897 (faithful 4.36
   universe-level semantics, increment 13'). All known divergences are of the
-  over-strict kind (reject/decline where Lean accepts) — no false accepts have
-  ever been observed across the 193-fixture differential and a 10 M-case fuzz
-  campaign.
+  over-strict kind (reject/decline where Lean accepts). The further claim that
+  no false accepts had ever been observed held across the 193-fixture differential
+  and a 10 M-case fuzz campaign, and it is now explicitly bounded: measured
+  2026-12-07 on the arena's LIVE corpus (each export sha256-matched to its
+  published test), bean ACCEPTS two exports that derive `False` —
+  `bugs/quot-bad-type` (a `quot` record whose type is forged to `False`) and
+  `bugs/inductive-split-all` (two non-positive inductives in one record claiming
+  disjoint `all` lists) — both of which leanchecker 4.36.0 rejects on the same
+  bytes, while bean rejects `bugs/str-lit-utf8`, which it accepts. None of the
+  three is in the 193-fixture corpus bean pins, so none was ever in the
+  differential above. Recorded in the repo's PLAN.md (parts 205-211, open owner
+  question Q11); nothing here is submitted until that is resolved.
+
+  How a wall shows up upstream (disclosed): bean never converts a wall or an envelope into a verdict — a
+  decline or a timeout is acceptable, a wrong verdict is not. bean's heaviest measured accepts on this corpus
+  take ~141 s in the 4 GB lane, so if the arena's own per-test limit is stricter than the `timeout` set here
+  (the schema: "where the test sets a time limit too, the smaller one applies"), bean could be recorded
+  `timeout` on those fixtures rather than `accepted`. Two corpus fixtures exceed even 600 s for bean and for
+  Lean 4.36's own checker at 4 GB; the draft declares nothing about them (owner question in the repo's
+  PLAN.md), so they would be recorded as `timeout`.
+
+  Which binary the timings come from (disclosed and measured): every wall/peak quoted above was produced
+  by the repo's CI gate build (`dune build`, dev profile), the same build `scripts/corpora-check.sh`
+  gates. The canonical bean build advertised above and verified by `scripts/ocamlopt-check.sh` is a bare
+  `ocamlopt -O2` compile of the same four audited files. Measured 2026-12-06 (2 reps each, 4 GB
+  envelope): the `-O2` build is 149.1 s and 125.9 s on fueled-chain, 18.9 s grind-ring-5, 50.6–50.8 s
+  deep-n21, 73.1–73.2 s pair-n7 — within 1–2 % of the gate build above. The quoted numbers are therefore
+  build-profile-insensitive for this program: bean's hot paths are dominated by allocation and dispatch,
+  not by the flags `-O2` changes.
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 588d872bccd940a9949115c830ccda524c295923  # re-pin to the final submission rev at sign-off
+rev: 8278fb8587ab3637f44fde585f7a865511c901af  # re-pin to the final submission rev at sign-off
 build: |
   ocamlopt -O2 kernel/kernel.ml bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml -o bean
-run: ./bean "$IN"
+# Harness integrity (drafted 2026-12-07; bean/bean.ml:11-16): bean exits 2 — which the arena records as
+# `declined` — both when it semantically declines and when the argument count is wrong or the input cannot be
+# opened. A path bug in a submission run script would therefore be recorded as a claim about bean's capability.
+# So the run line proves the fixture exists and exits 3 (`status=error`, "not a verdict") when it does not.
+# The drift sweep already does this on our side and labels such a run VOID (`/tmp/opencode/corpus_drift.sh`).
+run: 'if [ ! -f "$IN" ]; then echo "bean: fixture not found: $IN" >&2; exit 3; fi; ./bean "$IN"'
+# Measured slow-lane walls on THIS arena corpus (round-2026-09, the same fixtures the arena runs), 4 GB envelope,
+# fresh uncontended local gate run 2026-12-07 at 8278fb85 (`/tmp/opencode/main_gate_now.log`, all six legs rc=0):
+# fueled-chain accept 121.83 s / 2,714,160 kB; grind-ring-5 accept 19.01 s / 1,049,008 kB; magma-list-deep-n21
+# accept 50.98 s / 1,001,592 kB; magma-list-pair-n7 accept 74.75 s / 1,657,928 kB; magma-list-deep-n36 timeout
+# 600.06 s / 2,043,820 kB and magma-list-pair-n21 timeout 600.08 s / 2,450,412 kB, both as pinned. Peak RSS is the
+# comparable metric here, not the wall: the SAME pair-n7 fixture, same binary, same envelope measured 180.53 s at
+# 1,657,480 kB earlier the same day and 74.75 s at 1,657,928 kB in this batch — a 2.4x wall swing with peak
+# agreeing to 0.03 %. The repo's own gate uses a 600 s slow lane,
+# so `timeout: 600` mirrors the slowest wall the entrant is knowingly allowed to take rather than a
+# hopeful number. bean exits 0/1/2 for accept/reject/decline; a wall-clock kill is recorded by the arena
+# as `timeout`, which bean never treats as a verdict (a decline/timeout is acceptable, a wrong verdict
+# is not). Two fixtures in this corpus exceed even 600 s for bean AND for Lean 4.36's own checker at
+# 4 GB (magma-list-pair-n21, magma-list-deep-n36) — how to represent those upstream is an open owner
+# question (PLAN.md STOP-AND-ASK Q4), so nothing is pre-declared here.
+# --- Arena wall budgets, measured 2026-12-07 from the arena's own live sources (master + published
+# results.json @ 99217941), NOT from this entrant's lane. `lka.py` gives a run
+# `min(test.timeout, checker.timeout)` seconds and kills the process group on expiry; a killed run is
+# `status=timeout`, which maps to `correctness="error"`. So the `timeout:` field below can only LOWER the wall,
+# never raise it above the test's own. Per-test walls on the six heavy fixtures, with lean's own wall/RSS from
+# the published results and bean measured DIRECTLY AT the arena's wall T and at 2T (4 GB envelope, exit codes
+# only; PLAN.md PART 200, `/tmp/opencode/arena_wall_probe.log`; the full sweep of the 24 fixtures that carry an
+# arena wall gave 20 inside the wall, 4 killed, and every 40 s fixture passing with the slowest at 5.99 s):
+#   fueled-chain      arena 40 s   official 0.1 s / 107 MB    bean KILLED at 40 s (1.32 GB); killed at 2T=80 s too (1.94 GB)
+#   grind-ring-5      arena 50 s   official 1.4 s / 266 MB    bean accept  19.03 s / 1.05 GB   -> fits
+#   magma-deep-n21    arena 70 s   official 2.3 s / 722 MB    bean accept  51.02 s / 1.00 GB   -> fits
+#   magma-pair-n7     arena 60 s   official 1.7 s / 477 MB    bean KILLED at 60 s; accepts at 2T=74.69 s / 1.66 GB -> 25 % over
+#   magma-pair-n21    arena 240 s  official 20.8 s / 4.26 GB  bean KILLED at 240 s and at 2T=480 s (peaks 1.71 / 2.24 GB)
+#   magma-deep-n36    arena 360 s  official 42.8 s / 8.36 GB  bean KILLED at 360 s and at 2T=720 s (peaks 1.88 / 1.89 GB)
+# Two readings of that table that matter for honesty. (1) pair-n7's quiet wall is ~75 s, cross-checked three ways on
+# 2026-12-07 (74.69 s here, 74.75 s in the gate lane, 75.72 s on the live export); the 180.5 s sometimes quoted for
+# this fixture is box load, not the fixture, and is NOT used here. (2) pair-n21 and deep-n36 peak at about half the
+# 4 GB envelope and are still killed at double their walls: their limit is time, not memory.
+# `beyond-harness` in our own corpus means: beyond the 4 GB sweep envelope we measure under (lean 4.36 bad_alloc /
+# OOM at 4 GB, measured 2026-11-30). Lean's own checker ACCEPTS both above 4 GB, as the published results show;
+# nothing here claims Lean cannot verify them. How the two killed-if-run fixtures should be represented upstream
+# (accept the honest timeout, or something else) is an owner decision, PLAN STOP-AND-ASK Q9.
+
+timeout: 600
+threads: 1

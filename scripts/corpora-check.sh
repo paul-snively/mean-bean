@@ -11,6 +11,12 @@
 # new bad-fixture accepts therefore always fail CI unless someone commits a
 # tagged known-gap entry, and good-fixture rejections likewise need a commit.
 # Fixtures run under ulimit+timeout: untrusted terms must never freeze a box.
+# Two fixture roots (owner decision 2026-12-07, "fix the gate"): a table row
+# whose path starts `local/` is a REPO-COMMITTED fixture under tests/corpora/local
+# — used for arena fixtures that the pinned upstream tarball (fixtures.lock,
+# round-2026-09) does not ship, so the soundness/completeness controls for a
+# known defect can be policed by the gate instead of only by scratch audits.
+# Upstream bytes stay upstream: nothing is overlaid into tests/corpora/arena.
 # Two lanes (owner decision 2026-11-30): the default lane is 2 GB / 30 s; a
 # fixture tagged `slow-ok` is verified in the slow lane, 4 GB / 600 s — the
 # owner accepts verification inside that envelope, so no perf work is spent
@@ -28,7 +34,10 @@ TABLE=tests/corpora/expected.tsv
 fails=0
 while IFS=$'\t' read -r rel want tag; do
   [ -n "$rel" ] || continue
-  f="tests/corpora/arena/$rel"
+  case "$rel" in
+    local/*) f="tests/corpora/$rel" ;;
+    *)       f="tests/corpora/arena/$rel" ;;
+  esac
   if [ ! -f "$f" ]; then
     echo "corpora-check: MISSING fixture $rel"; fails=$((fails+1)); continue
   fi
@@ -50,7 +59,8 @@ while IFS=$'\t' read -r rel want tag; do
   if [ "$got" != "$want" ]; then
     echo "corpora-check: $rel expected=$want got=$got"; fails=$((fails+1))
   fi
-  if [ "$got" = accept ] && [ "${rel#bad/}" != "$rel" ] && [ -z "$tag" ]; then
+  stem=${rel#local/}
+  if [ "$got" = accept ] && [ "${stem#bad/}" != "$stem" ] && [ -z "$tag" ]; then
     echo "corpora-check: BAD fixture accepted without gap tag: $rel"
     fails=$((fails+1))
   fi
@@ -63,7 +73,8 @@ while IFS=$'\t' read -r rel want tag; do
 done < "$TABLE"
 
 listed=$(cut -f1 "$TABLE" | sort)
-actual=$(find tests/corpora/arena -name '*.ndjson' | sed 's|^tests/corpora/arena/||' | sort)
+actual=$( { find tests/corpora/arena -name '*.ndjson' | sed 's|^tests/corpora/arena/||'
+            find tests/corpora/local -name '*.ndjson' 2>/dev/null | sed 's|^tests/corpora/||'; } | sort)
 if [ "$listed" != "$actual" ]; then
   echo "corpora-check: table/fixture-tree mismatch:"
   diff <(echo "$listed") <(echo "$actual") | head -10

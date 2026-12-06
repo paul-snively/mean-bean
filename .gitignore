@@ -1,5 +1,6 @@
 # design notes (local only)
 gemini
+amusing.md
 
 # OCaml / dune build artifacts
 /_build/
