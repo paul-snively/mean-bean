@@ -7719,3 +7719,38 @@ arena rules (decline is not an acceptance), flagged as fidelity backlog. The Nat
 surface predates this increment (natforg collateral measurement) — follow-up guards or owner
 policy ruling queued. quot-bad-type + inductive-split-all remain wrong-accepts (rc=0) until
 fixes 2/3 land (drafts /tmp/opencode/fix3/).
+
+
+PART 238 — INDUCTIVE-SPLIT-ALL FIXED: recursor `all`-coverage rule in both scanners
+(closes wrong-accept violation #2 of the two-directional no-logic-compromise ruling Q15).
+
+WHAT: when a recursor record's `all` list does not exactly set-cover its inductive block's
+`types` (length equal + bidirectional membership), both scanners now RAISE REJECT
+("recursor does not cover its inductive block") — matching leanchecker 4.36, which rejects the
+split mutant at line 59. Empty `all` is checked FIRST via the original Scan decline so
+orphan-rec keeps its pinned decline(2). Rationale (census, PART 236): across all 812 pinned +
+1706 live recursor records only this fixture and orphan-rec violate the rule; Lean 3.1.0's
+lean4export always writes the full mutual closure in `all`, so a subset/split/duplicate `all`
+is a forgery, not a legit export shape.
+
+MEASURED (scratch beanv3, both binaries, exit codes):
+- inductive-split-all: was 0/0 (the two wrong-accepts) -> 1/1 reject ✓ (line 59 both).
+- orphan-rec 2/2 unchanged (decline preserved by empty-all-first ordering — a pin regression
+  caught mid-implementation: coverage-as-Bad initially swallowed the Scan decline).
+- proj-of-imax-prop 1/1 unchanged (different mechanism: recursor name check).
+- local forged-all control 1/1 unchanged; candidate-2 invariants all hold (good-str 0,
+  ctl-bad-str 1, B1p 0, B2p 1, t2sol 1, t3 2, quot-bad 0 -> fix 2's remaining target).
+- bean 196-pin sweep with fix-3 binaries: ALL MATCH, rc=0 (gate_beanv3c.log; slow lane
+  deep-n21 51s/1.00GB, deep-n36+pair-n21 timeout, pair-n7 152s accept).
+- mean 196-pin sweep (fix-3 mean.exe, uncontended): 196 fixtures, 0 divergences, rc=0 (deep-n21 ACCEPT 68s/1.06GB, deep-n36 timeout 600s/2.29GB, pair-n21 timeout, pair-n7 accept, fueled-chain as pinned). (gate_meanv3c.log)
+- Footprints: bean_scanner 252->257, mean_scanner 307->312 (coverage rule +5 each),
+  mean_backend 265->260 (pure fold-block packing, verdict-neutral). kernel 1217; kernel+bean
+  1838/2000; kernel+mean EXACTLY 2000/2000 (zero spare — fix 2 now needs the kernel-diet
+  ratchet, spec prepared: /tmp/opencode/fix3/fix2-spec-final.md).
+- New committed control: local/bad/bugs/inductive-split-all.ndjson pinned reject
+  (sha256 4d6ad32490ec34383db574906d268c9556cfabe196436620118f2cc860546d2e) -> 197 pins.
+- Repo 5-leg gate (repo_gate.sh): dune build OK; runtest OK; corpora-check ALL 197 PINS MATCH incl. the new split-all control; ocamlopt-check OK; loc-check 1217/621/1838/2000 OK; purity report rc=0. REPO-GATE rc=0 (gate_repo2.log).
+- CI: run watch pending at write time; result recorded in the Strata landing memory.
+
+After this landing, Q15's two named wrong-accept violations are closed: quot-bad-type remains
+open pending fix 2 (canonical Quot towers; spec + funding plan ready).

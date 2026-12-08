@@ -240,21 +240,16 @@ module Make (C : sig end) = struct
   (* Lean whnfCore string fold: canonical valid Char.ofNat cons/nil chain -> literal; else None *)
   let str_oflist n = n = "String.ofList"
   let is_const n e = match view e with Const (m, _) -> m = n | _ -> false
-  let scalar e = match view e with Other (NatLit v) -> if Z.leq Z.zero v && Z.leq v (Z.of_int 0x10FFFF) then
-      (let c = Z.to_int v in if c >= 0xD800 && c <= 0xDFFF then None else Some c) else None
-    | _ -> None
+  let scalar e = match view e with Other (NatLit v) -> if Z.leq Z.zero v && Z.leq v (Z.of_int 0x10FFFF)
+      then (let c = Z.to_int v in if c >= 0xD800 && c <= 0xDFFF then None else Some c) else None | _ -> None
   let app3 e = match view e with App (x, y) -> (match view x with App (u, w) ->
       (match view u with App (p, q) -> Some (p, q, w, y) | _ -> None) | _ -> None) | _ -> None
-  let code_of e = match view e with App (f, a) -> if is_const "Char.ofNat" f then
-      (match scalar a with Some c -> Some c | None -> match app3 a with Some (pf, pa, lit, _) ->
-        (if is_const "OfNat.ofNat" pf && is_const "Nat" pa then scalar lit else None) | None -> None)
-      else None
-    | _ -> None
-  let rec fold_codes e acc = match app3 e with Some (p, _, elem, rest) ->
-      if is_const "List.cons" p then (match code_of elem with Some c -> fold_codes rest (c :: acc)
-        | None -> None) else None
-    | None -> if (match view e with App (f, _) -> is_const "List.nil" f | _ -> false)
-        then Some (List.rev acc) else None
+  let code_of e = match view e with App (f, a) -> if is_const "Char.ofNat" f then (match scalar a with
+      Some c -> Some c | None -> match app3 a with Some (pf, pa, lit, _) ->
+        (if is_const "OfNat.ofNat" pf && is_const "Nat" pa then scalar lit else None) | None -> None) else None | _ -> None
+  let rec fold_codes e acc = match app3 e with Some (p, _, elem, rest) -> if is_const "List.cons" p then
+      (match code_of elem with Some c -> fold_codes rest (c :: acc) | None -> None) else None
+    | None -> if (match view e with App (f, _) -> is_const "List.nil" f | _ -> false) then Some (List.rev acc) else None
   let str_fold _ args = match args with [ e ] -> begin match fold_codes e [] with None -> None
       | Some cs -> let b = Buffer.create (List.length cs * 3) in List.iter
           (fun c -> Buffer.add_utf_8_uchar b (Uchar.unsafe_of_int c)) cs; mk_str_lit (Buffer.contents b) end | _ -> None

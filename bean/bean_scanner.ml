@@ -182,6 +182,7 @@ module Scan (B : Kernel.BACKEND) = struct
   let handle_ind sc o =
     let types = jarr (fld "types" o) and ctors = jarr (fld "ctors" o) and recs = jarr (fld "recs" o) in
     let nm k j = get sc.names (jnum (fld k j)) "name" in
+    let tids = List.map (fun t -> jnum (fld "name" t)) types in
     List.iter (fun d -> if unsafe d "isUnsafe" then raise (Bad "unsafe declaration is rejected")) (types @ ctors @ recs);
     (* K privileges, index-awareness and the FLAT (flattened multi-motive)
        layout are all DERIVED by the kernel; nothing export-flagged is trusted. *)
@@ -199,8 +200,12 @@ module Scan (B : Kernel.BACKEND) = struct
           , Decl.Constructor { levels = levels_of sc c; ind = nm "induct" c
               ; ty = get sc.exprs (jnum (fld "type" c)) "expr"
               ; n_fields = jnum (fld "numFields" c) }) ) ctors
-      @ List.map (fun r -> let ind = match jarr (fld "all" r) with x :: _ -> get sc.names (jnum x) "name"
-            | [] -> raise (Scan "recursor without inductive") in
+      @ List.map (fun r -> let ids = List.map jnum (jarr (fld "all" r)) in
+          if ids = [] then raise (Scan "recursor without inductive");
+          if List.length ids <> List.length tids || not (List.for_all (fun a -> List.mem a tids) ids)
+             || not (List.for_all (fun t -> List.mem t ids) tids)
+          then raise (Bad "recursor does not cover its inductive block"); (* split/subset/duplicate mutants are forged: Lean 3.1.0 writes the full mutual closure in `all` *)
+          let ind = get sc.names (List.hd ids) "name" in
           let name = nm "name" r and nmot = jnum (fld "numMotives" r) in
           (* the kernel re-derives the recursor shape; flat shape: `I.rec` plus aux
              variants `I.rec_1`, `I.rec_2`, ... *)
