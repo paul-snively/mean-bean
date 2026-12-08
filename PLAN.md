@@ -7615,3 +7615,107 @@ kernel+mean **1994/2000 (6 spare)**. Side gain: 3 ref-sites removed from bean's 
 this can land; census of largest strVal in the corpora is queued as an uncontended measurement.
 Verification queue when uncontended: bare-ocamlopt build of the scratch bean → the two utf8 fixtures
 (good must accept, bad must stay reject) → full 195-pin bean sweep → mean-side sweep.
+
+PART 236 (IN PROGRESS — CANDIDATE 2 LANDED IN SCRATCH, NOT YET IN MAIN. Design records while the
+195-pin bean sweep runs uncontended in /tmp/opencode/beanv3.)
+
+CANDIDATE 2 = Lean whnfCore string FOLD (kernel +9: BACKEND hooks str_oflist/str_fold + one Const
+arm ahead of delta, mirroring the nat_arity/nat_fold arm; backends: stdlib-validated ingest
+(String.is_valid_utf_8 gates mk_str_lit), stdlib-decoded expand half (get_utf_8_uchar walk +
+str_chain fold_right), and canonical-chain recognition: String.ofList over List.cons/Char.ofNat/
+List.nil with OfNat elaboration peeled, valid scalars, encode via Buffer.add_utf_8_uchar).
+Footprints at first draft: kernel 1202, kernel+bean 1818/2000, kernel+mean EXACTLY 2000/2000
+(post-guard: kernel 1217, kernel+bean 1833/2000, kernel+mean EXACTLY 2000/2000). Micro-suite green
+(see Strata PART236 memory + this sweep log for exit codes). Reference mechanism (read off the
+export bytes): the export's real `def String.ofList = fun data => String.ofByteArray (List.utf8Encode
+data ...)` — leanchecker accepts the good fixture by COMPUTING utf8Encode from the export's own def;
+the fold yields exactly the bytes utf8Encode computes = an equivalent fast path, same family as
+bean's name-keyed reduce_nat claims (bean_scanner nat_arity "bean VERIFIES all fourteen").
+
+FORGED-CORE-NAME AUDIT (RESOLVED 2026-12-07 by measurement — the fold now carries an env-shape
+guard; probes /tmp/opencode/fixstr1/probeB{1,2}p.ndjson, matrix log probe_matrix.log + mx_*.err):
+lean4export streams CAN shadow core names: leanchecker ACCEPTS a redeclared `def String.ofList :=
+fun _ => "é"` and beta-proves through the forged body (probeB1p rc=0; main bean rc=0 by delta).
+A name-keyed fold-first WITHOUT an env guard accepts the mirror-image false claim "é€😀" = ofList
+(chain) that the reference rejects (probeB2p: reference rc=1, UNGUARDED candidate 2 rc=0 = an
+unsound accept — candidate 2 as originally drafted could not land). reserved() cannot help: the
+GOOD fixture itself declares String.ofList via an ordinary def record, so the name must stay
+declerable. FIX: kernel guard oflist_canonical env n in the fold arm — the fold fires only if the
+env declaration (Definition/Opaque) unlam-rewrites to String.ofByteArray over a spine whose
+List.utf8Encode head takes the innermost bound var first (the exporter's canonical body; wf
+already rejects arity/dangling-bvar mutants at scan). With the guard bean matches the reference on
+B1p (accept) and B2p (reject) AND keeps good-str accept / str-lit-utf8-bad reject / forged-all
+reject / t2sol reject / t3 decline. Guard cost: kernel +15 net; funded by mean-tier comment diet
+(mean_scanner header/handle_ind/handle_quot blocks, mean_backend dec comment; verdict-neutral,
+mean compile+micro must re-verify before landing). Footprints now: kernel 1217, kernel+bean 1833,
+kernel+mean EXACTLY 2000. leanchecker ALSO rejects duplicate declarations (natforg probe error
+"Duplicate declaration: Nat.add" rc=1) — corroborates bean's add_decl duplicate law.
+NAT-FOLD SURFACE (audit note, predates candidate 2): bean's nat_arity/nat_fold arm is equally
+name-keyed and env-blind; the natforg probes (forge `Nat.add := fun a b => a` at line 985 of the
+str fixture) showed the reference beta-executes the forged Nat.add (rejection at downstream proof
+line 4561 = collateral through the FORGED def), so a forged-Nat.add unsound-accept is live on
+main whenever collateral can be avoided. Sanctioned follow-up after candidate 2 lands: canonical
+body guards for the fourteen Nat names (census of Nat.add def body heads across the pinned corpus
+first), or a uniform name-keyed-fold policy ruling. NOT a candidate-2 regression; recorded.
+
+FIX 3 DESIGN (inductive-split-all): bean_scanner.handle_ind reads only the HEAD of a recursor
+record's `all` array as its inductive and ignores the rest, so a 2-type block (types=[A,B]) with
+recursors claiming split single-type blocks passes scan and the kernel re-derivation type-checks
+the false proof. Fix = all-list coverage rule in BOTH scanners (zero kernel lines): each recursor
+record's `all` must equal the same inductive record's `types` array (same length, mutual membership
+— a set-equality that also kills duplicate-injection mutants). CENSUS DONE 2026-12-07: all 193
+pinned arena fixtures (812 recursor records) + all 238 live exports (1706 records) flagged ONLY:
+inductive-split-all's 2 forged recursors and orphan-rec's empty-`all` rec (already rejected today
+via "recursor without inductive"); the corpus's one genuine mutual block (proj-of-imax-prop,
+types=[A,B]) writes full closures all=[A,B] in BOTH recursors. Rule only adds rejections ->
+sweep-safe by census; pins must still prove it empirically.
+
+BUDGET CONSEQUENCE: kernel+mean at exactly 2000 -> fix 2 (canonical Quot types) and fix 3 need
+mean-tier room that does not exist yet -> the kernel-diet ratchet (queue item 3; gap tags are zero,
+so it is sanctioned) is the critical path, and kernel diet is doubly efficient: each kernel line
+dieted buys one line of headroom in BOTH footprints. Order after candidate-2 lands: kernel diet ->
+corpus `all`-list census -> fix 3 -> fix 2 -> mean scheduler rewrite.
+
+
+PART 237 — CANDIDATE 2 LANDED: Lean whnfCore String.ofList fold + oflist_canonical env guard
+(fixes the str-lit-utf8 wrong-reject under the two-directional no-logic-compromise ruling Q15).
+
+WHAT: kernel +23 lines (BACKEND hooks str_oflist/str_fold; Const whnf arm ahead of delta mirroring
+the nat_arity/nat_fold arm; oflist_canonical env-shape guard). bean_backend +32, mean_backend +18
+(stdlib-validated strVal ingest via String.is_valid_utf_8; get_utf_8_uchar expand half replacing
+hand-rolled decoders; canonical cons/nil chain recognition with OfNat elaboration peeled;
+Buffer.add_utf_8_uchar encode). mean_scanner −14 (verdict-neutral comment diet paying the guard).
+bean_scanner/mean_shared/entry points untouched. No new TCB: Stdlib-only (uutf/Camomile rejected;
+see PART 235 decision record).
+
+GUARD (the non-obvious half): lean4export streams CAN shadow core names — leanchecker accepts a
+redeclared `def String.ofList := fun _ => "é"` and β-proves through it (probeB1p rc=0). An
+unguarded name-keyed fold then accepts the mirror false claim (probeB2p: ref rc=1 vs unguarded
+bean rc=0 = unsound accept; NOT landable). reserved() cannot apply: legit good fixtures declare
+String.ofList via ordinary def records. Guard: fold fires only when the env Definition/Opaque body
+unlams to String.ofByteArray over a spine whose List.utf8Encode head takes the innermost bound var
+first — the exporter's canonical body; wf rejects arity/dangling mutants at scan. Post-guard both
+binaries match the reference on B1p (accept) and B2p (reject).
+
+MEASURED (exit codes, uncontended):
+- Scratch bean sweep, guarded build (md5 e54243c1…): ALL 195 PINS MATCH, rc=0.
+  Slow lane: fueled-chain 248s/2.73GB, grind 56s, deep-n21 ACCEPT 132s/1.00GB, deep-n36 timeout
+  600s/1.95GB, pair-n21 timeout 600s/2.30GB, pair-n7 accept 74s/1.67GB. (log gate_beanv3b.log)
+- Mean micro (dune-built, dieted): good-str 0 / ctl-bad-str 1 / ctl-forged 1 / B1p 0 / B2p 1 /
+  t2sol 1 / t3 decline 2 / nat-log2 0 — mirrors bean exactly. (log mm_*.err)
+- Mean 195-corpus sweep (beanv3, guarded+dieted, uncontended): 195 fixtures, 0 divergences from bean pins, rc=0. deep-n21 ACCEPT 68s/1.07GB (mean ~2x faster than bean), deep-n36 timeout 600s/2.17GB, pair-n21 timeout, fueled-chain/grind/pair-n7 as pinned. (log gate_meanv3.log)
+- Probe matrix incl. reference side: probe_matrix.log; leanchecker envelope ulimit -v 4000000.
+- Footprints: kernel 1217 (budget 1550), bean tier 616 (760), kernel+bean 1833/2000,
+  kernel+mean 2000/2000 — zero spare on the mean side going forward.
+- New committed control: local/good/bugs/str-lit-utf8.ndjson pinned accept
+  (sha256 85b733d00d8034801c3f946589cd5f0803210b90826954dd57e30f1066a8ac27) -> 196 pins.
+- Harness fix: mean-corpus-sweep.sh local/* mapping (non-gate script; mirrors corpora-check).
+- Repo 5-leg gate (repo_gate.sh): dune build OK; runtest OK (21+ tests); corpora-check ALL 196 PINS MATCH incl. the new good control (slow lane: fueled-chain 191s/2.71GB, grind 19s, deep-n21 52s/1.00GB, deep-n36 timeout 600s/2.01GB); ocamlopt-check OK; loc-check 1217/616/1833/2000 OK; purity report rc=0. REPO-GATE rc=0 (log gate_repo.log).
+- CI: run watch pending at write time; result recorded in the Strata landing memory and amended here on report.
+
+KNOWN LIMITS recorded honestly: malformed-UTF-8 exports: bean+mean DECLINE (exit 2) where the
+reference U+FFFD-replaces and renders a verdict (t3: ref rc=1 vs bean/mean rc=2) — legal under
+arena rules (decline is not an acceptance), flagged as fidelity backlog. The Nat-fold name-shadow
+surface predates this increment (natforg collateral measurement) — follow-up guards or owner
+policy ruling queued. quot-bad-type + inductive-split-all remain wrong-accepts (rc=0) until
+fixes 2/3 land (drafts /tmp/opencode/fix3/).

@@ -208,38 +208,56 @@ module Make (C : sig end) = struct
     | Const ("Nat.succ", []), [ a ] -> O_pred a
     | Other (NatLit c), [] -> if Z.equal c Z.zero then O_zero else O_pred (mk_nat (Z.pred c)) | _ -> O_none
 
-  (* Lean nat_lit_to_constructor / string_lit_to_constructor (inductive.cpp) *)
+  (* inductive.cpp nat_lit/string_lit_to_constructor (expand half): UTF-8 validated by Stdlib's decoder; malformed = None (exit 2) *)
   let utf8_codes s =
     let n = String.length s in
     let rec go i acc =
-      if i >= n then List.rev acc
-      else begin
-        let b = Char.code s.[i] in
-        let (mask, k) =
-          if b < 0x80 then (b, 1)
-          else if b < 0xE0 then (b land 0x1F, 2)
-          else if b < 0xF0 then (b land 0xF, 3)
-          else (b land 0x7, 4) in
-        let c = List.fold_left (fun a j -> (a lsl 6) lor (Char.code s.[i + j] land 0x3F))
-          mask (List.init (k - 1) (fun j -> j + 1)) in
-        go (i + k) (c :: acc)
-      end
-    in go 0 []
+      if i >= n then Some (List.rev acc) else
+      let d = String.get_utf_8_uchar s i in
+      if Uchar.utf_decode_is_valid d then
+        go (i + Uchar.utf_decode_length d) (Uchar.to_int (Uchar.utf_decode_uchar d) :: acc)
+      else None in
+    go 0 []
   let str_chain s =
-    let cons c r = mk_app (mk_app (mk_app (mk_const "List.cons" [ LZero ]) (mk_const "Char" []))
-        (mk_app (mk_const "Char.ofNat" []) (mk_nat (Z.of_int c)))) r in
-    let r = ref (mk_app (mk_const "List.nil" [ LZero ]) (mk_const "Char" [])) in
-    List.iter (fun c -> r := cons c !r) (List.rev (utf8_codes s));
-    mk_app (mk_const "String.ofList" []) !r
+    match utf8_codes s with
+    | None -> None
+    | Some cs ->
+        let cons c r =
+          mk_app (mk_app (mk_app (mk_const "List.cons" [ LZero ]) (mk_const "Char" []))
+            (mk_app (mk_const "Char.ofNat" []) (mk_nat (Z.of_int c)))) r in
+        Some (mk_app (mk_const "String.ofList" [])
+          (List.fold_right cons cs (mk_app (mk_const "List.nil" [ LZero ]) (mk_const "Char" []))))
   let ctor_form o = match o with
     | NatLit c -> Some (`Direct (if Z.equal c Z.zero then mk_const "Nat.zero" []
           else mk_app (mk_const "Nat.succ" []) (mk_nat (Z.pred c))))
-    | StrLit s -> Some (`Whnf (str_chain s))
+    | StrLit s -> match str_chain s with Some c -> Some (`Whnf c) | None -> None
   let mk_nat_lit s =
     if String.length s > 0 && String.for_all (fun c -> c >= '0' && c <= '9') s
     then Some (mk_nat (Z.of_string s)) else None
   let mk_str_lit s =
-    if String.length s <= 128_000_000 then Some (intern (Other (StrLit s))) else None
+    if String.length s <= 128_000_000 && String.is_valid_utf_8 s
+    then Some (intern (Other (StrLit s))) else None
+  (* Lean whnfCore string fold: canonical valid Char.ofNat cons/nil chain -> literal; else None *)
+  let str_oflist n = n = "String.ofList"
+  let is_const n e = match view e with Const (m, _) -> m = n | _ -> false
+  let scalar e = match view e with Other (NatLit v) -> if Z.leq Z.zero v && Z.leq v (Z.of_int 0x10FFFF) then
+      (let c = Z.to_int v in if c >= 0xD800 && c <= 0xDFFF then None else Some c) else None
+    | _ -> None
+  let app3 e = match view e with App (x, y) -> (match view x with App (u, w) ->
+      (match view u with App (p, q) -> Some (p, q, w, y) | _ -> None) | _ -> None) | _ -> None
+  let code_of e = match view e with App (f, a) -> if is_const "Char.ofNat" f then
+      (match scalar a with Some c -> Some c | None -> match app3 a with Some (pf, pa, lit, _) ->
+        (if is_const "OfNat.ofNat" pf && is_const "Nat" pa then scalar lit else None) | None -> None)
+      else None
+    | _ -> None
+  let rec fold_codes e acc = match app3 e with Some (p, _, elem, rest) ->
+      if is_const "List.cons" p then (match code_of elem with Some c -> fold_codes rest (c :: acc)
+        | None -> None) else None
+    | None -> if (match view e with App (f, _) -> is_const "List.nil" f | _ -> false)
+        then Some (List.rev acc) else None
+  let str_fold _ args = match args with [ e ] -> begin match fold_codes e [] with None -> None
+      | Some cs -> let b = Buffer.create (List.length cs * 3) in List.iter
+          (fun c -> Buffer.add_utf_8_uchar b (Uchar.unsafe_of_int c)) cs; mk_str_lit (Buffer.contents b) end | _ -> None
   let other_show = function
     | NatLit v -> Some (`Nat (Z.to_string v)) | StrLit s -> Some (`Str s)
 end

@@ -199,6 +199,10 @@ module type BACKEND = sig include LEVEL_OPS type expr
   (* `Direct: peel WITHOUT re-whnf (re-whnf would refold `Nat.succ (lit c-1)`
      back into a literal); `Whnf: re-whnf, Lean's string_lit_to_constructor *)
   val ctor_form : opaque -> [ `Direct of expr | `Whnf of expr ] option
+  (* Lean whnfCore string fold: literal fold ahead of delta (inverse of the
+     ctor_form expansion try_iota uses); deviations must come back None. *)
+  val str_oflist : Name.t -> bool
+  val str_fold : Name.t -> expr list -> expr option
   (* literal smart constructors for the scanners: decimal string / raw string *)
   val mk_nat_lit : string -> expr option
   val mk_str_lit : string -> expr option
@@ -613,10 +617,29 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
             | B.N_val e -> step_head env e [] | B.N_unclaimed ->
                 raise (Declined ("literal application of " ^ n ^ " is outside bean's verified claims"))
             | B.N_not_lit -> const_head env n ls head elims
-          end | _ -> const_head env n ls head elims
+          end
+        | _ -> begin if B.str_oflist n && List.length elims = 1 && all_args elims && oflist_canonical env n
+            then (match B.str_fold n [whnf env (unarg (List.hd elims))] with
+              | Some e -> step_head env e [] | None -> const_head env n ls head elims)
+            else const_head env n ls head elims end
       end | B.Other o -> (match B.expand_other o with Some e' -> step_head env e' elims | None -> rebuild head elims)
       | B.BVar k -> (match zeta_bvar !ambient_ctx k with Some v -> step_head env v elims | None -> rebuild head elims)
       | _ -> rebuild head elims
+  (* A name-keyed fold is sound only if the export's own declaration is canonical: streams CAN
+     shadow core names (measured 2026-12-07: the reference beta-reduces a forged `String.ofList :=
+     fun _ => lit`; delta must unfold that shadow). canonical = lams, then String.ofByteArray over a spine whose List.utf8Encode head takes the innermost bound var first (wf rejects arity/dangling). *)
+  and oflist_canonical env n = match Env.lookup env n with
+    | Some (Decl.Definition { body; _ }) | Some (Decl.Opaque { body; _ }) -> begin
+        let rec unlam e = match B.view e with B.Lam (_, _, b) -> unlam b | _ -> e in
+        let hd, args = peel (unlam body) in match B.view hd with
+          | B.Const (h, _) when Name.equal h "String.ofByteArray" ->
+              List.exists (fun k -> match k with
+                | SArg a -> begin let h2, a1 = peel a in match B.view h2 with
+                    | B.Const (c, _) when Name.equal c "List.utf8Encode" -> (match a1 with
+                        | SArg e1 :: _ -> (match B.view e1 with B.BVar 0 -> true | _ -> false) | _ -> false)
+                    | _ -> false end
+                | SProj _ -> false) args
+          | _ -> false end | _ -> false
   (* the lookup-driven Const step: delta-unfold, ctor-proj iota, recursor iota, or stuck *)
   and const_head env n ls head elims = match Env.lookup env n with
     (* def/opaque/THEOREM bodies unfold (Lean 4.36 has_value includes theorems;

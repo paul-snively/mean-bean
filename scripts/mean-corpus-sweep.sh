@@ -14,7 +14,10 @@ TABLE=tests/corpora/expected.tsv
 fails=0; n=0
 while IFS=$'\t' read -r rel want tag; do
   [ -n "$rel" ] || continue
-  f="tests/corpora/arena/$rel"
+  case "$rel" in
+    local/*) f="tests/corpora/$rel" ;;
+    *)       f="tests/corpora/arena/$rel" ;;
+  esac
   if [ ! -f "$f" ]; then echo "mean-sweep: MISSING fixture $rel"; fails=$((fails+1)); continue; fi
   case "$tag" in
     *slow-ok*) ulimit_v=4000000; wall=600 ;;

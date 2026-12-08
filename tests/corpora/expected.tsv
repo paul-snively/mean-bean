@@ -193,3 +193,4 @@ bad/tutorial/140_falseFromUnsafe.ndjson	reject
 bad/tutorial/141_falseFromPartial.ndjson	reject	
 local/bad/bugs/str-lit-utf8-bad.ndjson	reject	
 local/bad/bugs/inductive-forged-all.ndjson	reject	
+local/good/bugs/str-lit-utf8.ndjson	accept	

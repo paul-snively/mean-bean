@@ -1,20 +1,10 @@
-(* mean_scanner.ml — mean's lean4export 3.1.0 streaming ingest: Yojson-based
-   JSON-lines parsing (contracted TCB, PLAN part 133), growable dense fragment tables, and declaration mapping
-   into the kernel's checked-add entry points.
-
-   Same wire grammar as bean_scanner (Arena corpora and the Sernau grh exports
-   are the same format), but the tables are FLAT ARRAYS: grh-compact carries
-   ~93M expr fragments whose ids are dense and arrive before their uses, so an
-   id-indexed slot array is both faster and cheaper than Hashtbl chains.
-   Derive-don't-trust is inherited: export flags are consulted only to decline
-   what mean does not claim or to reject unsafe/partial declarations; all
-   semantics (K, indices, recursor shape, iota) are re-derived kernel-side.
-   Table ids may only reference earlier slots.
-
-   Hybrid pipeline (V3 probe, PLAN parts 125-126/129): decl lines REGISTER
-   eagerly; the kernel check DEFERS to the Mean_shared scheduler, running once
-   all deps are Done and the line is within the claimer's watermark. K=1's
-   per-line drain reproduces the serial order; K>1 interleaves workers. *)
+(* mean_scanner.ml — mean's lean4export 3.1.0 streaming ingest (Yojson lines; contracted TCB,
+   PLAN part 133): growable FLAT-ARRAY fragment tables (grh-compact's ~93M dense expr fragments
+   arrive before use, so id-indexed slots beat Hashtbl chains); same wire grammar as bean_scanner.
+   Derive-don't-trust inherited: export flags only decline/reject; all semantics (K, indices,
+   recursor shape, iota) are re-derived kernel-side; table ids may only reference earlier slots.
+   Hybrid pipeline (V3 probe, PLAN 125-126/129): decl lines REGISTER eagerly; the kernel check
+   DEFERS to the Mean_shared scheduler (deps Done + watermark); K=1 drain = serial order. *)
 
 exception Scan of string (* malformed or outside mean's claims -> exit 2 *)
 exception Bad of string  (* policy rejection -> exit 1 *)
@@ -55,8 +45,7 @@ module Scan (B : Kernel.BACKEND) = struct
   open Kernel
   open K
 
-  (* sentinels are values no legal export can produce, so an unwritten slot
-     can never be mistaken for a defined fragment (level 0 is written early) *)
+  (* sentinels: values no legal export produces -> unwritten slots are never a defined fragment *)
   module Names = Dyn (struct type t = string let dummy = "\000nb" let valid s = not (s == dummy) end)
   module Lvls = Dyn (struct type t = B.level let dummy = B.mk_param_level "\000lv"
     let valid l = not (B.level_eq l dummy) end)
@@ -135,8 +124,7 @@ module Scan (B : Kernel.BACKEND) = struct
     let nm k j = Names.get sc.names (jnum (fld k j)) "name" in
     let c3 c = (nm "name" c, Exprs.get sc.exprs (jnum (fld "type" c)) "expr", jnum (fld "numFields" c)) in
     List.iter (fun d -> if unsafe d "isUnsafe" then raise (Bad "unsafe declaration is rejected")) (types @ ctors @ recs);
-    (* K privileges, index-awareness and the FLAT layout are all DERIVED by the
-       kernel; nothing export-flagged is trusted. *)
+    (* K privileges, index-awareness, FLAT layout: all DERIVED kernel-side *)
     let items =
       List.map (fun t -> ( nm "name" t
           , Decl.Inductive { ty = Exprs.get sc.exprs (jnum (fld "type" t)) "expr"
@@ -172,9 +160,7 @@ module Scan (B : Kernel.BACKEND) = struct
     sc.env <- (B.set_scan_stamp (-1); let e = K.add_block sc.env items in B.set_scan_stamp 1; e);
     List.map fst items
   let handle_quot sc q =
-    (* one of the four PRIMITIVE quotient constants; Lean hardcodes their types
-       and reduction — mean pins the names, re-type-checks the record's type,
-       and re-derives iota kernel-side *)
+    (* primitive quotient constants: names pinned, record type re-checked, iota re-derived *)
     let expect = match jstr (fld "kind" q) with
       | "type" -> "Quot" | "ctor" -> "Quot.mk" | "lift" -> "Quot.lift"
       | "ind" -> "Quot.ind" | _ -> raise (Scan "unknown quot kind") in
