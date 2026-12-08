@@ -347,12 +347,6 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   let has_loose_bvars e = try ignore (Subst.transform ~skip_closed:true
       (function (B.BVar k, d) when k >= d -> raise Exit | _ -> `Keep) e); false
     with Exit -> true
-  (* maxloose: largest (index - binder depth) over BVar occurrences, -1 if closed. Used only on KArg-failure paths to gate export-era alignment. *)
-  let rec maxloose d e = match B.view e with
-    | B.BVar k -> k - d | B.App (f, a) -> max (maxloose d f) (maxloose d a)
-    | B.Lam (_, _, b) -> maxloose (d + 1) b | B.Pi (_, dm, c) -> max (maxloose d dm) (maxloose (d + 1) c)
-    | B.Let (_, ty, v, b) -> max (maxloose d ty) (max (maxloose d v) (maxloose (d + 1) b))
-    | B.Proj (_, _, e') -> maxloose d e' | _ -> -1
 
   (* ---- helpers shared by reduction and inference ---- *)
 
@@ -649,22 +643,23 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
             step (V (a, ctx) :: KArg (dom, cod, a, ctx) :: is) vs) | KArg (dom, cod, a, ctx) :: is -> k1 (fun ta vs ->
             let ok = ref (in_ctx ctx (fun () -> is_def_eq env ta dom)) in
             (if not !ok && List.length ctx >= 4 then begin
-              (* Export-era alignment at the application check (grh-84,681 fix): the descent pushes synthetic binders (kernel whnf/delta products)
-                 interleaved with export doms, while the arg's indices are anchored at the export home. The frame's export-born slots, in order, ARE
-                 the export telescope: re-derive the arg's type there, then either re-check directly (open arg, indices inside the telescope) or shift
-                 the result back by the frame's synthetic count (closed products). A failed check flips only if the re-derivation itself passes;
-                 passing checks are never revisited. *)
+              (* Anchoring at the application check. The descent can push binder slots of its own (kernel
+                 whnf/delta/let products, node_frag < 0) above the export telescope, so `ta` — inferred in
+                 this frame's context — is k binders deeper than `dom`, which was extracted at the export
+                 home. Lift the expected side by k; if that still fails, re-derive the argument at the
+                 export home (the frame's export-born slots, in order, ARE the export telescope) and lift
+                 that result. A failed check flips only through these two re-derivations; passing checks
+                 are never revisited. Lineage: grh-84,681 alignment, re-shaped for grh-632,966 (divergence
+                 #2, PLAN part 242). *)
               let n = List.length ctx in
               let ctx_exp = List.filter (fun e -> B.node_frag e >= 0) ctx in
               let m = List.length ctx_exp in let k = n - m in
               if k > 0 && m >= 2 then begin
-                let alo = maxloose 0 a in
                 let guarded f = (try f () with Out_of_memory -> raise Out_of_memory | _ -> false) in
-                let stage_a () = alo >= 0 && alo < m && guarded (fun () ->
-                  in_ctx ctx_exp (fun () -> is_def_eq env (infer env ctx_exp a) dom)) in
-                let stage_b () = guarded (fun () -> in_ctx ctx (fun () ->
+                let lifted () = guarded (fun () -> in_ctx ctx (fun () -> is_def_eq env ta (shift_bvars dom k))) in
+                let rederived () = guarded (fun () -> in_ctx ctx (fun () ->
                   is_def_eq env (shift_bvars (infer env ctx_exp a) k) dom)) in
-                ok := stage_a () || stage_b ()
+                ok := lifted () || rederived ()
               end
             end); if not !ok then raise (TypeError "argument type mismatch")
             else step is (subst_bvar0 cod a :: vs)) | KLam1 (x, dom, body, ctx) :: is -> k1 (fun tdom vs ->

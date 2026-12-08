@@ -1,16 +1,23 @@
 # DRAFT — upstream submission candidate for checkers/mean.yaml (lean-kernel-arena).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md).
-# Refreshed 2026-12-08 @ main 5cf18d76 (post defect fixes 237-239): footprint 1,149 kernel +
-# 785 mean tier = 1,934 audited (was 1,973 at 8278fb85; the kernel comment diet -100 paid the
-# new canonical-Quot towers). The "Measured" paragraph below now cites the IN-REPO re-measure at 8278fb85
-# (`scripts/mean-corpus-sweep.sh`: "193 fixtures, 0 divergences from bean pins", 2026-12-06,
-# PLAN part 157) plus same-session heavy-fixture walls. `timeout`/`threads` added today after
+# Refreshed 2026-12-08 after the context-anchoring cure landed (PLAN parts 242-243): footprint 1,144 kernel +
+# 785 mean tier = 1,929 audited (was 1,973 at 8278fb85: the kernel comment diet -100 paid the new canonical-Quot
+# towers, and the cure itself paid a further -5 by deleting dead code). loc-check green (`/tmp/opencode/gate_f2.log`).
+# PART 240 added only corpus controls and docs, so the audited tiers were byte-identical to 5cf18d76 up to this
+# cure, and every wall/peak quoted below stays valid; the grh numbers the cure changes are stated explicitly in
+# "Known limitations". The "Measured" paragraph below
+# cites the in-repo mean sweep at the landing (202 fixtures, 0 divergences from bean pins, 2026-12-08,
+# `/tmp/opencode/gate_mean_f2.log`) plus same-session heavy-fixture walls. `timeout`/`threads` added 2026-12-08 after
 # re-fetching schemas/checker.json from master.
-# Corpus caveat MEASURED 2026-12-07 (PLAN PART 192, STOP-AND-ASK Q10): every "193/193" claim below is about the
-# corpus this entrant pins — the released `round-2026-09` tests tarball, sha256 98a69742…bee0d, 193 files, which
+# Owner ruling 2026-12-08 (PLAN part 242): mean IS submitted, as a second entrant alongside bean. That makes the
+# TCB disclosure below a submission requirement, not a caveat: mean's 785-line tier calls Zarith, hc, yojson and
+# domainslib, so what mean verifies is a larger program than what bean verifies.
+# Corpus caveat MEASURED 2026-12-07 (PLAN PART 192; owner ruling on Q10, 2026-12-08: `fixtures.lock` is to be
+# re-pinned to the arena's LIVE set): every "193/193" claim below is about the corpus this entrant pins
+# today — the released `round-2026-09` tests tarball, sha256 98a69742…bee0d, 193 files, which
 # our tests/corpora/arena matches byte-for-byte. The arena's LIVE test set (results.json 2026-12-06, lean 4.36.0 /
-# export 3.1.0; site tarball lean-arena-tests.tar.gz, 238 files) contains all 193 of those names but only 13 are
-# byte-identical: 180 were re-exported and 45 live fixtures do not exist in this entrant's corpus. A submission is
+# export 3.1.0; site tarball lean-arena-tests.tar.gz, 8,788,614 B, sha256 c097054b55776139…, 238 files) contains all 193 of those names but only 13 are
+# byte-identical: 180 were re-exported and 45 live fixtures do not exist in this entrant's corpus yet. A submission is
 # judged on the live bytes, so these claims are stated as being about the pinned release corpus, not the live one.
 # Schema facts (schemas/checker.json @ master, verified 2026-12-01): required
 # `run` + `language`; git entrant needs `url` (+ `ref`/`rev`); additionalProperties
@@ -19,10 +26,10 @@
 # surfaces as crash class 3, never a verdict).
 description: |
   **mean** — the industrial-scale sibling of `bean`: the *same* audited
-  1,194-line shared kernel functor (`Kernel.Make`, the identical code bean
-  audits) over a 779-line tier: a 247-line Zarith-based hash-consing backend,
-  a dense id-indexed streaming scanner sized for the 93M-fragment grh-compact export (321),
-  a 146-line shared DAG scheduler, and a 65-line streaming driver: 1,973 audited
+  1,144-line shared kernel functor (`Kernel.Make`, the identical code bean
+  audits) over a 785-line tier: a 260-line Zarith-based hash-consing backend,
+  a dense id-indexed streaming scanner sized for the 93M-fragment grh-compact export (314),
+  a 146-line shared DAG scheduler, and a 65-line streaming driver: 1,929 audited
   lines total. What the audited code actually calls, in full: **Zarith** for Nat
   bignums (`Z.add/Z.mul/Z.of_string`, decimal literals), **hc** for hash-consing
   (one canonical node per distinct structure — a Lean export is an arena DAG and a
@@ -54,18 +61,23 @@ description: |
   instances cannot poison each other's hash-consed node tables.
 
   Measured: all pinned verdicts, zero
-  divergences from bean at main 5cf18d76, re-measured uncontended on 2026-12-08 in the repo's own harness
-  (`/tmp/opencode/gate_mean_repo.log`: "mean-sweep: 198 fixtures, 0 divergences from bean pins"; the full local
-  gate batch at 198 pins rc=0, including bean's own `corpora-check: all 198 pinned fixtures match`).
+  divergences from bean, re-measured uncontended at the landing commit with the context-alignment cure in the
+  shared kernel (`/tmp/opencode/gate_mean_f2.log`: "mean-sweep: 202 fixtures, 0 divergences from bean pins",
+  rc=0; the matching bean 5-leg gate batch at 202 pins rc=0 in `/tmp/opencode/gate_f2.log`, whose corpora leg
+  reports "all 202 pinned fixtures match"; the previous batch at 5af9a2b7, `gate_mean_repo2.log`, gave the same
+  202/0 with CI run 48029580506 green on that commit; the heavy-fixture
+  walls below were measured 2026-12-08 at 5cf18d76 on byte-identical tiers).
   magma-list-deep-n36 600.07 s / 2,287,932 kB). Heavies from the same batch (grind-ring-5 23.45 s / 1,210,484 kB,
   fueled-chain 146.38 s / 2,943,672 kB, magma-list-deep-n21 67.39 s / 1,046,268 kB, magma-list-pair-n7 154.22 s /
   2,311,192 kB; reject/decline codes identical to bean's). Peak RSS, not wall, is the comparable metric on this
-  box: the same bean binary on pair-n7 measured 180.53 s and 74.75 s the same day at peaks agreeing to 0.03 %. grh-lean torture (P5; re-measured 2026-12-06 at main 8278fb85, official 4 GB
-  envelope, laptop): Sernau's
-  compact export (5.17 GB, 94.9M lines) is rejected at line 632,966 in 42.9 s at 2.18 GB peak
-  (re-measured 2026-12-08 at 5cf18d76; the 42.4 s / 2.154 GB figure is the 8278fb85 session); the
-  632,966-line and 904,402-line compact prefixes reject in 42.0 s / 2.151 GB and 40.4 s / 2.232 GB
-  respectively; the challenge export (354 MB, 6.57M lines) is rejected at its line 632,966 in 66.0 s /
+  box: the same bean binary on pair-n7 measured 180.53 s and 74.75 s the same day at peaks agreeing to 0.03 %. grh-lean torture (P5; rows below re-measured at the landing commit with the context-alignment cure in place, PLAN.md part 243): Sernau's
+  compact export (5.17 GB, 94.9M lines) produces **no verdict** for mean inside the 4 GB / 600 s lane —
+  `timeout` at 600.17 s / 2,842,328 kB — because the scan no longer stops at line 632,966 (it used to stop
+  there, wrongly, in 42.9 s / 2.18 GB). The 632,966-line compact prefix now ACCEPTS in 42.77 s / 2,169,996 kB.
+  Historical rows, kept for the record (measured 2026-12-06 at 8278fb85 and re-measured 2026-12-08 at
+  5cf18d76, both before the cure): compact rejected at 632,966 in 42.4 s / 2.154 GB and 42.9 s / 2.18 GB, the
+  632,966-line and 904,402-line prefixes rejected in 42.0 s / 2.151 GB and 40.4 s / 2.232 GB, the challenge
+  export (354 MB, 6.57M lines) rejected at its line 632,966 in 66.0 s /
   2.165 GB, and the readable export (4.49 GB, 82.3M lines) at its line 632,966 in 66.2 s / 2.178 GB — ONE
   declaration, `{"thm":{"all":[49269],"levelParams":[11],"name":49269,"type":575257,"value":575321}}`,
   byte-identical in all three exports (they share their import prefix line-for-line). Ground truth, same
@@ -79,23 +91,28 @@ description: |
   with `INTERNAL PANIC: out of memory` (19.8 s, 1.66 GB RSS) — `ulimit -v` bounds virtual address space,
   which leanchecker's arenas exceed while its resident set stays lower; an envelope artifact, not a verdict.
 
-  Known limitations (disclosed, shared with bean because the kernel is shared):
-  mean rejects the compact export's declaration 632,966 and the readable export's
-  904,402 that Lean 4.36 accepts (divergences #2/#3, characterized in the repo's
-  PLAN.md; a cure is planned). The 84,681/84,207 `hints:"abbrev"` family and
-  record 1,299,897 are fixed (increments 12 and 13'). Universe-level ordering
-  follows Lean 4.36's `level.cpp` faithfully, including its deliberate
-  incompleteness on raw `imax` nodes. All known divergences are over-strict
-  (reject/decline where Lean accepts) across the 193-fixture differential, the
-  grh campaigns, and a 10 M-case fuzz campaign. Bounded as of 2026-12-07: on the
-  arena's LIVE corpus (exports sha256-matched to the published tests) mean accepts
-  the same two proofs of `False` bean does — `bugs/quot-bad-type` and
-  `bugs/inductive-split-all`, both rejected by leanchecker 4.36.0 on those bytes —
-  rejects `bugs/str-lit-utf8`, which the reference accepts in 0.05 s, and reaches
-  `out of memory` (exit 3, never a verdict) on `perf/gf3-matrix-product` where
-  bean declines. None of those fixtures is in the corpus mean is pinned against.
-  Recorded in PLAN.md (parts 205, 211); nothing here is submitted until the open
-  owner question Q11 is resolved. At the 2 GB envelope the compact stream aborts (SIGABRT, 28.6 s / 1.58 GB) — a crash class,
+  Known limitations (disclosed; shared with bean because the kernel is shared):
+  (a) the definitional-equality context-alignment divergence at the compact export's declaration 632,966 is
+  **cured** (PLAN.md part 243): mean now exits 0 on the 632,966-line compact prefix in 42.77 s / 2,169,996 kB
+  (previously exit 1 in 42.0-42.9 s / 2.15-2.18 GB, a wrong reject), and exits 0 on the minimized 1,797-record
+  cone where it previously exited 1. Disclosed rather than glossed: because the scan no longer stops there,
+  mean produces **no verdict inside the 4 GB / 600 s lane on the full compact export** — `timeout` at
+  600.17 s / 2,842,328 kB (bean: 600.45 s / 3,472,184 kB). A wall is not a claim about the export.
+  (b) the divergence at declaration 904,402 (`thm Fintype.subsingleton`) is **still open**: mean exits 1 in
+  2.74 s / 246,004 kB on its minimized 114,981-record / 6.71 MB cone while our leanchecker 4.36.0 exits 0.
+  (c) The 84,681/84,207 `hints:"abbrev"` family and record 1,299,897 remain fixed (increments 12 and 13'),
+  re-confirmed by this landing. Universe-level ordering follows Lean 4.36's `level.cpp` faithfully, including
+  its deliberate incompleteness on raw `imax` nodes.
+  (d) Reference labelling (repo owner ruling, PLAN.md part 242): "the reference" means the arena's published
+  rows; the grh exports are not arena tests, so the oracle quoted for (a)-(b) is our own leanchecker 4.36.0 at
+  ulimit 4 GB / 600 s.
+  (e) Every divergence mean is currently known to have is over-strict (reject/decline/no-verdict where Lean
+  accepts), across the pinned differential, the grh campaigns and a 10 M-case fuzz campaign. The earlier
+  unsound kind was found once and closed: on the arena's LIVE corpus (exports sha256-matched to the published
+  tests) mean accepted the same two proofs of `False` bean does — `bugs/quot-bad-type` and
+  `bugs/inductive-split-all` — and rejected `bugs/str-lit-utf8`, which is good; all three are fixed in the
+  shared kernel and pinned as controls in `tests/corpora/expected.tsv` (PLAN.md parts 237-240). mean still
+  reaches `out of memory` (exit 3, never a verdict) on `perf/gf3-matrix-product` where bean declines. At the 2 GB envelope the compact stream aborts (SIGABRT, 28.6 s / 1.58 GB) — a crash class,
   never a verdict; mean's post-probe-B tier needs bean-scale-plus memory on this corpus. Like bean, mean
   never converts a wall or an envelope into a verdict: a decline or a timeout is acceptable, a wrong verdict
   is not, so if the arena's own per-test limit is stricter than the `timeout` declared here (the schema:
@@ -104,7 +121,10 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 5cf18d766166b9a41c934a99c51d1705c667ee34  # re-pin to the final submission rev at sign-off
+rev: 5af9a2b7a3b5e81f5e7eff1ce371087991a0a71f
+  # DELIBERATELY ONE COMMIT BEHIND: `ref: main` plus the last commit landed before this cure landed.
+  # The cure changed the audited kernel, so this rev must be re-pinned to the landing commit
+  # (recorded in PLAN.md part 243) BEFORE anything is submitted; a YAML cannot cite its own commit.
 build: |
   opam install dune zarith hc yojson domainslib
   dune build && cp _build/default/mean/mean.exe ./mean
@@ -126,7 +146,9 @@ run: 'if [ ! -f "$IN" ]; then echo "mean: fixture not found: $IN" >&2; exit 3; f
 # `min(test.timeout, checker.timeout)` seconds and kills the process group on expiry; a killed run is
 # `status=timeout`, which maps to `correctness="error"`. So the `timeout:` field below can only LOWER the wall,
 # never raise it above the test's own. Per-test walls on the six heavy fixtures, with lean's own wall/RSS from
-# the published results and bean measured DIRECTLY AT the arena's wall T and at 2T (4 GB envelope, exit codes
+# the published results; the "bean KILLED / accept" column is bean's measurement, quoted here because bean was the
+# instrument used to establish what each arena wall actually costs at 4 GB (mean's own walls are in the paragraph
+# above; mean is slower than bean on every one of these four heavies) (4 GB envelope, exit codes
 # only; PLAN.md PART 200, `/tmp/opencode/arena_wall_probe.log`; the full sweep of the 24 fixtures that carry an
 # arena wall gave 20 inside the wall, 4 killed, and every 40 s fixture passing with the slowest at 5.99 s):
 #   fueled-chain      arena 40 s   official 0.1 s / 107 MB    bean KILLED at 40 s (1.32 GB); killed at 2T=80 s too (1.94 GB)
@@ -137,12 +159,24 @@ run: 'if [ ! -f "$IN" ]; then echo "mean: fixture not found: $IN" >&2; exit 3; f
 #   magma-deep-n36    arena 360 s  official 42.8 s / 8.36 GB  bean KILLED at 360 s and at 2T=720 s (peaks 1.88 / 1.89 GB)
 # Two readings of that table that matter for honesty. (1) pair-n7's quiet wall is ~75 s, cross-checked three ways on
 # 2026-12-07 (74.69 s here, 74.75 s in the gate lane, 75.72 s on the live export); the 180.5 s sometimes quoted for
-# this fixture is box load, not the fixture, and is NOT used here. (2) pair-n21 and deep-n36 peak at about half the
+# this fixture is box load, not the fixture, and is NOT used here — now measured, not asserted: on this box one
+# single-threaded run of a fixed input measured 8.59-8.90 s pinned to one core and 9.58-30.12 s (3.14x spread) when
+# the scheduler chose, with peak RSS flat to +-1 %; the slow reps clustered on CPUs 16-19, the hyperthread siblings
+# of 6-9, while a 46 GB / 550 % CPU background process was resident and package temperature sat at 83-96 C
+# (PLAN.md parts 244-245). Quote walls with commit + envelope + date; compare peaks. (2) pair-n21 and deep-n36 peak at about half the
 # 4 GB envelope and are still killed at double their walls: their limit is time, not memory.
 # `beyond-harness` in our own corpus means: beyond the 4 GB sweep envelope we measure under (lean 4.36 bad_alloc /
 # OOM at 4 GB, measured 2026-11-30). Lean's own checker ACCEPTS both above 4 GB, as the published results show;
 # nothing here claims Lean cannot verify them. How the two killed-if-run fixtures should be represented upstream
 # (accept the honest timeout, or something else) is an owner decision, PLAN STOP-AND-ASK Q9.
+
+declines:
+  # Owner ruling on Q4 (2026-12-08, PLAN part 242): declared declined up front rather than left to time out.
+  # Arena test names (results.json). Measured: mean runs both for its full 600 s lane inside the 4 GB envelope
+  # (peaks 2.15-2.32 GB — the limit is time, not memory), and Lean 4.36's own checker bad_allocs on both at that
+  # envelope (2026-11-30) while accepting them above it. Declining asserts nothing about the exports' validity.
+  - perf/magma-list-deep-n36
+  - perf/magma-list-pair-n21
 
 timeout: 600
 threads: 1

@@ -41,18 +41,20 @@ Verified against the arena sources on 2026-12-01 and re-fetched from `master` on
   magma-list-pair-n7 82.9 s / 74.6 s, magma-list-deep-n21 51.0 s, grind-ring-5 19.1 s
   (bean), and 149.8 / 82.0 / 68.1 / 23.2 s (mean). Two corpus fixtures
   (`magma-list-pair-n21`, `magma-list-deep-n36`) exceed even 600 s for bean **and** for
-  Lean 4.36's own checker at 4 GB; they are tagged beyond-harness here and are left
-  undeclared in the drafts — whether to declare them via the schema's `declines:`
-  field is open owner question **Q4** (it would change how a good fixture's outcome is
-  represented publicly, which is owner-only).
+  Lean 4.36's own checker at 4 GB; they are tagged beyond-harness here. **Owner ruling 2026-12-08 (Q4, now
+  answered): declare both via the schema's `declines:` field**, and both drafts do —
+  `declines: [perf/magma-list-deep-n36, perf/magma-list-pair-n21]`. The name shape was verified against the
+  arena's own code rather than assumed: `lka.py` derives a test's name from its `tests/**/*.yaml` path and
+  filters `declines` against `test["name"]`, so these entries match, and the fixture is recorded `declined`
+  without being run. Leaving them undeclared would instead have the arena score a wall as `timeout`/`error`.
 - The dev shell (`flake.nix`) provides `ocaml`, `opam` and `gmp`, so a bare
   `ocamlopt` build (bean) and an opam/dune build (mean) are both buildable there.
 
-`bean.yaml` is the submittable draft (bean accepts every pinned good fixture in
-its lane). `mean.yaml` is a real draft, not a stub: at main `8278fb85` mean builds
-with `dune build`, reproduces all 193 pinned verdicts with zero divergences, and
-`disable:` is deliberately NOT set (whether mean is submitted at all is a separate
-owner decision, since its audited tier depends on the contracted TCB).
+`bean.yaml` is the submittable draft (bean accepts every pinned good fixture in its lane). `mean.yaml` is a real
+draft, not a stub: it builds with `dune build`, reproduces every pinned verdict with zero divergences, and
+`disable:` is deliberately NOT set. **Owner ruling 2026-12-08 (Q11 answered): submit `mean` too**, as a second
+entrant, with its contracted TCB (hc, yojson, zarith, domainslib) disclosed in the draft rather than hidden —
+which publishing still requires your explicit sign-off for, per the rule above.
 
 Measured ceiling, for honesty (2026-12-06, PLAN part 175; outside the arena corpus —
 this is the largest export we hold): the Sutherland-original export (61,570,595,788 B
@@ -65,20 +67,31 @@ validity: one is a declared checker limit, the other is a crash class. Any publi
 our results should say this, not imply that a decline on that export is a disagreement with
 Lean.
 
-## Which corpus these claims are about (measured 2026-12-07)
+## Which corpus these claims are about (updated 2026-12-08: re-pin authorized, stage 1 measured)
 
-Everything above that says "193 fixtures" or "193/193 reproduced" refers to the corpus this entrant **pins**: the
-released `round-2026-09` tests tarball (`fixtures.lock`, sha256 `98a69742…bee0d`, 3,497,743 B, 193 files), which
-`tests/corpora/arena/` matches byte for byte.
+Everything above that says "193 fixtures" or "193/193 reproduced" refers to the corpus this entrant **pins
+today**: the released `round-2026-09` tests tarball (`fixtures.lock`, sha256 `98a69742…bee0d`, 3,497,743 B, 193
+files), which `tests/corpora/arena/` matches byte for byte, plus 9 in-repo controls (202 pinned rows).
 
-The arena's **live** test set is a different generation. From the published `results.json` (2026-12-06,
-git_revision `99217941`) and the site's `lean-arena-tests.tar.gz` (238 `.ndjson` files, tests over 10 MB excluded):
-all 193 pinned fixture *names* exist live, but only **13** are byte-identical — **180** were re-exported under
-lean 4.36.0 / export 3.1.0 — and the live set carries **45** fixtures this entrant has never run (e.g.
-`perf/grind-field-kernel-cancel`, `perf/loop-unfolded-once`, `bugs/nat-shift-huge`). A submission is run against the
-live bytes, so the honest reading of every verdict claim here is "on the pinned release corpus". Closing that gap —
-re-verifying on the live corpus, or re-pinning `fixtures.lock` — is an owner decision (PLAN STOP-AND-ASK Q10); the
-first stage of it is already prepared as a scratch-only drift probe (`/tmp/opencode/corpus_drift.sh`).
+The arena's **live** test set is a different generation, and **owner ruling 2026-12-08 (Q10, now answered) is to
+re-pin `fixtures.lock` to it**. The live corpus has been verified rather than assumed
+(`/tmp/opencode/repin_live_corpus.sh stage1`, green; PLAN part 245):
+
+- `lean-arena-tests.tar.gz`, 8,788,614 B, sha256 `c097054b…25fd`: **238 exports**, laid out `good/` ×140 and
+  `bad/` ×98;
+- **all 238 files are sha256-identical to their published `results.json` rows** (ok=238, mismatch=0), and in this
+  corpus the directory *is* the published verdict: `good/` → `accept` ×140, `bad/` → `reject` ×98, no exceptions;
+- the published metadata lists **278** tests; **40** have no export in the corpus tarball — exactly the **30**
+  tests published as `outcome: either` (all `corner-cases/*`) plus **8** large separately hosted exports (`cedar`
+  904 MB, `con-leche` 702 MB, `mathlib`, `navier-stokes-euler`, `cslib`, `reachability`, `std`, `init`);
+- against our pinned set: all **193** pinned names exist live, **13** byte-identical, **180** re-exported under
+  lean 4.36.0 / export 3.1.0, **45** live fixtures we have never run (`bugs` 23, `perf` 21, `other` 1; 18 `good/`,
+  27 `bad/`), and **0** pinned fixtures absent from the live set.
+
+A submission is run against the live bytes, so until the re-pin lands the honest reading of every verdict claim
+here is "on the pinned release corpus". The re-pin's later stages (tree diff and duplicate audit; bean *and* mean
+measurement of the whole live set in both lanes; the install itself) are prepared but **not run**, and any row
+where bean's honest verdict disagrees with the published row becomes a STOP-AND-ASK, not a pin.
 
 ## Exit-code contract, and the one thing it cannot express (measured 2026-12-07)
 
@@ -94,3 +107,27 @@ path each checker receives exists** before its verdict is reported. Our own scra
 this — a path typo produced "24/24 fixtures survived the arena wall" when every row was a 0.00 s, 3.6 MB failure to
 open the file — and both scratch runners now classify that pattern as VOID instead of a verdict. bean's stdout/stderr
 does distinguish them (`declined:` vs `No such file or directory` vs `usage:`), so the check is mechanical.
+
+## What "the reference" means, and what our wall numbers mean (owner rulings Q13, plus a measured caveat)
+
+**Q13, answered 2026-12-08:** "the reference" is the arena's **published rows**, not a checker we run ourselves.
+Where a draft quotes Lean's behaviour on material that is *not* an arena test — the grh-lean torture exports, the
+Sutherland export — the oracle is our own `leanchecker` 4.36.0 at `ulimit -v 4000000` / 600 s, and the draft says
+so in the same breath as the number. A claim measured inside our envelope is labelled as measured inside our
+envelope; it is not presented as an arena measurement.
+
+**The caveat a submission must carry (measured 2026-12-08, PLAN parts 244-245).** Every wall in these drafts was
+measured on one laptop, and that laptop's single-thread clock is not stable: `scaling_cur_freq` was observed
+between 0.8 GHz and 4.9 GHz across its 20 cores *inside a single sampling window* while `x86_pkg_temp` sat at
+85-96 °C and a 46 GB background process (`strata-host`, 550 % CPU) held half the machine. The consequence is
+direct and reproduced: the same bean binary on the same bytes in the same 2 GB / 30 s lane measured **9.75-29.31 s
+(spread 3.01×) when the scheduler chose the core and 8.88-9.15 s (spread 1.03×) when pinned** — and the 29.31 s
+run is 0.69 s from the wall that would have made it a `timeout`. Peak RSS, by contrast, is stable to well under
+1 % across campaigns (pair-n7 1,653,888 vs 1,658,876 kB; deep-n21 993,744 vs 1,001,428 kB), and one fixture
+(`magma-list-deep-n21`) reproduced to 0.3 % across three campaigns six hours apart.
+
+So: **peaks are quotable, walls are quotable only with their commit, envelope and date, and a `timeout` verdict on
+a hash-heavy fixture is not by itself evidence.** That is why the drafts quote per-fixture walls as
+"measured at <commit>, 4 GB / 600 s lane, 2026-12-08", why the two beyond-harness fixtures are declared through
+`declines:` instead of being summarised as timeouts, and why this repo's landing rule is "a green full gate on a
+quiet box, with the machine state stamped around the sweep leg" rather than a single lucky run.

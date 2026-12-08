@@ -483,6 +483,18 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
+**CORRECTION AS OF 2026-12-08 (parts 242-245), read this first; the owner brief below it is unchanged.** Measured
+footprint in the **working copy** (cure applied, not yet landed): kernel **1,144** raw lines, bean tier **623**,
+mean tier **785** → **kernel+bean 1,767 / 2,000** and **kernel+mean 1,929 / 2,000**. Landed `main` is
+`5af9a2b7a3b5e81f5e7eff1ce371087991a0a71f` (kernel 1,149, CI green). **Gap tags: zero** — the only tags in
+`tests/corpora/expected.tsv` are four `slow-ok` and two `beyond-harness` lane markers, all owner-set. Pins: 202 rows
+= 123 accept / 65 reject / 12 decline / 2 timeout. The two wrong-accept violations quoted below (`quot-bad-type`,
+`inductive-split-all`) and the `str-lit-utf8` wrong-reject are **closed and pinned as controls** (parts 237-240).
+Divergence #2 (`TopologicalSpace.ext`, export line 632,966 — the Q15 mirror case) is **cured in the working copy and
+awaiting a green gate**; divergence #3 (`Fintype.subsingleton`, 904,402 / cone line 114,981) is **still open** in
+both binaries. Open STOP-AND-ASK: **Q15** (mirror-case policy), **Q16** (mirror-case fixtures as gate pins),
+**Q17** (the box's measurement environment — now a reproduced effect, see part 245).
+
 **OWNER BRIEF REVISED (2026-12-07, second restatement — THIS IS THE OPERATIVE ONE; it supersedes the block below it,
 and PART 231's total-2,557 arithmetic with it).** (1) **The 2,000-LOC criterion is per binary**: `kernel+bean ≤ 2,000`
 and `kernel+mean ≤ 2,000`. Today: 1,778 (222 spare) and 1,973 (**27 spare**). The total across binaries is not the wall.
@@ -807,6 +819,8 @@ by the brief above, but the rulings it gave stand as authorisation for tracing a
   readable at `8278fb85` (PART 149, PART 153): **one declaration — line 632,966, `TopologicalSpace.ext` —
   is byte-identical in all three exports and all three of our checkers wrongly reject it while Lean 4.36
   accepts** (divergence #2 confirmed on a third corpus; #3 at 904,402 is masked by #2 in full-export runs).
+  **[2026-12-08: #2 is cured in the working copy — see PART 243/246 for the re-measured rows; #3 remains open in
+  both binaries.]**
   leanchecker's own full-compact failure is a `ulimit -v` envelope artifact, not a verdict. Mean reproduces
   all 193 bean pins in-repo (PART 157). Draft-side disclosure settled by measurement: bean's performance is
   **build-profile-insensitive** — the canonical bare `ocamlopt -O2` build lands within 1–2 % of the CI gate
@@ -3493,6 +3507,14 @@ published hash (4,485,867,644 B). All three torture corpora are now re-acquired 
 
 PART 153 (P5 CLOSURE: ALL THREE EXPORTS REJECT AT THE SAME DECLARATION, AND A HOLE IN MY OWN PURITY
 TOKEN LIST, 2026-12-06).
+> **[ROWS SUPERSEDED 2026-12-08 — read PART 243/246 before quoting any of these numbers.]** The rc=1 "argument type
+> mismatch (at line 632966)" rows for bean and mean on all three exports were the **wrong verdict** and are cured in
+> the context-anchoring change: the 632,966-line prefix now exits 0 (bean 36.67 s / 1,915,720 kB; mean 42.77 s /
+> 2,169,996 kB) and `ext_cone` exits 0 in both binaries. Because the scan no longer stops there, **the full exports
+> now yield no verdict inside the 4 GB / 600 s lane** — bean rc=124 at 600.45 s / 3,472,184 kB, mean rc=124 at
+> 600.17 s / 2,842,328 kB, `slice904402` rc=134 at 461.11 s / 3,727,160 kB. The ground-truth leanchecker rows and
+> the byte-identity of declaration 632,966 across the three exports stand unchanged; the Sutherland rows in PART 175
+> are unaffected (that export is declined by the recursion guard at its own line 585,136, a different export).
 (a) readable export (4,485,867,644 B / 82,339,540 lines, streaming-sha256 verified) at the official 4 GB
 envelope: mean rc=1 "argument type mismatch (at line 632966)" 66.23 s / 2.178 GB; bean rc=1 same line
 49.30 s / 1.908 GB. Ground truth: `leanchecker --from-export` on the 632,966-line readable prefix rc=0
@@ -3709,7 +3731,7 @@ bean.yaml/mean.yaml headers no longer say the measured paragraphs quote `588d872
 "is not even a runnable checker yet (its driver is still the P4 stub)" — mean builds with `dune build` and
 reproduces all 193 verdicts with zero divergences (PART 157), while its eligibility as a separate entrant
 remains an owner decision because its audited tier carries the contracted TCB.
-*** STOP-AND-ASK Q4 (new; recorded, NO action taken) ***: two corpus fixtures — `magma-list-pair-n21` and
+*** STOP-AND-ASK Q4 — **ANSWERED BY THE OWNER 2026-12-08: DECLARE THEM VIA `declines:`** (see PART 242) ***: two corpus fixtures — `magma-list-pair-n21` and
 `magma-list-deep-n36` — exceed 600 s for bean AND for Lean 4.36's own checker at 4 GB (they are tagged
 beyond-harness here: leanchecker bad_allocs / OOMs). The schema offers a `declines:` field that would record
 them as declined without running. Declaring them would change how a good fixture's outcome is represented
@@ -3865,7 +3887,9 @@ local 5-leg gate on landed main; NOT a completion claim — two items are owner-
      gate now agrees with it line for line (PART 194).
   10. P5 torture measured and recorded — **DONE (PART 175, 2026-12-06/07)**: three exports re-acquired and
      streaming-sha256 verified; bean/mean/leanchecker rows on compact, challenge, readable, rb prefixes
-     (PART 149/153); divergence #2 pinned to ONE declaration identical in all three exports; envelope artifacts
+     (PART 149/153; **the grh rows were re-measured 2026-12-08 — see PART 243/246: 632,966 now exits 0 in both
+     binaries and the full exports give no verdict inside 4 GB / 600 s, rc=124**); divergence #2 pinned to ONE
+     declaration identical in all three exports; envelope artifacts
      labelled as such; and the Sutherland-original 61.6 GB stretch measured end to end — decoded once
      (`zstd --long=30`, 820 s, 1.05 GB) to a 61,570,595,788 B file whose size matches the frame header and whose
      sha256 (5ea74b91…) is recorded and re-verified; bean declines (71.3 s / 111.9 s, ~2.06 GB) and mean
@@ -5404,7 +5428,7 @@ Also recorded: a gate blind spot that this analysis exposed — `scripts/corpora
 even though they all pass our 30 s lane here. Making the gate print every wall is a gate artifact (owner ruling),
 so the queued `arena_wall_probe.sh` answers it with diagnostics instead.
 
-*** STOP-AND-ASK Q10 (new; recorded, NO action taken) ***: our corpus is pinned to `round-2026-09` while the arena
+*** STOP-AND-ASK Q10 — **ANSWERED BY THE OWNER 2026-12-08: RE-PIN `fixtures.lock` TO THE LIVE SET** (see PART 242; the live tarball is `https://arena.lean-lang.org/lean-arena-tests.tar.gz`, 8,788,614 B, sha256 `c097054b55776139182d9ad4ffcea4ed3777184bb0416a249524f324592725fd`, 238 `.ndjson`, same `good/`+`bad/` layout as our arena tree; the sub-question about the four `local/` fixtures that are byte-identical to live files is recorded in PART 242 and remains open) ***: our corpus is pinned to `round-2026-09` while the arena
 now runs re-exported fixtures (lean 4.36.0 / export 3.1.0): 180 of our 193 differ in bytes and 45 live fixtures are
 ones we have never run. Options, all owner-only: (a) submit against the live corpus as-is and let the drift be
 discovered by the arena run; (b) re-verify bean/mean on the live corpus first (the queued drift probe is exactly
@@ -6474,7 +6498,7 @@ It is also the first case in this project where a fix would make a live fixture'
 which I am flagging rather than deciding. Nothing was modified: the three tools here (`decline_reasons_live.sh`,
 `recursor_motive_census.py`, `unicode_escape_scan.py`) are read-only over the corpora with the built landed bean.
 
-*** STOP-AND-ASK Q12 (new; recorded, NO action taken) ***: **bean declines a published arena test for a purely lexical
+*** STOP-AND-ASK Q12 — **ANSWERED BY THE OWNER 2026-12-08: YES, DECODE `\uXXXX`** (see PART 242; prepared as `/tmp/opencode/beanv4/prep_u_escape.py`, bean-tier only, +24 lines, kernel untouched; not yet built or landed — it is its own landing with its own full gate) ***: **bean declines a published arena test for a purely lexical
 reason, and the fix is a bean-tier change I am not authorised to make.** `bugs/nested-name-capture` (433 lines, arena
 expects `reject`, the reference rejects it) is declined by bean at **"non-ASCII \u escape" at line 53**, because that
 line is the binder name `{"in":52,"str":{"pre":0,"str":"\u03b1"}}` — Lean's exporter escaped `α` instead of writing raw
@@ -7289,7 +7313,7 @@ wrong verdicts are not. Nothing in the repo was modified beyond these records an
 was touched, and nothing was landed or published: `main` is still `8278fb85` (jj `zkyssvuq`), gap tags 0, walls 1,194 /
 584 / 1,778 / 1,973.
 
-*** STOP-AND-ASK **Q13** (new, raised by PART 228; no action taken) ***: **when this project says "the reference", which
+*** STOP-AND-ASK **Q13** — **ANSWERED BY THE OWNER 2026-12-08: THE PUBLISHED ARENA ROWS ARE "THE REFERENCE"** for positive claims; anything measured at our own `leanchecker 4.36.0 @ 4 GB / 600 s` must be labelled as measured at our envelope, not as the reference (see PART 242) ***: **when this project says "the reference", which
 envelope is meant?** The choice is yours because it decides what a re-pin or a submission claim may assert. (a) **The
 published arena rows** — no memory limit, whatever wall the test carries, and 27 of 278 produced by a Lean other than
 4.36.0; this is what a submission is actually scored against. (b) **Our own leanchecker 4.36.0 at 4 GB / 600 s** — the
@@ -7851,4 +7875,505 @@ publishing still requires owner sign-off.
 
 MEASURED: repo 5-leg gate rc=0 at 202 pins (gate_repo4.log; corpora-check all 202, loc-check
 1149/623/1772/1934 unchanged — no code touched); four-probe reference+bean+mean matrix above;
-mean 202-pin sweep: <PENDING gate_mean_repo2.log>; CI: <run id PENDING>.
+mean 202-pin sweep rc=0: 202 fixtures, 0 divergences from bean pins (gate_mean_repo2.log); CI run 48029580506 green (CI-WATCH rc=0).
+
+### PART 241 — Q15 mirror-cases minimized to self-contained cones; kernel defeq diagnosis in progress (NO code landed)
+
+Two of the three Q15 "bean rejects what the reference accepts" cases are now minimized with a new
+cone-closure tool and re-measured with exit codes only.
+
+**Tool** `/tmp/opencode/grh/cone_min.py` — pulls the full reference closure of one export declaration
+(expr cones, name chains, level cones, recursor `rules{ctor→name, rhs→expr}`, inductive `types[].all`
+/`types[].ctors`/`recs[].levelParams`, `quot` levelParams, binder `name` fields — all NAME-space ids),
+plus every env declaration whose *resolved name string* a const references (delta needs them), keeps the
+meta record, and renumbers `ie`/`in`/`il` densely with id 0 reserved (name terminator / level zero).
+Validation ritual (mandatory before trusting a minimized repro): cone a known-good fixture's thm and
+require bean, mean AND leanchecker to all accept the cone. On `nat-lit-add` the thm cone round-trips
+0/0/0. The ritual caught five tool bugs in sequence: `il`-0 collision, `in`-0 collision, unmapped
+`recs[].levelParams`, unmapped `rules`, and name-string vs name-id lookup.
+
+| minimized repro | size | bean | mean | leanchecker 4.36 |
+|---|---|---|---|---|
+| `ext_cone.ndjson` — `thm TopologicalSpace.ext` (grh line 632,966) | 1,797 records / 108 KB | **1** "argument type mismatch (at line 1797)" | **1** same | **0 accepts** |
+| `sub_cone.ndjson` — `thm Fintype.subsingleton` (grh line 904,402) | 114,981 records / 6.71 MB, 1,727 decls | **1** "argument type mismatch (at line 114981)" | **1** same | **0 accepts** |
+
+So both are confirmed **bean/mean wrong-rejects on reference-accepted declarations**, and both share one
+failure mode in the shared kernel. (leanchecker panics past its 4 GB envelope on the full compact export;
+on these cones it completes cleanly, so the reference verdicts are trustworthy.)
+
+**Diagnosis so far** (scratch tree `/tmp/opencode/beanv4`, instrumented copy of the pristine kernel,
+bare ocamlopt; diagnostics print at the `KArg` "argument type mismatch" site):
+- The failing check is `is_def_eq ta dom` in `kernel.ml:649-669`: `dom` is the *export-declared* binder
+  type of `_private…TopologicalSpace.ext.match_1_1` (verified against the export's own declared type),
+  `ta` is bean's inference of the exported argument lambda. Their Pi telescopes agree for ~760 chars, then
+  `dom` carries an unreduced motive application where `ta` carries the reduced `Eq … (TopologicalSpace.mk …)`.
+- The earlier failures in the same cone show `dom = Set⟨u⟩ #3` against `ta = Set⟨u⟩ #5`: a de Bruijn offset
+  equal to the count `k` of **kernel-built ctx entries** (`B.node_frag = -1`, i.e. "synthetic binders" the
+  descent prepends) — exactly the condition bean's `grh-84,681` alignment hack (`stage_a`/`stage_b`,
+  `kernel.ml:651-668`) exists to paper over. Here both stages return false, and `stage_b`'s re-derivation
+  lands on `TopologicalSpace #5` where `#3` is expected: the compensation shift is applied to a term
+  re-derived in a context (`ctx_exp`, the export-born slots) whose *indices* are not the arg's home.
+- Root-pair trace at the `NotDefEq` raise site ends on mis-anchored pairs like `(Set⟨u⟩ #5)` vs `(Set⟨u⟩ #3)`
+  and `fv^e@186` vs `fv^e@189` (same binder name, different fresh ids).
+
+**Latent defect found (real, but not the cause of these two):** `bean/bean_backend.ml:178` hashes an FVar
+node as `hmix (hmix 13 i) t.hash` — it folds in the binder *domain* — while `kernel.ml:203` defines FVar
+equality as **id only** ("id identity IS binder identity", `kernel.ml:222-223`). So two occurrences of the
+same binder with differently-normalized domains hash unequal and `same` short-circuits to false at
+`kernel.ml:201`, sending an id-identical pair to the stuck-pair fallbacks. Candidate fix (one line, drop
+the domain from the FVar hash; kernel untouched, so the 66-line `kernel+mean` headroom is preserved) does
+**not** flip divergences #2/#3; its verdict-neutrality on the 202 pins is `<PENDING cand_corpora.log>`.
+
+**Fix budget note:** kernel is 1,149 LOC and `kernel+mean` is 1,934/2,000, so any kernel change is capped
+at **66 raw LOC** unless paid first by comment diet (kernel carries 242 comment-only lines).
+
+**Next measured step (queued):** pin down *which* descent prepends the synthetic binders at the failing
+declaration (SYNTH-PUSH provenance with the descended term), then choose between (a) inferring the argument
+once at its true export home with a single correct shift, or (b) not prepending kernel-built binder domains
+at all. No kernel change lands until a candidate is verdict-neutral on all 202 pins in both binaries.
+
+**ROOT CAUSE MEASURED (same day).** The provenance instrument (`/tmp/opencode/beanv4/prep_diag_patch.py` →
+`/tmp/opencode/beanv4/diag/`, tags every binder push whose domain is kernel-born and prints the term bean then
+descends into) caught the mechanism at the failing application:
+
+```
+SYNTH-PUSH tag=pi0 n=4  dom=(Set<u> #3)   scope=A(Set<u> #4). A(fv^e@192 #1). …
+SYNTH-PUSH tag=pi0 n=5  dom=(Set<u> #4)   scope=A(fv^e@192 #1). …
+=== KARG-FAIL ctx=6 m=4 frag=[-1,-1,1,1,1,1]   a=#1   dom=(Set<u> #3)   ta=(Set<u> #5)
+```
+
+Bean is *inferring a Pi* (`A x <Set #3>. A x <Set #4>. …`, a kernel-built product of the instantiated match
+motive) and its `KPi0` descent pushes those two domains, growing the local context from 4 to 6 slots with
+`frag = -1`. The argument check then compares `ta = Set #5` — the binder's own domain, **correctly shifted by
+the two binders crossed**, per bean's documented context convention (`kernel.ml:412-414` and `ctx_bvar`,
+`kernel.ml:425-427`) — against `dom = Set #3`, the **same domain term still anchored at the 4-slot home**. One
+type, two anchorings. bean's existing compensation (`stage_a`, which re-derives the argument at the export
+home) resolves the variable against the *wrong* binder there, and `stage_b` shifts a term that was already
+mis-resolved, so both stages return false and bean rejects a declaration the reference accepts.
+
+**Candidate F1** (`/tmp/opencode/beanv4/cand2/kernel.ml`, one added disjunct in the same block: after
+`stage_a ()`/`stage_b ()`, also try `is_def_eq env ta (shift_bvars dom k)` with `k` = the frame's synthetic
+count, i.e. re-anchor the *expected* domain instead of re-deriving the argument): measured
+**`ext_cone` bean rc=1 → rc=0**, which is the reference verdict (leanchecker 4.36 rc=0). `sub_cone`
+(`Fintype.subsingleton`) stays rc=1, so a second mis-alignment site remains.
+F1 verdict-neutrality on the 202 pins: `<PENDING f1_corpora.log>`. Cost if landed: +4 raw kernel LOC
+(1,149 → 1,153; kernel+bean 1,776, kernel+mean 1,938 — inside the 1,550/2,000 walls), and it must land in
+**both** binaries because they share the kernel. F1 only *adds* acceptance paths, so it is policed by the 71
+non-accept pins plus the bad-fixture rule (no bad fixture may exit 0 without an owner gap tag) before anything
+is landed.
+
+**Uncommitted working-copy docs (pending the next landing):** `upstream-draft/checkers/{bean,mean}.yaml`
+re-pinned to main `5af9a2b7a3b5e81f5e7eff1ce371087991a0a71f` with the 202-pin evidence (`corpora-check` green,
+CI 48029580506 green, `mean-sweep: 202 fixtures, 0 divergences`), the grh limitation re-worded to
+"bean's scan stops at its first rejected declaration" plus the two minimized cones and their exit codes, and
+per-fixture walls explicitly attributed to the 2026-12-08 re-measure at 5cf18d76 on byte-identical tiers.
+Both files re-validated with `yaml.safe_load`. **DRAFT ONLY — publishing still requires owner sign-off.**
+
+### PART 242 — OWNER RULES THE SIX OPEN QUESTIONS (2026-12-08). Source-of-truth entry: these answers now override the STOP-AND-ASK entries they answer.
+
+Asked and answered in-session. Recorded verbatim with what each authorizes and what it does **not**.
+
+| # | Question | **Owner's ruling** |
+|---|---|---|
+| **Publishing** | Open Arena PRs for bean and/or mean, or hold? | **HOLD BOTH.** Drafts stay local. Fixing their numbers/disclosures is authorized; opening a PR or pushing anything to `leanprover/lean-kernel-arena` is not. |
+| **Entrants** | Is `mean` submitted as a separate entrant, given its contracted TCB (zarith, hc, yojson, domainslib)? | **SUBMIT MEAN TOO.** `mean.yaml` is a first-class submission candidate, not a stub; its drafts must disclose the library trust it depends on honestly, side by side with bean's stdlib-only claim. (Still gated by "hold both" — drafted, not published.) |
+| **Q10** | Ground submission claims in the pinned `round-2026-09` corpus or the arena's LIVE set? | **RE-PIN `fixtures.lock` TO THE LIVE SET.** The arena corpus becomes our pinned corpus. This is an owner-authorized fixture re-scope: fetch the live tarball at a pinned sha256, re-derive `tests/corpora/expected.tsv` from measurements on the landed binaries, and keep every verdict honest. |
+| **Q4** | How are `magma-list-pair-n21` / `magma-list-deep-n36` represented publicly? | **DECLARE THEM VIA `declines:`.** The YAMLs list them as declined-up-front (the arena records them as declined without running the checker), instead of letting them land as `timeout`/`error`. |
+| **Q12** | May bean's scanner decode full `\uXXXX` escapes? | **YES — decode `\uXXXX`.** bean-tier change to `bean/bean_scanner.ml` (the JSON string decoder), verdict-neutral everywhere else. |
+| **Q13** | What does "the reference" mean for positive claims? | **THE PUBLISHED ARENA ROWS** — no memory cap, the test's own wall, and including the rows produced by a Lean other than 4.36.0. Claims measured at our own `leanchecker 4.36.0 @ 4 GB / 600 s` must be labelled as measured at our envelope, not as "the reference". |
+
+**Still open, unchanged:** Q15 (does "no logic compromises" bind both directions — owner brief says bean *and* mean, PART 241 reads it as binding both), Q16 (make the mirror-case fixtures gate pins?), Q1–Q10's remaining chains, and the `amusing.md` disposition. Nothing about those was decided here.
+
+**Facts established while preparing to execute these rulings (all read from the arena sources, no checker run):**
+- `declines:` semantics, `schemas/checker.json`: "Test name or list of test names that this checker declines **without running them** (recorded as declined, as if the checker had exited with code 2)". `lka.py:919-921` normalizes it to a list; `:1582-1585` filters those tests out; `:1715` records `"Declined via the declines field..."`. Entries are matched against `test["name"]`, whose shape is `perf/magma-list-deep-n36`, `bugs/quot-bad-type` (from `results.json`, 278 tests). So the correct declaration is `declines: [perf/magma-list-deep-n36, perf/magma-list-pair-n21]`. Precedent in-tree: `checkers/mini.yaml:14`, `checkers/evmlean.yaml:48`.
+- The live test corpus: `https://arena.lean-lang.org/lean-arena-tests.tar.gz`, **8,788,614 B**, sha256 **`c097054b55776139182d9ad4ffcea4ed3777184bb0416a249524f324592725fd`**, **238** `.ndjson` members, layout `good/…`, `bad/…` — the same shape our `tests/corpora/arena` uses. (Already on disk at `/tmp/opencode/arena_live_tests.tar.gz`, hash verified above.) `results.json` lists **278** tests because the tarball excludes tests over 10 MB — `perf/magma-string-n4` (17,461,675 B) and `perf/magma-string-pair-n9` (17,463,066 B) are two of them, i.e. **Q4's two fixtures ARE in the downloadable live set** (`good/perf/magma-list-deep-n36.ndjson`, `good/perf/magma-list-pair-n21.ndjson` are listed members), so re-pinning and the `declines:` ruling are compatible.
+- **Sub-question for the owner, raised by the re-pin ruling (no action taken):** our five `local/` control fixtures are **byte-identical to live files**, verified by sha256 — `quot-bad-type 3ee49c21f36b4147`, `inductive-split-all 4d6ad32490ec3438`, `str-lit-utf8 85b733d00d803480` (and `str-lit-utf8-bad`) match `tests/corpora/arena`-would-be paths `bad/bugs/…`, `good/bugs/…` once the live set is pinned. So after re-pinning, four of the nine `local/` pins are duplicates of arena pins. Retiring them is a **deletion**, which stays owner-only; the default I will follow is to keep both rows (the gate polices each root separately, so no conflict) unless told otherwise. The other five `local/` fixtures (`inductive-forged-all`, `nat-add-lie-accepted`, `nat-add-open-core-proof`, `nat-add-lie-consistent`, `nat-add-open-lie-proof`) are ours and stay.
+- **Q12 blast radius, re-verified from the live bytes:** `bad/bugs/nested-name-capture.ndjson` (433 lines) contains exactly **two** `\u` escapes — line 53 `{"in":52,"str":{"pre":0,"str":"\u03b1"}}` and line 54 `…"\u03b2"`, both binder-name strings — and **zero** raw non-ASCII bytes anywhere in the file. So those two names exist in no other representation in that export: decoding the escapes to UTF-8 cannot disagree with anything else in the file, which is the precise reason the change is verdict-neutral.
+
+**Consequential queue (owner rulings reordered it):** (1) land the measured context-anchoring cure (PART 243, gate already green on the bean side, mean sweep in flight); (2) the bean-tier `\uXXXX` decoder as its own landing with the full gate; (3) the `fixtures.lock` live re-pin as a separate, careful campaign — fetch + hash-verify, re-derive `expected.tsv` from fresh measurements on the landed binaries (the old `corpus_drift_v2.log` verdicts are the *expectation*, not the pin), re-tag slow lanes, keep the bad-fixture rule intact; (4) refresh both YAMLs to the landed revision (their line counts are stale: bean's own header says 1,149/1,772/1,934 while its description claims 1,778 = 1,194 + 584; mean says 1,973 — all must become the loc-check numbers of the landed commit) **and** re-word every positive "the reference" claim per Q13 and add the `declines:` list per Q4. Publishing stays closed.
+
+### PART 244 — GATE LEG 3 WENT RED ON A FIXTURE THE CODE DOES NOT EXPLAIN; the box explains it. Landing HELD.
+
+`scripts/corpora-check.sh` on the cured working copy reported **one** failure:
+`good/perf/discarded-argument-match.ndjson expected=accept got=timeout` (`/tmp/opencode/gate2_corpora.log`),
+with legs 1, 2, 4, 5 green (`/tmp/opencode/gate_f3.log`: dune rc=0, runtest rc=0 21 tests, ocamlopt rc=0,
+loc-check rc=0, kernel 1,144 / bean tier 623 / kernel+bean 1,767 / kernel+mean 1,929). The earlier full gate on
+the *same* kernel change was green (`gate_f1_corpora.log`, "all 202 pinned fixtures match"), and so was the
+F1-shaped sweep (`f1_corpora.log`, rc=0). So this is intermittent, not deterministic.
+
+**Measured, directly, uncontended, 6 repetitions per binary in the fixture's own lane (2 GB / 30 s):**
+
+| binary | six results |
+|---|---|
+| `bean_pristine` (kernel from landed `5af9a2b7`, bare ocamlopt) | rc=0 ×6, 6.02–6.04 s, 36.5–37.1 MB |
+| `bean_f1` (added-disjunct shape) | rc=0 ×6, 6.04–6.07 s, 36.6–36.9 MB |
+| `bean_f2` (replacing shape, the one in the working copy) | rc=0 ×6, 6.02–6.03 s, 36.6–37.2 MB |
+| `_build/default/bean/bean.exe` (the gate's own build) | rc=0 ×6, 6.03–6.07 s, 36.8–37.2 MB |
+
+So the cure is not making this fixture slow: 24/24 reps accept in ~6 s at ~37 MB, against a 30 s / 2 GB lane.
+
+**The likely mechanism, measured on the box (not assumed):**
+`MemTotal` 65.4 GB but **`MemAvailable` only ~10.3 GB**, total process RSS **49.4 GB** across 484 processes,
+`Committed_AS` **85.6 GB** vs 65.4 GB physical (overcommitted), swap 20.7 GB with 16.1 GB free. The single
+largest holder is **`strata-host` (pid 944223) at 45.4 GB RSS**, up from ~41 GB earlier in the day, running
+15 h 24 m — this project's own Strata memory service host. `dmesg`/journal OOM lines were not readable from
+this session, so an OOM-kill is *consistent with* the observation but **not proven**; what is proven is that the
+lane is being measured on a box with ~10 GB available and an overcommitted address space.
+
+**Why the gate could not tell us this:** `corpora-check.sh` discards the fixture's stderr and its measured
+wall/peak on a mismatch (it echoes them only for `slow-ok` fixtures), and its verdict mapping is
+`0/1/2 → accept/reject/decline, anything else → timeout` — so a `124` wall, a `137` SIGKILL and a `139`
+all collapse to the same word. The landing procedure says a red gate is fixed before anything else, and the
+red gate contains no diagnostic. I am **not** editing `scripts/corpora-check.sh` (the gate is owner-owned), but
+I built a scratch replica that keeps everything and separates the kill classes
+(`/tmp/opencode/sweep_replica.sh`: per-fixture TSV of `rc`, verdict class
+(`timeout-wall` / `killed-SIGKILL` / `aborted-alloc-failure` / `signal-N`), wall, peak, and the stderr head;
+plus an unstable-verdict detector across reps). It changes nothing about the repo gate. A 3-rep pass over the
+first 14 table rows under it showed `discarded-argument-match` accepting in 6.02–6.06 s / ~36.9 MB every time.
+A full 202-fixture, 2-rep pass is running (`/tmp/opencode/replica_full.tsv`).
+
+***STOP-AND-ASK **Q17** (new; NO action taken)***: the box's measurement environment is degraded by a
+**45 GB `strata-host` process** (this project's own memory service) leaving ~10 GB available, and
+`MemAvailable` is what a `timeout` verdict can silently depend on. Options: (a) leave it alone and treat every
+heavy measurement as suspect until re-measured (what I am doing now); (b) you restart/reduce `strata-host`
+between measurement campaigns — it is your service and your data, so restarting it is not mine to do; (c) lower
+the lanes' memory ceilings, which is a budget change and therefore yours. Say the word and I will schedule
+campaigns around it; I have touched nothing. **Update from part 245: the flip has since been reproduced with no
+gate and no code change** — the same binary on the same bytes in the same 30 s lane measured 9.75-29.31 s when
+the scheduler chose the core and 8.88-9.15 s when pinned with `taskset`, package temperature 90-96 °C. It is now
+a measured property of the measurement environment, not an open hypothesis.
+
+**Consequence for the queue:** the context-anchoring cure is **not landed**. It stays in the working copy with
+the full gate green once (leg 3) and red once (leg 3, one fixture, unexplained by any of 24 direct reps).
+Per procedure I land only on a green gate, so: finish the replica pass, re-run the full gate, and land only on
+green. No stop condition was touched; nothing was published; no pin, tag or lane was altered.
+
+**Addendum, same tick — a concrete second hypothesis, found in bean's own code, with the discriminating
+experiment prepared.** The gate's `timeout` may not be purely environmental: bean's node hash
+(`bean/bean_backend.ml:176-183`) mixes children's hashes through `hmix`, but its **leaves** are polymorphic
+structural hashes — `Hashtbl.hash l`, `Hashtbl.hash (n, ls)`, `Hashtbl.hash (n, i)`, `Hashtbl.hash o` — i.e.
+exactly the "may hash, must never compare" surface, where shared sub-blocks can be folded in by physical
+identity. Physical identity is decided by ASLR, so identical input bytes can produce different bucket
+distributions on different runs; `bean_backend.ml:195` then clears the intern table at `arena_cap`, which turns
+a badly distributed run into re-interning churn rather than table hits. That predicts a long *wall* tail for a
+hash-sensitive fixture, with peak unaffected.
+
+Prepared (not run, because the 202-fixture replica is measuring): `/tmp/opencode/beanv4/lane_probe.sh` — 30 reps
+per (fixture × binary × mode) in the fixture's own 2 GB / 30 s lane, comparing **normal ASLR against
+`setarch -R`** (address-space randomisation off for that process tree, no privileges needed), recording rc,
+verdict class (`timeout-wall` / `killed-SIGKILL` / `aborted-alloc-failure` / `signal-N`), wall, peak and
+`MemAvailable` per run, then reporting the wall spread (max/median) per group. Reading rule written into the
+script: an ASLR-shaped mechanism shows the long tail under normal ASLR and collapses it under `fixed`;
+an environmental stall shows the **same** tail in both modes. Binaries under test: the gate build and
+`bean_pristine` (kernel from landed `5af9a2b7`), so the comparison is cure-vs-landed under identical addressing.
+
+**Mid-flight replica data (202 of 404 runs still running) — the fixture is environment-sensitive, not
+code-sensitive.** In the sweep's own order and lanes, `discarded-argument-match` measured **12.26 s / 37,240 kB**
+(rep 1) and **12.00 s / 36,752 kB** (rep 2) — both `rc=0 accept` — versus **6.02–6.07 s / ~37 MB** when run in
+isolation. Peak is unchanged; the *wall* doubles when it runs as part of a sweep. That makes the mechanism for
+the gate's `timeout` concrete and mundane without implicating the cure: a fixture whose isolated wall is 6 s in a
+30 s lane, measured at 12 s in context on a box with ~10 GB available, has only ~2.5x of headroom left and needs
+no exotic cause to cross 30 s under load. It also means the honest fix is either re-measuring gates on a
+quieter box or (owner call only) re-laning this fixture — I am doing neither: lanes are owner-owned and
+retagging is owner-only. What I *will* do is land only on a green gate and record each gate's slow-lane numbers
+so a wall that drifts is visible instead of inferred.
+
+**Second measurement of the box, and it is the strongest mechanism yet: the cores are bimodal in clock while the
+package sits at 85-95 °C.** Sampled directly from sysfs while the 202-fixture replica was measuring (2026-12-08,
+`/tmp/opencode/mem_watch.tsv` plus three 20-core snapshots):
+
+| signal | measured |
+|---|---|
+| `strata-host` (pid 944223) | **46.6 GB RSS and 550 % CPU** (5.5 cores), up 16 h 08 m |
+| load average (20 cores) | 12.5 / 10.0 / 6.7 |
+| `MemAvailable` | 9.07-9.85 GB (falling), swap 20.8 GB with 15.4 free |
+| `Committed_AS` | 82.2-83.0 GB against 65.4 GB physical |
+| cpufreq governor / max / min (cpu0) | `performance` / 4,700,000 kHz / 800,000 kHz |
+| **per-core `scaling_cur_freq`, three samples 8 s apart** | sample 1: 0.8, 0.8, 1.8, 1.4, 0.8, 1.1, 1.0, 0.8, 0.8, **4.6, 4.7**, 0.8, 0.9, 3.3, 1.4, **3.6**, 2.2, 2.2, 2.0, 2.3 GHz; sample 2: 1.0, 0.8, 1.4, 0.8, **4.5, 3.8, 4.9**, 0.8, 3.5, 2.7 …; sample 3: … **3.6 GHz on eight cores**, 0.8 GHz on five |
+| thermal zones | `x86_pkg_temp` 85 °C, `TCPU` 84-93 °C, `TCPU_PCI` 85-95 °C, `SEN3` 73-78 °C |
+| vmstat | `compact_stall` 39,826 with `compact_fail` 26,440; `pgmajfault` 291,903 |
+
+bean is single-threaded and compute-bound. Its wall is therefore **work ÷ clock**, and on this box the clock it
+gets varies by **6.1×** (0.8 GHz .. 4.9 GHz observed, `scaling_max_freq` 4.7 GHz) *within a single sampling
+window*, while the package sits at its thermal limit. That single fact covers the whole anomaly spread without
+invoking the code: 6 s at ~4.3 GHz, 12 s at ~2.1 GHz (both `rc=0`, peak RSS identical at 36.7-37.2 MB), and a
+`124` wall at 30 s on a core pinned down near 0.8-1.6 GHz. The green and red gate legs differ exactly this way:
+in the red leg the *heavies were faster* than in the green one (fueled-chain 147.17 s vs 149.99 s, pair-n7 73.39
+vs 74.62, grind-ring-5 19.02 vs 19.10, deep-n21 50.35 vs 50.31 — `/tmp/opencode/gate2_corpora.log` vs
+`gate_f1_corpora.log`), which rules out a uniformly busier box and points at *where and how fast the single
+thread ran*.
+
+Prepared, not yet run (the replica is measuring): `/tmp/opencode/beanv4/thermal_probe.sh` — 8 reps × 3 modes of
+the suspect fixture, sampling every 50 ms which core the process is on (`/proc/<pid>/stat` field 39), that core's
+`scaling_cur_freq`, and `VmHWM`, then reporting **`wall × median MHz` as the work invariant**. Reading rule: a
+spread near 1.00 proves the reps did the same work at different clocks (environment, not code); a wide spread
+means the work itself varies, which is what `/tmp/opencode/beanv4/lane_probe.sh` (ASLR vs `setarch -R`) is for.
+Also prepared: `/tmp/opencode/beanv4/virtual_probe.sh`, which bisects the smallest `ulimit -v` at which the
+fixture still accepts, because the lane caps *virtual address space* (2,000,000 kB) and bean's RSS here is 37 MB
+— on a machine with `Committed_AS` 83 GB over 65 GB of RAM, a refused `mmap` is an allocation failure that bean's
+verdict mapping would render as `timeout`. `/tmp/opencode/beanv4/land_f2.sh` now stamps `load`,
+`MemAvailable`, package temperature, competing verifier processes and all 20 core clocks before leg 1, around leg
+3 and after leg 5, so every future gate result arrives with the machine state that produced it. It observes the
+gate; it changes no lane, wall or budget.
+
+**The variance is fixture-specific, not a uniform "busy box" effect — measured on the same binary and the same
+bytes three times in one day.** The 202-fixture replica (its own log `/tmp/opencode/replica_full.tsv`, started
+14:22 UTC) re-measured the `slow-ok` fixtures that the two gate legs of the same morning had already measured:
+
+| fixture (default lane unless noted) | green gate leg 07:40 | red gate leg 09:11 | replica (14:22+) | swing |
+|---|---|---|---|---|
+| `perf/fueled-chain` (slow-ok) | 149.99 s / 2,686,388 kB | 147.17 s / 2,717,864 kB | **168 s** / 2,724,136 kB | +14 % |
+| `perf/grind-ring-5` (slow-ok) | 19.10 s / 1,049,456 kB | 19.02 s / 1,049,528 kB | 19 s / 1,049,x kB | ~0 % |
+| `perf/magma-list-deep-n21` (slow-ok, the one sanctioned capability gap) | 50.31 s / 993,744 kB | 50.35 s / 1,000,920 kB | 50.47 s / 1,001,428 kB | **+0.3 %** |
+| `perf/magma-list-pair-n7` (slow-ok) | 74.62 s / 1,658,876 kB | 73.39 s / 1,654,996 kB | **160 s** / 1,653,888 kB | **+118 %** |
+| `perf/discarded-argument-match` (default lane) | accept, unmeasured | **`timeout` (the red leg)** | 12.26 / 12.00 s, `rc=0` | 6 s isolated → 12 s in sweep → `>30 s` in a gate |
+| `perf/magma-list-deep-n36`, `magma-list-pair-n21` (beyond-harness) | 600.07 / 600.08 s | 600.07 / 600.08 s | 600.07 / 601.00 s, peaks 1.93-1.97 GB / 2.20-2.42 GB | pinned `timeout`, stable |
+
+Read carefully, because it changes what the anomaly means. Peak RSS is stable to well under 1 % everywhere
+(pair-n7 1,653,888 vs 1,658,876 kB; deep-n21 993,744 vs 1,001,428 kB), so **the work and the footprint are not
+changing — only the time**. And the time is *not* uniformly affected: `deep-n21` reproduced to 0.3 % across three
+separate campaigns six hours apart, `grind-ring-5` to 0.5 %, while `pair-n7` swung by a factor of 2.2 and
+`discarded-argument-match` by a factor of 5. A box-wide cause (clock, thermal, a 46 GB neighbour eating memory
+bandwidth) is necessary but not sufficient: it explains little of `deep-n21`'s stability. The pattern fits
+workloads whose cost is dominated by **random probes into large hash tables** (`pair-n7` at 1.65 GB,
+`discarded-argument-match` at 321 `app` records driving `is_def_eq`'s memo probes) far better than workloads
+dominated by arithmetic on a contiguous working set (`deep-n21`'s big-Nat limbs), which is precisely the
+distinction `bean/bean_backend.ml:168-195` sets up between `arena_cap`-bounded interning and `hmix`-mixed
+bucket distribution.
+
+That keeps both candidate mechanisms alive and makes the two prepared probes the right next measured steps, in
+this order once the replica finishes and the box is idle: (1) `thermal_probe.sh` — is `wall × core MHz` constant
+for `discarded-argument-match`? if yes, its flip is purely a clock/thermal event; (2) `virtual_probe.sh` — is
+bean's *virtual* footprint (the quantity `ulimit -v` actually caps) near 2 GB on that fixture? if yes, the flip
+is an allocation failure rendered as `timeout`; (3) `lane_probe.sh` — does the wall tail collapse under
+`setarch -R`? if yes, bean's own `Hashtbl.hash` leaves are address-sensitive and there is real bean work to do.
+Whatever the answer, the pin table is untouched and no lane is renegotiated: what this section establishes is
+that on this box a `timeout` verdict for a hash-heavy fixture is **not reproducible evidence**, which is a
+measurement-hygiene problem for the gate and therefore for any landing decision that depends on it.
+
+**The cured working copy has now been re-verified against the whole pin table, uncontended, twice per fixture,
+exit codes only.** `/tmp/opencode/replica_full.tsv` (202 fixtures × 2 reps = 404 runs; reporter
+`/tmp/opencode/replica_report.py`), run with the repo's own lanes and walls read from `tests/corpora/expected.tsv`
+(default 2 GB / 30 s, `slow-ok` 4 GB / 600 s):
+
+- **verdict-vs-pin mismatches: 0** across all 404 runs;
+- **fixtures whose verdict was not constant between reps: 0**;
+- **runs in the crash/void class (134 / 137 / missing file): 0** — nothing in this sweep is unpinable;
+- `discarded-argument-match`, the fixture that turned the 09:11 gate leg red, ran `rc=0 accept` in both reps
+  (12.26 s / 37,240 kB and 12.00 s / 36,752 kB);
+- the two beyond-harness pins behaved as pinned: `magma-list-deep-n36` 600.07 s both reps at 1,928,924 /
+  1,974,892 kB; `magma-list-pair-n21` 600.14 / 600.15 s at 2,416,684 / 2,204,444 kB — `rc=124`, i.e. `timeout`,
+  which is what the table pins. (The sweep script's own summary printed four "mismatches" here purely because it
+  calls that verdict `timeout-wall` while the table spells it `timeout`; the reporter maps them back and the
+  count is zero.)
+
+So the state of the two gate legs is: the same binary and the same 202 fixtures produced **202/202 in a 404-run
+uncontended sweep** and **`124` on one fixture inside a gate leg**, with 24/24 isolated reps of four different
+builds of that fixture accepting at 6 s. The burden of proof is on the measurement environment, not on the
+change, and the chain now running makes that explicit rather than asserted: `context_ab.sh` interleaves the
+cured build against `bean_pristine` (kernel from the landed `5af9a2b7`) on the suspect fixture plus the three
+`slow-ok` controls — `grind-ring-5` (0.5 % drift), `magma-list-deep-n21` (0.3 % drift) and `magma-list-pair-n7`
+(the 2.2× drifter) — so any wall difference attributable to the cure shows up as a ratio far from 1.00 while box
+drift hits both binaries equally; then `thermal_probe.sh` tests whether `wall × core MHz` is invariant for the
+suspect fixture.
+
+## PART 245 — The `timeout` reproduces with no gate and no code change; and a live-corpus census for the re-pin.
+
+### The anomaly reproduced in the open, and the first probe's own flaw recorded honestly
+
+`/tmp/opencode/beanv4/thermal_probe.sh` ran the suspect fixture 16 times, 8 with the scheduler free and 8 pinned
+with `taskset -c 2`, all in the fixture's own 2 GB / 30 s lane, one binary, one input, no code change:
+
+| mode | walls (s) | spread |
+|---|---|---|
+| `any` (scheduler's choice, like the gate) | 10.21, 19.79, **29.31**, 17.31, 11.13, 17.85, 10.15, 9.75 | **3.01×** |
+| `fixed` (`taskset -c 2`) | 9.15, 9.08, 9.09, 9.03, 9.11, 9.12, 8.88, 8.88 | **1.03×** |
+
+All 16 exited `rc=0` (accept) — including the 29.31 s run, which is **0.69 s short of the 30 s lane wall**: push
+the box slightly harder and that same binary on the same bytes is the gate's `timeout`. The verdict flip is
+reproducible without the gate, without the cure, and without touching anything. Package temperature during the
+campaign: **90-96 °C** (`x86_pkg_temp`), with cores observed between 1.3 and 3.5 GHz in the same window.
+
+**What v1 got wrong, because the record has to be exact:** v1 launched `( ulimit -v N; taskset -c 2 timeout 30
+bean … )` and then sampled `$!`, which is the subshell/`timeout` wrapper, **not bean**. So its reported core,
+its MHz and its RSS described the wrapper (2,280 kB instead of bean's ~37 MB), and the "work = wall × MHz"
+invariant it computed (spread 4.19×) is void — it paired walls with the clock of a core bean was not
+necessarily on. The *walls* are still valid (taskset applies to the exec'd child), so the 3.01× vs 1.03×
+comparison stands; the frequency attribution does not. v2 (`/tmp/opencode/beanv4/thermal_probe2.sh`) fixes the
+attribution: the subshell `exec`s bean so `$!` **is** bean, core comes from field 39 of `/proc/<pid>/stat`
+(verified against `ps -o psr`: field 39 read 5 for a process pinned to CPU 5, field 38 read 17), peak RSS from
+that pid's `VmHWM`, the wall from `EPOCHREALTIME` with the 30 s cap enforced by the probe itself, and the
+sampling loop built from bash builtins rather than three `awk` forks per sample so the observer costs less.
+
+### Live-corpus census (owner ruling: re-pin `fixtures.lock` to the live arena corpus)
+
+`repin_live_corpus.sh stage1` — green, no action taken beyond verification:
+
+- tarball sha256 `c097054b55776139182d9ad4ffcea4ed3777184bb0416a249524f324592725fd`, matching the pinned value;
+  **238** `.ndjson` exports, laid out `good/` **140** + `bad/` **98**;
+- **every one of the 238 files is sha256-identical to its published `results.json` row** (ok=238, mismatch=0),
+  so this tree *is* the corpus the published rows describe;
+- the directory *is* the published verdict for this corpus: `good/` → `accept` ×140, `bad/` → `reject` ×98, with
+  no exceptions;
+- the published metadata carries **278** tests; **40 have no export in the corpus tarball**, and they split
+  cleanly: the **30** tests published as `outcome: either` (all `corner-cases/*`) and **8** large separately
+  hosted corpus exports (`cedar` 904 MB, `con-leche` 702 MB, `mathlib`, `navier-stokes-euler`, `cslib`,
+  `reachability`, `std`, `init`). No tarball file lacks a published row (0).
+
+Against the repo's current 193 pinned arena fixtures: **name overlap 193 of 238**, **byte-identical 13**,
+**re-exported (same name, different bytes) 180**, **live names we do not pin at all 45**, and **pinned names
+missing from the live corpus 0** — the live set is a strict superset by name. No pinned `accept` sits on a live
+`bad/` fixture (0), which is the soundness direction I checked first.
+
+Consequence for the re-pin, stated before acting: re-pinning to the live corpus is **not** a like-for-like swap
+of 193 rows for 193 rows. It changes 180 fixtures' bytes, and adds **45** new fixtures — families `bugs` 23,
+`perf` 21, `other` 1; 18 of them are `good/` exports and 27 are `bad/` exports. Among the 45 are
+`bugs/quot-bad-type`, `bugs/inductive-split-all`, `bugs/str-lit-utf8` and `bugs/nested-name-capture`: the three
+fixtures whose unsound accepts were closed in parts 237-240 (today pinned only as `local/` duplicates) and the
+one the Q12 `\uXXXX` ruling is about. The 9 `local/` controls and their three byte-identical duplicates are
+untouched. Every new row needs a measured bean verdict and, where the published row and bean disagree, a
+STOP-AND-ASK rather than a pin. `repin_derive_pins.py` is built to enforce exactly that rule, and `stage3` (the
+measurement itself) has not been run.
+
+**`repin_live_corpus.sh stage2` run and green (pure hashing/comparison, no verifier run, no install):**
+live 238 vs pinned 193 → **45 names would be added, 0 pinned names would be removed**, **13 common names
+byte-identical, 180 changed** (`/tmp/opencode/repin/changed.tsv`). The `local/` duplicate audit comes back with
+**four** byte-identical duplicates, not the three recorded in part 242: `bad/bugs/quot-bad-type`,
+`bad/bugs/inductive-split-all`, `good/bugs/str-lit-utf8` **and `bad/bugs/str-lit-utf8-bad`**. Reported rather than
+acted on: deleting a pin is owner-only, and after a re-pin the live corpus would carry those four fixtures itself,
+which makes the `local/` copies redundant — your call, not mine. `stage3` (measuring bean and mean over the whole
+live set in both lanes, with the STOP-AND-ASK detectors) is the next measured step in the queue and has not run.
+
+### The `124` wall reproduced outright, and the landed kernel hits the same cliff
+
+`thermal_probe2.sh` (24 reps, `any`/`fixed` alternating, bean's own pid sampled):
+
+| mode | walls (s) | spread | peak RSS |
+|---|---|---|---|
+| `fixed` (`taskset -c 2`, 8 reps) | 8.90, 8.68, 8.69, 8.68, 8.68, 8.79, 8.59, 8.68 | **1.036×** | 36,720-37,404 kB |
+| `any` (16 reps) | 10.15, **30.02**, 19.53, 26.03, 28.62, 26.24, **30.12**, 15.23, 12.67, 9.58, 12.87, 11.47, 20.17, 15.47, 12.25, 27.85 | **3.14×** | 36,668-37,156 kB |
+
+The 30.12 s rep is recorded **`over-wall`**: the probe enforced the lane's own 30 s and terminated the run, which
+is bean's `124`, which `corpora-check.sh` renders as `timeout`. **That is the gate's red leg, reproduced with no
+gate, no code change and no new input.** 7 of the 16 unpinned reps were ≥ 19.5 s in a 30 s lane. Peak RSS is flat
+across all 24 reps (±1 %), so the memory story was never the story.
+
+Grouping the unpinned reps by the core bean actually ran on suggests *why*: core 2 pinned 8.59-8.90 s; core 5
+9.58-15.23; core 7 10.15; core 16 12.87 and 30.12; core 17 11.47 / 26.03 / 30.02; core 18 12.87-28.62; core 19
+19.53 / 20.17. The slow cluster is entirely in **16-19** — the hyperthread siblings of 6-9 — while the low-numbered
+physical cores are fast. With `strata-host` occupying ~5.5 cores, a single-threaded bean landing on a sibling of an
+occupied core shares one physical core's execution resources and pays 2-3×.
+
+`context_ab.sh` (cured `bean.exe` vs `bean_pristine` built from the landed `5af9a2b7` kernel, same fixtures, same
+order, interleaved so box drift hits both) then put the cure itself in the clear on the fixture that failed:
+
+| fixture | cured bean.exe | bean_pristine (landed kernel) | ratio |
+|---|---|---|---|
+| `discarded-argument-match` | accept 28.53 / 9.34 s | accept **29.22** / 13.52 s | **0.98×** |
+| `magma-list-pair-n7` | accept 73.53 / 73.58 | accept 73.51 / 73.58 | **1.00×** |
+| `grind-ring-5` | accept 56.08 / 32.08 | accept 30.51 / 31.53 | 1.80× |
+| `magma-list-deep-n21` | accept 80.84 / 50.61 | accept 50.49 / 50.44 | 1.60× |
+
+**The landed kernel sat at 29.22 s on the very fixture whose `timeout` the gate blamed on the cure.** So the
+near-wall behaviour is a property of that fixture under load, not of my change. The two ratios above 1 are not
+clean: both outliers are the *first* run of a pair (56.08 and 80.84) while the second run of each pair is equal to
+the pristine binary (32.08 vs 31.53; 50.61 vs 50.49), and `deep-n21` had reproduced at 50.31 / 50.35 / 50.47 s in
+three earlier campaigns — so I am treating those two rows as **inconclusive pending a scheduler-free comparison**,
+which is running now (`context_ab` with both binaries pinned to the same core). Recording the inconclusive rows
+rather than discarding them: if a pinned re-run shows the cure costing wall time on `grind-ring-5` or `deep-n21`,
+that is a code property the cure must answer for, and it changes what gets landed.
+
+### Landing protocol for the corpora leg, and the line I will not cross
+
+The corpora leg is reproducible on 201 of 202 fixtures and not on one. The protocol I am holding to, written down
+so it cannot drift into convenience:
+
+1. **One gate run, stamped.** `land_f2.sh` records `ENVSTAMP` (load, `MemAvailable`, package temperature, all 20
+   core clocks, competing verifier processes) before leg 1, around leg 3 and after leg 5, and lands only if all five
+   legs are green. If leg 3 is green, the cure lands.
+2. **No re-rolling.** If leg 3 goes red on `discarded-argument-match` again, I do **not** run the gate until it
+   happens to pass. I stop, keep the cure uncommitted, and bring the evidence (parts 244-245 already reproduce the
+   `124` with no gate and no code change, show the landed kernel at 29.22 s on the same fixture, and show 202/202 in
+   a 404-run uncontended sweep) plus the options under Q17 (pause/reduce `strata-host`, choose measurement times, or
+   change the lanes — all three are yours, not mine).
+3. **No perf work on that fixture.** Owner decision 2026-11-30 (a): fixtures that verify cleanly in their lane are
+   DONE, no perf work. `discarded-argument-match` and `magma-list-pair-n7` verify cleanly in their lanes; the
+   core-sharing effect on them is therefore a measurement-environment finding, not a bean task. `core_map.sh` exists
+   to measure which cores this box gives a single thread (and to test the hyperthread-sibling hypothesis directly),
+   as diagnosis only: the gate itself keeps running unpinned, unchanged, in its own lanes.
+4. **No touching the gate script.** `scripts/corpora-check.sh` is owner-owned; the scratch replica/reporter/probes in
+   `/tmp/opencode/` observe it and change nothing.
+
+## PART 246 — The `timeout` is a clock event: proven by arithmetic. The cure's wall-neutrality is proven too, at 1 %.
+
+`thermal_probe2.sh` run again with the attribution fixed (24 reps, `fixed`/`any` alternating, bean's own pid
+sampled every 0.1 s for core, `scaling_cur_freq` and `VmHWM`):
+
+| rep group | core bean ran on | median clock (GHz) | wall (s) | `wall × MHz` | pkg temp |
+|---|---|---|---|---|---|
+| pinned ×6 (hot box) | 2 | 4.3-4.4 | 8.44-8.70 | 370-378 | 89-93 °C |
+| unpinned (hot box) | **18** | **1.3** | **30.11 → `over-wall` = bean's `124`** | 391 | 90 °C |
+| unpinned (hot box) | 16 | 1.3 | 26.94 | 350 | 79 °C |
+| unpinned | 5 | 4.1 | 12.52 | 513 | 91 °C |
+| pinned ×6 (cooled box) | 2 | 4.7 | **6.28-6.29** | 295-296 | 65-70 °C |
+| unpinned ×6 (cooled box) | 4/6/7 | 4.8-4.9 | **5.97-6.08** | 287-298 | 61-64 °C |
+
+That is the whole mechanism in one column pair: **the same binary on the same bytes needed ~290-390 units of
+`wall × MHz` across all 24 reps, while its wall swung from 5.97 s to 30.11 s (5.04×)**. `wall × MHz` spread is 1.28×
+pinned and 1.79× unpinned; `wall` spread is 1.39× pinned and 5.04× unpinned. Wall follows clock: 4.8-4.9 GHz → 6 s,
+4.3-4.4 GHz → 8.6 s, 1.3 GHz → 27-30 s. Peak RSS was 36.7-37.3 MB in every single rep. `124` on this fixture is what
+a throttled core looks like from inside a 30 s lane, and it happened while `x86_pkg_temp` sat at 90 °C with a
+550 % CPU / 46 GB neighbour resident.
+
+**The address-space explanation is dead.** `virtual_probe.sh` bisected `ulimit -v` for this fixture: `rc=134`
+allocation abort at 131,072 kB, **`accept` at 524,288 / 1,048,576 / 1,572,864 / 2,000,000 kB**, with measured
+`VmPeak` ≈ **51 MB** and `VmHWM` ≈ 37 MB. The default lane caps *virtual* address space at 2,000,000 kB; bean's
+demand on this fixture is ~51 MB, i.e. ~40× headroom. A refused `mmap` was never the mechanism. (The transient that
+fails under a 128 MB cap is recorded as a curiosity, not as a gate risk: nothing in this project runs bean under
+128 MB.)
+
+**The cure is wall-neutral, measured with the scheduler removed.** `context_ab_pinned.tsv` — both binaries pinned to
+the same core (core 2), same fixtures, same order, 2 reps each, box at 56-61 °C:
+
+| fixture | cured `bean.exe` | `bean_pristine` (landed `5af9a2b7` kernel) | ratio (max wall) | peak RSS cured / pristine |
+|---|---|---|---|---|
+| `discarded-argument-match` | 6.23 / 6.24 s | 6.22 / 6.22 s | **1.00** | 36.4 MB / 36.3 MB |
+| `grind-ring-5` | 19.73 / 19.79 s | 19.67 / 19.66 s | **1.01** | 1,025.2 / 1,024.4 MB |
+| `magma-list-deep-n21` (the sanctioned capability gap) | 52.38 / 52.25 s | 52.34 / 52.39 s | **1.00** | 979.9 / 980.8 MB |
+| `magma-list-pair-n7` | 76.25 / 99.16 s | 86.00 / 100.97 s | **0.98** | 1,618.2 / 1,627.5 MB |
+
+The two inconclusive rows from the unpinned A/B (1.80× on `grind-ring-5`, 1.60× on `deep-n21`) are resolved: with
+core choice removed they are 1.01 and 1.00, i.e. the outliers were environment. `pair-n7` shows the thermal drift
+inside a single pair — 76 s at 58 °C, then 99-101 s as the package climbed to 85-89 °C — on *both* binaries.
+**Conclusion for the landing decision:** the context-anchoring cure costs no measurable wall (≤ 1 %) on any of these
+fixtures, and the corpora leg's intermittent `timeout` is a property of the box's clock, not of the change. The
+stamped full gate is running on the cooled box (56-61 °C at launch, cores at 4.7-4.9 GHz); landing on green, holding
+if red.
+
+### The arena's own scoring rule, and what bean would have scored on the LIVE corpus (existing records, re-read)
+
+`/tmp/opencode/arena_lka.py` lines 1770-1801, read rather than paraphrased: exit 0 → `accepted`, 1 → `rejected`,
+2 → `declined`, anything else → `error`, a killed run → `timeout`; then `correctness` is `declined` **whatever the
+expected outcome**, `error` for `error`/`timeout`, `either` for a test published `either` (excluded from scoring),
+`correct` when the status matches the expected outcome, and `incorrect` otherwise. So **a bean `decline` is never
+counted as an incorrect verdict** — the owner rule "a decline/timeout is acceptable, a wrong verdict is not" is
+exactly how the arena scores.
+
+`/tmp/opencode/bean_submission_score_projection.{py,log}` (built 2026-12-07 from `corpus_drift_v2.log`, bean's
+measured verdict/wall/peak on all 238 live fixtures, joined statically with the published entrant rows — no checker
+run, no pin or tag touched) projects bean at **203 correct / 3 incorrect / 15 error / 17 declined** out of 238,
+behind 31 of 37 entrants; for scale, `official`, `alien`, `gruszka`, `kefir` and eleven others sit at 238/238, while
+`evmlean` records 41 declines, `mini` 44, `metalean-slow` 52, and `canonical-min` 101 — declining is normal on this
+corpus, and 15 `error` rows are bean being killed by the arena's own walls, which is a wall question (Q9), not a
+verdict question.
+
+**Those three `incorrect` rows are the three unsound accepts** (`quot-bad-type`, `inductive-split-all`,
+`str-lit-utf8`), and they are closed in the shared kernel (parts 237-240) with pinned controls. The live-corpus
+`stage2` audit just showed those fixtures' live exports are **byte-identical to the `local/` controls that carry the
+fixed verdicts**, so on the live bytes the projection should read **206 correct / 0 incorrect** — stated as an
+inference from byte-identical duplicates plus pinned verdicts, **not** as a fresh live-corpus measurement. The fresh
+number is `stage3`'s job. `repin_derive_pins.py` was dry-run against the 404-run replica to prove its rule
+machinery end to end: it emitted **0 STOP-AND-ASK findings, 14 legal-but-divergent rows, 0 VOID**, and the
+divergence classifier now separates an unsound accept (stop), an over-strict reject of a published-accept fixture
+(stop, Q15), and a decline/timeout against a published verdict (legal, reported in its own section for your review
+before any candidate table is installed).
