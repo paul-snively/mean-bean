@@ -263,7 +263,11 @@ module Bean_backend : Kernel.BACKEND = struct
          | "Nat.pow" -> (match small_count b with
              | Some k when pow_ok a k -> N_val (lit_of (Nat.pow_small a k)) | _ -> N_unclaimed)
          | "Nat.shiftLeft" -> (match small_count b with
-             | Some k when shift_left_ok a k -> N_val (lit_of (Nat.shift_left a k)) | _ -> N_unclaimed)
+             | Some k when shift_left_ok a k -> N_val (lit_of (Nat.shift_left a k))
+             (* tc436 measured: the file carries `rfl : 0 <<< 2^64 = 0`. 0 <<< k = 0 for EVERY k,
+                so a base of zero needs no count bound; a nonzero base with an unbounded count is
+                still declined (its result has ~0.3k digits). *)
+             | _ when Nat.is_zero a -> N_val (lit_of [||]) | _ -> N_unclaimed)
          | "Nat.shiftRight" -> (match int_count b with
              | Some k -> N_val (lit_of (Nat.shift_right a k)) | None -> N_val (lit_of [||])) | _ -> N_not_lit)
     | _ -> N_not_lit

@@ -121,10 +121,11 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 5af9a2b7a3b5e81f5e7eff1ce371087991a0a71f
-  # DELIBERATELY ONE COMMIT BEHIND: `ref: main` plus the last commit landed before this cure landed.
-  # The cure changed the audited kernel, so this rev must be re-pinned to the landing commit
-  # (recorded in PLAN.md part 243) BEFORE anything is submitted; a YAML cannot cite its own commit.
+rev: ed26d06f8d1db83c39b7d31b39d095c6173e7cb1
+  # Re-pinned 2026-12-08 to `main`'s landed head: the context-anchoring cure (f81452e9, PLAN part 243) changed the
+  # shared kernel; the JSON \uXXXX decoder (ed26d06f, PLAN part 247) is bean-tier only and left mean's footprint
+  # unchanged at 1,929 lines (kernel 1,144 + mean tier 785). A YAML cannot cite its own commit, so whoever submits
+  # must re-pin this to `main`'s head at submission time.
 build: |
   opam install dune zarith hc yojson domainslib
   dune build && cp _build/default/mean/mean.exe ./mean
