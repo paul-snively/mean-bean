@@ -40,17 +40,41 @@ let parse_json s =
       else begin
         if !pos >= n then raise Exit;
         let e = s.[!pos] in incr pos;
-        Buffer.add_char b
-          (match e with
-           | '"' | '\\' | '/' -> e
-           | 'n' -> '\n' | 'r' -> '\r' | 't' -> '\t' | 'b' -> '\b' | 'f' -> '\012'
-           | 'u' -> (* exports write raw UTF-8; only latin escapes here *)
+        (match e with
+         | '"' | '\\' | '/' -> Buffer.add_char b e
+         | 'n' -> Buffer.add_char b '\n' | 'r' -> Buffer.add_char b '\r'
+         | 't' -> Buffer.add_char b '\t' | 'b' -> Buffer.add_char b '\b'
+         | 'f' -> Buffer.add_char b '\012'
+         | 'u' -> (* JSON \uXXXX, owner ruling Q12 (PLAN part 242): decode fully, emitting the same UTF-8
+                     bytes the exporter writes when it does not escape, so an escaped name and a raw name
+                     are the same name inside bean. A high surrogate must be followed by \uDCxx; a lone
+                     surrogate is declined rather than guessed. *)
+             let get4 () =
                if !pos + 4 > n then raise Exit;
                let v = ((hex s.[!pos] * 16 + hex s.[!pos + 1]) * 16 + hex s.[!pos + 2]) * 16
                      + hex s.[!pos + 3] in
-               pos := !pos + 4;
-               if v < 0x80 then Char.chr v else raise (Scan "non-ASCII \\u escape")
-           | _ -> raise Exit)
+               pos := !pos + 4; v in
+             let put c = Buffer.add_char b (Char.chr c) in
+             let emit v =
+               if v < 0x80 then put v
+               else if v < 0x800 then (put (0xC0 + (v lsr 6)); put (0x80 + (v land 0x3f)))
+               else if v < 0x10000 then
+                 (put (0xE0 + (v lsr 12)); put (0x80 + ((v lsr 6) land 0x3f));
+                  put (0x80 + (v land 0x3f)))
+               else (put (0xF0 + (v lsr 18)); put (0x80 + ((v lsr 12) land 0x3f));
+                     put (0x80 + ((v lsr 6) land 0x3f)); put (0x80 + (v land 0x3f))) in
+             let v = get4 () in
+             if v >= 0xd800 && v <= 0xdbff then begin
+               if !pos + 6 > n || s.[!pos] <> '\\' || s.[!pos + 1] <> 'u'
+               then raise (Scan "lone \\u surrogate");
+               pos := !pos + 2;
+               let lo = get4 () in
+               if lo < 0xdc00 || lo > 0xdfff then raise (Scan "lone \\u surrogate")
+               else emit (0x10000 + ((v - 0xd800) lsl 10) + (lo - 0xdc00))
+             end
+             else if v >= 0xdc00 && v <= 0xdfff then raise (Scan "lone \\u surrogate")
+             else emit v
+         | _ -> raise Exit)
       end
     done;
     if !pos >= n then raise Exit; incr pos; Jstr (Buffer.contents b)

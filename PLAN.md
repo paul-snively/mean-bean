@@ -483,17 +483,22 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**CORRECTION AS OF 2026-12-08 (parts 242-245), read this first; the owner brief below it is unchanged.** Measured
-footprint in the **working copy** (cure applied, not yet landed): kernel **1,144** raw lines, bean tier **623**,
-mean tier **785** → **kernel+bean 1,767 / 2,000** and **kernel+mean 1,929 / 2,000**. Landed `main` is
-`5af9a2b7a3b5e81f5e7eff1ce371087991a0a71f` (kernel 1,149, CI green). **Gap tags: zero** — the only tags in
-`tests/corpora/expected.tsv` are four `slow-ok` and two `beyond-harness` lane markers, all owner-set. Pins: 202 rows
+**CORRECTION AS OF 2026-12-08 (parts 242-246), read this first; the owner brief below it is unchanged.** Measured
+footprint: kernel **1,144** raw lines, bean tier **623**, mean tier **785** → **kernel+bean 1,767 / 2,000** and
+**kernel+mean 1,929 / 2,000**. **Landed `main` is `f81452e96559`** — the context-anchoring cure that closes
+divergence #2 (part 243); the previous landed commit was `5af9a2b7a3b5` (kernel 1,149, CI green). CI run
+**48108475669** on `f81452e96559` was still `in_progress` at 17:03Z when this line was last written; its outcome is
+recorded in part 243's addendum. **Gap tags: zero** — the only tags in `tests/corpora/expected.tsv` are four
+`slow-ok` and two `beyond-harness` lane markers, all owner-set. Pins: 202 rows
 = 123 accept / 65 reject / 12 decline / 2 timeout. The two wrong-accept violations quoted below (`quot-bad-type`,
 `inductive-split-all`) and the `str-lit-utf8` wrong-reject are **closed and pinned as controls** (parts 237-240).
-Divergence #2 (`TopologicalSpace.ext`, export line 632,966 — the Q15 mirror case) is **cured in the working copy and
-awaiting a green gate**; divergence #3 (`Fintype.subsingleton`, 904,402 / cone line 114,981) is **still open** in
-both binaries. Open STOP-AND-ASK: **Q15** (mirror-case policy), **Q16** (mirror-case fixtures as gate pins),
-**Q17** (the box's measurement environment — now a reproduced effect, see part 245).
+Divergence #2 (`TopologicalSpace.ext`, export line 632,966 — the Q15 mirror case) is **cured and landed** (bean and
+mean both exit 0 where they previously exited 1); divergence #3 (`Fintype.subsingleton`, 904,402 / cone line
+114,981) is **still open** in both binaries. In the working copy, awaiting its own green gate: the owner-authorized
+`\uXXXX` scanner decode (Q12, part 247). Open STOP-AND-ASK: **Q15** (mirror-case policy), **Q16** (mirror-case
+fixtures as gate pins), **Q17** (the box's measurement environment — now a reproduced effect, see parts 245-246).
+Chronology note: parts 244-246 were written before part 243 because the landing had to wait for the diagnosis that
+made its one red gate leg interpretable; read them in that order.
 
 **OWNER BRIEF REVISED (2026-12-07, second restatement — THIS IS THE OPERATIVE ONE; it supersedes the block below it,
 and PART 231's total-2,557 arithmetic with it).** (1) **The 2,000-LOC criterion is per binary**: `kernel+bean ≤ 2,000`
@@ -8043,10 +8048,27 @@ gate and no code change** — the same binary on the same bytes in the same 30 s
 the scheduler chose the core and 8.88-9.15 s when pinned with `taskset`, package temperature 90-96 °C. It is now
 a measured property of the measurement environment, not an open hypothesis.
 
-**Consequence for the queue:** the context-anchoring cure is **not landed**. It stays in the working copy with
-the full gate green once (leg 3) and red once (leg 3, one fixture, unexplained by any of 24 direct reps).
-Per procedure I land only on a green gate, so: finish the replica pass, re-run the full gate, and land only on
-green. No stop condition was touched; nothing was published; no pin, tag or lane was altered.
+**Update from part 246: the mechanism is
+now arithmetic, not inference.** Sampling bean's own pid for core, `scaling_cur_freq` and `VmHWM` over 24 reps of one
+fixture: `wall × MHz` stayed inside 290-390 while `wall` swung 5.97-30.11 s (5.04×), with 4.8-4.9 GHz → 6 s, 4.3-4.4
+GHz → 8.6 s and **1.3 GHz → 27-30 s**, peak RSS flat at 36.7-37.3 MB. A `124` in a 30 s lane is what a core throttled
+to 1.3 GHz looks like from inside the lane. What I would like from you is a policy, because each option changes what
+a gate result means:
+
+| option | what it buys | what it costs |
+|---|---|---|
+| (a) leave `strata-host` running (status quo) | your memory service is never interrupted | a ~30 s-lane fixture can flip `accept → timeout` on core choice alone; every heavy measurement needs a re-run to be quotable, which is why every wall in the drafts now carries commit + envelope + date and peaks are the comparable metric |
+| (b) pause or shrink `strata-host` during a measurement campaign | pins and gate legs become reproducible (pinned-core reps measured 1.04× spread vs 3.14-5.04× unpinned) | a gap in your memory service while a campaign runs; campaigns are ~15 min (gate) to ~90 min (live-corpus sweep) |
+| (c) change the lanes | removes the cliff at the source | it is a budget change, i.e. yours alone; I will not do it |
+
+**Consequence for the queue (superseded at 2026-12-08 16:40Z, kept for the record):** this paragraph said the
+context-anchoring cure was **not landed**. It is now landed (`main = f81452e96559`, part 243): the stamped full gate
+came back **5/5 green** with unthrottled cores at the moment it mattered (ENVSTAMP: package 92 °C and cores
+0.8-4.7 GHz before leg 1; 91 °C and twelve cores at 4.3-4.5 GHz before leg 3; 77 °C after leg 5), with
+`discarded-argument-match` accepting inside its 30 s lane and the slow lane reporting pair-n7 at 168.32 s /
+1,655,600 kB — the core-sharing effect visible *inside a green leg*. The protocol that got it landed is written down
+in part 243: one stamped gate run, land only on green, and **no re-rolling** a red leg. No stop condition was
+touched; nothing was published; no pin, tag or lane was altered.
 
 **Addendum, same tick — a concrete second hypothesis, found in bean's own code, with the discriminating
 experiment prepared.** The gate's `timeout` may not be purely environmental: bean's node hash
@@ -8377,3 +8399,100 @@ machinery end to end: it emitted **0 STOP-AND-ASK findings, 14 legal-but-diverge
 divergence classifier now separates an unsound accept (stop), an over-strict reject of a published-accept fixture
 (stop, Q15), and a decline/timeout against a published verdict (legal, reported in its own section for your review
 before any candidate table is installed).
+
+## PART 243 — LANDED: context-anchoring cure. Divergence #2 (grh 632,966) recovers the reference verdict in BOTH binaries; the cure pays 5 kernel lines. `main = f81452e96559`.
+
+Gate: full 5-leg run green on a quiet, uncontended box (`/tmp/opencode/land_f2_run.log`, `/tmp/opencode/gate4_corpora.log`),
+with the machine state stamped around the legs:
+
+| leg | result |
+|---|---|
+| 1 `dune build` | rc=0 |
+| 2 `dune runtest --force` | rc=0 (21 tests) |
+| 3 `scripts/corpora-check.sh` | **rc=0 — "all 202 pinned fixtures match"** |
+| 4 `scripts/ocamlopt-check.sh` | rc=0 (bare `ocamlopt`, no `-I`, no findlib) |
+| 5 `scripts/loc-check.sh` | rc=0: kernel **1,144** / 1,550; bean tier **623** / 760; **kernel+bean 1,767** / 2,000; **kernel+mean 1,929** / 2,000 |
+
+`ENVSTAMP` lines recorded with the run: before leg 1 — load 10.35, `MemAvailable` 10.2 GB, `x86_pkg_temp` **92 °C**,
+cores 0.8-4.7 GHz; before leg 3 — load 10.64, 9.7 GB, **91 °C**, twelve cores at 4.3-4.5 GHz; after leg 3 and leg 5 —
+load 11.33, 10.7 GB, **77 °C**. Leg 3's slow-lane numbers as the gate reports them: fueled-chain accept 158.86 s /
+2,740,472 kB; grind-ring-5 accept 18.91 s / 1,049,120 kB; **deep-n21 accept 50.26 s / 1,001,064 kB**; deep-n36
+`timeout` 600.07 s / 2,075,016 kB and pair-n21 `timeout` 600.15 s / 2,451,340 kB (both as pinned); **pair-n7 accept
+168.32 s / 1,655,600 kB** — i.e. the core-sharing effect of parts 244-246 is visible in a *green* gate leg (2.2× its
+quiet 73-76 s wall, peak unchanged, comfortably inside its 600 s slow lane). `discarded-argument-match`, the fixture
+that made the earlier leg red, accepted inside its 30 s default lane on this run.
+
+**CI:** run **48108475669** on headSha `f81452e96559` (push event, started 16:38:37Z) — watched with
+`gh run watch --exit-status`; result recorded in this entry's addendum. Note the tooling flaw found while doing it:
+`land_f2.sh`'s watch line used `gh run list --limit 1`, which at that instant still named the *previous* run
+(48029580506 on `5af9a2b7`), so the chain reported "already completed" instead of watching the new one. Fixed by
+selecting the run whose `headSha` matches the pushed commit.
+
+### Code (only `kernel/kernel.ml`; shared by bean and mean through the `kernel` library)
+- KArg alignment: `stage_a`/`stage_b` replaced by `lifted ()` — lift the **expected** domain across the binder slots
+  the descent itself pushed (`is_def_eq env ta (shift_bvars dom k)`) — with `rederived ()` (export-home re-derivation)
+  kept as the fallback. Block now `kernel.ml:643-663`.
+- Dead `maxloose` (+ its comment) deleted with the stage it gated. kernel 1,149 → **1,144**: the cure **pays** 5 lines.
+
+### Divergence #2 — measured cure (exit codes only)
+| input | before (`5af9a2b7`) | after (landed) | oracle |
+|---|---|---|---|
+| `ext_cone.ndjson` (1,797 recs / 108 KB) | bean 1, mean 1 | **bean 0, mean 0** | our leanchecker 4.36.0 @ 4 GB: 0 |
+| grh-compact prefix `slice632966` | bean 1 @632,966 (36.62 s / 1,908,352 kB); mean 1 (42.9 s / 2.18 GB) | **bean 0** (36.67 s / 1,915,720 kB); **mean 0** (42.77 s / 2,169,996 kB) | idem |
+| grh-compact prefix `slice84681` (the site `stage_a` was made for) | 0 (1.39 s / 176,072 kB) | **0** (1.39 s / 176,184 kB) — no regression | — |
+
+### Corpus and sweeps on the landed tree
+- `corpora-check`: 202/202 (above). Mean sweep with the cured `mean.exe`: **"mean-sweep: 202 fixtures, 0 divergences
+  from bean pins"**, rc=0 (`/tmp/opencode/gate_mean_f2.log`; deep-n21 accept 68.51 s / 1,064,568 kB; deep-n36
+  `timeout` 600.10 s / 2,315,196 kB as pinned).
+- Independent re-verification of the same tree: **404 runs (202 fixtures × 2 reps), 0 verdict-vs-pin mismatches, 0
+  fixtures with a non-constant verdict, 0 crash/void rows** (`/tmp/opencode/replica_full.tsv`, part 245).
+- Cure-vs-landed wall A/B with the scheduler removed (part 246): 1.00 / 1.01 / 1.00 / 0.98 on
+  `discarded-argument-match`, `grind-ring-5`, `deep-n21`, `pair-n7`, peaks equal to <1 %.
+
+### Divergence #3 — still open
+`sub_cone.ndjson` (114,981 recs / 6.71 MB; `thm Fintype.subsingleton`, grh line 904,402): landed bean 1, landed mean
+1 (2.74 s / 246,004 kB) while our leanchecker 4.36.0 exits 0. Instrument ready for the next read:
+`/tmp/opencode/beanv4/f1diag/bean_f1diag`.
+
+### Superseded rows
+PART 153/175's grh rows are superseded by part 246's table: curing #2 means bean/mean no longer stop at 632,966, so
+on the **full** compact export neither binary reaches a verdict inside the 4 GB / 600 s lane (bean `rc=124` 600.45 s /
+3,472,184 kB; mean `rc=124` 600.17 s / 2,842,328 kB; `slice904402` `rc=134` 461.11 s / 3,727,160 kB). The old fast
+`rc=1` **was the wrong verdict**, so losing it is not a correctness regression — but the cure does cost grh
+throughput and more than doubles bean's peak there. Both drafts now state this instead of quoting the stale numbers.
+
+### Stop conditions
+None touched: no gap tag added or closed, no fixture deleted or retagged, no lane/wall/budget change, no good
+fixture's honest verdict worsened, nothing published (owner ruled HOLD on both PRs), no perf work taken on fixtures
+that verify cleanly in their lanes. The `rev:` fields in both upstream drafts remain one commit behind on purpose and
+are annotated as such: they must be re-pinned to `f81452e96559` before anything is submitted.
+
+### The re-pin machinery, written down before it measures anything (owner ruling 3 / Q10)
+
+Four stages, each written so a verdict never comes from a file that failed to materialize and no owner-only act is
+performed by a script:
+
+| stage | what it does | what it refuses to do |
+|---|---|---|
+| **1 verify** | fetch the live tarball, check its sha256, then check **every member's** sha256 against the arena's published `results.json` | proceed if any member hash disagrees (it exited 0 on 238/238) |
+| **2 audit** | diff the live tree against the pinned tree: names added / removed / byte-changed; re-check the `local/` duplicates | delete or merge anything (the four duplicates are *reported*, kept as-is) |
+| **3 measure** | bean and mean on every live fixture in the gate's lanes (2 GB / 30 s, then 4 GB / 600 s for anything the default lane could not decide) **and** our leanchecker 4.36.0 at the 4 GB official envelope; exit codes only; `wall`/`peak` and the reason string recorded via `/usr/bin/time --output` (a shared stderr file silently keeps only the time report and loses the reason) | tag a gap: a `bad/` fixture bean accepts becomes a STOP-AND-ASK line, never a pin |
+| **4 install** | with `--install` only: back up table + lock + corpus, replace `tests/corpora/arena` with the verified live extraction (plus the `.pinned-<sha>` stamp `scripts/fetch-fixtures.sh` expects), rewrite `expected.tsv` from the derived candidate plus the `local/` rows **verbatim**, and rewrite `fixtures.lock` with the superseded pin kept as a comment; then re-audit *table == tree*, the same equality `corpora-check.sh` audits, and restore the backup if it disagrees | install if any pinned arena fixture is missing from the live set, or if the derivation report contains an `UNSOUND` or `WORSENED` finding |
+
+**How a pin is derived** (`/tmp/opencode/repin_derive_pins.py`, dry-run against the already-measured 404-run replica):
+`want` is bean's honest exit-code outcome in the lane that produced a verdict — default lane first, slow lane only
+when the default lane produced none, and a default-lane **crash** (rc=134/signal, i.e. VOID) correctly falls back to
+the slow lane. Crash-class rows are never pinnable. A pinned verdict that disagrees with the published arena row is
+classified three ways instead of one: accepting a published-`reject` fixture is **UNSOUND** (the owner brief's own
+words), rejecting a published-`accept` fixture is the **Q15 mirror case** and a stop condition, and a decline or
+timeout against a published verdict is **legal but divergent**, listed in its own section for your review. bean-vs-
+mean disagreements on identical bytes, and bean-vs-our-leanchecker divergences on identical bytes (the shape
+divergence #3 has), are reported as findings, never resolved.
+
+**Lane tags are owner-set, not measurement-derived.** A fixture already in the table keeps its tag; only a fixture
+new to the corpus gets a derived one, and every disagreement is printed rather than applied. This was a deliberate
+choice, not a convenience: `grind-ring-5` accepts in 18.91 s in yesterday's gate leg and 19.7 s pinned to a core,
+but 27-30+ s when the scheduler parked it on a core throttled to 1.3 GHz (part 246). Re-deriving its `slow-ok` tag
+from a single quiet default-lane measurement would move it into the 2 GB / 30 s lane and make the gate's colour
+depend on which core the kernel happened to pick — a lane renegotiation wearing a measurement's clothes.
