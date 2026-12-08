@@ -195,3 +195,4 @@ local/bad/bugs/str-lit-utf8-bad.ndjson	reject
 local/bad/bugs/inductive-forged-all.ndjson	reject	
 local/good/bugs/str-lit-utf8.ndjson	accept	
 local/bad/bugs/inductive-split-all.ndjson	reject	
+local/bad/bugs/quot-bad-type.ndjson	reject	

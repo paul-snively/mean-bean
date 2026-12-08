@@ -252,6 +252,8 @@ module Scan (B : Kernel.BACKEND) = struct
                 match K.Env.lookup sc.env "Eq" with
                 | Some (Decl.Inductive { ctors; _ }) when Array.length ctors = 1 -> ()
                 | _ -> raise (Scan "quotients require a genuine single-ctor Eq in the environment") end;
-              add_decl sc n (Decl.Quot { levels = levels_of sc q; ty = get sc.exprs (jnum (fld "type" q)) "expr" }))
+              let ls = levels_of sc q in let ty = get sc.exprs (jnum (fld "type" q)) "expr" in
+              K.check_quot (jstr (fld "kind" q)) ls ty;
+              add_decl sc n (Decl.Quot { levels = ls; ty = ty }))
           ; ("inductive", fun v -> handle_ind sc v) ; ("meta", fun _ -> ()) ]
     | _ -> raise (Scan "NDJSON line is not an object") end

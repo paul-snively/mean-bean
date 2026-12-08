@@ -1,7 +1,5 @@
-(* kernel.ml — the shared Lean 4 kernel: a de Bruijn-complete CIC core as a
-   functor over a pure-Stdlib BACKEND (PLAN.md). Names are concrete strings;
-   only kernel functions produce verified `Decl.t` values (mean wraps the env
-   at the P4 layer); `view`'s `Other` hides backend nodes; parsers may hand
+(* kernel.ml — the shared Lean 4 kernel: a de Bruijn-complete CIC core as a functor over a pure-Stdlib BACKEND (PLAN.md). Names are concrete strings;
+   only kernel functions produce verified `Decl.t` values (mean wraps the env at the P4 layer); `view`'s `Other` hides backend nodes; parsers may hand
    raw levels — the Level module normalizes unconditionally. *)
 
 module Name = struct type t = string let equal = String.equal let compare = String.compare
@@ -29,19 +27,15 @@ module type LEVEL_OPS = sig type level type level_view =
   val level_hash : level -> int
 end
 
-(* Canonical level algebra: Max-trees of sorted, deduplicated atoms
-   (Succ^k Zero or Succ^k Param p), single atoms collapsed. Smart constructors
+(* Canonical level algebra: Max-trees of sorted, deduplicated atoms (Succ^k Zero or Succ^k Param p), single atoms collapsed. Smart constructors
    re-normalize, so structural `level_eq` = semantic level equality. *)
 module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_level ()
   let hash = L.level_hash
   (* Canonical levels mirroring the 4.36 checker exactly (src/kernel/level.cpp at
-     v4.36.0 + Lean/Level.lean): mk_imax is raw except for Lean's smart rules
-     (collapse to max only if rhs is never-zero; imax u 0 = 0; imax 0 u =
-     imax 1 u = u; imax u u = u); normalize keeps IMax as its own node with
-     recursively normalized components, re-wrapped by outer succ offsets (never
+     v4.36.0 + Lean/Level.lean): mk_imax is raw except for Lean's smart rules (collapse to max only if rhs is never-zero; imax u 0 = 0; imax 0 u =
+     imax 1 u = u; imax u u = u); normalize keeps IMax as its own node with recursively normalized components, re-wrapped by outer succ offsets (never
      distributed into imax); max flattens to sorted atoms, dedups equal bases to
-     the max offset, and drops explicit universes subsumed by an arg with offset
-     >=. is_equivalent (kernel level defeq) is raw-structural or
+     the max offset, and drops explicit universes subsumed by an arg with offset >=. is_equivalent (kernel level defeq) is raw-structural or
      normalize==normalize; is_geq is a separate decision procedure. bean used to
      flatten imax(u,v) to max unless the rhs was a literal zero: divergence #4. *)
   type atom_kind = AZero | AParam of Name.t | AImax of L.level * L.level
@@ -49,8 +43,7 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
   let rec eqv a b = match (L.level_view a, L.level_view b) with
     | LZero, LZero -> true | LParam p, LParam q -> Name.equal p q | LSucc x, LSucc y -> eqv x y
     | LMax (a1, b1), LMax (a2, b2) | LIMax (a1, b1), LIMax (a2, b2) -> eqv a1 a2 && eqv b1 b2 | _ -> false
-  (* C++ is_not_zero: zero/param/mvar are NOT never-zero; succ is; max if either
-     branch is; imax iff its rhs is *)
+  (* C++ is_not_zero: zero/param/mvar are NOT never-zero; succ is; max if either branch is; imax iff its rhs is *)
   let rec never_zero l = match L.level_view l with
     | LSucc _ -> true | LMax (a, b) -> never_zero a || never_zero b | LIMax (_, v) -> never_zero v | _ -> false
   let is_one l = match L.level_view l with
@@ -61,8 +54,7 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
   let atom_eq a b = a.shift = b.shift && match (a.kind, b.kind) with
     | AZero, AZero -> true | AParam p, AParam q -> Name.equal p q
     | AImax (a1, b1), AImax (a2, b2) -> eqv a1 a2 && eqv b1 b2 | _ -> false
-  (* total order for the canonical max rebuild; nesting order is bean's own and
-     verdict-neutral: equality goes through eqv after canonicalization *)
+  (* total order for the canonical max rebuild; nesting order is bean's own and verdict-neutral: equality goes through eqv after canonicalization *)
   let atom_cmp a b = match (a.kind, b.kind) with
     | AZero, AZero -> compare a.shift b.shift | AZero, _ -> -1 | _, AZero -> 1
     | AParam p, AParam q -> let c = Name.compare p q in if c <> 0 then c else compare a.shift b.shift
@@ -73,8 +65,7 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
         if c <> 0 then c else compare a.shift b.shift
   (* iterative: k can be 200k+ on unary chains coming from parsers *)
   let succ_repeat x k = let r = ref x in for _ = 1 to k do r := L.mk_succ_level !r done; !r
-  (* per-atom offsets (Lean addOffset): succ^k wraps the atom base. Atoms
-     arriving here already survived the normalize rules, so the raw imax
+  (* per-atom offsets (Lean addOffset): succ^k wraps the atom base. Atoms arriving here already survived the normalize rules, so the raw imax
      rebuild is faithful. *)
   let build_atom a =
     let base = match a.kind with AZero -> zero | AParam p -> L.mk_param_level p
@@ -83,8 +74,7 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
   let build_max ats = match ats with
     | [] -> zero | _ -> let rev = List.rev ats in let t = ref (build_atom (List.hd rev)) in
         List.iter (fun a -> t := L.mk_max_level (build_atom a) !t) (List.tl rev); !t
-  (* canonicalization mutual cycle; every recursive step sees a strict subterm,
-     so termination follows structural descent *)
+  (* canonicalization mutual cycle; every recursive step sees a strict subterm, so termination follows structural descent *)
   let rec atomize l = let out = ref [] in let stack = ref [ (l, 0) ] in while !stack <> [] do match !stack with
       | [] -> assert false | (x, k) :: rest -> stack := rest; (match L.level_view x with
            | LZero -> out := { shift = k; kind = AZero } :: !out
@@ -100,10 +90,8 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
                             else out := { shift = k; kind = AImax (nu, nv) } :: !out) done; !out
   and norm l = of_atoms (atomize l)
   (* rebuild: sort, structural dedup, absorb subsumed atoms exactly per Lean's
-     normalize rules (equal base keeps the max offset; explicit universes are
-     dropped when some arg has offset >=; an imax is absorbed only by a
-     structurally equal imax), then right-nest the max. Offsets stay per-atom
-     and never distribute into imax. *)
+     normalize rules (equal base keeps the max offset; explicit universes are dropped when some arg has offset >=; an imax is absorbed only by a
+     structurally equal imax), then right-nest the max. Offsets stay per-atom and never distribute into imax. *)
   and of_atoms ats = let s = List.sort atom_cmp ats in
     let ats = List.fold_left (fun acc a -> if List.exists (atom_eq a) acc then acc else a :: acc) [] s in
     let ats = List.filter (fun a -> not (List.exists (fun b -> b != a && atom_covers a b) ats)) ats in
@@ -120,12 +108,9 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
     else if is_one a then b
     else if eqv a b then a
     else L.mk_imax_level a b
-  (* the ONE leq for the whole kernel: faithful port of level.cpp is_geq_core
-     (4.36): l2=max needs BOTH branches; l1=max is covered by EITHER; l2=imax
-     needs both components; l1=imax >= its rhs; equal bases / zero rhs base
-     compare offsets; equal offsets > 0 recurse on bases. Inputs are normalized
-     with normalized subterms, so core recursion matches Lean's renormalizing
-     inner calls. *)
+  (* the ONE leq for the whole kernel: faithful port of level.cpp is_geq_core (4.36): l2=max needs BOTH branches; l1=max is covered by EITHER; l2=imax
+     needs both components; l1=imax >= its rhs; equal bases / zero rhs base compare offsets; equal offsets > 0 recurse on bases. Inputs are normalized
+     with normalized subterms, so core recursion matches Lean's renormalizing inner calls. *)
   let rec geq_core l1 l2 =
     if eqv l1 l2 then true
     else if (match L.level_view l2 with LZero -> true | _ -> false) then true
@@ -176,21 +161,16 @@ module type BACKEND = sig include LEVEL_OPS type expr
   (* cached flags: node_closed = no BVar node inside (skip bvar-targeted walks *)
   val node_closed : expr -> bool val node_has_fvar : expr -> bool
   (* scan-born-ness: the scanner stamps nodes it materializes from export data
-     (nonnegative frag); kernel-built products keep -1 — the frame-level split
-     between export-telescope ctx slots and synthetic descent binders *)
+     (nonnegative frag); kernel-built products keep -1 — the frame-level split between export-telescope ctx slots and synthetic descent binders *)
   val node_frag : expr -> int val set_scan_stamp : int -> unit
   (* hidden-node equality/typing (mean: Z.equal/Nat); kernel stays literal-blind *)
   val def_eq_other : opaque -> opaque -> bool
   val other_type : opaque -> expr option
-  (* transparency hook: whnf unfolds a hidden node when the backend can show
-     it kernel-visibly. None = stuck (Lean whnf: `case Lit: return e`) *)
+  (* transparency hook: whnf unfolds a hidden node when the backend can show it kernel-visibly. None = stuck (Lean whnf: `case Lit: return e`) *)
   val expand_other : opaque -> expr option
-  (* Lean's literal machinery (type_checker.cpp reduce_nat / is_def_eq_offset,
-     inductive.h nat_lit_to_constructor): the kernel supplies the POSITION
-     (fold before delta in whnf; offset rule in defeq; literal-to-ctor at
-     iota), the backend supplies the MEANING. N_unclaimed = backend refuses
-     the primitive: the kernel then DECLINES the file, never unfolds, never
-     accepts. *)
+  (* Lean's literal machinery (type_checker.cpp reduce_nat / is_def_eq_offset, inductive.h nat_lit_to_constructor): the kernel supplies the POSITION
+     (fold before delta in whnf; offset rule in defeq; literal-to-ctor at iota), the backend supplies the MEANING. N_unclaimed = backend refuses
+     the primitive: the kernel then DECLINES the file, never unfolds, never accepts. *)
   type nat_out = N_val of expr | N_not_lit | N_unclaimed
   val nat_arity : Name.t -> int option
   val nat_fold : Name.t -> expr list -> nat_out
@@ -199,15 +179,13 @@ module type BACKEND = sig include LEVEL_OPS type expr
   (* `Direct: peel WITHOUT re-whnf (re-whnf would refold `Nat.succ (lit c-1)`
      back into a literal); `Whnf: re-whnf, Lean's string_lit_to_constructor *)
   val ctor_form : opaque -> [ `Direct of expr | `Whnf of expr ] option
-  (* Lean whnfCore string fold: literal fold ahead of delta (inverse of the
-     ctor_form expansion try_iota uses); deviations must come back None. *)
+  (* Lean whnfCore string fold: literal fold ahead of delta (inverse of the ctor_form expansion try_iota uses); deviations must come back None. *)
   val str_oflist : Name.t -> bool
   val str_fold : Name.t -> expr list -> expr option
   (* literal smart constructors for the scanners: decimal string / raw string *)
   val mk_nat_lit : string -> expr option
   val mk_str_lit : string -> expr option
-  (* decode for translation/triage only (differential suite, tests/ scratch
-     harnesses); the kernel itself never calls this *)
+  (* decode for translation/triage only (differential suite, tests/ scratch harnesses); the kernel itself never calls this *)
   val other_show : opaque -> [ `Nat of string | `Str of string ] option
 end
 module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
@@ -217,8 +195,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   let fresh_id () = incr fresh_ctr; !fresh_ctr
   let mk_fvar id name ty = B.mk_fvar id name ty
 
-  (* `same` is cap-safe structural equality on an explicit stack; hidden Other
-     nodes compare by literal semantics. *)
+  (* `same` is cap-safe structural equality on an explicit stack; hidden Other nodes compare by literal semantics. *)
   let rec same_pair st = match st with
     | [] -> true | (x, y) :: tl -> if x == y then same_pair tl
         else if B.expr_hash x <> B.expr_hash y then false
@@ -233,12 +210,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           | B.Proj (s1, i1, e1), B.Proj (s2, i2, e2) -> Name.equal s1 s2 && i1 = i2 && same_pair ((e1, e2) :: tl)
           | B.Other o1, B.Other o2 -> B.def_eq_other o1 o2 && same_pair tl | _ -> false
   let same a b = same_pair [ (a, b) ]
-  (* Ambient local context — the Lean m_lctx analog: infer arms set it before
-     whnf/is_def_eq touch open terms (112 eta, init-prelude Eq.rec under
+  (* Ambient local context — the Lean m_lctx analog: infer arms set it before whnf/is_def_eq touch open terms (112 eta, init-prelude Eq.rec under
      binders). Closed callers keep it empty. *)
   let ambient_ctx = ref ([] : B.expr list)
-  (* Lean whnfCore vs whnf: defeq normalizes with delta-free whnf_core and
-     unfolds only at stuck pairs (lazy_delta); delta_on selects the mode. *)
+  (* Lean whnfCore vs whnf: defeq normalizes with delta-free whnf_core and unfolds only at stuck pairs (lazy_delta); delta_on selects the mode. *)
   let delta_on = ref true
   let with_delta b k = let s = !delta_on in delta_on := b; Fun.protect ~finally:(fun () -> delta_on := s) k
   let in_ctx ctx k = let save = !ambient_ctx in ambient_ctx := ctx; Fun.protect ~finally:(fun () -> ambient_ctx := save) k
@@ -247,16 +222,14 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      resolve only through the ctx, FVar ids are globally fresh (id identity IS
      binder identity), and Env.add is the only env mutation. Keys carry a ctx
      content hash and validate structurally — rebuilt cons cells are logically
-     equal far more often than physically; retained lists keep cells alive, but
-     correctness never relies on addresses. *)
+     equal far more often than physically; retained lists keep cells alive, but correctness never relies on addresses. *)
   let ctx_hash ctx = let h = ref 0 in List.iter (fun e -> h := (!h * 1000003) lxor B.expr_hash e) ctx; !h land max_int
   let rec ctx_equal x y = match x, y with
     | [], [] -> true | (a::xs), (b::ys) -> same a b && ctx_equal xs ys | _ -> false
   module WK = struct type t = int * int * B.expr list * B.expr
     let equal (g, cx, x, a) (h, cy, y, b) = g = h && cx = cy && (x == y || ctx_equal x y) && same a b
     let hash (g, cx, _, e) = ((g * 1000003) lxor (cx * 49157) lxor B.expr_hash e) land max_int end
-  (* Lean m_success/m_failure: pair verdicts from COMPLETE runs only, both
-     signs (a spec-congruence failure is never a verdict); a verdict is a
+  (* Lean m_success/m_failure: pair verdicts from COMPLETE runs only, both signs (a spec-congruence failure is never a verdict); a verdict is a
      function of (env-gen, ctx, terms), so it is cached under that key. *)
   module DK = struct type t = int * int * int * int * B.expr list * B.expr * B.expr
     let equal (g, i, j, cx, x, a, b) (h, k, l, cy, y, c, d) =
@@ -291,32 +264,26 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
 
   (* ---- declarations & environment ---- *)
   module Decl = struct type ctor = { ctor_name : name; ctor_type : B.expr; n_fields : int }
-    (* Derived fields (never export-trusted): is_prop, subsingleton (Prop
-       elimination), is_k_target (K privileges), is_rec (recursive field
-       occurs — blocks structure-eta, Lean is_structure_like). `ty` is the
-       inductive's own type, cross-checked by check_decl. *)
+    (* Derived fields (never export-trusted): is_prop, subsingleton (Prop elimination), is_k_target (K privileges), is_rec (recursive field
+       occurs — blocks structure-eta, Lean is_structure_like). `ty` is the inductive's own type, cross-checked by check_decl. *)
     type ind = { ty : B.expr; levels : name list; n_params : int; n_indices : int
       ; ctors : ctor array; is_prop : bool; is_k_target : bool
       ; subsingleton : bool; is_rec : bool }
     type rec_ = { levels : name list; ty : B.expr; ind : name; n_params : int
       ; rec_fields : int list array
-      (* flat (Lean-flattened) shape: n_motives motives and the exported
-         computation rules (major ctor, ctor field count, closed RHS) *)
+      (* flat (Lean-flattened) shape: n_motives motives and the exported computation rules (major ctor, ctor field count, closed RHS) *)
       ; n_motives : int; n_minors : int; flat_rules : (name * int * B.expr) array }
     type t =
       | Axiom of { levels : name list; ty : B.expr }
-      (* primitive quotient constants (Quot/Quot.mk/Quot.lift/Quot.ind) from
-         `quot` export records: type re-checked, no body; their iota is
+      (* primitive quotient constants (Quot/Quot.mk/Quot.lift/Quot.ind) from `quot` export records: type re-checked, no body; their iota is
          re-derived kernel-side exactly like Lean's hardcoded quot.h rules *)
       | Quot of { levels : name list; ty : B.expr } | Definition of { levels : name list; ty : B.expr; body : B.expr }
-      (* opaque-hinted defs: value re-checked, defeq-transparent (export
-         semantics, corpus-pinned); theorem bodies re-checked, never trusted *)
+      (* opaque-hinted defs: value re-checked, defeq-transparent (export semantics, corpus-pinned); theorem bodies re-checked, never trusted *)
       | Opaque of { levels : name list; ty : B.expr; body : B.expr }
       | Theorem of { levels : name list; ty : B.expr; body : B.expr } | Inductive of ind
       (* ind: the ctor's inductive (Lean stores it; Proj checks name against it) *)
       | Constructor of { levels : name list; ind : name; ty : B.expr; n_fields : int }
-      (* rec_fields.(j): structurally-recursive ctor-j fields, aligned with
-         Inductive.ctors; derived here, consulted by iota *)
+      (* rec_fields.(j): structurally-recursive ctor-j fields, aligned with Inductive.ctors; derived here, consulted by iota *)
       | Recursor of rec_
   end module Env = struct module M = Map.Make (Name) type t = Decl.t M.t let empty = M.empty
     let add env n d = incr memo_gen; M.add n d env
@@ -326,15 +293,12 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   (* ---- spines (tail-recursive; chasing-tail.md item 1) ---- *)
   let mk_apps f args = List.fold_left B.mk_app f args
 
-  (* ---- unified tail-recursive tree walker (chasing-tail.md item 2): one
-     instruction/value-stack traversal, no recursion on term size ---- *)
+  (* ---- unified tail-recursive tree walker (chasing-tail.md item 2): one instruction/value-stack traversal, no recursion on term size ---- *)
   module Subst = struct
     (* one visitor shape for every traversal: each leaf is offered its view and
-       the binder depth crossed; `Keep descends, `Repl substitutes. Polymorphic
-       variant result — no per-operation visitor records *)
+       the binder depth crossed; `Keep descends, `Repl substitutes. Polymorphic variant result — no per-operation visitor records *)
     type res = [ `Keep | `Repl of B.expr ]
-    (* per-call memo physically keyed on (node, binder depth): corpus terms are
-       sharing DAGs; memo keeps descent linear and the OUTPUT a DAG *)
+    (* per-call memo physically keyed on (node, binder depth): corpus terms are sharing DAGs; memo keeps descent linear and the OUTPUT a DAG *)
     module Tbl = Hashtbl.Make (struct type t = B.expr * int
       let equal (e1, d1) (e2, d2) = e1 == e2 && d1 = d2
       let hash (e, d) = ((Obj.magic (Obj.repr e) : int) lsr 3) lxor (d * 0x5bd1e995) end) type instr =
@@ -365,8 +329,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       step [ Visit (body, 0) ] [] end
   (* beta/zeta opening (Lean's generalized termSubstTop): BVar k at binder-depth
      d substitutes the outer term shifted by d; removing the binder RE-ANCHORS
-     outer refs (k > d → k-1). shift_bvars lifts FREE indices only: k >= d are
-     outer refs; internal ones (k < d) never move (defEqLambda fixture). *)
+     outer refs (k > d → k-1). shift_bvars lifts FREE indices only: k >= d are outer refs; internal ones (k < d) never move (defEqLambda fixture). *)
   let shift_bvars e n = if n = 0 then e else Subst.transform ~skip_closed:true
       (function (B.BVar k, d) when k >= d -> `Repl (B.mk_bvar (k + n)) | _ -> `Keep) e
   let subst_bvar0 body replacement = Subst.transform ~skip_closed:true (function
@@ -384,8 +347,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   let has_loose_bvars e = try ignore (Subst.transform ~skip_closed:true
       (function (B.BVar k, d) when k >= d -> raise Exit | _ -> `Keep) e); false
     with Exit -> true
-  (* maxloose: largest (index - binder depth) over BVar occurrences, -1 if
-     closed. Used only on KArg-failure paths to gate export-era alignment. *)
+  (* maxloose: largest (index - binder depth) over BVar occurrences, -1 if closed. Used only on KArg-failure paths to gate export-era alignment. *)
   let rec maxloose d e = match B.view e with
     | B.BVar k -> k - d | B.App (f, a) -> max (maxloose d f) (maxloose d a)
     | B.Lam (_, _, b) -> maxloose (d + 1) b | B.Pi (_, dm, c) -> max (maxloose d dm) (maxloose (d + 1) c)
@@ -394,8 +356,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
 
   (* ---- helpers shared by reduction and inference ---- *)
 
-  (* Simultaneous instantiation in ONE traversal: sequential per-param
-     substitution re-substitutes params freshly introduced from the call site
+  (* Simultaneous instantiation in ONE traversal: sequential per-param substitution re-substitutes params freshly introduced from the call site
      (079: rec lparams [u_1,u,v] := [param u,0,0] — the u must survive). *)
   let instantiate_levels e ps ls = if List.length ps <> List.length ls then None
     else let bind = List.combine ps ls in let rec go l = match B.level_view l with
@@ -406,12 +367,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
              | (B.Const (n, ls), _) -> `Repl (B.mk_const n (List.map go ls)) | _ -> `Keep) e)
   let level_eq l1 l2 = Level.leq l1 l2 && Level.leq l2 l1
 
-  (* ---- whnf machine ---- (head, elim-stack): App/Proj peel iteratively;
-     beta/zeta/delta/iota continue the same loop. Recursor iota is the only
+  (* ---- whnf machine ---- (head, elim-stack): App/Proj peel iteratively; beta/zeta/delta/iota continue the same loop. Recursor iota is the only
      recursive call, bounded by nested recursor-majors, not term size. *)
   type elim = SArg of B.expr | SProj of name * int
-  (* peel is a pure function of the immutable node; interning makes spine
-     nodes physical, so the memo hits on every re-peel of the same spine
+  (* peel is a pure function of the immutable node; interning makes spine nodes physical, so the memo hits on every re-peel of the same spine
      (the defeq loop peels shared spines millions of times) *)
   module PeelH = Hashtbl.Make (struct type t = B.expr
     let equal (x : t) (y : t) = x == y
@@ -426,8 +385,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   (* take k leading SArg eliminations; None if the shape does not match *)
   let take_args k elims = let rec go k acc es = if k = 0 then Some (List.rev acc, es) else match es with
         | SArg a :: rest -> go (k - 1) (a :: acc) rest | _ -> None in go k [] elims
-  (* (c a1..an).{sname,i} ~> args[n_params + i] — Lean reduce_proj_core: ctor
-     args include params, the index counts fields, ctor must belong to sn *)
+  (* (c a1..an).{sname,i} ~> args[n_params + i] — Lean reduce_proj_core: ctor args include params, the index counts fields, ctor must belong to sn *)
   let iota_ctor env ctor_name elims = let rec lead es acc =
       match es with SArg a :: rest -> lead rest (a :: acc) | _ -> (List.rev acc, es) in let args, tl = lead elims [] in
     match tl with SProj (sn, i) :: rest -> begin
@@ -454,8 +412,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   (* Local context: innermost-first, entries are binder domains as written at
      their home depth — entry k sits k+1 binders above the use site, so lookups
      shift by k+1 (dependent domains make the shift observable in practice). *)
-  (* Lean whnf_fvar zeta-expansion: infer_let binds lets as local DEFS with
-     their value; bean encodes a let's ctx entry as a hidden `#zeta ty value`
+  (* Lean whnf_fvar zeta-expansion: infer_let binds lets as local DEFS with their value; bean encodes a let's ctx entry as a hidden `#zeta ty value`
      marker — ctx_bvar serves the declared type, loop zeta-expands the value. *)
   let zeta_marker ty v = B.mk_app (B.mk_app (B.mk_const "#zeta" []) ty) v
   let as_zeta e = match B.view e with
@@ -468,8 +425,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   let ctx_bvar ctx k =
     if k < 0 || k >= List.length ctx then raise (TypeError "unbound de Bruijn index")
     else let e = shift_bvars (List.nth ctx k) (k + 1) in match as_zeta e with Some (ty, _) -> ty | None -> e
-  (* Per-call sharing memo, physically keyed: perf fixtures are doubling DAGs
-     (inferring the tree is 2^depth, the DAG linear); interning binder cons
+  (* Per-call sharing memo, physically keyed: perf fixtures are doubling DAGs (inferring the tree is 2^depth, the DAG linear); interning binder cons
      cells makes physically equal contexts real (expr, ctx) memo hits. *)
   module PtrKey = struct type t = B.expr * B.expr list
     let equal (e1, c1) (e2, c2) = e1 == e2 && c1 == c2
@@ -480,18 +436,13 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     let equal (g, cx, x, a) (h, cy, y, b) = g = h && cx = cy && (x == y || ctx_equal x y) && a == b
     let hash (g, cx, _, e) = ((g * 1000003) lxor (cx * 49157) lxor B.expr_hash e) land max_int end)
   let infer_p = InferH.create 4096
-  (* Open proof-irrelevance frames, content-keyed. A pair whose TYPE
-     comparison re-enters the same PI frame (relative-BVar re-relativization
-     can close such a loop where Lean's absolute FVars cannot) gets "not via
-     PI" and falls to the structural arms — PI is an oracle-only shortcut, so
-     skipping it never changes an accepted verdict, only a solved-by-PI one
-     that would otherwise diverge. *)
-  (* Open PI frames: a type comparison that re-enters its own frame (possible
-     with relative BVars, not with Lean's absolute FVars) is "not via PI". *)
+  (* Open proof-irrelevance frames, content-keyed. A pair whose TYPE comparison re-enters the same PI frame (relative-BVar re-relativization
+     can close such a loop where Lean's absolute FVars cannot) gets "not via PI" and falls to the structural arms — PI is an oracle-only shortcut, so
+     skipping it never changes an accepted verdict, only a solved-by-PI one that would otherwise diverge. *)
+  (* Open PI frames: a type comparison that re-enters its own frame (possible with relative BVars, not with Lean's absolute FVars) is "not via PI". *)
   let pi_open = ref ([] : (B.expr * B.expr * B.expr list) list) let pi_member l r cx = List.exists (fun (a, b, y) ->
       a == l && b == r && (y == cx || ctx_equal y cx)) !pi_open
-  (* Lean inductive_reduce_rec: `rec ps motive minors ix major` reduces to
-     minor_j fields (rec ps motive minors ix_j (field_j xs))… — K-targets first
+  (* Lean inductive_reduce_rec: `rec ps motive minors ix major` reduces to minor_j fields (rec ps motive minors ix_j (field_j xs))… — K-targets first
      collapse a stuck major to the nullary ctor, structures eta-expand. *)
   let rec whnf' env e =
     let head, elims = peel e in loop env head elims
@@ -502,8 +453,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         | Some (front, SArg major0 :: rest) -> begin let params = first_n np front in
             let motive = List.nth front np in let minors = first_n nc (drop_n (np + 1) front) in
             let major = if is_k_target then k_collapse env np ni ind ctors major0 else major0 in
-            (* Lean inductive.h order: whnf major; a literal converts to ctor form
-               and SKIPS structure-eta; Nat form peels without re-whnf (re-whnf
+            (* Lean inductive.h order: whnf major; a literal converts to ctor form and SKIPS structure-eta; Nat form peels without re-whnf (re-whnf
                would refold `Nat.succ (lit c-1)` into a literal), String re-whnfs *)
             let mh, margs = let m0 = whnf env major in match B.view (fst (peel m0)) with
               | B.Other o -> begin match B.ctor_form o with
@@ -524,10 +474,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                 end end | _ -> None
           end | _ -> None
       end | _ -> None
-  (* Lean quot.h quot_reduce_rec: `Quot.lift` (quotient at elim 5, function at
-     3) and `Quot.ind` (quotient at 4, function at 3) reduce when the WHNF'd
-     elim at the quotient position is exactly `Quot.mk` on three args: result
-     is the function applied to mk's last arg, re-applying elims beyond *)
+  (* Lean quot.h quot_reduce_rec: `Quot.lift` (quotient at elim 5, function at 3) and `Quot.ind` (quotient at 4, function at 3) reduce when the WHNF'd
+     elim at the quotient position is exactly `Quot.mk` on three args: result is the function applied to mk's last arg, re-applying elims beyond *)
   and quot_reduce env n elims =
     let k = if Name.equal n "Quot.lift" then 5 else if Name.equal n "Quot.ind" then 4 else 0 in if k = 0 then None
     else match take_args k elims with
@@ -536,8 +484,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
               Some (B.mk_app (List.nth front 3) (unarg (List.nth margs 2)), rest) | _ -> None
         end | _ -> None
   (* Lean to_cnstr_when_K + mk_nullary_cnstr (DERIVED K-targets only): a stuck
-     major of type `I ps ix` normalizes to the sole ctor applied to the FIRST
-     nparams args of its type (args.shrink(nparams)) when the types match —
+     major of type `I ps ix` normalizes to the sole ctor applied to the FIRST nparams args of its type (args.shrink(nparams)) when the types match —
      099_ruleK (Eq.rec on a variable proof) reduces only through this *)
   and k_collapse env np ni ind ctors major =
     if Array.length ctors <> 1 || ctors.(0).n_fields <> 0 then major
@@ -549,8 +496,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         | _ -> major
       with TypeError _ -> major
   (* Lean to_cnstr_when_structure: major is whnf'd first; if it is still not a
-     ctor application and its type is a non-Prop structure (1 ctor, 0 indices,
-     non-recursive — derived is_rec), expand to `mk e.1 … e.n` *)
+     ctor application and its type is a non-Prop structure (1 ctor, 0 indices, non-recursive — derived is_rec), expand to `mk e.1 … e.n` *)
   and eta_expand env ind major = let m = whnf env major in match Env.lookup env ind with
     | Some (Decl.Inductive { n_params = np; n_indices = 0; ctors; is_rec; is_prop; _ })
         when Array.length ctors = 1 && not is_rec && not is_prop -> begin
@@ -577,18 +523,15 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           if is_ind && all_args es && List.length es >= npl then begin let elims =
               List.map (fun e -> SArg e) (params @ [motive] @ minors @ List.map unarg (drop_n npl es))
               @ [ SArg !app ] in
-            (* the wrapped elims are live terms with loose BVars: each field-spine
-               lambda added lifts them one slot, else outer refs land too low *)
+            (* the wrapped elims are live terms with loose BVars: each field-spine lambda added lifts them one slot, else outer refs land too low *)
             res := Some (List.fold_left2
                    (fun acc id d -> B.mk_lam "y" d (abstract_fvar (shift_bvars acc 1) id))
                    (rebuild (B.mk_const name levels) elims) (List.rev !ids) (List.rev !doms)) end end
         else r := subst_bvar0 cod (List.nth fields k) done; !res
     with TypeError _ -> None
   (* Lean inductive_reduce_rec for the FLAT export: choose the computation rule
-     by the major's ctor name; instantiate the rule's closed RHS (it embeds the
-     recursive/nested re-calls) at the recursor's level args, apply
-     params+motives+minors, then the ctor's trailing field args, then re-apply
-     everything beyond the major *)
+     by the major's ctor name; instantiate the rule's closed RHS (it embeds the recursive/nested re-calls) at the recursor's level args, apply
+     params+motives+minors, then the ctor's trailing field args, then re-apply everything beyond the major *)
   and flat_iota env _name ls (r : Decl.rec_) elims =
     match take_args (r.n_params + r.n_motives + r.n_minors) elims with
     | Some (front, SArg major :: rest) -> begin
@@ -608,8 +551,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         | SArg a :: rest -> step_head env (subst_bvar0 body a) rest | _ -> rebuild head elims
       end | B.Let (_, _, v, body) -> step_head env (subst_bvar0 body v) elims
     | B.Proj (n, i, base) -> step_head env base (SProj (n, i) :: elims) | B.Const (n, ls) -> begin
-        (* Lean whnf: whnf_core, then reduce_nat, then unfold_definition — the
-           literal fold must precede delta, else `Nat.add (lit a) (lit b)`
+        (* Lean whnf: whnf_core, then reduce_nat, then unfold_definition — the literal fold must precede delta, else `Nat.add (lit a) (lit b)`
            walks literal-many unfold/iota steps (10^9 for 1111111110 + 1) *)
         match B.nat_arity n with
         | Some k when k = List.length elims && all_args elims -> begin
@@ -684,10 +626,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
               | Some t -> step is (t :: vals) | None -> step (VRaw (compound, ctx) :: KStore (e, ctx) :: is) vals
             end | B.BVar k -> step is (ctx_bvar ctx k :: vals) | B.FVar (_, _, ty) -> step is (ty :: vals)
           | B.Sort l -> step is (B.mk_sort (Level.succ l) :: vals) | B.Const (n, ls) -> begin
-              (* Derived recursors of INDEXED families (below/brecAt/brecOn) are
-                 exported as theorems: re-checked at add, opaque during checking —
-                 exactly how Lean checks proofs that reference them (congruence +
-                 proof-irrelevance; the kernel never δ-unfolds a theorem). *)
+              (* Derived recursors of INDEXED families (below/brecAt/brecOn) are exported as theorems: re-checked at add, opaque during checking —
+                 exactly how Lean checks proofs that reference them (congruence + proof-irrelevance; the kernel never δ-unfolds a theorem). *)
               match Env.lookup env n with
               | Some (Decl.Axiom { levels; ty } | Decl.Definition { levels; ty; _ }
               | Decl.Opaque { levels; ty; _ } | Decl.Theorem { levels; ty; _ }
@@ -709,14 +649,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
             step (V (a, ctx) :: KArg (dom, cod, a, ctx) :: is) vs) | KArg (dom, cod, a, ctx) :: is -> k1 (fun ta vs ->
             let ok = ref (in_ctx ctx (fun () -> is_def_eq env ta dom)) in
             (if not !ok && List.length ctx >= 4 then begin
-              (* Export-era alignment at the application check (grh-84,681 fix):
-                 the descent pushes synthetic binders (kernel whnf/delta products)
-                 interleaved with export doms, while the arg's indices are anchored
-                 at the export home. The frame's export-born slots, in order, ARE
-                 the export telescope: re-derive the arg's type there, then either
-                 re-check directly (open arg, indices inside the telescope) or shift
-                 the result back by the frame's synthetic count (closed products).
-                 A failed check flips only if the re-derivation itself passes;
+              (* Export-era alignment at the application check (grh-84,681 fix): the descent pushes synthetic binders (kernel whnf/delta products)
+                 interleaved with export doms, while the arg's indices are anchored at the export home. The frame's export-born slots, in order, ARE
+                 the export telescope: re-derive the arg's type there, then either re-check directly (open arg, indices inside the telescope) or shift
+                 the result back by the frame's synthetic count (closed products). A failed check flips only if the re-derivation itself passes;
                  passing checks are never revisited. *)
               let n = List.length ctx in
               let ctx_exp = List.filter (fun e -> B.node_frag e >= 0) ctx in
@@ -755,8 +691,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       | [] -> true | (l, r) :: rest -> if same l r then loop rest
           else begin let l' = whnf_core env l in let r' = whnf_core env r in
             if not (same l l') || not (same r r') then loop ((l', r') :: rest) else lazy_delta l' r' rest end
-    (* Lean has_value (type_checker.cpp): def/opaque/theorem heads are unfoldable;
-       bean stores no hints, so every such head has a body. *)
+    (* Lean has_value (type_checker.cpp): def/opaque/theorem heads are unfoldable; bean stores no hints, so every such head has a body. *)
     and dval env n ls = match Env.lookup env n with
       | Some (Decl.Definition { levels; body; _ } | Decl.Opaque { levels; body; _ }
           | Decl.Theorem { levels; body; _ }) -> instantiate_levels body levels ls
@@ -776,8 +711,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           else if head_eq hl hr && (try loop (zip_elims sl sr) with NotDefEq -> false) then loop rest
           else begin cache_failure l r; loop ((l', r') :: rest) end and pi_depth = ref 0
     and proof_irrel l r =
-      (* Lean is_def_eq_proof_irrel at the entry: if l's type is a Prop, the
-         pair is defeq exactly when their types are — proof structure is never
+      (* Lean is_def_eq_proof_irrel at the entry: if l's type is a Prop, the pair is defeq exactly when their types are — proof structure is never
          compared. PI descent is capped (depth 2 + open-frame re-entry). *)
       let openf () = pi_open := (l, r, !ambient_ctx) :: !pi_open in if !pi_depth >= 2 || pi_member l r !ambient_ctx
       then false
@@ -796,15 +730,12 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                | B.Const (m, []) -> Name.equal m "Bool.true" | _ -> false) | _ -> false) | _ -> false
     and decompose l r rest =
       (* l, r are whnf-normal: App/Proj structure sits in the elim stacks *)
-      (* Lean's reflection shortcut is a cheap syntactic test, so it stays at
-         the entry; infer-based proof irrelevance is the last resort *)
+      (* Lean's reflection shortcut is a cheap syntactic test, so it stays at the entry; infer-based proof irrelevance is the last resort *)
       if bool_refl l r then loop rest
       else begin let h1, s1 = peel l in let h2, s2 = peel r in match (B.view h1, B.view h2) with
       | (B.Lam (_, d1, b1), B.Lam (_, d2, b2)) ->
-          (* Lean is_def_eq_binding: same fresh id opens both sides — alpha via
-             rigid locally-nameless vars. Lambda binder DOMAINS are not compared:
-             def_eq.cpp pushes the domain pair only for Pi (a lambda annotation is
-             not part of the term's value) *)
+          (* Lean is_def_eq_binding: same fresh id opens both sides — alpha via rigid locally-nameless vars. Lambda binder DOMAINS are not compared:
+             def_eq.cpp pushes the domain pair only for Pi (a lambda annotation is not part of the term's value) *)
           let f = fresh_id () in loop
             ((subst_bvar0 b1 (mk_fvar f "e" d1), subst_bvar0 b2 (mk_fvar f "e" d2)) :: zip_elims s1 s2 @ rest)
       | (B.Pi (_, d1, b1), B.Pi (_, d2, b2)) -> let f = fresh_id () in loop
@@ -813,26 +744,22 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           let f = fresh_id () in loop ((subst_bvar0 b (mk_fvar f "e" d), B.mk_app r (mk_fvar f "e" d)) :: rest)
       | _, B.Lam (_, d, b) when s2 = [] ->
           let f = fresh_id () in loop ((B.mk_app l (mk_fvar f "e" d), subst_bvar0 b (mk_fvar f "e" d)) :: rest) | _ ->
-          (* Lean order at the stuck pair: congruence first; failure is not yet
-             non-defeq — try structure-eta, unit-like, proof-irrelevance *)
+          (* Lean order at the stuck pair: congruence first; failure is not yet non-defeq — try structure-eta, unit-like, proof-irrelevance *)
           let fallback () = if eta_struct env l r || eta_struct env r l || unit_like env l r
                || proof_irrel l r
             then loop rest
             else raise NotDefEq in if head_eq h1 h2 then
             (try loop (zip_elims s1 s2 @ rest) with NotDefEq -> fallback ()) else if all_args s1 && all_args s2
                && (match (B.view h1, B.view h2) with B.Other _, B.Other _ -> false | _ -> true) then begin
-            (* Lean is_def_eq_offset, after quick's literal-value decision
-               (Other-vs-Other is already decided by def_eq_other above):
+            (* Lean is_def_eq_offset, after quick's literal-value decision (Other-vs-Other is already decided by def_eq_other above):
                two zeros are defeq; two successors peel one step *)
             match
               (B.offset (B.view h1) (List.map unarg s1), B.offset (B.view h2) (List.map unarg s2)) with
             | (B.O_zero, B.O_zero) -> loop rest
             | (B.O_pred a, B.O_pred b) -> loop ((a, b) :: rest) | _ -> fallback () end else fallback () end
     and eta_struct env l r =
-      (* Lean try_eta_struct_core: r fully applied `mk params fields` over a
-         structure-like inductive (1 ctor, 0 indices, non-recursive — the
-         derived is_rec flag blocks recursive types exactly as Lean); types
-         defeq and each field arg defeq to proj_i(l) *)
+      (* Lean try_eta_struct_core: r fully applied `mk params fields` over a structure-like inductive (1 ctor, 0 indices, non-recursive — the
+         derived is_rec flag blocks recursive types exactly as Lean); types defeq and each field arg defeq to proj_i(l) *)
       let rh, rel = peel r in if not (all_args rel) then false
       else match B.view rh with
         | B.Const (c, _) -> begin match Env.lookup env c with
@@ -848,8 +775,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
               end | _ -> false
           end | _ -> false
     and unit_like env l r =
-      (* Lean is_def_eq_unit_like: l's type whnf's to a structure-like inductive
-         whose sole ctor has no fields — any two inhabitants are defeq *)
+      (* Lean is_def_eq_unit_like: l's type whnf's to a structure-like inductive whose sole ctor has no fields — any two inhabitants are defeq *)
       try match B.view (fst (peel (whnf env (infer env !ambient_ctx l)))) with
         | B.Const (n, _) -> begin match Env.lookup env n with
             | Some (Decl.Inductive { n_indices = 0; ctors; is_rec; _ })
@@ -870,8 +796,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           | _ -> raise NotDefEq) (List.combine s1 s2) in
     (* defeq memo also only for closed pairs under an empty ambient ctx *)
     let run a b = try loop [ (a, b) ] with NotDefEq -> false in memo_def_eq run a b)
-  (* Lean infer_proj faithfully: base whnf's to `I args`; field type = ctor
-     telescope with params and earlier fields instantiated by projections *)
+  (* Lean infer_proj faithfully: base whnf's to `I args`; field type = ctor telescope with params and earlier fields instantiated by projections *)
   and infer_proj env ctx sn idx base tbase = let ty = whnf env tbase in let h, elims = peel ty in
     match (B.view h, Env.lookup env sn) with
     | B.Const (n, ls), Some (Decl.Inductive { n_params; n_indices; ctors; _ })
@@ -909,8 +834,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   (* Peel top-level Pi telescopes of whnf'd types: (domains, head, spine) *)
   let rec pi_chain env e acc = let h, elims = peel (whnf env e) in match (elims, B.view h) with
     | ([], B.Pi (_, dom, cod)) -> pi_chain env cod (dom :: acc) | _ -> (List.rev acc, h, elims)
-  (* Lean's isProp for an inductive's kind: the final codomain of the whnf'd
-     telescope must normalize to Sort 0 — never a syntactic match (#14613). *)
+  (* Lean's isProp for an inductive's kind: the final codomain of the whnf'd telescope must normalize to Sort 0 — never a syntactic match (#14613). *)
   let is_prop_kind env e = let _, h, elims = pi_chain env e [] in match (elims, B.view h) with
     | ([], B.Sort l) -> Level.is_zero l | _ -> false
   (* Prop-ness/subsingleton/K-target DERIVED, export flags ignored; subsingleton
@@ -928,8 +852,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   let same_var a b =
     match (B.view a, B.view b) with B.FVar (i, _, _), B.FVar (j, _, _) -> i = j | _ -> false
   let fv_id e = match B.view e with B.FVar (i, _, _) -> i | _ -> assert false
-  (* Lean is_valid_ind_app: `I ps ix` with exact level args, LITERAL param vars,
-     and index args that mention no declared inductive (lean#2125: such
+  (* Lean is_valid_ind_app: `I ps ix` with exact level args, LITERAL param vars, and index args that mention no declared inductive (lean#2125: such
      occurrences are unsound) *)
   let valid_ind env name np ni ivls ps t = let h, es = peel (whnf env t) in match B.view h with
     | B.Const (n, ls) -> Name.equal n name && all_args es && List.length es = np + ni
@@ -938,8 +861,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         && List.for_all2 same_var (List.map unarg (first_n np es)) ps
         && List.for_all (fun x -> not (has_occ name x)) (List.map unarg (drop_n np es)) | _ -> false
   (* Open a Pi telescope under instantiation: the first |ps| binders take the
-     given param vars, the rest fresh FVars; doms come back with earlier binders
-     already instantiated (Lean's local-ctx discipline, cf infer_proj). *)
+     given param vars, the rest fresh FVars; doms come back with earlier binders already instantiated (Lean's local-ctx discipline, cf infer_proj). *)
   let open_telescope env e ps = let np = List.length ps in let rec go k e pdoms fields = match B.view (whnf env e) with
       | B.Pi (_, dom, cod) -> if k < np
           then go (k + 1) (subst_bvar0 cod (List.nth ps k)) (dom :: pdoms) fields
@@ -956,8 +878,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
             else go (k + 1) (subst_bvar0 cod v) pdoms ps (idoms @ [dom]) (ix @ [v])
         | _ -> raise (TypeError "inductive type arity") in go 0 i.ty [] [] [] []
   (* Lean is_nested_inductive_app (inductive436.cpp:1011): an occurrence `C Ds`
-     of a PREVIOUSLY declared inductive C is NESTED — legal, resolved by the
-     flattening machinery — iff C's parametric args Ds mention a type being
+     of a PREVIOUSLY declared inductive C is NESTED — legal, resolved by the flattening machinery — iff C's parametric args Ds mention a type being
      declared and carry no loose locals; anything else is a positivity violation *)
   let nested_ind env name t = let h, es = peel t in match B.view h with
     | B.Const (c, _) -> not (Name.equal c name) && all_args es
@@ -968,10 +889,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                     else if List.exists has_loose_bvars args then
                       raise (TypeError "nested inductive parameters cannot contain local variables")
                     else true) | _ -> false) | _ -> false
-  (* Lean check_positivity fused with is_rec_argument: returns true iff the
-     field is structurally recursive (its fully-Pi-opened type is a valid
-     `I ps ix`) or a valid nested occurrence; every other occurrence of a
-     declared inductive is rejected *)
+  (* Lean check_positivity fused with is_rec_argument: returns true iff the field is structurally recursive (its fully-Pi-opened type is a valid
+     `I ps ix`) or a valid nested occurrence; every other occurrence of a declared inductive is rejected *)
   let rec positivity env name np ni ivls ps t = let t = whnf env t in if not (has_occ name t) then false
     else match B.view t with
       | B.Pi (_, dom, cod) -> if has_occ name dom
@@ -980,10 +899,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       | _ -> if valid_ind env name np ni ivls ps t || nested_ind env name t
           then true
           else raise (TypeError "constructor field has a non-valid occurrence")
-  (* The ONE constructor of Inductive records (add_checked/add_block): every
-     special-case flag DERIVED — Prop-ness, ctor field counts (arity minus
-     n_params, Lean declare_constructors), subsingleton, K-target, and is_rec
-     (a ctor field occurrence of the inductive — blocks structure-eta, cf.
+  (* The ONE constructor of Inductive records (add_checked/add_block): every special-case flag DERIVED — Prop-ness, ctor field counts (arity minus
+     n_params, Lean declare_constructors), subsingleton, K-target, and is_rec (a ctor field occurrence of the inductive — blocks structure-eta, cf.
      Lean is_structure_like) *)
   let derive_inductive env name (i : Decl.ind) = let is_prop = is_prop_kind env i.ty in
     let _, ps, _, _, _ = ind_telescope env i in let ctors = Array.map
@@ -994,15 +911,12 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     { i with ctors ; is_prop ; is_rec ; subsingleton = is_prop && Array.length ctors <= 1
     ; is_k_target = is_prop && Array.length ctors = 1 && ctors.(0).n_fields = 0 }
   (* Lean init_elim_level (single inductive): the motive lands in Prop only for
-     a multi-ctor inductive predicate, or a single-ctor predicate whose data
-     fields are recoverable from the return args (Coq's non-uniform params).
+     a multi-ctor inductive predicate, or a single-ctor predicate whose data fields are recoverable from the return args (Coq's non-uniform params).
      Otherwise a fresh level param: u, u_1, u_2, ... avoiding the inductive's. *)
   let eliminator env (i : Decl.ind) result = let nc = Array.length i.ctors in if is_not_zero result || nc = 0
     then `Param else if nc > 1 then `Zero else begin
-      (* one constructor: every field whose type lives above Prop must occur
-         literally in the RETURN application (Lean's non-uniform-param check).
-         Lean shares ONE local-context telescope between the ctor fields and
-         the return application; FVar identity is meaningless across telescope
+      (* one constructor: every field whose type lives above Prop must occur literally in the RETURN application (Lean's non-uniform-param check).
+         Lean shares ONE local-context telescope between the ctor fields and the return application; FVar identity is meaningless across telescope
          calls, so the fields here come from the same open_telescope as tail. *)
       let _, ps, _, _, _ = ind_telescope env i in let tail, _, flds = open_telescope env i.ctors.(0).ctor_type ps in
       let _, elims = peel (whnf env tail) in let args = if all_args elims then List.map unarg elims else [] in
@@ -1012,21 +926,17 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     end let elim_param_name levels = let rec go n =
       let nm = if n = 0 then "u" else Printf.sprintf "u_%d" n in
       if List.exists (Name.equal nm) levels then go (n + 1) else nm in go 0
-  (* Full recursor synthesis (Lean mk_rec_infos + declare_recursors): motive =
-     indices → major argument → Sort elim; each minor = ctor fields → IHs →
+  (* Full recursor synthesis (Lean mk_rec_infos + declare_recursors): motive = indices → major argument → Sort elim; each minor = ctor fields → IHs →
      motive applied to the RETURN indices and the ctor application; the IH for a
-     recursive field u is xs → motive ix (u xs), ix being what u's own type
-     determines. rec_ty = params → motive → minors → indices → major →
+     recursive field u is xs → motive ix (u xs), ix being what u's own type determines. rec_ty = params → motive → minors → indices → major →
      motive indices major — all from kernel-derived telescope data. *)
   let synth_recursor env ind (i : Decl.ind) : Decl.rec_ =
     let np = i.n_params and ni = i.n_indices and ivls = i.levels in let ilvls = List.map Level.param ivls in
     let pdoms, ps, idoms, ixs, result = ind_telescope env i in
     let cdatas = Array.map (fun (c : Decl.ctor) -> open_telescope env c.ctor_type ps) i.ctors in
     let mot = mk_fvar (fresh_id ()) "motive" (B.mk_sort Level.zero) in
-    (* the embedded type is never observed: every occurrence of `mot` is
-       abstracted by the motive binder before rec_ty closes *)
-    (* IH type for one recursive field: open its Pi chain with fresh vars, then
-       close xs innermost-out; doms only mention still-open outer vars *)
+    (* the embedded type is never observed: every occurrence of `mot` is abstracted by the motive binder before rec_ty closes *)
+    (* IH type for one recursive field: open its Pi chain with fresh vars, then close xs innermost-out; doms only mention still-open outer vars *)
     let field_ih dom v =
       let doms = ref [] and ids = ref [] and dref = ref dom and app = ref v in
       while (match B.view (whnf env !dref) with B.Pi _ -> true | _ -> false) do
@@ -1052,13 +962,11 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
               (fun acc (dom, v, _) -> B.mk_pi "x" dom (abstract_fvar acc (fv_id v))) t (List.rev ft) in
           (minor_ty, rf) ) i.ctors cdatas in let major_ty = mk_apps (B.mk_const ind ilvls) (ps @ ixs) in
     let major = mk_fvar (fresh_id ()) "t" major_ty in
-    (* motive: its OWN index binders → its own major binder → Sort elim. The
-       indices are re-bound (Lean re-opens them inside C's type), so C is self-
+    (* motive: its OWN index binders → its own major binder → Sort elim. The indices are re-bound (Lean re-opens them inside C's type), so C is self-
        contained apart from the still-open param vars. *)
     let elim_z = eliminator env i result in let elim_lv, rec_lvls = match elim_z with
       | `Zero -> (Level.zero, ivls) | `Param ->
-          (* Lean init_elim_level + get_rec_lparams: fresh "u"/"u_1"/… (collision-
-             checked against the inductive's own names) prepended to the level
+          (* Lean init_elim_level + get_rec_lparams: fresh "u"/"u_1"/… (collision- checked against the inductive's own names) prepended to the level
              list ONLY when the motive may land above Prop *)
           let nm = elim_param_name ivls in (Level.param nm, nm :: ivls) in
     let _, _, iflds = open_telescope env i.ty ps in let c_ty = List.fold_left
@@ -1077,13 +985,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         (List.rev (List.combine pdoms ps)) in
     { levels = rec_lvls; ty = rec_ty; ind; n_params = np; rec_fields = Array.map snd cinfo
     ; n_motives = 1; n_minors = 0; flat_rules = [||] }
-  (* Lean check_recursors (kernel/inductive.cpp @ v4.36, post add_inductive_fn):
-     (1) the recursor type is well typed; (2) EVERY computation rule is
-     type-preserving — reducing the recursor applied to a constructor yields a
-     reduct whose type is defeq to that of the unreduced application. bean
+  (* Lean check_recursors (kernel/inductive.cpp @ v4.36, post add_inductive_fn): (1) the recursor type is well typed; (2) EVERY computation rule is
+     type-preserving — reducing the recursor applied to a constructor yields a reduct whose type is defeq to that of the unreduced application. bean
      replicates both checks using the export's rule RHS as the reduct, so bean's
-     re-verification is strictly stronger than what Lean performs. A flat shape
-     over an indexed main inductive stays declined (open). *)
+     re-verification is strictly stronger than what Lean performs. A flat shape over an indexed main inductive stays declined (open). *)
   let derive_flat env n (r : Decl.rec_) (i : Decl.ind) =
     if r.n_params <> i.n_params then raise (TypeError "recursor arity mismatch")
     else if i.n_indices > 0 then raise (Declined
@@ -1096,8 +1001,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         check_levels r.ty r.levels; ignore (infer env [] r.ty); (* Lean (1): the recursor type is well typed *)
         let doms, _, _ = pi_chain env r.ty [] in let nmin = List.length doms - i.n_params - r.n_motives - 1 in
         if nmin < 0 then raise (TypeError "flat recursor telescope too short") else begin
-          (* open the recursor telescope once: param slots take the inductive's
-             own param vars; motives and minors become FVars (shared lhs/reduct) *)
+          (* open the recursor telescope once: param slots take the inductive's own param vars; motives and minors become FVars (shared lhs/reduct) *)
           let e = ref r.ty and args = ref [] in for k = 0 to i.n_params + r.n_motives + nmin - 1 do
             let _, dom, cod = as_pi env !e in
             let v = if k < i.n_params then List.nth ps k else mk_fvar (fresh_id ()) "m" dom in
@@ -1109,8 +1013,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                 when all_args melims && Name.equal cind v
                   && List.length mls = List.length clv -> begin
                 let vargs = List.map unarg melims in
-                (* open the ctor AT the levels its type was instantiated to in
-                   this block (the major domain shows them); the export's rule
+                (* open the ctor AT the levels its type was instantiated to in this block (the major domain shows them); the export's rule
                    binder doms use those concrete levels *)
                 match instantiate_levels cty clv mls with
                 | None -> raise (TypeError "flat recursor constructor level mismatch") | Some cty' ->
@@ -1156,10 +1059,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     | Decl.Axiom { levels; ty; _ } -> ignore (wf ty levels) | Decl.Quot { levels; ty; _ } -> ignore (wf ty levels)
     | Decl.Constructor { levels; ind; ty; n_fields; _ } -> ignore (wf ty levels); (match Env.lookup env ind with
          | Some (Decl.Inductive i) ->
-             (* Lean check_constructors, one ctor at a time: its level params
-                are the inductive's; first n_params binder doms defeq-match the
-                inductive's and get instantiated with its param vars; every
-                field: universe gate, then positivity; result: valid_ind. *)
+             (* Lean check_constructors, one ctor at a time: its level params are the inductive's; first n_params binder doms defeq-match the
+                inductive's and get instantiated with its param vars; every field: universe gate, then positivity; result: valid_ind. *)
              if not (List.equal Name.equal levels i.levels) then
                raise (TypeError "constructor level parameters mismatch");
              let pdoms, ps, _, _, result = ind_telescope env i in
@@ -1196,17 +1097,48 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                      (fun f -> if f < 0 || f >= i.ctors.(j).n_fields then raise (TypeError "recursive field out of range"))
                      rf) rec_fields
          | _ -> raise (TypeError "recursor without inductive"))
+  (* Lean hardcodes the four primitive quotient constants' types (Init.Quot); the canonical
+     towers below mirror the 4.36 kernel so an export cannot lie about quot types (fix 2). *)
+  let canon_quot kind lv =
+    let z = B.mk_zero_level () in
+    let rel = B.mk_pi "a" (B.mk_bvar 0) (B.mk_pi "a" (B.mk_bvar 1) (B.mk_sort z)) in
+    match kind, lv with
+    | "type", [u] -> B.mk_pi "α" (B.mk_sort (B.mk_param_level u))
+        (B.mk_pi "r" rel (B.mk_sort (B.mk_param_level u)))
+    | "ctor", [u] -> B.mk_pi "α" (B.mk_sort (B.mk_param_level u))
+        (B.mk_pi "r" rel (B.mk_pi "a" (B.mk_bvar 1)
+          (B.mk_app (B.mk_app (B.mk_const "Quot" [B.mk_param_level u]) (B.mk_bvar 2)) (B.mk_bvar 1))))
+    | "lift", [u; v] -> B.mk_pi "α" (B.mk_sort (B.mk_param_level u))
+        (B.mk_pi "r" rel (B.mk_pi "β" (B.mk_sort (B.mk_param_level v))
+          (B.mk_pi "f" (B.mk_pi "a" (B.mk_bvar 2) (B.mk_bvar 1))
+            (B.mk_pi "h" (B.mk_pi "a" (B.mk_bvar 3) (B.mk_pi "b" (B.mk_bvar 4)
+              (B.mk_pi "p" (B.mk_app (B.mk_app (B.mk_bvar 4) (B.mk_bvar 1)) (B.mk_bvar 0))
+                (B.mk_app (B.mk_app (B.mk_app (B.mk_const "Eq" [B.mk_param_level v]) (B.mk_bvar 4))
+                  (B.mk_app (B.mk_bvar 3) (B.mk_bvar 2))) (B.mk_app (B.mk_bvar 3) (B.mk_bvar 1))))))
+            (B.mk_pi "q" (B.mk_app (B.mk_app (B.mk_const "Quot" [B.mk_param_level u]) (B.mk_bvar 4))
+              (B.mk_bvar 3)) (B.mk_bvar 3))))))
+    | "ind", [u] -> B.mk_pi "α" (B.mk_sort (B.mk_param_level u))
+        (B.mk_pi "r" rel (B.mk_pi "β"
+          (B.mk_pi "a" (B.mk_app (B.mk_app (B.mk_const "Quot" [B.mk_param_level u]) (B.mk_bvar 1))
+            (B.mk_bvar 0)) (B.mk_sort z))
+          (B.mk_pi "mk" (B.mk_pi "a" (B.mk_bvar 2)
+            (B.mk_app (B.mk_bvar 1) (B.mk_app (B.mk_app
+              (B.mk_app (B.mk_const "Quot.mk" [B.mk_param_level u]) (B.mk_bvar 3)) (B.mk_bvar 2))
+              (B.mk_bvar 0))))
+            (B.mk_pi "q" (B.mk_app (B.mk_app (B.mk_const "Quot" [B.mk_param_level u]) (B.mk_bvar 3))
+              (B.mk_bvar 2)) (B.mk_app (B.mk_bvar 2) (B.mk_bvar 0))))))
+    | _, _ -> raise (TypeError "quot level parameters do not match the primitive")
+  let check_quot kind lv ty =
+    if not (same (canon_quot kind lv) ty) then raise (TypeError "quot record type does not match the primitive")
   (* Checked add — the only way a Decl enters an Env, and the only place derived
-     (never export-trusted) records are built. Ordinary decls check WITHOUT
-     themselves (014_selfProof pins this); inductives/recursors use the
+     (never export-trusted) records are built. Ordinary decls check WITHOUT themselves (014_selfProof pins this); inductives/recursors use the
      insert-first path (Lean's addInductive). *)
   let add_checked env n d = match d with
     | Decl.Inductive i -> let env1 = Env.add env n d in
         let d' = Decl.Inductive (derive_inductive env1 n i) in check_decl env1 d'; Env.add env1 n d'
     | Decl.Recursor _ -> let d' = derive_recursor env n d in check_decl env d'; Env.add env n d'
     | _ -> check_decl env d; Env.add env n d
-  (* Mutual block (lean4export emits types+ctors+recs together): insert all,
-     derive, then check — mutual ctor types mention their peers. *)
+  (* Mutual block (lean4export emits types+ctors+recs together): insert all, derive, then check — mutual ctor types mention their peers. *)
   let add_block env items =
     let env1 = List.fold_left (fun e (n, d) -> Env.add e n d) env items in
     let env2 = List.fold_left (fun e (n, d) -> match d with

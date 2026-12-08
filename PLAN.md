@@ -7754,3 +7754,51 @@ MEASURED (scratch beanv3, both binaries, exit codes):
 
 After this landing, Q15's two named wrong-accept violations are closed: quot-bad-type remains
 open pending fix 2 (canonical Quot towers; spec + funding plan ready).
+
+
+PART 239 — QUOT-BAD-TYPE FIXED: canonical quotient towers in the kernel, checked at declaration
+(closes wrong-accept violation #3 of the two-directional no-logic-compromise ruling Q15 — the
+last named one). Lands with the kernel comment-diet ratchet (queue item 3).
+
+WHAT: kernel gains canon_quot — the four canonical Init.Quot type towers (Quot, Quot.mk,
+Quot.lift, Quot.ind), built from the record's own level params — and check_quot, which compares
+the record's declared type with `same` and raises TypeError ("quot record type does not match
+the primitive" / arity variant) -> reject (exit 1, mapping: bean.ml:26, mean.ml:63). Each
+scanner calls check_quot on every quot record (+2 lines). DESIGN PROVENANCE: mutant probes on
+leanchecker 4.36 measured the reference VALIDATING quot records at declaration — quot-lie-dormant
+(lie present, nothing uses it) is REJECTED (rc=1) — silent canonical substitution would accept
+it; validation is the faithful design.
+
+DIET (funds the new kernel code within walls): 95 comment-line merges, kernel 1217->1117 raw;
+verdict-neutrality PROVEN by comment-strip differential: stripped code byte-identical, 55,220
+characters on both sides.
+
+MEASURED (beanv3 fix-2 binaries, exit codes; bean bare ocamlopt + dune builds green):
+- quot-bad-type 0 -> 1 BOTH (rejected AT the quot record, line 70 — reference rejects at kernel
+  stage; our rejection line is the record itself) ✓.
+- Mutants vs reference (leanchecker first, then matched): quot-lie-dormant ref 1 -> ours 1/1;
+  quot-lie-arity (lift levelParams [u,v]->[u]) ref 1 -> ours 1/1 "quot level parameters do not
+  match the primitive" line 100; quot-lie-mk (ctor type := Quot's tower) ref 1 -> ours 1/1 line 73.
+- Legit quot fixtures ALL accept 1/1: tutorial 126-131, init-prelude. Corpus census: all 36
+  pinned quot records (9 per kind across 197 fixtures) are structurally IDENTICAL to the
+  canonical towers -> the check touches zero legit fixture.
+- All prior invariants unchanged: split-all 1, orphan 2, proj-imax 1, forged-all 1, good-str 0,
+  ctl-bad-str 1, B1p 0, B2p 1, t2sol 1, t3 2, nat-log2 0.
+- Builder bugs caught by end-to-end Python simulation BEFORE compiling (recorded lesson):
+  (1) mk-hypothesis a-binder lives in mk's DOM -> mk not in scope: beta=#1, alpha=#3, r=#2;
+  (2) lift conclusion is right-associated Eq v β (f a) (f b), three applications.
+- Footprints: kernel 1149 (1550), bean tier <TBD>, kernel+bean 1772 (2000, 228 spare),
+  kernel+mean 1934 (2000, 66 spare). <TBD: bean tier exact from loc-check at gate>
+- bean sweep with fix-2 binaries: ALL 197 pinned fixtures match, rc=0 (gate_beanv3d.log; slow lane deep-n21 51s/1.00GB, deep-n36+pair-n21 timeout, pair-n7 accept).
+- mean 197-pin sweep: 197 fixtures, 0 divergences from bean pins, rc=0 (gate_meanv3d.log; deep-n21 69s/1.06GB, deep-n36 timeout 600s/2.18GB).
+- New committed control: local/bad/bugs/quot-bad-type.ndjson pinned reject
+  (sha256 3ee49c21f36b4147076952b3db718c52a49d12caa02b9c65a98c9418235606aa) -> 198 pins.
+- Repo 5-leg gate: dune build OK; runtest OK; corpora-check ALL 198 PINS MATCH incl. the new quot-bad-type control; ocamlopt-check OK; loc-check 1149/623/1772/1934 OK; purity report rc=0. REPO-GATE rc=0 (gate_repo3.log).
+- CI: run watch pending at write time; result recorded in the Strata landing memory.
+
+After this landing all three named Q15 violations (quot-bad-type, inductive-split-all,
+str-lit-utf8) are CLOSED in both binaries with committed controls.
+
+FOLLOW-UP (not in this commit): refresh upstream-draft/checkers/{bean,mean}.yaml — they cite main
+8278fb85 and 2026-12-06 measurements; update to post-fix2 main, 198 pins, current defect-fix
+record (drafts stay unpublished — owner sign-off required for any PR).
