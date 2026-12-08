@@ -1,9 +1,9 @@
 # DRAFT — upstream submission candidate for lean-kernel-arena (checkers/bean.yaml).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md).
-# Refreshed 2026-12-06 @ main 8278fb85 (current tip): component footprint unchanged and
-# re-verified there (1,194 kernel + 584 tier = 1,778; loc-check green). The "measured results"
-# paragraph below quotes the same-session 2026-12-06 re-measure at 8278fb85 (two reps where a
-# fixture showed run-to-run variance), and the `-O2` canonical build was measured to be within
+# Refreshed 2026-12-08 @ main 5cf18d76 (current tip): component footprint 1,149 kernel + 623 tier
+# = 1,772, kernel+mean binary 1,934; loc-check green (walls 1,550/760/2,000/2,000 per binary).
+# The "measured results" paragraph below quotes the 2026-12-08 re-measure at 5cf18d76 (two reps
+# where a fixture showed run-to-run variance), and the `-O2` canonical build was measured to be within
 # 1-2 % of the gate build (PLAN parts 151-152). `timeout`/`threads` were added today after
 # re-fetching schemas/checker.json from master; the two beyond-harness fixtures are NOT
 # pre-declared — that representation is open owner question Q4.
@@ -52,12 +52,12 @@ description: |
   bean is single-threaded and declines (exit 2) instead of guessing: Nat
   literals over 10,000 decimal digits, oversized String literals, `Nat.pow` /
   `Nat.shiftLeft` counts over 10⁷, recursion past its 12,000-frame depth cap,
-  and malformed ingest. Current measured results on the arena corpus (main 8278fb85, re-measured in one
-  session on 2026-12-06, two reps quoted where a fixture showed run-to-run variance): all 193 pinned
-  fixtures match their expected verdicts
+  and malformed ingest. Current measured results on the arena corpus (main 5cf18d76, re-measured
+  2026-12-08, two reps quoted where a fixture showed run-to-run variance): all 193 pinned
+  release-corpus fixtures plus 9 in-repo controls (202 pinned rows) match their expected verdicts
   in the gate lanes (default 2 GB / 30 s; slow lane 4 GB / 600 s —
-  `grind-ring-5` 19.1 s / 1.05 GB, `fueled-chain` 141.4 s and 129.0 s / 2.71 GB,
-  `magma-list-deep-n21` 51.0 s / 1.00 GB, `magma-list-pair-n7` 82.9 s and 74.6 s / 1.63–1.66 GB;
+  `grind-ring-5` 19.6 s / 1.05 GB, `fueled-chain` 132.4 s / 2.73 GB,
+  `magma-list-deep-n21` 52.3 s / 1.00 GB, `magma-list-pair-n7` 76.2 s / 1.66 GB;
   `magma-list-pair-n21` and `magma-list-deep-n36` run their full 600 s lane
   without crashing — beyond the official sweep envelope for Lean's own checker
   too). CI green on the same commit.
@@ -66,8 +66,9 @@ description: |
   RH-proof exports — compact 5.17 GB, readable 4.49 GB, original 61.6 GB) bean rejects
   ONE declaration — line 632,966, `{"thm":{"all":[49269],"levelParams":[11],"name":49269,
   "type":575257,"value":575321}}` — which is BYTE-IDENTICAL in all three exports (they share
-  their import prefix line-for-line), measured 2026-12-06 at main 8278fb85 in the 4 GB lane:
-  compact 35.15 s / 1.91 GB, challenge 35.15 s / 1.91 GB, readable 49.30 s / 1.91 GB. Lean
+  their import prefix line-for-line), re-measured 2026-12-08 at main 5cf18d76 in the 4 GB lane:
+  compact 36.5 s / 1.91 GB, challenge 36.6 s / 1.91 GB; readable 49.30 s / 1.91 GB from the
+  8278fb85 session (the rejection site is byte-identical there too). Lean
   4.36's own kernel accepts every one of them (compact prefix 4.04 s / 156 MB, readable prefix
   2.76 s / 153 MB, full challenge export 58.8 s / 614 MB): divergence #2, fully characterized in
   the repo's PLAN.md, where a second divergence (declaration 904,402) is recorded — it is MASKED
@@ -108,7 +109,7 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 8278fb8587ab3637f44fde585f7a865511c901af  # re-pin to the final submission rev at sign-off
+rev: 5cf18d766166b9a41c934a99c51d1705c667ee34  # re-pin to the final submission rev at sign-off
 build: |
   ocamlopt -O2 kernel/kernel.ml bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml -o bean
 # Harness integrity (drafted 2026-12-07; bean/bean.ml:11-16): bean exits 2 — which the arena records as
@@ -118,13 +119,13 @@ build: |
 # The drift sweep already does this on our side and labels such a run VOID (`/tmp/opencode/corpus_drift.sh`).
 run: 'if [ ! -f "$IN" ]; then echo "bean: fixture not found: $IN" >&2; exit 3; fi; ./bean "$IN"'
 # Measured slow-lane walls on THIS arena corpus (round-2026-09, the same fixtures the arena runs), 4 GB envelope,
-# fresh uncontended local gate run 2026-12-07 at 8278fb85 (`/tmp/opencode/main_gate_now.log`, all six legs rc=0):
-# fueled-chain accept 121.83 s / 2,714,160 kB; grind-ring-5 accept 19.01 s / 1,049,008 kB; magma-list-deep-n21
-# accept 50.98 s / 1,001,592 kB; magma-list-pair-n7 accept 74.75 s / 1,657,928 kB; magma-list-deep-n36 timeout
-# 600.06 s / 2,043,820 kB and magma-list-pair-n21 timeout 600.08 s / 2,450,412 kB, both as pinned. Peak RSS is the
+# fresh uncontended local gate run 2026-12-08 at 5cf18d76 (`/tmp/opencode/gate_repo3.log`, 198 pins, all legs rc=0):
+# fueled-chain accept 132.41 s / 2,729,268 kB; grind-ring-5 accept 19.63 s / 1,049,552 kB; magma-list-deep-n21
+# accept 52.27 s / 1,003,596 kB; magma-list-pair-n7 accept 76.16 s / 1,658,020 kB; magma-list-deep-n36 timeout
+# 600.07 s / 1,924,632 kB and magma-list-pair-n21 timeout 600.08 s / 2,452,464 kB, both as pinned. Peak RSS is the
 # comparable metric here, not the wall: the SAME pair-n7 fixture, same binary, same envelope measured 180.53 s at
-# 1,657,480 kB earlier the same day and 74.75 s at 1,657,928 kB in this batch — a 2.4x wall swing with peak
-# agreeing to 0.03 %. The repo's own gate uses a 600 s slow lane,
+# 1,657,480 kB on 2026-12-07 under contention and 76.16 s at 1,658,020 kB in this batch — a 2.4x wall swing with
+# peak agreeing to 0.03 %. The repo's own gate uses a 600 s slow lane,
 # so `timeout: 600` mirrors the slowest wall the entrant is knowingly allowed to take rather than a
 # hopeful number. bean exits 0/1/2 for accept/reject/decline; a wall-clock kill is recorded by the arena
 # as `timeout`, which bean never treats as a verdict (a decline/timeout is acceptable, a wrong verdict

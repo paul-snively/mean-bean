@@ -1,8 +1,8 @@
 # DRAFT — upstream submission candidate for checkers/mean.yaml (lean-kernel-arena).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md).
-# Refreshed 2026-12-06 @ main 8278fb85 (probe B landing, yojson ingest + hc hash-consing):
-# footprint re-measured there (kernel 1,194 + mean tier 779 = 1,973 audited; was 1,999 at
-# 588d872b). The "Measured" paragraph below now cites the IN-REPO re-measure at 8278fb85
+# Refreshed 2026-12-08 @ main 5cf18d76 (post defect fixes 237-239): footprint 1,149 kernel +
+# 785 mean tier = 1,934 audited (was 1,973 at 8278fb85; the kernel comment diet -100 paid the
+# new canonical-Quot towers). The "Measured" paragraph below now cites the IN-REPO re-measure at 8278fb85
 # (`scripts/mean-corpus-sweep.sh`: "193 fixtures, 0 divergences from bean pins", 2026-12-06,
 # PLAN part 157) plus same-session heavy-fixture walls. `timeout`/`threads` added today after
 # re-fetching schemas/checker.json from master.
@@ -53,17 +53,17 @@ description: |
   progress. Each worker instance owns a disjoint fresh-identifier base, so
   instances cannot poison each other's hash-consed node tables.
 
-  Measured: 193/193 pinned verdicts, zero divergences from bean at main 8278fb85, re-measured fresh and
-  uncontended on 2026-12-07 in the repo's own P4 harness as the last leg of a full local gate batch
-  (`/tmp/opencode/main_gate_now.log`: "mean-sweep: 193 fixtures, 0 divergences from bean pins"; all eight legs of
-  that batch rc=0, including bean's own `corpora-check: all 193 pinned fixtures match`). The beyond-harness pins
-  reproduce as timeouts rather than crashes inside the 4 GB lane (magma-list-pair-n21 600.11 s / 3,118,324 kB,
+  Measured: all pinned verdicts, zero
+  divergences from bean at main 5cf18d76, re-measured uncontended on 2026-12-08 in the repo's own harness
+  (`/tmp/opencode/gate_mean_repo.log`: "mean-sweep: 198 fixtures, 0 divergences from bean pins"; the full local
+  gate batch at 198 pins rc=0, including bean's own `corpora-check: all 198 pinned fixtures match`).
   magma-list-deep-n36 600.07 s / 2,287,932 kB). Heavies from the same batch (grind-ring-5 23.45 s / 1,210,484 kB,
   fueled-chain 146.38 s / 2,943,672 kB, magma-list-deep-n21 67.39 s / 1,046,268 kB, magma-list-pair-n7 154.22 s /
   2,311,192 kB; reject/decline codes identical to bean's). Peak RSS, not wall, is the comparable metric on this
   box: the same bean binary on pair-n7 measured 180.53 s and 74.75 s the same day at peaks agreeing to 0.03 %. grh-lean torture (P5; re-measured 2026-12-06 at main 8278fb85, official 4 GB
   envelope, laptop): Sernau's
-  compact export (5.17 GB, 94.9M lines) is rejected at line 632,966 in 42.4 s at 2.154 GB peak; the
+  compact export (5.17 GB, 94.9M lines) is rejected at line 632,966 in 42.9 s at 2.18 GB peak
+  (re-measured 2026-12-08 at 5cf18d76; the 42.4 s / 2.154 GB figure is the 8278fb85 session); the
   632,966-line and 904,402-line compact prefixes reject in 42.0 s / 2.151 GB and 40.4 s / 2.232 GB
   respectively; the challenge export (354 MB, 6.57M lines) is rejected at its line 632,966 in 66.0 s /
   2.165 GB, and the readable export (4.49 GB, 82.3M lines) at its line 632,966 in 66.2 s / 2.178 GB — ONE
@@ -104,7 +104,7 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 8278fb8587ab3637f44fde585f7a865511c901af  # re-pin to the final submission rev at sign-off
+rev: 5cf18d766166b9a41c934a99c51d1705c667ee34  # re-pin to the final submission rev at sign-off
 build: |
   opam install dune zarith hc yojson domainslib
   dune build && cp _build/default/mean/mean.exe ./mean

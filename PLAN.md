@@ -7802,3 +7802,53 @@ str-lit-utf8) are CLOSED in both binaries with committed controls.
 FOLLOW-UP (not in this commit): refresh upstream-draft/checkers/{bean,mean}.yaml — they cite main
 8278fb85 and 2026-12-06 measurements; update to post-fix2 main, 198 pins, current defect-fix
 record (drafts stay unpublished — owner sign-off required for any PR).
+
+PART 240 — NAT-FOLD SHADOW SURFACE CLOSED BY MEASUREMENT (no code change; 4 new controls)
+
+The nat-shadow guard follow-up (opened at PART 236 as a suspected two-directional hole in
+bean's name-keyed Nat fold) is RESOLVED: the reference's own semantics make bean faithful, and
+the drafted Option A (fold only when the export def body matches a canonical shape, else delta)
+is REJECTED — it would make bean DIVERGE from the reference.
+
+Measured on leanchecker 4.36 with in-place record forgeries of Nat.add (`:= λa b. 0`, single
+record, well-typed) on arena/good/other/nat-lit-add.ndjson, matched bean+mean verdicts:
+- CLOSED LITERALS: the kernel evaluates Nat literal arithmetic via a NATIVE ACCELERATOR that
+  ignores the exported def body. Forged body + honest claim (987654321 + 123456789 = 1111111110)
+  -> reference ACCEPTS (rc 0); forged body + lie-consistent claim (= 0) -> reference REJECTS
+  (rc 1, kernel type mismatch). bean fold (honest) matches: 0/0 and 1/1.
+- OPEN TERMS: the kernel delta-unfolds the EXPORT'S DECLARED body. `forall n, Nat.add n 0 = n :=
+  fun n => rfl` honest body -> ACCEPTS (rc 0); same proof under the forged body -> REJECTS, the
+  error ('has type forall x, Eq x x but expected forall x, Eq (x.add 0) x') proves it executed
+  the forgery. bean matches 0/0 and 1/1 (kernel.ml whnf order: whnf_core -> literal-only nat
+  fold -> delta from the Env body, kernel.ml:556-561).
+- Mechanism map: fold name WITH reference accelerator (all 15 Nat names, tc436-era measured) =
+  fold faithful; fold name WITHOUT accelerator (String.ofList) = delta must honor shadows —
+  already guarded by oflist_canonical (PART 236/237). Nat orientation fact from the 4.36
+  export: Nat.add recurses on its SECOND argument (Nat.add 0 x stays stuck when x open;
+  Nat.add x 0 reduces) — the first open probe (∀ n, Nat.add 0 n = n) was false in BOTH variants
+  (reference and bean rejected in agreement: no signal, not a divergence).
+
+New committed controls (reference-measured first; bean == mean == reference on all four):
+- local/good/bugs/nat-add-lie-accepted.ndjson pinned accept (sha256 0256b417…71d9) — a file
+  with a LYING Nat.add def record whose honest literal claim the kernel accelerates honestly.
+- local/good/bugs/nat-add-open-core-proof.ndjson pinned accept (667d21fe…cb95) — open-term
+  proof reducing the real exported core Nat.add body.
+- local/bad/bugs/nat-add-lie-consistent.ndjson pinned reject (cbdcaf96…35b9) — the anti-shortcut
+  guard: any 'fix' that delta-unfolds forged bodies in the closed-literal path breaks this pin.
+- local/bad/bugs/nat-add-open-lie-proof.ndjson pinned reject (9e754d5f…31f3).
+-> 202 pins, gap tags 0. Also re-checked natforg1/2 (PART 236): bean and the reference AGREE
+  (both rc=1) — the earlier 'collateral divergence' reading is corrected by this probe suite.
+
+Harness lessons recorded: leanchecker diagnostics go to STDOUT (rc=1 with empty stderr is not
+'silent rejection'), and a missing input file ALSO exits 1 — probe scripts must assert the
+fixture file exists before trusting an rc. Python fixture writers must parse once, not
+re-parse their own dumps output (json.dumps round-trip broke on one record class).
+
+Docs-only in the same commit: upstream-draft/checkers/{bean,mean}.yaml refreshed to main
+5cf18d76 — footprints 1,149+623=1,772 and 1,934, 202-pin gate evidence, fresh heavies/grh
+numbers (gate_repo3.log), rev pinned 5cf18d766166b9a41c934a99c51d1705c667ee34. DRAFT ONLY —
+publishing still requires owner sign-off.
+
+MEASURED: repo 5-leg gate rc=0 at 202 pins (gate_repo4.log; corpora-check all 202, loc-check
+1149/623/1772/1934 unchanged — no code touched); four-probe reference+bean+mean matrix above;
+mean 202-pin sweep: <PENDING gate_mean_repo2.log>; CI: <run id PENDING>.

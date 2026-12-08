@@ -196,3 +196,7 @@ local/bad/bugs/inductive-forged-all.ndjson	reject
 local/good/bugs/str-lit-utf8.ndjson	accept	
 local/bad/bugs/inductive-split-all.ndjson	reject	
 local/bad/bugs/quot-bad-type.ndjson	reject	
+local/good/bugs/nat-add-lie-accepted.ndjson	accept	
+local/good/bugs/nat-add-open-core-proof.ndjson	accept	
+local/bad/bugs/nat-add-lie-consistent.ndjson	reject	
+local/bad/bugs/nat-add-open-lie-proof.ndjson	reject	
