@@ -1,14 +1,13 @@
 # DRAFT — upstream submission candidate for checkers/mean.yaml (lean-kernel-arena).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md).
-# Refreshed 2026-12-08 after the context-anchoring cure landed (PLAN parts 242-243): footprint 1,144 kernel +
-# 785 mean tier = 1,929 audited (was 1,973 at 8278fb85: the kernel comment diet -100 paid the new canonical-Quot
-# towers, and the cure itself paid a further -5 by deleting dead code). loc-check green (`/tmp/opencode/gate_f2.log`).
-# PART 240 added only corpus controls and docs, so the audited tiers were byte-identical to 5cf18d76 up to this
-# cure, and every wall/peak quoted below stays valid; the grh numbers the cure changes are stated explicitly in
-# "Known limitations". The "Measured" paragraph below
-# cites the in-repo mean sweep at the landing (202 fixtures, 0 divergences from bean pins, 2026-12-08,
-# `/tmp/opencode/gate_mean_f2.log`) plus same-session heavy-fixture walls. `timeout`/`threads` added 2026-12-08 after
-# re-fetching schemas/checker.json from master.
+# Refreshed 2026-12-09 at `main`'s landed head 733a3f5e985094f67542ed5485d3e03b03d85b83 (divergence-#4 cure: the
+# shared kernel now rejects recursor shapes it detects as invalid instead of abstaining; plus one classification
+# line in mean's own scanner): footprint is now **1,183 kernel + 785 mean tier = 1,968** audited (kernel grew
+# 1,144 -> 1,183 at this cure; the mean tier is unchanged at 785 — 260 backend + 314 scanner + 146 shared
+# scheduler + 65 driver). loc-check rc=0 against the walls 1,550/760/2,000/2,000. Wall/peak numbers quoted below
+# that were measured at earlier heads (`5cf18d76`, `8278fb85`, `1222f7088d59`) are labelled with those heads;
+# the numbers re-measured at THIS head are the gate legs and the bean<->mean differential quoted in "Measured".
+# `timeout`/`threads` added 2026-12-08 after re-fetching schemas/checker.json from master.
 # Owner ruling 2026-12-08 (PLAN part 242): mean IS submitted, as a second entrant alongside bean. That makes the
 # TCB disclosure below a submission requirement, not a caveat: mean's 785-line tier calls Zarith, hc, yojson and
 # domainslib, so what mean verifies is a larger program than what bean verifies.
@@ -17,8 +16,11 @@
 # today — the released `round-2026-09` tests tarball, sha256 98a69742…bee0d, 193 files, which
 # our tests/corpora/arena matches byte-for-byte. The arena's LIVE test set (results.json 2026-12-06, lean 4.36.0 /
 # export 3.1.0; site tarball lean-arena-tests.tar.gz, 8,788,614 B, sha256 c097054b55776139…, 238 files) contains all 193 of those names but only 13 are
-# byte-identical: 180 were re-exported and 45 live fixtures do not exist in this entrant's corpus yet. A submission is
-# judged on the live bytes, so these claims are stated as being about the pinned release corpus, not the live one.
+# byte-identical: 180 were re-exported and 45 live fixtures did not exist in this entrant's corpus. INSTALL STATUS
+# 2026-12-09 (owner authorization, PLAN part 276): 30 of those 45 are now installed as repo-committed `local/`
+# fixtures (25 installed at that ruling + 5 already-present byte-identical controls); 20 remain uninstalled. A
+# submission is judged on the live bytes, so until the full live re-pin lands these claims are stated as being
+# about the pinned corpus this entrant commits today (227 rows), not the whole live one.
 # Schema facts (schemas/checker.json @ master, verified 2026-12-01): required
 # `run` + `language`; git entrant needs `url` (+ `ref`/`rev`); additionalProperties
 # false; `ocaml` is already an allowed language. lka.py maps exit 0/1/2 to
@@ -26,10 +28,10 @@
 # surfaces as crash class 3, never a verdict).
 description: |
   **mean** — the industrial-scale sibling of `bean`: the *same* audited
-  1,144-line shared kernel functor (`Kernel.Make`, the identical code bean
+  1,183-line shared kernel functor (`Kernel.Make`, the identical code bean
   audits) over a 785-line tier: a 260-line Zarith-based hash-consing backend,
   a dense id-indexed streaming scanner sized for the 93M-fragment grh-compact export (314),
-  a 146-line shared DAG scheduler, and a 65-line streaming driver: 1,929 audited
+  a 146-line shared DAG scheduler, and a 65-line streaming driver: 1,968 audited
   lines total. What the audited code actually calls, in full: **Zarith** for Nat
   bignums (`Z.add/Z.mul/Z.of_string`, decimal literals), **hc** for hash-consing
   (one canonical node per distinct structure — a Lean export is an arena DAG and a
@@ -60,22 +62,22 @@ description: |
   progress. Each worker instance owns a disjoint fresh-identifier base, so
   instances cannot poison each other's hash-consed node tables.
 
-  Measured: all pinned verdicts, zero
-  divergences from bean, re-measured uncontended at the landing commit with the context-alignment cure in the
-  shared kernel (`/tmp/opencode/gate_mean_f2.log`: "mean-sweep: 202 fixtures, 0 divergences from bean pins",
-  rc=0; the matching bean 5-leg gate batch at 202 pins rc=0 in `/tmp/opencode/gate_f2.log`, whose corpora leg
-  reports "all 202 pinned fixtures match"; the previous batch at 5af9a2b7, `gate_mean_repo2.log`, gave the same
-  202/0 with CI run 48029580506 green on that commit; the heavy-fixture
-  walls below were measured 2026-12-08 at 5cf18d76 on byte-identical tiers).
-  At the current head 1222f7088d59 the shared corpus gate is 202/202 locally and the four suites, the
-  bare-`ocamlopt` leg and the LOC leg are green, and **CI is green** (run 48278417681, 2026-12-09). The previous
-  head `504efa03f85c` was red there on one bean-side fixture (`grind-ring-5`, in the 30 s default lane); the owner
-  ruled on 2026-12-09 to restore its `slow-ok` tag and to raise the slow lane's ceiling from 4 GB to 6 GB (PLAN.md
-  parts 267-268). mean's own verdict on that fixture is unchanged by the ruling. **This draft remains on
-  publication hold**, pending the owner's sign-off to submit.
-  magma-list-deep-n36 600.07 s / 2,287,932 kB). Heavies from the same batch (grind-ring-5 23.45 s / 1,210,484 kB,
+  Measured at the current head `733a3f5e985094f67542ed5485d3e03b03d85b83`: the bean<->mean differential ran all
+  202 pinned fixtures in both gate lanes — 404 rows, bean as baseline — recording **0 verdict movements, 0 pin
+  mismatches, 0 crashes** (PLAN.md part 274): mean reproduces every one of bean's 202 pinned verdicts (123
+  accept, 77 reject, 2 declared below). The bean-side gate batch on the same head is rc=0 end to end —
+  `corpora-check` "all 202 pinned fixtures match", four test suites (64 tests), the bare-`ocamlopt` leg, the
+  LOC leg — and **CI is green** (run 48379507583, 2026-12-09). bean's 202 pinned verdicts agree
+  fixture-by-fixture with the arena's own reference, leanchecker 4.36.0 at the official 4 GB / 600 s envelope
+  (123 accept / 77 reject / 2 no-verdict; PLAN.md part 274 §4), and mean equals bean on all 202, so mean's do
+  too. The previous head `504efa03f85c` was red on one bean-side fixture (`grind-ring-5`, in the 30 s default
+  lane); the owner ruled on 2026-12-09 to restore its `slow-ok` tag and to raise the slow lane's ceiling from
+  4 GB to 6 GB (PLAN.md parts 267-268). mean's own verdict on that fixture is unchanged by the ruling.
+  **This draft remains on publication hold**, pending the owner's sign-off to submit. mean's heavy-fixture
+  walls are from the 2026-12-08 batch at `5cf18d76` on byte-identical tiers (grind-ring-5 23.45 s / 1,210,484 kB,
   fueled-chain 146.38 s / 2,943,672 kB, magma-list-deep-n21 67.39 s / 1,046,268 kB, magma-list-pair-n7 154.22 s /
-  2,311,192 kB; reject/decline codes identical to bean's). Peak RSS, not wall, is the comparable metric on this
+  2,311,192 kB; magma-list-deep-n36 rides the full 600 s lane without a verdict, 600.07 s / 2,287,932 kB;
+  reject/decline codes identical to bean's). Peak RSS, not wall, is the comparable metric on this
   box: the same bean binary on pair-n7 measured 180.53 s and 74.75 s the same day at peaks agreeing to 0.03 %. grh-lean torture (P5; rows below re-measured at the landing commit with the context-alignment cure in place, PLAN.md part 243): Sernau's
   compact export (5.17 GB, 94.9M lines) produces **no verdict** for mean inside the 4 GB / 600 s lane —
   `timeout` at 600.17 s / 2,842,328 kB — because the scan no longer stops at line 632,966 (it used to stop
@@ -112,27 +114,43 @@ description: |
   (d) Reference labelling (repo owner ruling, PLAN.md part 242): "the reference" means the arena's published
   rows; the grh exports are not arena tests, so the oracle quoted for (a)-(b) is our own leanchecker 4.36.0 at
   ulimit 4 GB / 600 s.
-  (e) Every divergence mean is currently known to have is over-strict (reject/decline/no-verdict where Lean
-  accepts), across the pinned differential, the grh campaigns and a 10 M-case fuzz campaign. The earlier
-  unsound kind was found once and closed: on the arena's LIVE corpus (exports sha256-matched to the published
-  tests) mean accepted the same two proofs of `False` bean does — `bugs/quot-bad-type` and
-  `bugs/inductive-split-all` — and rejected `bugs/str-lit-utf8`, which is good; all three are fixed in the
-  shared kernel and pinned as controls in `tests/corpora/expected.tsv` (PLAN.md parts 237-240). mean still
-  reaches `out of memory` (exit 3, never a verdict) on `perf/gf3-matrix-product` where bean declines. At the 2 GB envelope the compact stream aborts (SIGABRT, 28.6 s / 1.58 GB) — a crash class,
+  (e) No **false-accept** divergence is currently known, and on the pinned corpus mean's verdicts coincide with
+  the arena reference's exactly — through the 404-row bean<->mean differential (0 divergences, 0 crashes) and
+  bean's fixture-by-fixture agreement with leanchecker (123 accept / 77 reject / 2 no-verdict on both sides;
+  measured 2026-12-09 at this head, PLAN.md part 274). What is open is over-strictness (item (b) on the grh
+  exports, and a live-corpus instance in bean's item (b)) and, disclosed rather than glossed, **abstention
+  where the reference has a verdict**: on the arena's LIVE corpus mean and bean both exit 2 on
+  `bad/bugs/rec-type-proof-irrel` ("recursor synthesis mismatch", 0.02 s) while our leanchecker 4.36.0 exits 1
+  (reject) — per the repo owner's ruling of 2026-12-09 a `Declined` from inability to decide is a defect, not
+  an abstention (bean's disclosure item (g), PLAN.md parts 273-274); and landed mean abstains on
+  `good/bugs/nat-shift-huge` where bean and leanchecker both accept — a `Nat.shiftLeft` claims-guard gap in
+  mean's backend, cured by a **prepared, measured, unlanded** candidate (PLAN.md part 274 §6-7). mean further
+  has **no verdict** on `perf/gf3-matrix-product` where bean declines: mean runs out of memory at a ~1.64 GB
+  peak, surfacing as exit 3 (`out of memory`, 2.16 s) on one re-measurement and as SIGABRT (6.61 s) on another
+  at the same peak — the *form* is nondeterministic, neither is a verdict, and the reference itself has no
+  verdict on those bytes either (SIGABRT at 677 MB); the same candidate guard declines it at ~35 MB before any
+  large allocation. The earlier unsound kind was found once and closed: on the arena's LIVE corpus (exports
+  sha256-matched to the published tests) mean accepted the same two proofs of `False` bean does —
+  `bugs/quot-bad-type` and `bugs/inductive-split-all` — and rejected `bugs/str-lit-utf8`, which is good; all
+  three are fixed in the shared kernel and pinned as controls in `tests/corpora/expected.tsv` (PLAN.md parts
+  237-240). At the 2 GB envelope the compact stream aborts (SIGABRT, 28.6 s / 1.58 GB) — a crash class,
   never a verdict; mean's post-probe-B tier needs bean-scale-plus memory on this corpus. Like bean, mean
   never converts a wall or an envelope into a verdict: a decline or a timeout is acceptable, a wrong verdict
-  is not, so if the arena's own per-test limit is stricter than the `timeout` declared here (the schema:
-  "where the test sets a time limit too, the smaller one applies") mean's heaviest accepts (fueled-chain
+  is not. If the arena's own per-test limit is stricter than the `timeout` declared here (the schema:
+  "where the test sets a time limit too, the smaller one applies"), mean's heaviest accepts (fueled-chain
   ~150 s in the 4 GB lane) could be recorded `timeout` rather than `accepted`.
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 1222f7088d59914e508d84adf14a7d9f83c8bf5f
-  # Re-pinned 2026-12-09 to `main`'s landed head 1222f7088d59 (PLAN parts 267-268), over 504efa03f85c. The context-anchoring cure
-  # (f81452e9, PLAN part 243) changed the
-  # shared kernel; the JSON \uXXXX decoder (ed26d06f, PLAN part 247) is bean-tier only and left mean's footprint
-  # unchanged at 1,929 lines (kernel 1,144 + mean tier 785). A YAML cannot cite its own commit, so whoever submits
-  # must re-pin this to `main`'s head at submission time.
+rev: 733a3f5e985094f67542ed5485d3e03b03d85b83
+  # Re-pinned 2026-12-09 to `main`'s landed head 733a3f5e985094f67542ed5485d3e03b03d85b83 — the divergence-#4
+  # cure (the shared kernel rejects recursor shapes it detects as invalid instead of abstaining; 12 pinned bad/
+  # fixtures re-pinned decline -> reject in the same commit) plus mean's one scanner classification line; CI
+  # green at this head, run 48379507583; PLAN.md parts 269-274 — over the slow-lane re-pin 1222f7088d59 (PLAN
+  # parts 267-268), over 504efa03f85c, the context-anchoring cure (f81452e9, PLAN part 243) and the JSON
+  # \uXXXX decoder (ed26d06f, PLAN part 247, bean-tier only). This cure grew the shared kernel 1,144 -> 1,183;
+  # the mean tier is unchanged at 785, so the audited footprint is 1,968. A YAML cannot cite its own commit, so
+  # whoever submits must re-pin this to `main`'s head at submission time.
 build: |
   opam install dune zarith hc yojson domainslib
   dune build && cp _build/default/mean/mean.exe ./mean

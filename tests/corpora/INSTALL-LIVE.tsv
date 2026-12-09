@@ -1,0 +1,29 @@
+# Provenance of the live-corpus fixtures installed under tests/corpora/local/ (owner authorization 2026-12-09, PLAN part 276 #3).
+# Source: lean-arena-tests.tar.gz (arena live tests, 238 exports), sha256 c097054b55776139...25fd; each row = repo path, sha256, published verdict (= directory), measured verdicts bean/mean at landed head 733a3f5e985094f67542ed5485d3e03b03d85b83, default lane 2 GB / 30 s.
+# 5 further live fixtures (inductive-forged-all, inductive-split-all, quot-bad-type, str-lit-utf8-bad, str-lit-utf8) were already installed as byte-identical controls before this install.
+path	sha256	published	bean	mean
+local/bad/bugs/closure-level-subst.ndjson	ba61ad635f4a1e8929b3ada25df22a8ab854f908d5fac44f9e7bf5f2d91ae3a0	reject	reject	reject
+local/bad/bugs/const-level-arity.ndjson	e51bdf00d1eaf133e8009d51f7ab7ffb4751bccb1d2fdedf02127f15e6b07370	reject	reject	reject
+local/bad/bugs/eta-ctor-alias.ndjson	4226fcb520a549ae478f51e92179514a6cdd0464e6e37e5fcc8b4d6a3f1f9f37	reject	reject	reject
+local/bad/bugs/loose-bvar-value.ndjson	a702608ad2a794f5a4fbac42aa8d3894c2f1ab9707013b9e3ac57b2310a2b328	reject	reject	reject
+local/bad/bugs/nat-log2-not-native-bad.ndjson	02908000d88ddcca576267d15b23783aaadb975d2d19cfee70fdbaeeea39ba76	reject	reject	reject
+local/bad/bugs/nested-name-capture.ndjson	9d38f6480b12a9061ac54dec8ea27477414a39c65301dfb7ee5cedaa8d3cffad	reject	reject	reject
+local/bad/bugs/nested-rec-hijack.ndjson	d4b655a29f06e3c72a724019834c15651bf57aeba4af29866b0f8f7491708aac	reject	reject	reject
+local/bad/bugs/nested-rec-rule-nfields.ndjson	219705fe0441ce59be6034b40f301fca0bbab2daf1ed0a2340fe57b88bef1e93	reject	reject	reject
+local/bad/bugs/open-term-cache-context.ndjson	32b03b411fa0ec4e50e799ccc2bcfe0f925b8f26e7068b92a6746c04ad1b3cf7	reject	reject	reject
+local/bad/bugs/pi-closure-context.ndjson	730013454f261b1c20e3ee4600821e325715929a6ddca36779f6ce9e5f506520	reject	reject	reject
+local/bad/bugs/proj-of-param-prop.ndjson	96e86caaafe251ff7de1d25066af588de7d3bd399ab9d4deffdde26a86ee3cfe	reject	reject	reject
+local/bad/bugs/rec-rule-proof-irrel.ndjson	1f51a36c829353797ca5def9e2a33171b5fee90071d993ff7c611f59e35d83bf	reject	reject	reject
+local/bad/bugs/rec-rule-proof-irrel-nested.ndjson	9d477146c0668ad4eb67f2dcb31f8aebb83db7f147bb6894bfb831bacacee0b1	reject	reject	reject
+local/bad/bugs/rec-rule-wrong-arg.ndjson	36600e2f6f7dfa6c289adb9d0d4b3b13f59f4d62aa4cc2ab0bd993010e74687d	reject	reject	reject
+local/bad/bugs/unit-rec-rule.ndjson	cb6d127a5f0daa9fa2047c338e809d1ffb9cc3d8454956c30eede38091a4a969	reject	reject	reject
+local/bad/other/inductive-undeclared-universe.ndjson	ca3ad18ba0d1bd8abc4ec86f750ec583912ca657b68389cb2e29611c2888a7c9	reject	reject	reject
+local/bad/perf/loop-unfolded-once-bad.ndjson	f506ae3b24d7e5356e01c41720d500fe3245cfa25fc8af3d4ee1c4bfac3219ef	reject	reject	reject
+local/good/bugs/nat-log2-not-native.ndjson	f92ce8e0e45f62ef396f518d047679fb048c96ad2c3a53d258a41cbf16071a58	accept	accept	accept
+local/good/perf/irrelevance-refutes.ndjson	812387a76695886313edcd973646ea0737bcd9ca488b33941e0cb76d0ca6ebf0	accept	accept	accept
+local/good/perf/let-fold.ndjson	016a814880c289096b06ee26665cccfc0a75da46c92693afb451e56673a29c53	accept	accept	accept
+local/good/perf/loop-unfolded-once.ndjson	06f5d50e3f664321a4b4e0c90ff9a0143a174266d32f09ec0cd7dd88da7baba5	accept	accept	accept
+local/good/perf/proj-app-lazy-delta.ndjson	af53da2879ce0c88a11c37cbdaf5fddbfada7f6fb8aa7128afb8915d113edf38	accept	accept	accept
+local/good/perf/proj-cheap-struct.ndjson	218f5a7d5e0bf2f580308db175fc2acfeee66b89401e74e8edc2c9ebfc6b3453	accept	accept	accept
+local/good/perf/proj-stuck-struct.ndjson	4211de17b3fb55217226d8ed9f56b442ed1112d2da742c612f3181808a8426ad	accept	accept	accept
+local/good/perf/prop-struct-projections.ndjson	18694d69879f2a01aa3c16b5082a6c436b4aeb4b76d249acf246f484b8f8957a	accept	accept	accept

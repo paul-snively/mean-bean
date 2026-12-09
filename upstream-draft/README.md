@@ -3,10 +3,11 @@
 Draft Arena checker definitions for <https://github.com/leanprover/lean-kernel-arena>
 (`checkers/*.yaml`). **Publishing anything upstream requires an explicit owner
 sign-off** (PLAN.md owner-decision rule); nothing in this directory has been
-pushed to the arena repo. Both drafts describe buildable, runnable programs as of
-2026-12-06: `bean` builds with one bare `ocamlopt -O2` command and matches all 193
-pinned verdicts, and `mean` builds with `dune build` and reproduces the same 193
-verdicts with zero divergences (`scripts/mean-corpus-sweep.sh`, PLAN part 157) —
+pushed to the arena repo. Both drafts describe buildable, runnable programs, refreshed 2026-12-09 at `main`'s
+landed head `733a3f5e985094f67542ed5485d3e03b03d85b83` (CI run 48379507583 green): `bean` builds with one bare
+`ocamlopt -O2` command and matches all 202 pinned verdicts (`corpora-check` rc=0), and `mean` builds with
+`dune build` and reproduces every one of them with zero divergences in both gate lanes (404-row differential,
+PLAN parts 274-275) —
 `mean`'s eligibility as a *separate entrant* is its own owner decision, since its
 audited tier depends on the contracted TCB (hc, yojson, zarith, domainslib).
 
@@ -85,13 +86,21 @@ re-pin `fixtures.lock` to it**. The live corpus has been verified rather than as
   tests published as `outcome: either` (all `corner-cases/*`) plus **8** large separately hosted exports (`cedar`
   904 MB, `con-leche` 702 MB, `mathlib`, `navier-stokes-euler`, `cslib`, `reachability`, `std`, `init`);
 - against our pinned set: all **193** pinned names exist live, **13** byte-identical, **180** re-exported under
-  lean 4.36.0 / export 3.1.0, **45** live fixtures we have never run (`bugs` 23, `perf` 21, `other` 1; 18 `good/`,
-  27 `bad/`), and **0** pinned fixtures absent from the live set.
+  lean 4.36.0 / export 3.1.0, **45** live fixtures outside our pin table (`bugs` 23, `perf` 21, `other` 1; 18
+  `good/`, 27 `bad/`) — now **measured** with the landed binaries in the default lane beside a `leanchecker`
+  reference column for all 238 (PLAN parts 274-275; 17 `perf`-family names still need their 6 GB / 600 s
+  re-derivation) — and **0** pinned fixtures absent from the live set. **Install status 2026-12-09 (owner
+  authorization, PLAN part 276): 30 of the 45 are installed** as repo-committed `local/` fixtures (25 copied
+  from the live tarball with sha256 provenance in `tests/corpora/INSTALL-LIVE.tsv`, plus 5 live fixtures that
+  were already byte-identical pinned controls); the pin table is now 227 rows; 20 live fixtures remain
+  uninstalled.
 
 A submission is run against the live bytes, so until the re-pin lands the honest reading of every verdict claim
-here is "on the pinned release corpus". The re-pin's later stages (tree diff and duplicate audit; bean *and* mean
-measurement of the whole live set in both lanes; the install itself) are prepared but **not run**, and any row
-where bean's honest verdict disagrees with the published row becomes a STOP-AND-ASK, not a pin.
+here is "on the pinned release corpus". The re-pin's later stages: tree diff and duplicate audit (prepared, not
+run); bean *and* mean measurement of the whole live set — **done in the default lane at the landed head**
+(476 rows, part 274 §5), outstanding in the 6 GB / 600 s lane for the 17 `perf`-family names without a
+default-lane verdict (part 275 §2); and the install itself (owner-gated). Any row where bean's honest verdict
+disagrees with the published row becomes a STOP-AND-ASK, not a pin.
 
 ## Exit-code contract, and the one thing it cannot express (measured 2026-12-07)
 
