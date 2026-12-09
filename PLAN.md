@@ -483,7 +483,51 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-09 (parts 267-268), read this first.** The owner answered all open STOP-AND-ASK questions on
+**AS OF 2026-12-09 (parts 269-273), read this first.** Two owner rulings govern everything now. (1) The brief is
+restated (part 271): *bean and mean must give a verdict — accept or reject — on everything they do not run out of
+memory on*; abstention is legitimate **only** as a resource outcome, so a `Declined` because bean cannot decide is
+a defect to fix, and my part 270 §5 "no cure attempted — owner-gated" framing of divergence #4 is withdrawn.
+(2) Infrastructure is written in OCaml, not Python or shell (part 272): the measurement harness is
+`/tmp/opencode/harness/measure.ml` + `stubs.c`, self-tested by `probe.ml` on seven properties, with
+`corpus_list.ml` and `build.ml` replacing every `find | grep | sort` and `ocamlopt` invocation.
+
+**The divergence-#4 cure is applied to the working copy and gate-green locally; landing waits on one more
+measurement.** `harness/apply_cure` installed `cand_route5`'s kernel (1,183 lines) plus the one scanner line and
+re-pinned exactly **12 `decline` → `reject`** rows (190 untouched; the previous table kept at
+`/tmp/opencode/harness/expected.before_cure.tsv`). Legs measured on that tree: `dune build` ok; **`dune runtest
+--force` rc=0 — 4 suites, 64 tests** (15 + 7 + 21 + 21); **`scripts/corpora-check.sh` rc=0 — "all 202 pinned
+fixtures match"**, 1,492 s (`grind-ring-5` accept 19.70 s, `deep-n21` accept 52.74 s / 982,916 kB, `pair-n7`
+accept 75.91 s, `deep-n36` and `pair-n21` `timeout` as pinned); `ocamlopt-check` rc=0 (bare `ocamlopt`, no
+`-I`, no findlib); `loc-check` rc=0 — kernel **1,183** / bean tier **651** / kernel+bean **1,834** / kernel+mean
+**1,968**. The bean⇄mean differential over all 202 in the gate lanes found **one** divergence — mean abstains on
+`arena/bad/bugs/orphan-rec` where bean and leanchecker both reject — and part 273 cures it in one line of
+`mean/mean_scanner.ml` (mean now rejects with bean's exact message). What stands between this tree and
+`jj git push` is the differential re-run with bean as the baseline binary,
+`/tmp/opencode/harness/mean_diff_after.tsv`, plus the corpus leg re-run on the final tree.
+
+**Part 273 also changes how measurements are trusted.** The harness's own comparator invented a stop condition
+(6 phantom `good/` movements on a clean sweep) and is fixed to compare per fixture *and lane*, with
+`--report TABLE` so an existing table can be re-analysed without re-measuring; a wrong reference binary
+(`lean --from-export`, exit 1 with Lean's help text at 46 MB) is now classified **`usage-error`** and refuses
+the table with exit 8 instead of posing as a reject. The 12 divergence-#4 reference rows were re-measured with
+the correct binary and stand (reject, 0.04 s, 60,180–61,540 kB). Divergence #8 (`bad/bugs/rec-type-proof-irrel`)
+has its ground truth: bean 0.02 s / 6.9 MB and mean 0.02 s / 10 MB **abstain** where leanchecker rejects at
+0.04 s / 61.5 kB, and a scratch truncation experiment shows Lean itself rejecting the same recursor with
+`Invalid recursor Q.rec` — so bean's hedge at `kernel.ml:1061` is the defect, and the candidate that removes it
+(`cand_d8`) is measured on 13 fixtures with no effect on the 12 already-cured rejections. One STOP-AND-ASK is
+recorded, unacted: `good/perf/gf3-matrix-product` (bean declines on its `Nat.pow` literal gate; the official
+reference SIGABRTs at 670 MB), which needs a tag to pin honestly and tags are owner-only.
+
+Landed `main` stays **`c0763341fdac1b8bb14731cbb9937273dc04f2df`** (records, CI green 48291586365) atop
+**`1222f7088d59914e508d84adf14a7d9f83c8bf5f`** (tag restore + 6 GB lane, CI green 48278417681). Uncommitted
+working copy: `PLAN.md` (parts 269-273) and the cure (`kernel/kernel.ml`, `bean/bean_scanner.ml`, 12 pins,
+`mean/mean_scanner.ml`), plus the deletion of `scripts/official-ground-truth.sh` (part 273 §4b: shell duplicate
+of the OCaml harness; its toolchain-restore recipe moved into the PLAN entry). Live-corpus install
+stays blocked until the re-derivation is repeated with the **cured** binary — the finished 476-run `repin3`
+sweep ran on the pre-cure `bean.exe`, so its rows are stale exactly where the cure bites; and the 120 void
+`leanchecker` reference rows of part 270 are due for re-measurement **through the OCaml harness**.
+
+**Superseded: AS OF 2026-12-09 (parts 267-268).** The owner answered all open STOP-AND-ASK questions on
 2026-12-09 (part 267) and the two gate-side rulings are **landed**: `main` is
 **`1222f7088d59914e508d84adf14a7d9f83c8bf5f`** and **CI run 48278417681 is GREEN** (part 268). The landed diff is
 harness/pin/records only: `grind-ring-5` back to `slow-ok` (Q20), the gate slow lane raised 4 GB → 6 GB (Q19,
@@ -10360,3 +10404,822 @@ slower machine before it becomes a CI leg.
 - Editing a bash script **while bash is executing it** corrupts the running copy: `measure` died with
   `line 37: syntax error near unexpected token 'do'` mid-campaign, after 4 of 5 samples. Fix by writing a new
   file (`measure_q18_v2.sh`) instead of editing the live one.
+
+## PART 269 — pinning does not insulate bean here; a live re-derivation protocol; and divergence #3 read as a binder-arity gap
+
+### 1. `taskset` fixes the core, not the machine
+
+`strata-host` (PID 1593263, 50.6 GB RSS, 393 % CPU) reports `current affinity mask: 1` for its **main**
+thread, but its worker threads report **`mask fffff` — all 20 cores**:
+
+```
+tid 1593263 mask 1        tid 1593272 mask fffff    tid 1593285 mask fffff
+tid 1593268 mask fffff    tid 1593273 mask fffff
+```
+
+So a `taskset -c 1` bean shares cpu1, its L3 slice and memory bandwidth with the Strata engine no matter
+what the main thread's mask says. The consequence is not a slower wall, it is a **different verdict**. Same
+binary, same bytes, same 6 GB / 600 s lane, same core 1:
+
+| when | load1 | outcome |
+|---|---|---|
+| `bad/perf/proj-applied-struct-bad` | 1.4-1.8 | **reject** 256.86 s / 1,076,468 kB |
+| same, mid-sweep | 13-14 | **no verdict**, `rc=124` at 600.14 s / 889,308 kB |
+
+The second sample did *less* work in 2.4× the time (peak 0.89 GB vs 1.08 GB at the wall), which is what
+bandwidth starvation looks like. A wall number is therefore meaningless without the load it ran under — the
+owner's Q17 ruling already said this; part 268's pinning recipe was insufficient by itself.
+
+### 2. Two measurement failures of mine, both fixed by protocol
+
+- **My own orphan contaminated a campaign.** The first re-derivation script (`repin2_sweep2.sh`) was killed by
+  killing the *script*; its `bean.exe` children survived (46 % CPU for 44 minutes: `ite-taken-branch-bad`,
+  then `proj-applied-struct-bad`) and every lane measurement while they lived is suspect. v3 launches each
+  sample as a tracked child and `trap … EXIT INT TERM` kills them, so a dead sweep cannot leave a busy box
+  behind. `pgrep -a -x bean.exe` is now checked before any lane claim.
+- **A verdict derived once is not a verdict.** `repin3_sweep.sh` takes **two default-lane samples per
+  fixture** and records `verdict` only when they agree; a disagreement is written to
+  `repin3/bean_flags.tsv` as `UNSTABLE`, a slow-lane no-verdict as `UNCONFIRMED`, and neither is treated as a
+  pin. Rows carry `ulimit`, requested wall, exit code, wall, peak, `load1`, `MemAvailable` and the core's
+  `scaling_cur_freq`. (The `peak_kB` column additionally holds `/usr/bin/time`'s own exit field because
+  `%e %M %x` is three fields and two variables were read — parse the first token; the verdict columns are
+  unaffected.)
+
+### 3. Divergence #3, read off the printed fatal frame: the argument's inferred type has one binder too few
+
+From the v4 fatal frame (`f1v4_err.log`, KARG-FAIL #79 of 79, `n=5 m=5 frag=[1,1,1,1,1]` so `k = 0` —
+**the part-242 cure cannot even engage at the fatal frame**), the printed terms, aligned by binder:
+
+```
+dom = A α<(Finset<u_3> #4)>. A st<Ax<#5>. (Membership.mem … #1 #0)>. (lam i<(Fintype<u_3> #6)>. BODY_dom)
+ta  = A α<(Finset<u_3> #4)>. A st<Ax<#5>. (Membership.mem … #1 #0)>.                     BODY_ta
+BODY_dom = (((Eq<S(u_3)> (Fintype<u_3> #7)) (((Fintype.mk<u_3> #7) #4) #3)) #0) (((Fintype.mk<u_3> #6) #1) #0)
+BODY_ta  =   ((Eq<S(u_3)> (Fintype<u_3> #6)) (((Fintype.mk<u_3> #6) #3) #2))            (((Fintype.mk<u_3> #6) #1) #0)
+```
+
+The first two binders are identical. At the third, `dom` has a binder `lam i<(Fintype<u_3> #6)>` and `ta` has
+no binder at all — and `BODY_dom` under that binder is `BODY_ta` with every index +1 and `ta`'s `#2` replaced
+by the binder's own `#0`. In words: **the expected argument type is `λ i : Fintype α. (G i)` (eta-expanded,
+auto-bound-instance style) while bean's inferred type of the argument is `G` applied to a context variable —
+one binder short.** `is_def_eq` peels binders pairwise, so at the third level it compares a binder against a
+non-binder and fails: the failure is an arity/binder-shape failure, not a mismatch between two `Sort`s as in
+the earlier frames.
+
+This is a *reading of the printed terms*, not yet a measured cause, and it is the exact question the prepared
+**v5** instrument answers (`/tmp/opencode/beanv4/prep_f1v5.py` → `f1diag5/kernel.ml`, built on v4's `tf`
+plumbing): it peels `dom` and `ta` into binder telescopes after whnf and prints, per level, both sides' kind,
+domain, body and whether the two **domains** are defeq; plus an open-`dom`-and-apply-`ta` probe and a
+plain-eta shape test (`Lam(_, _, App(f, BVar 0))` with `f` loose-bvar-free), since bean implements
+structure-eta only (`eta_struct`, `kernel.ml:755`). Verdict-neutral by construction: it prints and then raises
+the same `TypeError`, and it will be run against the pristine control on the same bytes. **Prepared, not built,
+not run, nothing landed** — running it now would contend with the re-derivation sweep, which owns the box.
+
+Why it matters under the owner's Q15 ruling: if the diagnosis is binder arity, the cure is *not* a re-anchoring
+of indices (part 266's candidate) but something that makes bean's inferred type of an auto-bound-instance
+argument carry the same binder shape the export demands — a genuinely semantic kernel change, gated on all 202
+pins plus the bean⇄mean differential before it is offered.
+
+## PART 270 — leanchecker's own VM floor; 120 of the live sweep's reference rows are launch failures, not verdicts; and the pinned/live reconciliation
+
+### 1. leanchecker needs 3.3-3.6 GB of *virtual* address space on the easiest fixture in the corpus
+
+`/tmp/opencode/arena_live/good/tutorial/001_basicDef.ndjson` (a two-line `def`), one thread, `nice -n 19`,
+`taskset -c 3`, official `--from-export` invocation, wall/peak from `/usr/bin/time`:
+
+| `ulimit -v` (kB) | rc | wall | peak RSS | output |
+|---|---|---|---|---|
+| 100,000 | **127** | **0.00** | **2,088 kB** | `error while loading shared libraries` |
+| 300,000 | 134 | 0.16 | 24,116 | core dumped |
+| 1,000,000 | 134 | 0.18 | 24,264 | core dumped |
+| 2,500,000 | 134 | 1.88 | 52,488 | core dumped |
+| 3,300,000 | 134 | 1.64 | 52,476 | core dumped |
+| **3,600,000** | **0 accept** | 0.02 | 54,516 | `Lean default kernel accepts the solution` |
+| 4,000,000 | 0 accept | 0.02 | 54,516 | accepts |
+
+leanchecker's peak *resident* is 54 MB, but its **virtual** demand on a trivial fixture is between 3.3 and
+3.6 GB. The official sweep envelope (`ulimit -v 4000000`, the one `scripts/official-ground-truth.sh` uses)
+therefore leaves the reference **0.4-0.7 GB of headroom before its own reservation breaks**. That reframes
+part 241's finding — `magma-list-pair-n21` / `magma-list-deep-n36` "leanchecker bad_allocs at 4 GB" — the
+reference is not merely big on those two fixtures, it is working inside a nearly-exhausted envelope.
+(No change made: the envelope is leanchecker's official one and is not a bean lane; bean's slow lane is the
+owner's 6 GB.)
+
+### 2. Consequence: 120 rows of the existing live-corpus sweep carry no reference observation at all
+
+`/tmp/opencode/repin/measure.tsv` has 238 leanchecker rows, but only 118 are observations:
+
+```
+19 accept   97 reject   2 oom-beyond-envelope   120 "signal-126" rc=126 wall=0.00 peak=2088kB
+```
+
+All 120 are in the two families that come last in sort order — 94 `good/tutorial` + 26 `good/perf` — and every
+one has `wall=0.00 peak=2088kB`. That is exactly the fingerprint the first row of the table above produces when
+leanchecker cannot be launched (`0.00 s`, `2,088 kB`, loader error), reproduced here on a healthy box. So those
+120 rows are **process-launch failures, not verdicts**: the reference never started. They are not evidence that
+leanchecker rejected, accepted, or OOMed on those fixtures.
+
+The trigger is box state, not the fixtures: `Committed_AS 87,600,612 kB` against `CommitLimit 53,503,688 kB`
+(`vm.overcommit_memory = 0`, `MemAvailable 8.3 GB` now) — the Strata engine alone commits ~50 GB resident. On
+the same bytes, minutes later, leanchecker runs in 0.02-0.57 s at 54 MB. **Rule for any reference sweep:**
+a leanchecker row with `wall=0.00` and `peak≈2 MB` is void and must be re-run; `scripts/official-ground-truth.sh`
+should treat `rc∈{126,127}` as void rather than as a signal.
+
+Action taken: nothing but this record. Re-measuring those 120 is a cheap campaign (tutorial fixtures cost
+0.02-0.57 s each) but it is a measurement, so it waits until the bean re-derivation sweep releases the box.
+
+### 3. Pinned set vs live corpus, exactly
+
+`tests/corpora/expected.tsv` has 202 rows and the fixture tree has 202 files (no header row in the table — the
+first line is `good/init-prelude.ndjson accept`, which is why earlier counts of "201" were one row short).
+
+| | count |
+|---|---|
+| committed pins | 202 = 193 upstream-arena + 9 `local/` |
+| live corpus `/tmp/opencode/arena_live` | 238 |
+| pinned but not live | 9 (all `local/`) |
+| live but unpinned | 45 = 20 `bad/bugs`, 15 `good/perf`, 6 `bad/perf`, 3 `good/bugs`, 1 `bad/other` |
+
+Of the 9 `local/` pins, **5 are byte-identical duplicates** of live upstream fixtures at the non-`local/` path
+(`inductive-forged-all`, `inductive-split-all`, `quot-bad-type`, `str-lit-utf8-bad`, `str-lit-utf8` — sha256
+compared pairwise, e.g. `quot-bad-type 3ee49c21f36b4147…`), and **4 are genuinely local** (the
+`nat-add-lie` / `nat-add-open-core-proof` family). Part 242 said four duplicates; the measured number is five.
+So installing the live corpus would add **45 names, of which 40 are genuinely new** and 5 would duplicate an
+existing pinned fixture under a second path. Name lists: `/tmp/opencode/pin_names.txt`,
+`/tmp/opencode/live_names.txt`, `/tmp/opencode/live_unpinned.txt`. Install remains gated on the re-derivation.
+
+### 4. Re-derivation under way (`/tmp/opencode/repin3_sweep.sh`), and what it has already found
+
+At the time of writing: 45 fixtures sampled (91 stamped rows), 44 with agreeing duplicate samples.
+
+- `bad/perf/ite-taken-branch-bad` → **`UNCONFIRMED`**: no verdict at 2 GB / 30 s *and* none at 6 GB / 600 s. A
+  `bad/` fixture bean cannot decide is not a gate failure (timeout is an honest non-verdict), but it is a
+  lane-budget question the owner owns, so it is recorded as UNCONFIRMED, not as a pin.
+- `bad/perf/loop-unfolded-once-bad` → agree `reject` at 26.67 s and 26.47 s: inside the 30 s default lane by
+  ~3 s on this box, which is wall-critical once CI's 1.0-1.6× per-fixture factor is applied.
+- `bad/perf/proj-applied-struct-arg-bad` and `proj-applied-struct-bad` → no verdict in the 2 GB lane on this
+  load (part 267 measured both rejecting in the 6 GB lane on a quiet core), confirming Q18's verdicts are
+  lane- **and** load-dependent, and that neither can become a CI leg as things stand.
+- `strata-host` is untouched throughout (owner Q17): the sweep pins to core 1, records `load1`,
+  `MemAvailable` and the core's `scaling_cur_freq` on every row, and now kills its own children on exit so a
+  stopped sweep cannot leave a busy box (part 269).
+
+CI is green on both landed commits: `1222f7088d59…` (run 48278417681) and the records commit
+`c0763341fdac…` (run 48291586365, `completed success`).
+
+### 5. Divergence #3 instrument v5 is built-ready and its guard works
+
+`prep_f1v5.py` generates `/tmp/opencode/beanv4/f1diag5/kernel.ml` (1,228 lines: landed kernel 1,144 + 84 lines
+of telescope/probe instrumentation) and `f1v5_run.sh` compiles it with bare `ocamlopt -O2` next to the pristine
+control. Attempting to run it while the sweep held the box produced the intended refusal
+(`f1v5_run: REFUSING — 1 verifier(s) running`), which is the part-269 discipline working as designed. It runs
+next, on `/tmp/opencode/grh/sub_cone.ndjson`, and its evidence is printed binder telescopes — not a wall — so
+it can follow the sweep without disturbing any lane claim.
+
+### 5. The corrected reference sweep, run: **all 12 `decline` pins are `reject` in leanchecker**
+
+The fix was tested by sweeping the pinned arena corpus (193 fixtures) through `scripts/official-ground-truth.sh`
+(a `ONLY=` filter bug made the first run cover everything instead of 12; the coverage is reported as measured).
+Verdicts come from the exit code, and leanchecker's verdict is not load-dependent — only its wall and peak are —
+so these are valid observations even though the bean re-derivation held the box. leanchecker's exit codes,
+measured: **0 = accept** (`Lean default kernel accepts the solution`), **1 = reject** (the counterexample text
+goes to stdout), 134 = its own `bad_alloc`.
+
+| divergence #4 pin (bean `decline`, rc=2) | leanchecker | wall | peak |
+|---|---|---|---|
+| `bad/bugs/large-elim-param` | **reject rc=1** | 0.03 s | 60,016 kB |
+| `bad/bugs/large-elim-prop-bool` | **reject rc=1** | 0.03 s | 60,036 |
+| `bad/bugs/level-imax-leq` | **reject rc=1** | 0.03 s | 60,656 |
+| `bad/bugs/nat-rec-rules` | **reject rc=1** | 0.03 s | 61,124 |
+| `bad/bugs/orphan-rec` | **reject rc=1** | 0.03 s | 60,088 |
+| `bad/tutorial/050_inductWrongCtorParams` | **reject rc=1** | 0.03 s | 59,412 |
+| `bad/tutorial/051_inductWrongCtorResParams` | **reject rc=1** | 0.03 s | 59,656 |
+| `bad/tutorial/052_inductWrongCtorResLevel` | **reject rc=1** | 0.03 s | 59,392 |
+| `bad/tutorial/053_inductInIndex` | **reject rc=1** | 0.03 s | 59,776 |
+| `bad/tutorial/056_reduceCtorType.mk` | **reject rc=1** | 0.03 s | 59,708 |
+| `bad/tutorial/061_typeWithTooHighTypeField.mk` | **reject rc=1** | 0.03 s | 59,476 |
+| `bad/tutorial/073_BogusRecursor` | **reject rc=1** | 0.03 s | 60,124 |
+
+12 of 12. The reference **never abstains** on this family: Lean rejects each one in 0.03 s with ~60 MB, while
+bean declines. That is the whole size of divergence #4 as a gap — bean's abstention is not a Lean-legal second
+answer on any of these 12 — and it is the number any abstain→reject cure must be judged against. **No cure is
+attempted**: it is an owner-gated semantic trade-off (part 267's Q15 ruling covers the opposite direction only),
+and over-rejection would worsen a good fixture's honest verdict, which is a stop condition.
+
+Reference outcomes across the whole pinned arena sweep (the honest exit-code column this script now produces):
+every `bad/` fixture is `reject` — **leanchecker accepted none of them**; every `good/` fixture is `accept`
+except the two beyond-harness ones, which crash the reference itself: `magma-list-deep-n36` rc=134 at 12.57 s /
+1,634,492 kB and `magma-list-pair-n21` rc=134 at 14.63 s / 1,628,116 kB, reproducing the owner's 2026-11-30
+finding with the classification that names it a reference crash rather than a reject. `magma-list-deep-n21`
+accepts in 1.58 s / 552,748 kB and `fueled-chain` in 0.06 s / 67,456 kB — the reference is easy on both, which
+is why they are in-scope for bean. The same column for all 238 live fixtures is what `/tmp/opencode/lc_repin.sh`
+(prepared, not run) will produce once the bean sweep releases the box.
+
+### 6. Two harness traps recorded while fixing it
+
+- `grep -q "a|b"` in BRE treats `|` as a literal, so a multi-alternative `ONLY=` filter silently selected
+  **nothing** and the sweep ran the whole corpus. Filters in these scripts need `grep -qE` (fixed) — a silent
+  no-match filter is dangerous here because a "targeted 12-fixture measurement" that covers 193 looks identical
+  in the output unless you check the row count.
+- A sweep script must not write its measured wall into the same variable that configures the next `timeout`:
+  `read -r WALL PEAK` inside the sampling function would have replaced the 600 s lane setting with `0.03`,
+  making every later sample time out instantly. `lc_repin.sh` keeps `WALL` (the lane) and `MEAS_W` (the sample)
+  separate for that reason.
+
+## PART 271 — the owner restates the brief; divergence #4 is fixed in scratch: all 12 decline pins become `reject`, with no `good/` fixture moved. Part 258's "route 2 is a no-op" was an artifact of a broken run.
+
+### 1. OWNER'S WORD 2026-12-09 (restated brief; it overrides my earlier framing in part 270 §5)
+
+Owner, verbatim: *"mean must correctly accept or reject literally any Lean proof, modulo running out of memory,
+which, with streaming and windowing, should effectively never happen. bean should accept or reject everything it
+doesn't OOM on, which can happen much faster than with mean, because bean doesn't do streaming or windowing.
+That's the brief, against the Arena."* — plus: *"I want you to fix... everything"*, and that my part 270 line
+"No cure attempted — owner-gated" *sounds wrong*.
+
+It is wrong, and I am correcting it. Under this brief an **abstention is only legitimate as a resource outcome**
+(`Out_of_memory` → exit 3, or a wall → `timeout`). `Declined` because bean cannot *decide* is a defect, not a
+trade-off. Divergence #4 — bean declining on 12 pinned fixtures that leanchecker **rejects in 0.03 s at ~60 MB**
+(part 270 §5) — is therefore a bug to fix, and part 252's own words already said so: "the evidence is in the
+kernel, and the ordering hides it". Q15's "no logic compromises" is not a reason to leave it: fixing it makes
+bean *agree with the reference on bean's own evidence*, which is the opposite of a compromise. Part 270 §5's
+"STOP-AND-ASK (unchanged)" is withdrawn by the owner's restatement; the work is done and measured below.
+
+### 2. A trustworthy harness first (`/tmp/opencode/beanv4/d4fix/run.sh`)
+
+Because part 258's "measured no-op" rested on the fabricated `local rc` table (part 258 §1) whose run then died
+with `run.sh: line 61: syntax error`, **no trustworthy candidate measurement existed**. The new harness is small
+and checkable: `rc=$?` as the first statement after each run; a six-fixture smoke stage on the pristine binary
+against known pins that aborts everything if the capture is wrong; long-format output (fixture × binary);
+**a kernel crash is never recorded as a verdict** — bean.ml maps an uncaught exception to exit 2, so
+`Match_failure` is indistinguishable from an honest abstention unless the message is read (bean_r2 below is
+exactly that case). It measures exit codes only, on the cheap families, with a 300 s wall so contention can make
+a run slower but never different, and stamps `load1`/`MemAvailable`/swap before and after.
+
+Smoke (pristine binary, 6 known pins): reproduce exactly → capture proven. Then **142 fixtures × 3 binaries =
+426 rows** (`/tmp/opencode/beanv4/d4fix/long.tsv`), all `tutorial`/`bugs`/`other`/`corner-cases` fixtures that
+carry inductives, constructors, recursors, eta or quot — everything but `perf`, which belongs to the gate.
+
+### 3. What each candidate did (measured, exit codes)
+
+| candidate | kernel lines | result on the 142-fixture set |
+|---|---|---|
+| `cand_route2` (`check_block_shapes`, logic duplicated from `check_decl`) | 1,175 | **CRASHES on 115 of 142** fixtures, incl. ~100 `good/`: uncaught `Match_failure` at its own pre-pass, reported by bean as exit 2. Retired. |
+| `cand_route2b` (the hoisted `check_ctor_shape`, Lean's block order: ctors before recursors) | 1,156 | **5 pins decline→reject, 0 changes on any `good/` fixture, 0 crashes** |
+| **`cand_route3`** (route2b + level-parameter **count** first + empty-`all` recursor rejected) | 1,166 | **10 pins decline→reject, 0 `good/` changes, 0 crashes** |
+| **`cand_route4`** (route3 + compare level parameters **positionally**, install bean's shape under the export's names) | 1,173 | **12 of 12 pins decline→reject, 0 `good/` changes, 0 crashes** |
+
+The 12, and what bean now says when it rejects (leanchecker's own reason beside it, part 270 §5):
+
+| fixture | bean `cand_route4` | leanchecker |
+|---|---|---|
+| `bad/bugs/large-elim-param` | `recursor level parameter count mismatch for 'MyBool.rec': #1 expected, #2 provided` | *incorrect number of universe levels parameters for 'MyBool.rec', #1 expected, #2 provided* |
+| `bad/bugs/large-elim-prop-bool` | `…for 'NewBool.rec': #0 expected, #1 provided` | *…for 'NewBool.rec', #0 expected, #1 provided* |
+| `bad/tutorial/073_BogusRecursor` | `…for 'BogusRecursor.rec': #1 expected, #0 provided` | *…for 'BogusRecursor.rec', #1 expected, #0 provided* |
+| `bad/tutorial/056_reduceCtorType.mk` | `recursor level parameter count mismatch for 'reduceCtorType.rec': #1 expected, #0 provided` (export: `"levelParams":[]`, `"numMotives":0`) | *invalid return type for 'reduceCtorType.mk'* |
+| `bad/bugs/orphan-rec` | `recursor without inductive (the export names no inductive for it)` | *unknown constant 'rogue'* |
+| `bad/tutorial/050_inductWrongCtorParams` | `constructor parameter mismatch` | *invalid occurrence of datatype …* |
+| `bad/tutorial/051_inductWrongCtorResParams`, `052_inductWrongCtorResLevel` | `constructor result mismatch` | *invalid occurrence of datatype …* |
+| `bad/tutorial/053_inductInIndex` | `constructor result mismatch` | *invalid return type for 'inductInIndex.mk'* |
+| `bad/tutorial/061_typeWithTooHighTypeField.mk` | `constructor field universe level too big` | *universe level of type_of(arg #1) … is too big* |
+| `bad/bugs/level-imax-leq` | (proceeds past the recursor, then rejects on the declaration) | *declaration type mismatch, 'down' has type `Type (imax u v) → Type (imax u v)` but expected … `→ Sort (imax u v)`* |
+| `bad/bugs/nat-rec-rules` | (proceeds past the recursor, then rejects on the application) | *application type mismatch `Nat.rec True.intro fun n ih => …`* |
+
+Three of bean's messages are now **the same fact in the same numbers** as leanchecker's. On
+`056_reduceCtorType.mk` bean certifies a *different* true defect (the export gives its recursor 0 level
+parameters where the inductive's eliminator needs 1) while Lean's first complaint is the constructor's return
+type; bean's constructor check at `env1` does not catch that one, which is recorded as a known gap in bean's
+own `valid_ind`, not hidden behind an agreeing verdict.
+
+### 4. The diagnosis that mattered: bean was abstaining on its own naming
+
+`prep_recmp.py`'s instrument printed the two stubborn pins (`level-imax-leq`, `nat-rec-rules` — both abstaining
+at **`False.rec`**, not at the declaration Lean complains about):
+
+```
+EXPORTED  False.rec  levels=[u_1]  ty = A x<A x<False>. Sort(u_1)>. A x<False>. (#1 #0)
+DERIVED   bean's own levels=[u]    ty = A x<A x<False>. Sort(u)>. A x<False>. (#1 #0)
+```
+
+The same term. `eliminator` invents a level-parameter name; the export supplies its own. bean compared
+`List.equal Name.equal s.levels r.levels` and `is_def_eq` on level parameters *by name* (`kernel.ml:1034-1037`),
+so bean reported "recursor synthesis mismatch (bean cannot yet certify this variant)" about a difference that
+is bean's own choice of name — 12 fixtures of "bean's limitation" of which 10 were never limitations at all.
+`cand_route4` compares the parameters **positionally** (counts first: Lean's own certified fact; then rename
+bean's parameters onto the export's and compare), and installs `Decl.Recursor { s with levels = r.levels;
+ty = ty_r }` — **bean's derived shape, under the declaration's names**, so later `I.rec <levels>` use-sites in
+the same file resolve against what the file says. The shape invariant that makes bean's accepts independent of
+the export is untouched; only the naming becomes Lean's.
+
+And the ordering insight of part 252 was right after all: with the count checked first, a *provable* defect
+(`#1 expected, #2 provided`) is a rejection, while `is_def_eq` failing between differently-levelled types is
+what legitimately stays an abstention — the same order the flat path already used (`kernel.ml:994`).
+
+### 5. Live corpus: one more fixed, one more found
+
+Measured on `/tmp/opencode/arena_live` (bean pristine vs `bean_r4` vs leanchecker, exit codes):
+
+| fixture | pristine bean | `cand_route4` | leanchecker |
+|---|---|---|---|
+| `bad/bugs/unit-rec-rule` | decline `recursor synthesis mismatch` | **reject** `body type mismatch (at line 51)` | **reject** *declaration type mismatch, 'badR' has type …* |
+| `bad/bugs/rec-type-proof-irrel` | decline | **still decline** | **reject** *application type mismatch `@Q.rec (fun h x => Eq (read h) Bool.true) rfl`* |
+| `good/bugs/nat-shift-huge` | **accept** | accept | **accept** |
+| `good/bugs/nat-log2-not-native` | **accept** | accept | **accept** |
+
+`nat-shift-huge` — the fixture the stale deriver pinned as `decline` — is an honest **accept** in bean today,
+matching the reference. `rec-type-proof-irrel` is the next one, and its shape is a plain defeq gap, not a
+recursor-design problem: the export's minor-premise domain is `#0 (id (Box Bool.false) (Box.mk Bool.false))`
+against bean's `#0 (Box.mk Bool.false)` — **`id f x` against `f`** — and bean's `is_def_eq` calls that
+"identical=false" (`ty_identical=false`, `levels_match=true`). So bean abstains because it will not unfold `id`
+there, and never reaches the declaration (`badRecType`) where Lean's own rejection lives. That is the next
+fix, and it is a defeq fix, not a semantic one.
+
+### 6. Two traps recorded while doing this
+
+- **A `local a=$1 b="…$a"` in bash reads an unset variable** under `set -u`: every word of a `local`/`declare`
+  command is expanded *before* any assignment happens. It killed the first run of the new harness.
+- **Never run `dune build` while a sweep is measuring**: `corpora-check`-grade sweeps run
+  `_build/default/bean/bean.exe`, and a rebuild swaps the binary under the running sweep, silently mixing two
+  kernels' verdicts in one table. Candidates are therefore built with bare `ocamlopt -O2` into scratch
+  directories, and the repo build waits for the box.
+
+## PART 272 — owner ruling: no more Python or shell infrastructure. The measurement harness is now OCaml, and it re-measures divergence #4 on the whole non-perf corpus: all 12 `decline` pins become `reject`, 0 `good/` fixture moves, 0 crashes.
+
+### 1. OWNER'S WORD 2026-12-09
+
+Owner, verbatim: *"Stop writing infrastructure in Python or Shell. You have a perfectly good OCaml interpreter and
+plenty of OPAM libraries to take advantage of. We've lost a spectacular amount of time to Python and Shell
+bullshit."*
+
+This is a ruling about the **tools that produce verdicts**, and it is correct for a specific, measured reason: in
+this project a shell harness has fabricated four separate results (part 258 §1 `local rc`; part 270 §6
+`grep -q "a|b"` and `read -r wall peak`; part 269's orphaned sweep children), and each one looked exactly like a
+measurement. In OCaml those four failure shapes are not expressible: an exit status is a variant, a fixture list
+is a list, a memory cap is a syscall, and a compile that failed cannot be mistaken for a compile that succeeded.
+
+### 2. The harness: `/tmp/opencode/harness/measure.ml` (+ `stubs.c`)
+
+`measure.ml` runs (fixture × binary × lane) and records verdict, raw exit status, wall, cpu ms, **exact** peak RSS,
+and the box state at that moment (load1, MemAvailable, swap used, the pinned core's `scaling_cur_freq`, how many
+`bean.exe` are burning CPU). It then compares every verdict against `tests/corpora/expected.tsv` and exits 4 if a
+`good/` fixture's verdict moved and 5 on any pin mismatch. What it enforces, by construction rather than by care:
+
+| the law | how it is enforced here |
+|---|---|
+| verdicts come from exit codes only | `Unix.wait4` gives `WEXITED n` / `WSIGNALED n` / `WSTOPPED n`; there is no string to misread and `%x` is not involved |
+| a bean decline may be a crash in disguise | a `Match_failure` / `Assert_failure` / `Stack_overflow` message turns the row into `crash`, never `decline`; `Exited 3` is `out-of-memory`, never a verdict |
+| a launch failure is not a fast verdict | exit 126/127 with peak < 10 MB is `void-launch`, retried, then reported honestly — the fingerprint that made 120 of the 238 old reference rows void (part 270 §4) |
+| the lane cap binds the checker, not the harness | `setrlimit(RLIMIT_AS)` is called in the forked child between `fork` and `execv`, `rlim_max` included so the child cannot raise it; affinity via `sched_setaffinity`, also in the child |
+| lanes follow the gate law | a lane carries a tag condition: `--lane default=2000000:300 --lane slow=6000000:600@slow-ok`; the tag comes from the pin table's third column, the same rule `scripts/corpora-check.sh` applies |
+| pin names resolve the way the gate resolves them | exact name, then the `arena/`-stripped name, then basename — mirroring `local/*` → `tests/corpora/local`, everything else → `tests/corpora/arena` |
+| a missing fixture is not a measurement | if any name resolves to nothing the whole run **refuses** and prints the names. A shell loop records them as rows instead |
+| contention is on the record | every row carries load1, MemAvailable, swap, core MHz and the live `bean.exe` count |
+
+`stubs.c` is 60 lines: `setrlimit_as_kb` (kilobytes, the unit `ulimit -v` uses), `setaffinity_core`, `nanosleep`,
+`clock_gettime`, and `wait4` **with rusage** — `Unix.waitpid` discards rusage, and a zombie's
+`/proc/<pid>/status` has already forgotten `VmHWM`, so sampling `/proc` is only ever a lower bound.
+
+### 3. The harness measured itself first (`probe.ml`, seven properties, exit codes)
+
+| property | run | result |
+|---|---|---|
+| the cap is kilobytes and binds the child | 1.5 GB allocation under 500 MB and under 4 GB caps | `crash` (`Fatal error: exception Out of memory`) at 2,232 kB / **`accept` at 1,468,552 kB** |
+| peak RSS is exact | 300 MB working set | `accept`, peak **310,940 kB** |
+| a wall cap is a wall cap | 5 s program in a 2 s lane | **`timeout` at 2.01 s**, not a verdict |
+| a disguised crash is a crash | `Match_failure`, exit code 2 | **`crash`** with the message `Pattern matching failed`, not `decline` |
+| exit codes are read | exit 1 / exit 3 | **`reject`** / **`out-of-memory`** |
+| a signal death is not an exit code | real `SIGSEGV` | **`signal-11`** |
+| a launch failure is void | a non-executable file as the binary | **`void-launch`** at 2,284 kB, i.e. the 0.00 s / ~2 MB fingerprint from part 270 §4 |
+
+### 4. Divergence #4, re-measured on the whole non-perf corpus (the OCaml harness, 17 s)
+
+179 pinned non-`perf` fixtures × 3 binaries, core 3, lanes read from the pin table, wall 300 s (verdict-only: a
+generous wall can make a run slower, never different). `/tmp/opencode/harness/d4_full.tsv`, `d4_r5.tsv`:
+
+| binary | accept | reject | decline | `good/` verdicts moved | crashes | pin mismatches |
+|---|---|---|---|---|---|---|
+| `pristine` (landed `bean.exe`) | 104 | 63 | **12** | — | 0 | **0** |
+| `bean_r4` | 104 | **75** | 0 | 0 | 0 | — |
+| `bean_r5` | 104 | **75** | 0 | 0 | 0 | — |
+
+The `pristine` column is the proof of the instrument: 179/179 committed pins reproduced, including the 12
+`decline` rows, so the exit-code capture and the pin resolution are right. The cure then moves **exactly** the 12
+divergence-#4 fixtures from abstention to rejection and **nothing else**: the accept count is unchanged at 104 (no
+`bad/` fixture became accepted), the reject count gains 12, every one of them with bean's own certification and
+leanchecker's own reason beside it (part 270 §5, where the reference rejects all 12 in 0.03 s at ~60 MB). This is
+the 142-fixture shell measurement of part 271 reproduced on a **superset** by a different instrument.
+
+`level-imax-leq` now rejects `body type mismatch (at line 76)` (Lean: *declaration type mismatch, 'down' has type
+`Type (imax u v) → Type (imax u v)` but expected … `→ Sort (imax u v)`*) and `nat-rec-rules` rejects `argument type
+mismatch (at line 128)` (Lean: *application type mismatch `Nat.rec …`*) — both only reachable once bean stops
+abstaining on its own level-parameter **name** (part 271 §4).
+
+There is no resource excuse for the 12 abstentions, and the same harness now measures both sides (`/tmp/opencode/harness/ref12.tsv`, leanchecker in its official 4 GB envelope): bean's 12 rejections cost **3,796–6,676 kB in 0.02 s** each; leanchecker's 12 rejections of the same bytes cost **60,012–61,536 kB in 0.04 s**. Peak RSS is `wait4` rusage, not a `/proc` sample.
+
+### 5. Route 5: the rename made alias-free
+
+route 4 renames bean's invented level parameters onto the export's with `List.fold_left2 subst_level_param` —
+substitutions applied one after another. bean's derived list is `[its fresh elim name] @ the inductive's own
+exported names`; the export's is its own list. If those two lists are a permutation of each other, after `u → v`
+the occurrences that were already `v` are indistinguishable from the ones just renamed, and the next substitution
+rewrites both: **capture**. No corpus fixture is such a permutation today, but a check whose soundness depends on
+what the input files happen to contain is not a check. `cand_route5/kernel.ml` renames through fresh intermediates
+generated by the kernel's own collision-checked level-name generator (`elim_param_name`), avoiding both lists, so
+neither pass can alias. Measured identical to route 4: 12 rejections, 104 accepts, 0 movements, 0 crashes.
+
+### 6. Footprint of the cure (the `loc-check.sh` rule, `wc -l`)
+
+kernel **1,183** (budget 1,550) · bean tier **651** — unchanged, the scanner fix replaced one line (budget 760) ·
+kernel+bean **1,834** (budget 2,000) · kernel+mean **1,968** (budget 2,000). Inside every budget, with the mean
+footprint the tight one (32 lines of headroom).
+
+### 7. What still gates the landing (nothing landed yet)
+
+The cure is measured but not in the tree, and under OWNER-ABSENT MODE a landing needs a green **full** gate on an
+uncontended box:
+1. the `repin3` bean re-derivation sweep holds the box (269/476 rows at 14:24Z, `strata-host` at 555 % CPU), and a
+   `corpora-check` leg measured under that load is not a leg — its 30 s lane decisions would be contention
+   artifacts (part 269);
+2. `dune build` would swap `_build/default/bean/bean.exe` under the running sweep (part 271 §6), so the repo build
+   waits for the sweep;
+3. the 4 `dune runtest` suites must pass: the cure changes `derive_recursor`, `check_decl` and `add_block`, which
+   the property suites exercise;
+4. the 23 `perf` fixtures (6 of them `slow-ok`, 6 GB / 600 s) must be verdict-checked, uncontended;
+5. the bean⇄mean differential (`scripts/mean-corpus-sweep.sh`) must be run: the kernel is **shared**, so mean's
+   verdicts are affected by the same three functions.
+
+The 12 `decline` pins become `reject` pins at landing. That is honest re-pinning, not any of the owner stop
+conditions: no gap tag is added or closed (those 12 rows carry no tag), no fixture is dropped or re-scoped, no
+budget moves, no `good/` verdict moves, and the corpus then agrees with leanchecker on 12 more fixtures instead of
+recording a bean abstention where Lean has a verdict.
+
+The landing step itself is prepared as `/tmp/opencode/harness/apply_cure.ml` (OCaml, `--dry-run` measured): it
+reports **kernel 1,183 / bean tier 651 / kernel+bean 1,834 / kernel+mean 1,968** under the same `wc -l` rule
+`loc-check.sh` applies, and re-pins **12 rows `decline → reject` with 190 rows untouched**, refusing unless every
+one of the 12 targets is currently a `decline` row, none is under `good/`, and no budget is exceeded; it keeps the
+previous table at `/tmp/opencode/harness/expected.before_cure.tsv`.
+
+### 8. Traps hit while replacing the shell with OCaml (all found by measurement, not by review)
+
+- `Array.to_list Sys.argv` **includes argv[0]**: the harness tried to verify its own binary as a fixture.
+- `int_of_string` on `"/proc/meminfo`'s `"8785168 kB"` fails, so every content stamp silently returned −1.
+- `struct rusage.ru_maxrss` is **kilobytes on Linux**: dividing by 1024 reported a 1.5 GB process as 1,433 kB.
+- Two record types in one file both have a `tag` field: without annotations the field access resolved to the
+  **later** definition and the pin row was inferred as a lane.
+- `/proc` is racy: a pid vanishing between `readdir` and `is_directory` raised `Sys_error` and killed a 537-row
+  campaign at row ~40.
+- `ocamlfind … | head -20 && echo BUILT` reports success when the **compile failed** (`head`'s status wins): two
+  runs used the previous, lane-blind binary and ran both lanes on every fixture. `set -o pipefail` from then on.
+- a relative fixture path with no `--root` is a refusal, not a miss: `measure: 1 fixture name(s) resolve to
+  nothing`, exit 2 — the shape a shell loop would have recorded as 179 identical rows.
+
+### 9. Follow-ups this part creates
+
+- after the sweep releases the box: uncontended `dune build && dune runtest --force && corpora-check && ocamlopt-check
+  && loc-check` with the cure applied and the 12 pins re-pinned, then the `mean` differential, then land;
+- `upstream-draft/checkers/{bean,mean}.yaml` must be refreshed **after** the cure lands: they currently describe
+  bean's 12 abstentions, which stop being true on that commit;
+- divergence #3 (`Fintype.subsingleton`) stays the next semantic item: `bad/bugs/rec-type-proof-irrel` is the same
+  class in the live corpus (bean abstains because it will not unfold `id` in a minor premise; Lean rejects the
+  declaration) and route 4/5 do not touch it — measured, still `decline`.
+
+### 10. What the in-flight re-derivation is showing so far (provisional; the sweep is still running)
+
+At 283/476 rows the flags are 4 `slow-verdict` (`bad/perf/proj-applied-struct-bad` reject in the 6 GB lane,
+`fueled-chain`, `magma-list-deep-n21`, `magma-list-pair-n7`) and **15 `UNCONFIRMED`** — no verdict for bean at
+2 GB / 30 s *or* 6 GB / 600 s. Thirteen of those fifteen are **live-corpus-only**: `ite-taken-branch{,-bad}`,
+`proj-applied-struct{,-arg-bad}`, `proj-lazy-struct`, `short-circuit-and{,-bad}`,
+`unfold-before-literal{,-fallback}` and `grind-field-kernel-cancel` are not in the committed 202 rows at all; only
+`magma-list-deep-n36` and `magma-list-pair-n21` are pinned, and those are the owner's
+`beyond-harness-(…);slow-ok` pair.
+
+One row is not a contention artifact: `bad/perf/short-circuit-and-bad` produced no verdict in the slow lane at
+**load1 = 1.31** — genuinely over 600 s on a nearly quiet core — while its neighbours were measured at load1
+10–13. By the sweep's own protocol an `UNCONFIRMED` is never installed as a pin, so nothing follows from these
+rows yet; they are the shape of the perf question queue item 2 opens, and the missing half of the evidence is the
+**reference column on the same bytes**, which is the first thing the OCaml harness measures once the box is free.
+
+---
+
+## PART 273 (2026-12-09) — mean reproduces 201 of the 202 re-pinned fixtures; the one divergence is a scanner
+## classification cured in one line; the harness invented a stop condition, and a wrong binary invented a verdict;
+## divergence #8 gets a measured ground truth and a candidate
+
+All tables here are `/tmp/opencode/harness/measure.ml`: lanes taken from the pin table's own tags, `setrlimit`
+applied in the forked child before `execv`, peak RSS from `wait4` rusage, every row stamped with wall, cpu,
+load1, MemAvailable and the pinned core's frequency.
+
+### 1. The divergence: `arena/bad/bugs/orphan-rec.ndjson`
+
+The mean differential over the 202 re-pinned fixtures in the gate lanes (mean vs bean's pins, core 1,
+`/tmp/opencode/harness/mean_sweep.tsv`: 123 accept / 76 reject / 2 timeout / **1 decline**, 0 crashes, 0
+void launches) disagrees with bean's table in exactly one row:
+
+| binary | verdict | wall | peak | what it said |
+|---|---|---|---|---|
+| bean (cured) | reject (1) | 0.02 s | 4,024 kB | `rejected: recursor without inductive (the export names no inductive for it)` |
+| mean, before the fix | **decline (2)** | 0.02 s | 7,328 kB | `declined: recursor without inductive` |
+| `leanchecker --from-export`, official 4 GB / 600 s | reject (1) | 0.04 s | 60,444 kB | `Lean default kernel rejects the solution: while replaying declaration 'inc…` |
+
+The cause is one line of classification asymmetry between the two scanners — not the kernel, not mean's
+parallel machinery. `bean/bean_scanner.ml:228` raises `Bad` ("policy rejection → exit 1") where
+`mean/mean_scanner.ml:141` raises `Scan` ("outside mean's claims → exit 2") for the same condition: an
+`inductive` record whose recursor lists nothing in `all`. Lean rejects such an export (the recursor names a
+constant the file never declares), and *both* scanners already reject the neighbouring shape (`all` covering the
+wrong set) with `Bad`. A sweep of both scanners' raise sites finds this as the only asymmetry: every other
+`Scan` site matches bean's, and every other `Bad` site matches bean's. Cure:
+
+```
+- if ids = [] then raise (Scan "recursor without inductive");
++ if ids = [] then raise (Bad "recursor without inductive (the export names no inductive for it)");
+```
+
+Measured after it, same tree, same bytes: bean rc=1 and mean rc=1 with the identical message and line
+(`… (at line 18)`), leanchecker rc=1. `mean/mean_scanner.ml` stays 283 lines (one line replaced, not added);
+kernel+mean stays 1,968 / 2,000. The differential was then re-run with **bean as the baseline binary** and mean
+as the comparison (`/tmp/opencode/harness/mean_diff_after.tsv`, 17:49Z): **clean** — 202 fixtures × 2 binaries =
+404 rows, `moved(good/ vs baseline)=0`, `moved(bad/ vs baseline)=0`, crashes 0, void-launches 0, usage-errors 0,
+**pin-mismatches 0**. bean reproduces all 202 re-pinned rows and mean reproduces every one of bean's verdicts in
+the same lane.
+
+The slow legs of the same sweep are worth having on the record, because they are the ones a reviewer asks
+about: mean `grind-ring-5` accept 36.20 s / 1,176,380 kB; `fueled-chain` accept 308.57 s / 2,859,616 kB;
+`magma-list-deep-n21` accept 84.21 s / 1,049,720 kB; `magma-list-pair-n7` accept 174.37 s / 2,211,288 kB;
+`magma-list-deep-n36` no verdict at 600.15 s / 1,877,380 kB; `magma-list-pair-n21` no verdict at 600.17 s /
+2,691,244 kB. The last two are the pinned `timeout` rows, and they are the two fixtures where **leanchecker
+itself bad_allocs at 4 GB** — `timeout` there is the honest pin, not a bean failure.
+
+### 3. A comparator that invented a stop condition
+
+`measure.ml`'s first comparison defined the baseline as *the first binary in the first lane*. For a fixture that
+only runs in the slow lane (its pin tag says `slow-ok`), that compares the slow row against a lane it was never
+run in, and against a verdict of `-`. On the sweep above it printed **`moved(good/)=6`** and exited 4 with
+"STOP CONDITION: a good/ fixture's honest verdict moved" — on a run in which mean matched every slow-lane pin
+(six `good/perf` rows: accept, accept, accept, timeout, timeout, accept, exactly as pinned).
+
+The baseline is now **per fixture and per lane**; pins are checked against baseline rows only; `crash`,
+`void-launch`, `usage-error` and "fixture with no rows" each have their own counter and their own exit code.
+Re-deriving the report from the table already on disk — `measure --report mean_sweep.tsv`, no re-measuring —
+gives the true totals:
+
+```
+totals: fixtures=202 rows=202  moved(good/ vs baseline)=0  moved(bad/ vs baseline)=0
+        crashes=0  void-launches=0  pin-mismatches=1  fixtures-with-no-rows=0
+```
+
+A tool that cries stop-condition wolf is worse than no tool: those six phantom movements would have been an
+owner-gated halt over a bug in the comparator. Two more defects found while in there: rows were block-buffered
+(a 30-minute sweep that prints nothing until it ends is indistinguishable from a wedged one), and the child's
+stdout was discarded — leanchecker writes its counterexample on stdout, and a table without the *reason* cannot
+support a divergence investigation. `flush stdout` had to become `flush Stdlib.stdout`, because this file opens
+`Unix` and `Unix.stdout` is a `file_descr`: the per-row flush written last tick had never compiled, which is
+itself the lesson about editing without rebuilding.
+
+### 4. A wrong binary invented a verdict
+
+While measuring divergence #8 I passed `bin/lean --from-export` instead of `bin/leanchecker --from-export`
+(the protocol erratum at part 20 says this exact trap once already). Lean 4.36 prints
+`unrecognized option '--from-export'`, then its help text, and **exits 1** with 46,316 kB resident: by exit code
+a reject, and far too large for the void-launch fingerprint (126/127 at ~2 MB). The harness recorded `reject`.
+The fabrication shape was the same one this project has paid for repeatedly; only the path was new.
+
+Now the usage complaint is in the `interesting` needle list, so it reaches the message column; a non-zero exit
+whose message is a usage failure is classified **`usage-error`** and is never a verdict; and the report refuses
+the whole table with exit 8. Self-tested back to back on the same fixture:
+
+| invocation | recorded | harness |
+|---|---|---|
+| `lean --from-export FILE` | `usage-error` | exits 8: "nothing here is a verdict" |
+| `leanchecker --from-export FILE` | reject (1), 0.04 s, 60,360 kB | clean |
+
+and the 12 divergence-#4 fixtures were re-measured with the correct binary (`/tmp/opencode/harness/ref12_recheck.tsv`):
+reject, 0.04 s, 60,180–61,540 kB each. Part 272's reference column stands.
+
+**§4b The reference toolchain, and the one invocation that is the ground truth.** The reference sweep is not a
+script any more: it is one `measure.ml` invocation, with the lanes read from the pin table rather than from a
+shell variable.
+
+```
+export PATH=/tmp/opencode/lean436/lean-4.36.0-linux/bin:$PATH
+export LD_LIBRARY_PATH=/tmp/opencode/lean436/lean-4.36.0-linux/lib
+harness/measure --core <c> --retry 3 \
+  --bin leanchecker=/tmp/opencode/lean436/lean-4.36.0-linux/bin/leanchecker --flag --from-export \
+  --lane official=4000000:600 --root corpus=$PWD/tests/corpora --fixtures <list> --out <table.tsv>
+```
+
+`scripts/official-ground-truth.sh` is deleted by this part: it was a shell duplicate of the harness (its own
+header documented the void-row lesson that `measure.ml` now enforces as a classifier), and the owner's ruling of
+2026-12-09 is that measurement infrastructure is OCaml. What only that file carried — how to restore the
+toolchain if `/tmp` is wiped — moves here:
+
+```
+curl -fsSL --retry 3 -o /tmp/opencode/lean-4.36.0-linux.tar.zst \
+  https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst
+sha256sum -c <<< '2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  /tmp/opencode/lean-4.36.0-linux.tar.zst'
+mkdir -p /tmp/opencode/lean436 && tar --zstd -xf /tmp/opencode/lean-4.36.0-linux.tar.zst -C /tmp/opencode/lean436
+```
+
+607,649,028 B compressed, 3.1 GB unpacked, reporting `Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit
+611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)`. **State of the toolchain today (checked 18:3xZ):** the
+compressed tarball is no longer on disk — it was removed to reclaim space, and `/` has 59 G free — so the recipe
+above is a *restore* path, and every reference row in this PLAN was measured against the unpacked tree
+`/tmp/opencode/lean436/lean-4.36.0-linux`, which is present. Two provenance facts, established by reading that
+tree rather than inferring it: `bin/leanchecker`'s own source is `src/lean/LeanChecker.lean` (§5b), so the
+reference is **Lean's own checker**, not an arena-patched binary; and `bin/` also contains files that are not
+part of a Lean release as far as I can tell — `leanchecker-paranoid` (9,727,784 B, provenance not established),
+and `con-leche`, `con-ron`, `cadical`, `clang`, `ld.lld`, `nanoda_bin`, `beam-daemon`, `lean-beam`, of which
+`con-leche` and `con-ron` are names of *arena entrants* (`arena_master/checkers/con-leche.yaml`,
+`con-ron.yaml`). Nothing this project invokes touches them; the reference remains `bin/leanchecker` and the
+kernel it drives is `lib/lean/libleanshared.so`. Its exit-code law, which the harness now encodes: 0 accept,
+1 reject, 124 wall, 126/127 launch failure, 134 (`signal-6`, SIGABRT from `GNU MP: Cannot allocate memory`) is
+the reference running out of memory — an observation about the reference, never a reject. leanchecker needs
+3.3–3.6 GB of *virtual* address space even on a two-line tutorial fixture while its peak RSS is ~60 MB, so a row
+under VM pressure can die in the loader at ~2 MB; that is a void row, not a verdict.
+
+### 5. Divergence #8 (`bad/bugs/rec-type-proof-irrel`): the ground truth
+
+| binary | verdict | wall | peak |
+|---|---|---|---|
+| bean (cured) | decline (2) | 0.02 s | 6,908 kB |
+| mean | decline (2) | 0.02 s | 9,956 kB |
+| `leanchecker --from-export`, official envelope | **reject (1)** | 0.04 s | 61,512 kB |
+
+bean's abstention is `derive_recursor`'s last hedge (kernel.ml:1061-1064): bean synthesizes the recursor type,
+renames its own level-parameter names onto the export's, asks `is_def_eq` against the exported type, and when
+that answers *false* it raises `Declined` — "bean cannot yet certify this variant (open)". The traced kernel
+copy `/tmp/opencode/beanv4/d8trace` (a scratch probe, 23 trace lines, no semantic change) shows where it
+actually fails, at the minor premise's motive argument:
+
+```
+TRACE pi NOT-PROP  type=Bool  Bool.false                     … two earlier pairs, not proofs
+TRACE pi TYPES verdict=false  (Box Bool.false)  ||  (Box.mk Bool.true)
+TRACE RECURSOR Q.rec defeq=false
+bean: declined: recursor synthesis mismatch (bean cannot yet certify this variant) (open) (at line 443)
+```
+
+bean's own synthesized minor applies the motive to `Box.mk Bool.false`; the export applies it to
+`id (Box Bool.false) (Box.mk Bool.true)`, whose whnf is `Box.mk Bool.true`. Proof-irrelevance fires (the type
+`Box Bool.false` is a Prop) and compares the two proofs' *types* — `Box Bool.false` against `Box Bool.true` —
+which are not defeq. bean's `false` is a correct answer about those two terms.
+
+The decisive experiment is on the export, not on bean's defeq. A **scratch** truncation (lines 1–461 of the
+fixture in `/tmp/opencode/harness/scratch_d8_nothm.ndjson`: the same inductive and the same forged recursor, the
+final theorem dropped — no corpus fixture was added, removed or re-scoped) gives:
+
+```
+leanchecker --from-export scratch_d8_nothm.ndjson → reject, 0.04 s, 59,760 kB
+  Lean default kernel rejects the solution: Invalid recursor Q.rec
+```
+
+So Lean does **not** accept this recursor declaration: it calls it invalid, in words, on this file. bean
+detects the same defect and files it as an abstention. The divergence is bean's *classification*, not its
+defeq — and the hedge at kernel.ml:1061 is the last place in `derive_recursor` where a detected mismatch is
+not a verdict. (§5b gives the mechanism from the reference's own shipped source.)
+
+### 5b. The reference toolchain ships its own source, and it states the recursor law exactly
+
+`/tmp/opencode/lean436/lean-4.36.0-linux/src/lean/` is the source tree of the binary this project measures with.
+Two files settle divergence #8's open question — *what does Lean 4.36 actually verify about a recursor* —
+without reading a copy of GitHub:
+
+- **`src/lean/LeanChecker.lean`** (© 2023 Kim Morrison; authors Kim Morrison, Sebastian Ullrich) is
+  `bin/leanchecker` itself. `--from-export` dispatches to `checkExport` (`:60-90`): parse the export, **erase
+  `Quot.mk`, `Quot.lift`, `Quot.ind`** from the constant map — "Lean's kernel interprets just the addition of
+  `Quot` as adding all of these so adding them multiple times leads to errors" — replay what is left, and print
+  exactly one of `Lean default kernel accepts the solution` (return 0) or `Lean default kernel rejects the
+  solution: <e>` (return 1). Then a **quotient post-check**: put `Quot` and those three constants back from the
+  *original* map and require `info == info'` for each, else `Quotient post-check rejects the solution: <e>`
+  (return 1). So the arena-facing verdict is Lean's replay verdict plus a quotient identity post-check, with no
+  arena-side judgement in between; `lean4lean` is the sibling tool of a separate kernel (`:147-149`).
+- **`src/lean/Lean/Replay.lean`**, `:19-20`: "replay does not send constructors or recursors in `constantMap` to
+  the kernel, but rather checks that they are identical to constructors or recursors generated in the
+  environment". `.ctorInfo` and `.recInfo` are *postponed*, never sent to the kernel (`:124-128`); the
+  `.inductInfo` is handed to the kernel as `Declaration.inductDecl` (`:120`), which is what makes the C++ kernel
+  derive the constructors and recursors itself (`add_inductive_fn` and its `check_recursors`, upstream
+  `src/kernel/inductive.cpp` @ 611c117, which type-checks the *derived* recursor and its computation rules — it
+  never sees the export's recursor at all). Then `checkPostponedRecursors` (`:159-164`) compares the export's
+  `ConstantInfo` with the kernel-derived one by **`==`** — structural equality of the record, including its
+  `type` — and throws `Invalid recursor <name>` on inequality, `No such recursor <name>` if the inductive
+  generated none. Per-declaration kernel failures are wrapped as `while replaying declaration '<name>': …`
+  (`:136`), which is the message the full `rec-type-proof-irrel` file produced in §5.
+
+**The law, in one line:** an export's recursor must be *identical* to the recursor the kernel derives from that
+inductive block — not merely definitionally equal. bean's test is `is_def_eq` (`kernel.ml:1062`). The two sides
+of that difference are not symmetric:
+
+- **bean's `false` side — divergence #8, measured.** If bean's defeq answers *not equal*, the two types are a
+  fortiori not identical, so Lean's `==` fails too and Lean rejects the file. bean abstaining there is an
+  abstention on a file the reference **rejects**, and `cand_d8`'s rejections are rejections Lean itself makes
+  (`Invalid recursor Q.rec`). This inference is only as good as bean's defeq verdict, which the trace probe
+  checked on this fixture: `Box Bool.false` and `Box Bool.true` are not defeq, and bean's `false` is a correct
+  answer about those two terms.
+- **bean's `true` side — an exposure that exists today, before any cure.** Defeq is coarser than identity, so an
+  export can state a recursor type *definitionally* equal to but not identical with the derived one: Lean calls
+  that `Invalid recursor` and rejects; bean accepts. bean is not made *unsound* by this: `kernel.ml:1064`
+  installs bean's own derived shape under the export's level names (`Decl.Recursor { s with levels = r.levels;
+  ty = ty_r }`), never the export's `ty`, so a forged-but-defeq type never enters bean's later `I.rec`
+  resolutions. But the **verdict** disagrees with Lean in the dangerous direction — an accept on a
+  `bad`-shaped file — and that has never been measured. It is measurable without touching the tree: a scratch
+  instrument that logs at `derive_recursor` every case where `is_def_eq` passes but `ty_r` and `r.ty` are not
+  structurally identical, swept over the 123 pinned `accept` rows and the live corpus. Queued as item 7.
+
+The same source also says something about `Quot` this project has not tested: the reference **drops**
+`Quot.mk/lift/ind` before replay and re-checks them by identity afterwards. An export that declares them itself
+is therefore not judged the way a naive replay would assume. bean's own handling of `Quot` constants in exports
+is unmeasured against that; recorded as a lead, not a finding.
+
+### 6. Candidate `cand_d8` (scratch, not landed)
+
+`/tmp/opencode/beanv4/cand_d8_kernel.ml`, built as `/tmp/opencode/beanv4/d8fix/bean_d8` with bare `ocamlopt`
+via `harness/build`: the failure arm raises `TypeError "invalid recursor <name>"` — Lean's message shape — where
+it now raises `Declined`. Measured on 13 fixtures (`/tmp/opencode/harness/d8_cand.tsv`, pristine = the gated
+bean.exe at md5 `46405d4f…` copied out of `_build` so the sweep was never disturbed):
+
+- the 12 divergence-#4 fixtures: **identical verdicts** (all reject), same line, same reason, bean slightly
+  lighter (3,748–4,028 kB);
+- `bad/bugs/rec-type-proof-irrel`: `decline` → **reject**, `invalid recursor Q.rec (at line 443)` — the verdict
+  Lean records for the same bytes.
+
+And the risk case, measured: `good/perf/gf3-matrix-product` — the only `good/` fixture in the live corpus that
+abstains — is **unchanged** `decline` (0.18 s, 33,464 kB), because its abstention is a different class
+entirely: `literal application of Nat.pow is outside bean's verified claims`. Its reference row is itself
+interesting: `leanchecker --from-export` at the official 4 GB / 600 s envelope **dies** — `GNU MP: Cannot
+allocate memory (size=76248)`, SIGABRT (`signal-6`), 6.75 s, 670,296 kB. So the reference has *no verdict* on
+that fixture while bean declines for a capability reason.
+
+`cand_d8` converts a detected mismatch into a rejection everywhere it fires. That is Lean's position on
+`rec-type-proof-irrel`, but bean's defeq is not Lean's, so the exposure is one-directional and known: a
+legitimate export bean cannot match would become a wrong reject. Before anything of this kind is landed the
+exposure must be measured — the 179 pinned non-`perf` fixtures pristine-vs-candidate, the 238 live fixtures,
+and the grh cone/prefix — and any `good/` movement is a STOP-AND-ASK, not a landing.
+
+**What the already-measured corpus says about that exposure (part 273 §6a).** The hedge at `kernel.ml:1061` is
+an exit: when it fires bean raises `Declined` and bean exits 2 immediately. The gated `corpora-check` run on
+the cured tree (1,492 s, rc=0, "all 202 pinned fixtures match") therefore carries information about where the
+hedge *cannot* be firing: the pin table has 123 `accept`, 77 `reject`, 2 `timeout` and **zero `decline`** rows,
+so no pinned fixture — and in particular no `good/` fixture — reaches that hedge inside its lane. The two
+`good/` rows with no verdict (`magma-list-deep-n36`, `magma-list-pair-n21`) ran the full 600 s without exiting,
+which is the same fact read from the other side. So on the pinned corpus the blast radius of `cand_d8` is
+*provably confined to `bad/` fixtures*, and the 13-fixture measurement above is consistent with it. What that
+argument does **not** cover is the 45 live-corpus names outside the pin table and the grh exports, which is why
+§6's measurement list stays on the plan rather than being replaced by the argument, and why `cand_d8` is not
+in the tree being landed today.
+
+### 7. STOP-AND-ASK (recorded, not acted on)
+`good/perf/gf3-matrix-product` cannot be pinned honestly today: bean declines it (Nat.pow literal gate, 33 MB /
+0.18 s) and the official reference OOMs on it (SIGABRT at 670 MB, 6.75 s), so there is no reference verdict to
+agree or disagree with. Recording it needs a tag (`beyond-harness-(…)`, `gap`, or a lane) and tags are
+owner-only. Question for the owner: is "reference OOMs, bean abstains on a capability it does not claim" an
+accepted state for a `good/` fixture, or is bean-arith work on `Nat.pow` literals in scope? No action taken;
+independent queue items continue.
+
+### 8. The queue this part sets up (commands fixed here so the next ticks execute rather than decide)
+
+1. finish the differential re-run and land the cure (§1): `measure --report` totals must show 0 pin mismatches,
+   0 `good/` movements, 0 crashes; then `dune runtest --force` + `scripts/corpora-check.sh` + `ocamlopt-check` +
+   `loc-check` on the final tree, `jj describe`, `jj bookmark set main -r @`, `jj git push --bookmark main`,
+   `gh run watch --exit-status`;
+2. **reference column on all 238 live fixtures** — the part 270 column is unusable because 120 of its 238 rows
+   were launch failures recorded as verdicts. Invocation, and the name list resolves 238/238 under this root
+   (`--list`, checked 18:2xZ):
+   ```
+   export PATH=/tmp/opencode/lean436/lean-4.36.0-linux/bin:$PATH
+   export LD_LIBRARY_PATH=/tmp/opencode/lean436/lean-4.36.0-linux/lib
+   harness/measure --core 3 --retry 3 --root live=/tmp/opencode/arena_live \
+     --bin leanchecker=/tmp/opencode/lean436/lean-4.36.0-linux/bin/leanchecker --flag --from-export \
+     --lane official=4000000:600 --fixtures harness/live238.txt --out harness/live238_ref.tsv
+   ```
+3. **bean and mean re-derivation on the live corpus with the landing binaries** (the finished 476-run `repin3`
+   sweep measured the pre-cure `bean.exe`), in both gate lanes at once — `--lane default=2000000:30
+   --lane slow=6000000:600` with **no `@tag`**, so the 6 GB / 600 s leg runs for the live fixtures too, which is
+   what the 11 no-verdict names need before anything can be said about them:
+   ```
+   harness/measure --core 3 --retry 2 --root live=/tmp/opencode/arena_live \
+     --bin bean=harness/bean_landed.exe --bin mean=harness/mean_landed.exe \
+     --lane default=2000000:30 --lane slow=6000000:600 \
+     --fixtures harness/live238.txt --out harness/live238_beanmean.tsv
+   ```
+   `bean_landed.exe` md5 `46405d4feb59071ac30d06e51fd8d166`, `mean_landed.exe` md5 `ffe8d97d13547b18d97dc1f03f6d588a`:
+   both copied out of `_build/default` so no sweep ever measures a binary a later `dune build` could rewrite.
+   Then reconcile with `harness/repin_report` (AGREE / DISAGREE / NEW / UNCONFIRMED) before any install is
+   proposed; installing unpinned fixtures is fixture-family work (STOP-AND-ASK), and tagging them is gap-tag
+   work (STOP-AND-ASK).
+4. **`cand_d8` exposure sweep**: pristine-vs-candidate on the 179 pinned non-`perf` fixtures, then the 238 live
+   fixtures, then the grh cone/prefix; any `good/` movement is STOP-AND-ASK (§6a says why the pinned result is
+   already constrained, and why that is not a substitute for measuring);
+5. divergence #3 (`Fintype.subsingleton`): run the built-but-never-run instrument
+   `/tmp/opencode/beanv4/f1diag5` on the minimized cone, uncontended;
+6. only after the cure is landed: refresh `upstream-draft/checkers/{bean,mean}.yaml`, item by item —
+   `rev:` to the landing commit and the new CI run id; the footprint quotes (line 4-5 and the description's
+   "1,767 auditable OCaml lines / 1,144-line kernel / 623-line tier" → **1,183 + 651 = 1,834**, kernel+mean
+   1,929 → **1,968**); the green-leg sentence (four suites / **64** tests, not 21; corpora-check 202/202 on the
+   landing commit); the divergence list, where item (e) currently asserts "every divergence bean is currently
+   known to have is **over-strict** (reject/decline/no-verdict where Lean accepts)" — divergence #8 is exactly
+   the shape that sentence does not cover (leanchecker **rejects** and bean *declines*), and after this landing
+   the 12 recursor abstentions no longer exist, so the sentence and the divergence enumeration both have to be
+   re-derived from the pin table rather than inherited; and `mean.yaml`'s sweep numbers, which the differential
+   table now supersedes. Publication stays on HOLD for owner sign-off.
+7. **the other side of the recursor law** (§5b): a scratch instrument that reports, at `derive_recursor`, every
+   export where bean's `is_def_eq` accepts the exported recursor type while it is *not* structurally identical to
+   bean's derived one — the shape Lean 4.36 calls `Invalid recursor` and bean currently waves through. Sweep it
+   over the 123 pinned `accept` rows and the live corpus, uncontended, verdict-neutral scratch only. If it fires
+   anywhere, bean has an under-strict verdict divergence (an accept where the reference rejects) and that is a
+   kernel-semantics question for the owner before any code changes.

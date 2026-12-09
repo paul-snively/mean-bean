@@ -138,7 +138,7 @@ module Scan (B : Kernel.BACKEND) = struct
       @ List.map (fun c -> let (cn, cty, nf) = c3 c in ( cn
           , Decl.Constructor { levels = levels_of sc c; ind = nm "induct" c ; ty = cty ; n_fields = nf }) ) ctors
       @ List.map (fun r -> let ids = List.map jnum (jarr (fld "all" r)) in
-          if ids = [] then raise (Scan "recursor without inductive");
+          if ids = [] then raise (Bad "recursor without inductive (the export names no inductive for it)");  (* Lean: "unknown constant". A recursor declaration that covers nothing is a defect in the export, the same class the next line already rejects for a malformed list — and bean already classifies it that way (bean_scanner.ml:228). mean abstaining where bean and leanchecker both reject is a divergence, not a hedge (PLAN part 273). *)
           if List.length ids <> List.length tids || not (List.for_all (fun a -> List.mem a tids) ids)
              || not (List.for_all (fun t -> List.mem t ids) tids)
           then raise (Bad "recursor does not cover its inductive block"); (* split/subset/duplicate mutants are forged: Lean 3.1.0 writes the full mutual closure in `all` *)

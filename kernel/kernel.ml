@@ -1028,34 +1028,55 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   (* The gate for exported recursors, replacing any metadata check: rebuild the
      kernel's own recursor type and require is_def_eq against the export, plus
      the exact derived level-parameter list. The ONLY way a recursor enters. *)
+  (* α-rename level parameters by POSITION. Substituting one after another aliases when the two
+     lists are a permutation of each other: after `u -> v` the occurrences that were already `v` cannot be
+     told apart from the ones just renamed, and the next substitution rewrites both. So the rename goes
+     through fresh intermediates that collide with neither list — the same collision-checked generator
+     `eliminator` uses to invent its own elim level name. *)
+  let rec fresh_level_names avoid = function
+    | 0 -> [] | k -> let nm = elim_param_name avoid in nm :: fresh_level_names (nm :: avoid) (k - 1)
+  let rename_level_params from_ to_ ty =
+    let fs = fresh_level_names (from_ @ to_) (List.length from_) in
+    let t = List.fold_left2 (fun acc a f -> subst_level_param acc a (Level.param f)) ty from_ fs in
+    List.fold_left2 (fun acc f b -> subst_level_param acc f (Level.param b)) t fs to_
   let derive_recursor env n d = match d with
     | Decl.Recursor r -> begin match Env.lookup env r.ind with
         | Some (Decl.Inductive i) -> if r.n_motives > 1 then derive_flat env n r i
-          else begin let s = synth_recursor env r.ind i in if not (is_def_eq env s.ty r.ty) then raise (Declined
+          else begin let s = synth_recursor env r.ind i in
+            (* Lean's check_recursors states the level-parameter count as a fact about the declaration
+               ("incorrect number of universe levels parameters for 'I.rec', #1 expected, #2 provided"). bean
+               has both lists, so it asks that first: a count disagreement is a certified defect in the export,
+               whereas a defeq failure between differently-levelled types proves only that bean cannot compare
+               them, which is the honest abstention. Same order the flat path already uses (kernel.ml:994). *)
+            if List.length s.levels <> List.length r.levels then raise (TypeError
+                ("recursor level parameter count mismatch for '" ^ n ^ "': #"
+                 ^ string_of_int (List.length s.levels) ^ " expected, #"
+                 ^ string_of_int (List.length r.levels) ^ " provided"))
+            (* A declaration's universe-parameter NAMES belong to the declaration: Lean's own recursor has
+               whatever name the file gives its `levelParams`, and bean's `eliminator` invents one. Comparing
+               the two by name makes bean abstain on its own naming, so compare by POSITION: rename bean's
+               parameters onto the export's, in order, then compare the types. `levels` and `ty` are renamed
+               together, and what is installed is bean's shape under the export's names, so every later
+               `I.rec <levels>` in the same file resolves against the file. *)
+            else let ty_r = rename_level_params s.levels r.levels s.ty in
+            if not (is_def_eq env ty_r r.ty) then raise (Declined
                 "recursor synthesis mismatch (bean cannot yet certify this variant) (open)")
-            else if not (List.equal Name.equal s.levels r.levels) then
-              raise (TypeError "recursor level parameter mismatch") else Decl.Recursor s end
+            else Decl.Recursor { s with levels = r.levels; ty = ty_r } end
         | _ -> raise (TypeError "recursor without inductive") end | _ -> d
 
   (* Lean rejects a declaration listing the same universe parameter twice *)
   let no_dup_levels ls =
     if List.length (List.sort_uniq Name.compare ls) <> List.length ls then
-      raise (TypeError "duplicate level parameter") let check_decl env d : unit =
-    (* TYPE well-formed = closed + own unique level params + sort-of-sort *)
-    let wf ty levels =
-      if not (is_closed ty) then raise (TypeError "open declaration");
-      no_dup_levels levels;
-      check_levels ty levels; as_sort env (infer env [] ty) in
-    (* body: level-checked, inferred, and defeq-verified against the type *)
-    let body_checked levels ty body =
-      if not (is_closed body) then raise (TypeError "open declaration");
-      check_levels body levels;
-      if not (is_def_eq env (infer env [] body) ty) then raise (TypeError "body type mismatch") in match d with
-    | Decl.Axiom { levels; ty; _ } -> ignore (wf ty levels) | Decl.Quot { levels; ty; _ } -> ignore (wf ty levels)
-    | Decl.Constructor { levels; ind; ty; n_fields; _ } -> ignore (wf ty levels); (match Env.lookup env ind with
+      raise (TypeError "duplicate level parameter")
+  (* Lean's check_constructors for one constructor, named so an inductive BLOCK can apply it at the point the
+     export states its constructors — before any recursor is re-derived. Lean's own order in
+     kernel/inductive.cpp add_inductive_fn is: validate the block's types and constructors, then its recursors.
+     No wf here: check_decl still runs the full well-typedness check on the final env; what this ordering buys
+     is that a defective exported constructor is rejected on bean's own evidence instead of surfacing later as a
+     recursor-synthesis abstention. *)
+  let check_ctor_shape env d = match d with
+    | Decl.Constructor { levels; ind; ty; n_fields; _ } -> (match Env.lookup env ind with
          | Some (Decl.Inductive i) ->
-             (* Lean check_constructors, one ctor at a time: its level params are the inductive's; first n_params binder doms defeq-match the
-                inductive's and get instantiated with its param vars; every field: universe gate, then positivity; result: valid_ind. *)
              if not (List.equal Name.equal levels i.levels) then
                raise (TypeError "constructor level parameters mismatch");
              let pdoms, ps, _, _, result = ind_telescope env i in
@@ -1069,7 +1090,22 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                    ignore (positivity env ind i.n_params i.n_indices i.levels ps dom)) flds;
                if not (valid_ind env ind i.n_params i.n_indices i.levels ps h) then
                  raise (TypeError "constructor result mismatch") end
-         | _ -> raise (TypeError "constructor without inductive")) | Decl.Theorem { levels; ty; body; _ } ->
+         | _ -> raise (TypeError "constructor without inductive"))
+    | _ -> ()
+  let check_decl env d : unit =
+    (* TYPE well-formed = closed + own unique level params + sort-of-sort *)
+    let wf ty levels =
+      if not (is_closed ty) then raise (TypeError "open declaration");
+      no_dup_levels levels;
+      check_levels ty levels; as_sort env (infer env [] ty) in
+    (* body: level-checked, inferred, and defeq-verified against the type *)
+    let body_checked levels ty body =
+      if not (is_closed body) then raise (TypeError "open declaration");
+      check_levels body levels;
+      if not (is_def_eq env (infer env [] body) ty) then raise (TypeError "body type mismatch") in match d with
+    | Decl.Axiom { levels; ty; _ } -> ignore (wf ty levels) | Decl.Quot { levels; ty; _ } -> ignore (wf ty levels)
+    | Decl.Constructor { levels; ty; _ } -> ignore (wf ty levels); check_ctor_shape env d
+    | Decl.Theorem { levels; ty; body; _ } ->
         (* theorem propositions must have sort Prop (arena nonPropThm fixture) *)
         let l = wf ty levels in if not (Level.leq l Level.zero && Level.leq Level.zero l) then
           raise (TypeError "theorem outside Prop"); body_checked levels ty body
@@ -1136,6 +1172,9 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   (* Mutual block (lean4export emits types+ctors+recs together): insert all, derive, then check — mutual ctor types mention their peers. *)
   let add_block env items =
     let env1 = List.fold_left (fun e (n, d) -> Env.add e n d) env items in
+    (* Lean's order: a block's constructors are validated before its recursors are re-derived. env1 has every
+       block peer already, which is exactly what mutual constructor types need. *)
+    List.iter (fun (_, d) -> match d with Decl.Constructor _ -> check_ctor_shape env1 d | _ -> ()) items;
     let env2 = List.fold_left (fun e (n, d) -> match d with
           | Decl.Inductive i -> Env.add e n (Decl.Inductive (derive_inductive e n i))
           | Decl.Recursor _ -> Env.add e n (derive_recursor env1 n d) | _ -> e) env1 items in
