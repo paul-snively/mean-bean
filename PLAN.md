@@ -483,7 +483,37 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**CORRECTION AS OF 2026-12-08 (parts 242-247), read this first; the owner brief below it is unchanged.** Measured
+**AS OF 2026-12-09 (parts 256-263), read this first.** Landed `main` is **`504efa03f85c27e122a2a71fe5cf80147bb6e099`**
+(nat0 zero-guard, part 259; `grind-ring-5` `slow-ok` tag removed per owner answer 6). Footprint: kernel **1,144**,
+bean tier **651**, mean tier **785** → **kernel+bean 1,795 / 2,000**, **kernel+mean 1,929 / 2,000**; gap tags
+**zero** (3 `slow-ok`, 2 `beyond-harness-(…);slow-ok` lane markers, all owner-set); pins 202 = 123 accept / 65
+reject / 12 decline / 2 timeout. **The five local gate legs are green** (`/tmp/opencode/gate_259.log`: corpora
+202/202, 4 suites, bare-`ocamlopt`, LOC) — but **CI run 48208013147 is RED** on exactly one line,
+`good/perf/grind-ring-5.ndjson expected=accept got=timeout`: 18.14 s on this box × CI's measured 2.06× penalty
+≈ 37 s > the 30 s default lane. That is **STOP-AND-ASK Q20** (part 262): the three remedies — restore the tag,
+raise the default wall, or make bean ~2.3× faster — are two owner-only knobs and a perf job whose honest size is
+now measured (part 263: the best candidate buys 14 % of wall, and the box currently cannot time anything,
+because the Strata engine `strata-host` holds 5.7 cores and 47.6 GB continuously). Nothing was retagged, no
+budget touched, nothing killed. Also open: **Q19** (live-corpus `fueled-chain` crashes bean and mean at `rc=3` —
+install of the live corpus is on hold) and **Q20b** (may a perf window pause the Strata engine). Divergence #3
+(`Fintype.subsingleton`, export line 114,981) is still open in both binaries; part 262 shows the part-242 cure is
+**not** its cause (four cure variants, identical verdict/time/memory) and part 263 leaves v4 — the instrument that
+prints the *fatal* frame with the function's inferred type — prepared to run. Q15, Q16, Q17 stay open. **Part 265 adds the diagnosis the perf question needs**: pinned to a named core (the
+box's cores span 0.8-4.7 GHz and `strata-host` is confined to cpu0), the best measured candidate `dietB` is
+0.78 × pristine on both a fast and a mid core with no regression on the slow lane — 22 %, not the 2.3× CI's
+lane demands; and per-declaration attribution shows **each heavy fixture is one declaration**: `grind-ring-5` is
+one theorem with a 2,553,206-node body (70 % of the run), deep-n21 is one *definition* `countermodel` whose
+267 k-node body is re-substituted 23.7 M times (~1,034 words per `Subst.transform` call) — the substitution
+machine, not Nat. Divergence #4's abstention is now printed from both sides on all 12 decline pins, with a
+verdict-neutral control run: 11 reach it, and two of them disagree only because bean renames the recursor's
+level parameter — the trap any reject-based cure must clear first. **Part 266 adds divergence #3's fatal frame**: bean fails the
+argument check 79 times on `grh/sub_cone.ndjson` before the fatal #79 escapes; the argument is a re-anchored
+context variable (`#5`, inferred `Fintype<u_3> #7`) applied to a binder demanding `Sort(S(u_3))`, and the landed
+part-242 cure provably cannot reach that shape — its `lifted` arm shifts a `dom` that has no indices, and its
+`rederived` arm re-infers in the 5-slot export telescope with `a` unshifted, i.e. out of range. Cure work on it
+is corpus-gated and not attempted.
+
+**Superseded: CORRECTION AS OF 2026-12-08 (parts 242-247); the owner brief below it is unchanged.** Measured
 footprint: kernel **1,144** raw lines (untouched by the scanner work), bean tier **647**, mean tier **785** →
 **kernel+bean 1,791 / 2,000** and **kernel+mean 1,929 / 2,000**. **Landed `main` is `ed26d06f8d1db83c39b7d31b39d095c6173e7cb1`**
 — the Q12 JSON `\uXXXX` decode (part 247), landed on a 5/5 green stamped gate; the commit under it is
@@ -9604,3 +9634,619 @@ Next, in order: finish the nat0 sweep and `compare.py` → if clean, apply varia
 **the current corpus** (that landing is independent of Q19, because it does not touch the corpus or any lane) →
 then wait on Q19 before `stage4 --install`. Divergence #3 (`Fintype.subsingleton`, instrumented
 `f1diag/kernel_diag.ml`) and the P5 torture item are still queued behind those.
+
+## PART 260 — LANDED: bean claims `0 <<< k = 0` at any count; `grind-ring-5` moved to the default lane; stamped green gate and footprint
+
+**`main` is now `504efa03f85c27e122a2a71fe5cf80147bb6e099`** (was `ed26d06f8d1d`), pushed with
+`jj git push --bookmark main`. One landing, two owner-authorized changes, nothing else:
+
+1. **`bean/bean_backend.ml`** — the sanctioned arithmetic guard (owner answer 4, part 257 §4): one extra arm on the
+   `Nat.shiftLeft` fold, `| _ when Nat.is_zero a -> N_val (lit_of [||])`. A zero base is decided before any count
+   bound because `0 <<< k = 0` holds for every k; a **nonzero** base with an unbounded count is still declined.
+   No bound was widened, no approximation added, `Nat.dec_cap` untouched, `Obj.magic` untouched, Stdlib-only, and the
+   kernel is byte-for-byte unchanged.
+2. **`tests/corpora/expected.tsv`** — `good/perf/grind-ring-5` loses its `slow-ok` tag (owner answer 6), justified
+   by measurement: **accept in 18.14 s / 955,476 kB (bean) and 22.63 s / 987,052 kB (mean) in the default 2 GB / 30 s
+   lane** (part 259 §2). Tags are owner-only; this one was removed by the owner, and the measurement now supports it.
+
+### Gate stamp (five legs, one run, on the `5.4.0` switch, 2026-12-09 01:21:55Z → 01:47:16Z)
+
+| leg | result |
+|---|---|
+| `dune build` | green |
+| `dune runtest --force` | green — 4 suites: 15, 7, 21, 21 tests |
+| `scripts/corpora-check.sh` | green — **"all 202 pinned fixtures match"**, 1,516 s |
+| `scripts/ocamlopt-check.sh` | green — bean builds with bare `ocamlopt -O2`, no findlib, no `-I` |
+| `scripts/loc-check.sh` | green — kernel **1,144** / 1,550; bean tier **651** / 760; **kernel+bean 1,795** / 2,000; **kernel+mean 1,929** / 2,000 |
+
+Slow-lane rows the leg printed (the numbers a pin rests on must be visible in the gate output): `fueled-chain`
+accept 151.09 s / 2,720,028 kB; `magma-list-deep-n21` accept 52.32 s / 1,003,128 kB; `magma-list-pair-n7` accept
+76.69 s / 1,661,400 kB; `magma-list-pair-n21` and `magma-list-deep-n36` run their full 600 s lane, `timeout` as
+pinned (1,893,352 kB and 2,420,140 kB). Note which corpus this was: **`tests/corpora/arena` is still
+`round-2026-09`**, so `fueled-chain` here is the 488,145 B fixture peaking 2.72 GB. Q19 (part 259 §3) is about the
+*live* 878,023 B fixture, which bean cannot decide at 4 GB at all. The green gate does not answer Q19.
+
+### The control measurement that justified the bean change
+
+`beanv4/nat0_check/`: candidate built by the gate's own recipe (`ocamlopt -O2 kernel.ml bean_backend_A.ml
+bean_scanner.ml bean.ml`), capture proved by `smoke.sh` (`decline decline decline reject accept accept`, exactly the
+known verdicts), then the sweep at the gate's own lane envelopes — the 98 `bad/` fixtures plus every untagged
+`good/` accept, 225 fixtures, exit codes only:
+
+```
+target good/bugs/nat-shift-huge.ndjson : decline -> accept  rc=0  wall=0.06 s  peak=17,232 kB
+rows measured 225 | identical to pin 224 | STOP 0 | regressions 0 | VOID crash classes 0
+DECISION: APPLY: goal reached, no bad/ movement
+```
+
+`nat-shift-huge` accepting at 0.06 s / 17 MB is the same verdict `leanchecker 4.36.0` reaches on those bytes (accept,
+0.04 s / 94,440 kB). Nothing moved on any `bad/` fixture: no rejection became an acceptance, no acceptance was
+bought by weakening a bound. **This fixture is not pinned today** (it is one of the 45 fixtures that arrive with the
+live corpus), so the landing touches no pin; when the install happens, the row must be re-derived *after* this
+change, because `repin/derived/candidate.tsv` was derived against the pre-patch bean and says `decline` there —
+installing that row now would make `corpora-check` red on a `good/` fixture (got `accept`, want `decline`).
+`compare.py`'s decision logic was itself tested against a fabricated table first, which is where the "goal classified
+as a STOP" bug was found (part 259 §4).
+
+### Still not done, on purpose
+
+`stage4 --install` of the live corpus is **not run**: Q19 (part 259 §3) asks how `fueled-chain` is to be pinned on the
+new bytes, and installing would otherwise put an `accept` pin on a fixture bean now OOMs at 4 GB (two uncontended
+reps, `rc=3`, peaks 3.68–3.73 GB of a `ulimit -v 4000000` cap) — a red gate on a good fixture, and every remedy is an
+owner call. Open STOP-AND-ASK set: Q15, Q17, part 257's two questions (the `gf3` tag; what the seven `good/perf`
+no-verdict fixtures become), Q18 (the two `proj-applied-struct*bad` slow-lane tags), and **Q19**. Queue items not
+yet touched: divergence #3 (`Fintype.subsingleton`, instrumented `f1diag/kernel_diag.ml`, owner-authorized to run),
+divergence #4's recursor-side check (Route 2 measured a no-op, part 258 §2), P5 torture, and the upstream YAML `rev:`
+re-pin to `504efa03f85c` (drafts only — publication remains on HOLD).
+
+CI for `504efa03f85c` is being watched with `gh run watch --exit-status` (`/tmp/opencode/ciwatch.log`); its outcome is
+recorded in the next entry.
+
+## PART 261 — divergence #3 instrumented: the k-over-count reading is dead, and the failing declaration ends up on `outParam`
+
+The owner authorized it (part 256 answer 9: run the instrumented diagnostic, then fix). Three things had to be
+repaired before a single line of the instrument could be believed.
+
+### 1. Getting the instrument to build at all
+
+- **`pgrep -f` blocked it while nothing was running.** `f1diag_run.sh`'s contention guard matched *its own invoking
+  shell*, whose command line literally contains the pattern. The guard is now `pgrep -x` **per name in a loop** —
+  and it has to be per name: a single alternation like `'bean.exe|mean.exe|bean_cand|…'` is longer than 15
+  characters, and pgrep silently switches to full-command-line matching past 15 characters, re-creating the exact
+  trap. The guard was *proved* rather than assumed: `cp /bin/sleep /tmp/bean_nat0` and run it — the guard counts 1;
+  remove it — the guard counts 0. A guard nobody tested is a decoration.
+- **The instrument's own source had a paren bug and had never compiled.** `prep_diag_patch.py`'s `push2` snippet
+  opened `(if … then (incr …` and closed only two of the three parens, so the generated kernel died at line 630/635
+  ("This ( might be unmatched"). It had never been compiled, so it had never been wrong in a way anyone could see.
+- **The instrument file must be named `kernel.ml`.** `bean_backend.ml` refers to the module `Kernel`, and OCaml
+  derives a module name from the file name: compiling `kernel_diag.ml` produces module `Kernel_diag`, and the build
+  fails with `Unbound module Kernel` **in a file the diagnostic never touched**. The stale pre-cure `kernel.ml` in the
+  scratch directory was renamed `kernel.pre-cure.stale.ml`, not deleted.
+
+### 2. What the instrument says (sub_cone, 2 GB / 120 s, uncontended, 02:02:16Z)
+
+```
+diagnostic bean: reject rc=1  (bean: rejected: argument type mismatch (at line 114981))
+KARG-FAIL frames : 20     DUP-SLOT lines : 0     SYNTH-PUSH lines : 400
+first frame: === KARG-FAIL ctx=8 m=5 frag=[-1,-1,-1,1,1,1,1,1]
+             a  =#5    dom=(outParam<S(S(u_3))> Sort(S(u_3)))    ta=(Fintype<u_3> #7)
+             SLOT#0..2 frag=-1 (kernel-built)   SLOT#3..7 frag=+1 (export-born)
+             HIST k=1 lifted=false rederived=false
+```
+
+Two findings, and the first one closes a hypothesis:
+
+1. **`DUP-SLOT` lines: 0.** The v2 instrument was built specifically to test the "k over-counts because a
+   kernel-built slot is a rebuilt copy of an export slot" reading — that is what the part-243 cure assumes. On this
+   fixture **no kernel-born slot is structurally equal to any export slot.** That reading does not explain #3.
+2. **Five of the twenty frames have `ctx=5 m=5 frag=[1,1,1,1,1]` — zero kernel-built slots.** The failure happens in
+   a context bean did not touch at all. So whatever #3 is, it is not a context-anchoring artifact; it is an
+   application whose expected domain bean computes wrongly.
+
+### 3. The export facts, read out directly
+
+`sub_cone.ndjson` is **114,981 lines** — the failing line is the file's **last declaration**:
+
+```
+line 114981: thm  Fintype.subsingleton   levelParams=[id 1976]
+   TYPE : (all default Sort 26 => (Subsingleton (Fintype #v0)))
+   VALUE: (Subsingleton.intro (Fintype #v0)) (fun … ((Fintype.subsingleton.match_1 #v2) …))
+```
+
+and the constant that appears in the failing domain is **declared in the same export**:
+
+```
+name id 31 = "outParam", def, safety safe, hints regular
+   TYPE : (all default Sort(u) => Sort(u))        VALUE: (lam default Sort(u) => #v0)
+```
+
+`outParam` is Lean's **identity function on a type**, and it is exactly what Lean puts in the domain of an
+*out-parameter* implicit binder — an implicit that occurs only in the result type. It is used 5 times in this cone,
+always as `outParam.{level+2} (Sort …)` or `outParam.{…} (∀ …)`. So the failing application is an application of
+`Subsingleton.intro`, whose implicit `α` binder Lean types as `outParam (Sort u)` rather than `Sort u`.
+
+`kernel.ml:689` says bean δ-unfolds def/opaque/theorem heads (`kernel.ml:568, 583, 691`), so "bean cannot unfold
+`outParam`" is **not** yet established — the instrument prints `dom` as stored, before reduction. What is
+established is where to look: an out-parameter implicit, and the universe it is instantiated at. `outParam`'s own
+`levelParams` in this export is the single id 11, which in the **level** table is `succ(param u_1)` while my earlier
+decodes treated `levelParams` entries as **name** ids — that is the same decoding seam that produced the
+"level 0 is implicit" bug, and the failing domain carries `S(S(u_3))` where the applied type carries `S(u_3)`.
+
+### 4. The next diagnostic step (prepared, not yet run)
+
+The v3 instrument must print, at each `KARG-FAIL`: **whnf(dom)** (not the stored dom), the inferred type of the
+argument, and the level substitution bean used for the const head — i.e. make the mismatch visible *after*
+reduction, which is the only form in which "bean computes the domain wrongly" can be distinguished from "bean
+instantiates a universe wrongly". Only then is a kernel fix worth writing; a fix aimed at the k-over-count reading
+would now be aimed at a reading this measurement rules out.
+
+### 5. Standing, after this tick
+
+`main = 504efa03f85c…` (part 260): bean tier **651**, kernel **1,144**, kernel+bean **1,795**, kernel+mean **1,929**,
+gap tags **0**, pins 202, five legs green (`/tmp/opencode/gate_259.log`). Corpus install still held by **Q19**.
+Scratch-only so far in this section: nothing in the repository changed by the diagnostic work.
+
+## PART 262 — CI is RED on `504efa03f85c`, one failure, and it is the lane, not the verdict
+
+**The measurement.** `gh run view 48208013147`: `status=completed conclusion=failure`, job
+`build-and-test (5.4.0)`. The failing step is the corpus gate, and the whole failure is one line:
+
+```
+corpora-check: good/perf/fueled-chain.ndjson    got=accept  215s wall=214.64 peak=2720780kB
+corpora-check: good/perf/grind-ring-5.ndjson    expected=accept got=timeout        <-- the only failure
+corpora-check: good/perf/magma-list-deep-n21.ndjson got=accept 92s wall=92.35 peak=994784kB
+corpora-check: good/perf/magma-list-deep-n36.ndjson  got=timeout 600s wall=600.13 peak=1732112kB
+corpora-check: good/perf/magma-list-pair-n21.ndjson  got=timeout 600s wall=600.17 peak=2198792kB
+corpora-check: good/perf/magma-list-pair-n7.ndjson   got=accept 132s wall=132.09 peak=1654820kB
+corpora-check: 1 failure(s)
+```
+
+Every other line is a slow-lane *report* of a pinned verdict, not a mismatch. `grind-ring-5` is the only
+mismatch, and it has no wall/peak because default-lane fixtures report only when they disagree with the pin.
+
+**Why.** The owner removed `grind-ring-5`'s `slow-ok` tag (answer 6, part 260), which moved it from 4 GB / 600 s
+to the default lane, 2 GB / 30 s. That is sound **on this box**: 18.14 s / 955,476 kB (part 259, uncontended),
+and it passed the local gate silently. Part 246 measured GitHub's runner at **~2.06× the box**; 18.14 × 2.06
+≈ **37 s > 30 s**. The tag removal is correct about bean and wrong about the runner. This is the Q17 effect
+(the measurement environment) landing as a gate failure rather than as a curiosity.
+
+### Two tools had to be repaired before the CI fact could be trusted
+
+- **`gh run watch --exit-status` is not a watcher.** It died with `failed to get jobs: HTTP 502: Server Error`
+  after printing only ✓ steps, and its exit code was **1** — while `gh run view` reported
+  `status=in_progress, conclusion=""`. A tool whose failure mode is "the *read* failed" reports red for a run
+  that has not finished. Replaced with a poller (`/tmp/opencode/ciwatch3.sh`) that reads
+  `status,conclusion`, tolerates any number of failed probes, and concludes only from a `completed` run.
+- **`gh` outside the checkout has no repo.** The poller's first 14 probes were
+  `failed to determine base repo: ... not a git repository` because it ran from `/tmp/opencode`. Fixed with an
+  explicit `--repo paul-snively/mean-bean`, and the log now says `probe 1: status=completed
+  conclusion=failure api_errors=0`.
+- **`pkill -f` killed the shell that ran it** (exit 143): the pattern appeared in the invoking command line.
+  The bracket form `pkill -f 'ciwatch3[.]sh'` cannot match its own argv. Fifth instance of the self-match
+  family in this project, after `pgrep -f` blocked the part-261 diagnostic while nothing was running.
+
+### STOP-AND-ASK **Q20** — how should `grind-ring-5` be made CI-green? [OWNER ONLY; nothing done]
+
+1. **Restore its `slow-ok` tag.** One line in `tests/corpora/expected.tsv`, CI green, default-lane policy
+   unchanged. Owner-only: retagging a fixture is an owner decision, and the owner removed this tag on
+   2026-12-08 (answer 6).
+2. **Raise the default-lane wall** (30 s → 45 s would cover 2.06× with margin). Owner-only (budget), and it
+   loosens the gate for every fixture.
+3. **Make bean faster.** Not a stop condition, so it is being measured — but the honest size of it is in
+   part 263: `grind-ring-5` needs ~2.3× to clear 30 s on the runner, and the wall is *allocation*, not the
+   Nat arithmetic this project assumed. Perf work on a fixture the owner declared DONE is the owner's
+   (a)-clause territory, so nothing here is landed on my own authority.
+
+`main` stays at `504efa03f85c…` with the corpus pin as the owner set it. The five local gate legs are green
+(`/tmp/opencode/gate_259.log`); CI is red for this one fixture. No tag, budget, or pin was changed.
+
+## Divergence #3, measured again: the part-242 cure is not the cause
+
+The owner authorized the instrumented diagnostic (answer 9). Four kernels were built from the landed tree and
+run on the minimal repro `grh/sub_cone.ndjson` (114,981 lines; leanchecker accepts it in 0.38 s / 109 MB):
+
+| kernel variant | verdict | rc | wall | peak |
+|---|---|---|---|---|
+| `base` (landed, cure in place) | reject | 1 | 2.43 s | 260,308 kB |
+| `nocure` (the whole re-derivation block removed) | reject | 1 | 2.43 s | 260,120 kB |
+| `lifted` (lift `dom` by k only) | reject | 1 | 2.46 s | 259,820 kB |
+| `rederived` (re-infer `a` at the export home only) | reject | 1 | 2.44 s | 260,132 kB |
+
+Identical verdict, identical time, identical memory. **The cure neither causes #3 nor rescues it**: removing it
+does not change the outcome, so #3 lives below the KArg anchoring layer. Two things follow: a fix aimed at
+context anchoring (the reading that produced the part-242 cure) is aimed at the wrong layer, and the cure is
+not yet shown to *cost* anything on this fixture.
+
+### What the frames say when the pair is printed in whnf form
+
+`v3` instrument (pristine kernel + `whnf` of both sides at the failure), 12 frames, `reject rc=1`:
+
+```
+=== V3 ctx=8 frag=[-1,-1,-1,1,1,1,1,1] fvar(a,ta,dom)=(false,false,false) loose(ta,dom)=(true,false)
+  whnf(dom)=Sort(S(u_3))            raw dom=(outParam<S(S(u_3))> Sort(S(u_3)))
+  whnf(ta) =(Fintype<u_3> #7)       raw ta =(Fintype<u_3> #7)
+  V3 whnf-pair is_def_eq = false
+=== V3 ctx=5 frag=[1,1,1,1,1] ...
+  whnf(dom)=#4    whnf(ta)=Ax<#4>. ((((((Membership.mem<u_3,u_3> #5) (Finset<u_3> #5)) ...)))  #0)
+```
+
+15 of 20 frames are the first shape, 5 the second. Three readings die here:
+
+- **It is not a reduction failure.** `bean` *can* unfold `outParam` (a `def`, `Sort u → Sort u`, `fun x => x`,
+  declared in this same export at name id 31): `whnf(dom)` **is** `Sort(S(u_3))`. The mismatch survives
+  reduction: bean wants a **Sort** and the argument it is being handed (`#5`, whose slot is
+  `Fintype<u_3> #1`, lifted to `#7`) has type `Fintype …`.
+- **It is not the kernel-built-slot artifact.** The five `frag=[1,1,1,1,1]` frames have **no** kernel-born
+  slots: `k = n - m = 0`, so the cure's guard `k > 0 && m >= 2` never engages. In frame #6, `dom` and `ta` are
+  the *same term* — `Membership.mem … Finset … SetLike.instMembership …` — with the head indices at **#6** in
+  `dom` and **#4** in `ta`, a shift of exactly `n - m = 2`.
+- **It is not a missing constant.** `DUP-SLOT` lines: 0.
+
+`bean`'s verdict line is `rejected: argument type mismatch (at line 114981)`, and line 114,981 is the file's
+**last** declaration: `thm Fintype.subsingleton`, type `(all default Sort … => Subsingleton (Fintype #v0))`,
+value `(Subsingleton.intro (Fintype #v0)) (fun … (Fintype.subsingleton.match_1 …))`. `Subsingleton.intro`'s
+implicit `α` is an **out-parameter** (it occurs only in the result), which is precisely why Lean writes its
+domain as `outParam (Sort u)`.
+
+### The next instrument (v4, prepared, not yet run)
+
+`is_def_eq` swallows `TypeError` in its fallbacks (`kernel.ml:718/769/780`), so the *first* frames printed are
+not the fatal one; v2/v3 could not say which failure actually escapes. `prep_f1v4.py` extends the `KArg`
+instruction to carry **`tf`, the function's inferred type** (available at `kernel.ml:642`, where the domain is
+extracted), counts every failure, keeps the **last**, and prints both at exit, with `dom`/`ta`/`tf` each shown
+raw and whnf'd. That is the instrument that can distinguish "bean applied the wrong argument to this binder"
+from "bean computed this constant's type with the wrong telescope" — the two remaining readings.
+
+## PART 263 — what grind-ring-5's wall is made of, and why this box cannot currently measure a fix
+
+Two things were measured. The first is a real cost breakdown. The second is a failure of the measuring
+instrument, and it changes what may be claimed.
+
+### The wall is allocation, and not GC policy
+
+`grind-ring-5`, pristine bean, `OCAMLRUNPARAM=v=0x400`:
+
+```
+allocated_words: 6,454,574,906   minor_words: 6,437,851,000   major_words: 199,089,928
+promoted_words: 183,098,973      minor_collections: 24,573    top_heap_words: 131,974,271
+```
+
+51.6 GB of allocation traffic in ~19.6 s. The obvious cheap lever — a bigger minor heap — was tried first and
+did nothing:
+
+| `OCAMLRUNPARAM w=` (minor heap words) | wall | minor_collections | allocated_words |
+|---|---|---|---|
+| 256,000 (default-ish) | 19.64 s | 24,568 | 6,453,250,833 |
+| 1,000,000 | 19.57 s | 24,563 | 6,451,959,688 |
+| 4,000,000 | 19.57 s | 24,565 | 6,452,454,734 |
+| 16,000,000 | 19.53 s | 24,571 | 6,454,051,853 |
+
+A 60× bigger young generation changes the wall by 0.5 % and the collection count by nothing. So there is no
+runtime-flag diet: the allocation has to actually stop happening.
+
+### Where the allocations are
+
+Instrumented bean (counters only, semantics untouched) on the same fixture:
+
+| backend smart constructor | calls | | kernel machinery | calls |
+|---|---|---|---|---|
+| `mk_app` | 68,970,436 | | `Subst.transform` entries | 4,517,257 |
+| `mk_lam` | 20,951,424 | | … of which on **closed** nodes | 2,230,504 |
+| `mk_const` | 3,262,905 | | `shift_bvars` (2,602,434) | closed: 1,780,398 |
+| `mk_pi` | 2,567,531 | | `subst_bvar0` (1,884,892) | closed: 450,106 |
+| `mk_bvar` | 1,908,632 | | `peel` (memoized) | 4,270,338 |
+| `mk_proj` / `mk_let` / `mk_sort` / `mk_fvar` | 541,400 / 452,993 / 536,907 / 58,185 | | `has_loose_bvars` | 11 |
+
+Hash-consing itself is healthy: `hc` hits 94,683,836 times and misses 4,608,321 — a 95 % hit rate, so the
+DAG is not re-expanding. 99.3 M node constructions × ≈ 20 words each (node record, key tuple, era pair,
+bucket cell) ≈ 2 G words. The other ~4.4 G words are the *machinery around* them: `Subst.transform` allocates
+a fresh `Tbl.create 32` memo table plus an instruction list per entry, and 2.23 M of its 4.52 M entries are
+on nodes the backend already knows contain no `BVar` — work whose answer is "unchanged", paid for in full.
+
+### Five candidates, and what each one actually removes
+
+| variant | kernel lines | backend lines | allocated_words | verdict |
+|---|---|---|---|---|
+| `ctrl` (pristine, = landed `main`) | 1,144 | 340 | 6,454,045,821 | accept |
+| `guard` (closed-node doors on `shift_bvars`/`subst_bvar0`/`has_loose_bvars`) | 1,144 | 340 | 6,333,697,638 | accept |
+| `hc` (context-hash cache) | 1,153 | 340 | 6,433,509,535 | accept |
+| `dietA` (`guard` + `hc`) | 1,153 | 340 | 6,313,463,819 | accept |
+| `dietB` (`dietA` + intern era split out of the key) | 1,153 | 351 | 5,999,704,268 | accept |
+
+`guard` is semantically free and is the right answer to 2.23 M calls: a node with `closed = true` cannot
+contain a de Bruijn index for a shift or a substitution to touch, and `Subst.transform ~skip_closed` already
+trusts that flag — the guard just answers it before allocating the machine that would have discovered it.
+`dietB` moves the scanner-era/kernel-era split out of the intern key (which was `(!scan_stamp >= 0, k)`,
+allocated on all 99.3 M calls) and into the table pair, which is where 3 % of the total allocation goes.
+
+### The instrument failed, and here is the evidence
+
+The first A/B of those five variants reported `hc = 31.04 s` and `dietA = 43.00 s` on grind-ring-5. Minutes
+later, the same binaries measured **16.91 / 16.91 / 16.91 s**. Nothing about the code changed. The control
+told the same story: **19.73 / 19.79 / 19.65 s** in three consecutive runs, and **30.31 s** for the same
+binary inside the rotation. That first A/B was killed and thrown away.
+
+The cause is on the machine, not in the code:
+
+```
+PID 944223  strata-host  (Strata engine 0.1.65-linux-x86_64-cuda-cuda13, --pack iq3_xxs)
+  571 % CPU   47.6 GB RSS   up 29 h   20-core box   Mem: 54.7 G used / 4.2 G free / swap 4.4 G in use
+  load average while measurements ran: 9.6 → 12.1
+```
+
+The Strata memory engine that this project's `/remember`-style tools talk to is pinned at five and a half
+cores and three quarters of the RAM continuously. Under that load a single-threaded bean run costs +54 %
+(`ctrl`) to +210 % (`hc`), and the penalty lands unevenly on the variants that do more pointer chasing —
+which is exactly the direction a perf candidate is supposed to move. A rotation under a rising load therefore
+reports the *load* as the result. Two consequences, both recorded rather than papered over:
+
+1. **`wall` is not admissible evidence on this box while `strata-host` runs**, unless the sample carries its
+   load and the comparison is made at matched load. Every measurement script from here on records `load1` and
+   `MemAvailable` next to each sample (`/tmp/opencode/beanv4/ab_run2.sh`).
+2. **`allocated_words` survives the contamination**: the same binary gives the same number to within 0.02 %
+   (6,454,574,906 / 6,454,045,821 / 6,453,778,728), because the kernel's address-keyed tables hash with
+   `Obj.magic` and so see slightly different bucket chains run to run. It is the metric to attribute against
+   while the machine is busy — which is why the tables above are allocation tables.
+
+### What this does to Q20
+
+`grind-ring-5` untagged needs **18.14 s → ≤ 14.5 s** to clear the 30 s default lane at CI's measured 2.06×
+box penalty. The best candidate measured here (`dietA`, all three doors plus the cached context hash) buys
+**2.1 % of words and, on a quiet window, ~14 % of wall**: 19.6 → 16.9 s, which is ≈ 34.8 s on the runner.
+`dietB` removes 7 % of the allocation traffic and is not yet measured on a quiet window. No candidate in hand
+gets anywhere near 2.3×, and the honest way to find one — repeated uncontended timing — is currently blocked
+by the Strata engine.
+
+**Q20 stands, and gains a sub-question Q20b:** may perf measurement windows pause the Strata engine (or
+should the agent never kill it, which is what has been done)? Nothing was killed, no tag was changed, no budget
+was changed, and `main` stays `504efa03f85c…` with CI red on the one fixture.
+
+## PART 264 — the upstream drafts are re-pinned honestly, i.e. they now disclose the red CI leg
+
+`upstream-draft/checkers/bean.yaml` and `mean.yaml` had `rev: ed26d06f8d1d…` and text asserting "CI green".
+Both now read `rev: 504efa03f85c27e122a2a71fe5cf80147bb6e099`, and the assertion was replaced by the measured
+state, because a draft that claims green while the run is red would be a claim about the project rather than a
+record of it:
+
+- **bean.yaml**: five local gate legs green at this head (202/202 corpus pins, 21 `dune` tests, bare-
+  `ocamlopt`, LOC), and "**CI at this head is RED on one fixture**: `good/perf/grind-ring-5`
+  `expected=accept got=timeout` (CI run 48208013147)" with the 18.14 s / 955,476 kB box measurement, the 2.06×
+  runner factor, the three possible remedies, and the statement that none has been taken. The phrase "this
+  draft is therefore on publication hold, not submitted" is now in the file.
+- **mean.yaml**: same `rev:`, and its "Measured: … CI run 48029580506 green on that commit" paragraph — true of
+  *that* commit — is followed by the current state: 202/202 locally, four suites and both audit legs green, CI
+  red on one **bean-side** fixture, mean's own verdict on that fixture unchanged.
+
+Publication stays on HOLD (owner-only), which is what the drafts now say out loud. Both files still parse as
+YAML (`yaml.safe_load`: keys `build, declines, description, language, ref, rev, run, threads, timeout, url`).
+
+**Deferred with its reason recorded:** the live-corpus pin re-derivation with the post-patch bean (the step that
+must precede any `stage4 --install`) needs fresh lane measurements, and part 263 has just shown that lane
+measurements are currently untrustworthy on this box — a fixture can read `timeout` at load 12 and `accept` at
+load 5 on identical bytes. Deriving pins from a contaminated sample is how a *wrong verdict* gets written into
+`expected.tsv`, which is the one thing the rules forbid. It waits for a quiet window.
+
+## PART 265 — the box's core cliff, measured; what grind-ring-5 and deep-n21 actually spend, per declaration; and divergence #4's abstention, seen from both sides
+
+### 1. The measurement instrument, repaired: pin the core and name it
+
+Part 263 blamed load. The sharper cause is in sysfs: **this box is not one speed, and the Strata engine is
+sitting on one specific core.**
+
+```
+scaling_cur_freq, governor performance, 20 cores:
+  cpu0 4700  cpu1 4700  cpu8 4700  cpu10 4500    cpu12 3600  cpu13 3645  cpu14 3599  cpu15 3566  cpu16 3600
+  cpu17 3649  cpu9 2857  cpu18 1785  cpu19 1011  cpu3 1801   cpu5 800  cpu6 800  cpu7 850  cpu11 800
+taskset -p 944223 (strata-host) → pid 944223's current affinity mask: 1
+```
+
+`strata-host`'s five and a half cores' worth of threads are confined to **cpu0**. An unpinned single-threaded
+bean run goes wherever the scheduler puts it, and a 5.8× frequency spread means the core decides the answer.
+Re-running the part 263 candidates pinned to a *named* core (`taskset -c 1` = 4.7 GHz class, `taskset -c 17` =
+3.6 GHz class), three reps, with load recorded per sample, gives a stable ladder — the rank now survives both
+cores:
+
+| variant (kernel / backend lines) | grind-ring-5 on cpu1 | grind-ring-5 on cpu17 | deep-n21 on cpu1 | allocated_words (grind-ring-5) |
+|---|---|---|---|---|
+| `ctrl` pristine = landed `main` (1,144 / 340) | 20.37, 20.31 | 32.95, 33.03 | 63.83, 53.68 | 6,454,045,821 |
+| `guard` closed-node doors (1,144 / 340) | 20.11, 20.02 | 32.61, 32.38 | — | 6,333,697,638 |
+| `dietA` guard + ctx-hash cache (1,153 / 340) | 17.28, 17.31 | 30.04, 28.08 | — | 6,313,463,819 |
+| `dietB` dietA + intern era-split (1,153 / 351) | **15.91, 15.88** | **25.80, 25.76** | **49.22, 49.34** | 5,999,704,268 |
+
+`dietB` is 0.78 × `ctrl` on **both** cores, and on the slow-lane fixture too (49.3 s vs 53.7 s, peak 893 MB vs
+994 MB): no regression anywhere it was measured, every run `rc=0`. The first rep of every block is excluded by
+measurement, not by choice: it ran while `load1` was 10-12 and cpu17's frequency read 1,300-1,600 MHz — those
+samples (`ctrl` 79.37 s, `guard` 73.80 s) are the load, not the code.
+
+So the honest answer to "can bean get `grind-ring-5` under CI's 30 s default lane by being faster?" is now a
+number, not a hope: **the best candidate measured so far is 22 %**, i.e. ≈ 15.9 s on the fast core, ≈ 33 s on
+the mid core, against the ~2.3× the 2.06× runner factor demands. Q20 stands.
+
+### 2. Per-declaration attribution: both heavy fixtures are ONE declaration each
+
+`prep_declalloc.py` / `prep_phase2.py` (scratch) attribute the runtime's own allocation counter to each
+declaration, and split each declaration across the machinery entry points. The counter is deterministic;
+`grind-ring-5` with the phase instrument ran in 20.32 s against the control's 20.31 / 20.37 s, so the
+instrument costs nothing it would report.
+
+**grind-ring-5** — 2,432 declarations, per-declaration sum 6,538,753,945 words:
+
+```
+PH rank=0 words=4,579,237,610 infer=2 defeq=10,286 whnf=119,175 core=95,192 subst=1,849,796 peel=2,095,372
+          decl=_private.Test.0.thm._proof_1_1   kind=thm  ty_nodes=1,685  body_nodes=2,553,206
+PH rank=1 words=  124,552,551  …intCast_nat_sub._proof_1_2   body_nodes=196,731
+PH rank=2 words=   63,182,135  Lean.Grind.CommRing.Expr.toPoly.eq_def   body_nodes=46,108
+PH rank=3 words=   57,767,165  …Nat.div_le_iff_le_mul._proof_1_1   body_nodes=76,915
+```
+
+70 % of the fixture is **one theorem proof with a 2,553,206-node body**. Everything else is noise: the 2nd
+place is 1.9 %, the 5th is 0.6 %. 4.58 G words over 2.55 M nodes is **1,793 allocated words per body node**.
+
+**magma-list-deep-n21** — the same shape, more extreme:
+
+```
+PH rank=0 words=24,490,363,309 infer=2 defeq=4,331 whnf=7,384 core=1,922 subst=23,683,844 peel=10,980,562
+          decl=countermodel   kind=def   ty_nodes=1   body_nodes=267,711
+PH rank=1 words=10,195,742  Char.ofNat._proof_2      (0.04 % of the run)
+```
+
+`countermodel`, a single **definition**, is ~100 % of the run. Its body is *small* — 267,711 nodes — but the
+substitution machine walks it **23,683,844 times**: 88 `Subst.transform` calls per body node, 11.0 M `peel`
+calls, and 24.49 G words is **~1,034 words per transform call**. This is the last nail in the queue-2 premise:
+deep-n21 was never arithmetic. bean's Nat is 1.06 M limb steps with 566 `mul` calls on this fixture (part 262);
+the wall is one definition being re-substituted tens of millions of times.
+
+### 3. Where the machine spends it, in the code
+
+`Subst.transform` (`kernel.ml:307-329`) is an explicit instruction machine — deliberately, because a recursive
+descent would put term depth on the OCaml stack and bean has to survive deep terms. Each internal node costs:
+2–3 freshly allocated instruction blocks (`Visit`/`VisitR`/`KStore` plus the constructor instructions), 2
+freshly allocated memo **key pairs** `(e, d)` (`Tbl.find_opt` and `Tbl.add` each allocate their own key), and
+2–3 `vals` cons cells; and every *call* allocates a fresh `Tbl.create 32` table. 4.52 M calls on grind-ring-5
+and 23.68 M on deep-n21 — the per-call table alone is on the order of 0.3 G and 1.7 G words.
+
+That is why the part 263 candidates only bought 1.5 %–22 %: `guard`, `hc` and the intern era-split all trim
+*doors*, and the money is in the *walk*. The two diet shapes that address the walk are (a) a reusable,
+generation-stamped memo table keyed `(generation, node, depth)` — the pattern the kernel already uses for
+whnf/defeq at `memo_gen` (`kernel.ml:222`) — so the per-call table allocation goes away; and (b) replacing the
+instruction *list* with a reusable stack, which removes 2–3 blocks per node visit while keeping the machine
+explicit. Both are prepared in scratch and **neither is measured or landed**: they are the first candidates big
+enough to be interesting for Q20, and they touch the hottest function in bean, so they go through the full
+gate and the bean⇄mean differential or not at all.
+
+### 4. Divergence #4: the abstention, printed from both sides
+
+`prep_recmp.py` prints bean's derived recursor type next to the exported one at the abstention site
+(`kernel.ml:1034`) and raises the same exception. Control `bean_ctrlvar` (pristine kernel, same build recipe)
+and instrument `bean_recmp` gave **identical verdicts and identical messages on all 12 decline pins** — every
+one `rc=2`. Verdict-neutrality is measured, not assumed. 11 of 12 reach an abstention site; `orphan-rec` never
+does (its message is "recursor without inductive (at line 18)", 0 instrument lines). The 11 split into two
+shapes:
+
+- **Motive-sort family (4).** `large-elim-param`: exported levels `[v,u]`, motive `Sort(v)`; derived `[u]`,
+  motive `Sort(0)`. `large-elim-prop-bool`: exported levels `[u]`, motive `Sort(u)`; derived `[]`, `Sort(0)`.
+  `level-imax-leq` and `nat-rec-rules`: exported `A x<False<>>. Sort(u_1)` vs derived `A x<False<>>. Sort(u)` —
+  **textually identical but for the level parameter's name**, because bean synthesizes its own level parameter.
+- **Stub-recursor family (7).** `050_inductWrongCtorParams`, `051`, `052`, `053_inductInIndex`,
+  `056_reduceCtorType.mk`, `061_typeWithTooHighTypeField.mk`, `073_BogusRecursor`: the export declares
+  `n_motives = 0` with recursor type `Sort(0)` (or `False<>`), against bean's full motive telescope.
+
+**What this decides for the future, and decides now only as evidence:** a cure that *rejects* on positive
+disagreement (part 258's remaining half) would have to compare recursors **level-parameter-name-insensitively**
+first. `level-imax-leq` and `nat-rec-rules` are the trap: bean's derived type and the export's differ only
+because bean renamed the bound level parameter, so a naive defeq-based rejection would be bean rejecting its
+own naming. Rejecting on the motive sort (`Sort u` claimed for a Prop inductive) and on a stub recursor are
+real disagreements; those two families are where a rejection could honestly live. That is 11–12 pins moving
+from `decline` to `reject`, i.e. an abstain→reject semantic trade-off plus a pin change: **STOP-AND-ASK
+(unchanged), nothing landed, `expected.tsv` untouched.**
+
+## PART 266 — divergence #3, fatal frame found: the argument is a context variable, and the landed cure's re-derivation arm cannot reach this shape
+
+The v4 instrument (`prep_f1v4.py`, `f1v4_run.sh`) ran on the minimized repro `grh/sub_cone.ndjson` (114,981
+lines; leanchecker 4.36.0 accepts it in 0.38 s / 109 MB). Verdict and cost are the pristine kernel's: **`reject
+rc=1` at 2.46 s / 261,472 kB under `ulimit -v 2000000`**, message `bean: rejected: argument type mismatch (at
+line 114981)` — the same 2.43 s / 260 MB as the four part-262 variants, so the instrument changed nothing.
+
+`is_def_eq` does swallow `TypeError` in its fallbacks, so bean fails this check **79 times** before the failure
+that escapes. `V4 KARG-FAIL total=79`, and the **fatal frame is the last one**, #79.
+
+### The shape of the failing application
+
+Frame #1 (6 of the 9 printed frames have `n=8 m=5`, one `n=7`, two `n=5`):
+
+```
+a   = #5                                                            (a context variable)
+tf  = A α<(outParam<S(S(u_3))> Sort(S(u_3)))>. A <Sort(S(u_3))>. A <(Membership<u_3,u_3> #1 #0)>. A #1. A #3. Sort(0)
+dom = raw (outParam<S(S(u_3))> Sort(S(u_3)))   whnf  Sort(S(u_3))   (bean δ-unfolds outParam: this IS a Sort)
+ta  = raw (Fintype<u_3> #7)                    whnf  (Fintype<u_3> #7)   (bean's inferred type of #5)
+ctx, innermost first:  #0 (List<u_3> #4)frag-1  #1 #5 frag-1  #2 #4 frag-1
+                       #3 A #3.(Membership.mem … Finset … SetLike …)frag1  #4 (Finset<u_3> #2)frag1
+                       #5 (Fintype<u_3> #1)frag1  #6 (Fintype<u_3> #0)frag1  #7 Sort(S(u_3))frag1
+```
+
+So the binder demands a **Sort**, and the argument bean supplies is a variable whose inferred type is
+`Fintype<u_3> …` — a type-class instance. The Sort-typed variable that *would* fit is `#7`
+(`SLOT#7 = Sort(S(u_3))`). Both this frame and the fatal #79 have the same character: `a` is a context variable,
+and the index on it has been re-anchored (`ta` shows `Fintype<u_3> #7` where the slot's recorded type is
+`Fintype<u_3> #1`). Frame #79 is the same mismatch one level up: `dom` and `ta` agree on the first two binders
+and diverge at the third — expected `A x<(Fintype<u_3> #6)>. (Eq<S(u_3)> …)` against supplied
+`(Eq<S(u_3)> (Fintype<u_3> #6) …)`, with `a` a lambda whose third binder is `lam x<Sort(S(u_3))>. …`.
+
+### Why the landed cure provably cannot help on this shape
+
+The part-242 cure (`kernel.ml:645-663`) engages here: `n = 8`, `m = 5` export-born slots (`node_frag ≥ 0`),
+`k = 3` kernel-born slots, and `k > 0 && m >= 2`. Its two arms:
+
+- `lifted`: `is_def_eq env ta (shift_bvars dom k)`. On this frame `dom` whnfs to `Sort(S(u_3))` — **no
+  de Bruijn index anywhere in it**, so lifting by `k` is a no-op and the check fails exactly as the original did.
+- `rederived`: `is_def_eq env (shift_bvars (infer env ctx_exp a) k) dom`. `ctx_exp` is `ctx` with the three
+  innermost (kernel-born) slots removed, so it has `m = 5` slots: valid indices `0…4`. But `a` is passed
+  **unshifted**, and here `a = #5` — out of range in `ctx_exp`. The correct re-anchoring for an argument that
+  referred to an export-born slot is `#(i − k)` (`#5 → #2`); the cure never applies it, and `guarded` turns the
+  resulting failure into `false`.
+
+That is the precise sense in which divergence #3 survives the cure: the cure re-derives the argument *in the
+export telescope* without **re-anchoring the argument's own indices** to that shorter telescope, and the only
+other arm shifts a `dom` that contains no indices to shift. This is a claim about the landed code, verified
+against the frame bean itself printed, and it is consistent with part 262's measurement (with or without the
+cure, this fixture rejects in 2.43 s at 260 MB).
+
+### What follows, and what is not being done
+
+The natural candidate is a cure arm that re-anchors `a` (`infer env ctx_exp (shift_bvars_down a k)` lifted back
+by `k`) — but that arm exists precisely to *flip this verdict*, so it is divergence-#3 cure work: it must be
+measured on the whole 202-pin corpus plus the bean⇄mean differential before it is offered, because a re-anchoring
+that makes `#3` accept could make a currently-rejecting `bad/` fixture accept, which is the one thing the rules
+never allow. Nothing is patched, nothing is landed; `main` is still `504efa03f85c…`, `expected.tsv` untouched,
+and **Q20 (the CI lane) and the divergence-#3 cure both wait for measurement and, for Q20, for the owner.**
+
+## PART 267 — OWNER'S WORD 2026-12-09 (PART 268 decisions): six questions answered, and they change the gate
+
+The owner answered all open STOP-AND-ASK questions on 2026-12-09. Recorded verbatim in effect, because these are
+the rulings the gate now has to implement:
+
+1. **Q20 — `grind-ring-5`: restore its `slow-ok` tag.** The tag removal of 2026-12-08 (answer 6) was right about
+   bean on this box (18.14 s) and wrong about CI's runner (≈ 37 s at the measured 2.06× factor, against a 30 s
+   lane). The owner's chosen remedy is the one-line tag restore, leaving the default 2 GB / 30 s lane unchanged
+   for every other fixture and leaving perf work off the table. **Applied in this part.**
+2. **Q17 / Q20b — never touch `strata-host`; measurements stay pinned and load-stamped.** The agent does not
+   stop, pause or reduce the Strata engine, in any window. Instead every wall sample must carry the core it ran
+   on (`taskset -c <n>`), that core's `scaling_cur_freq`, `load1` and `MemAvailable`, and comparisons are made
+   within a core. Lanes and budgets are not changed to accommodate the box.
+3. **Q19 — raise the gate's slow lane from 4 GB to 6 GB.** A budget change, and therefore the owner's: the slow
+   lane becomes **6 GB / 600 s**, which is the headroom `fueled-chain` needs (bean peaked 3.68 GB / 3.73 GB and
+   died at `rc=3` under a 4 GB cap; mean `rc=3` and `rc=134`). The live-corpus install stays conditional on what
+   `fueled-chain` actually decides at 6 GB, measured honestly, not on the assumption that 6 GB fixes it.
+4. **Q18 — the two `bad/perf/proj-applied-struct*` fixtures are pinned `reject` with the `slow-ok` tag**, the
+   honest verdict measured in the slow lane, with the CI reproducibility risk on `…-arg-bad` (577.17 s of a 600 s
+   wall) accepted knowingly by the owner. Their pins are written from a fresh measurement **in the new 6 GB
+   envelope**, not from the 4 GB numbers.
+5. **Q16 — the direction-of-logic controls stay pinned gate legs.** All five are already rows in
+   `tests/corpora/expected.tsv` (`local/bad/bugs/str-lit-utf8-bad`, `local/bad/bugs/inductive-forged-all`,
+   `local/good/bugs/str-lit-utf8`, `local/bad/bugs/inductive-split-all`, `local/bad/bugs/quot-bad-type`), so the
+   ruling is confirmed rather than new work: a regression in either direction must turn the gate red.
+6. **Q15 — "no logic compromises" binds BOTH directions.** A wrong accept is a hard red line, and so is *rejecting
+   or abstaining on something the Arena accepts*. Consequences, in order of what they make mandatory rather than
+   optional: **divergence #3 (`thm Fintype.subsingleton`, cone line 114,981 — bean and mean `reject`, leanchecker
+   4.36.0 `accept`) is now mandatory correctness work**, to be attacked from the part 266 finding (the cure's
+   `rederived` arm re-infers in the export telescope with `a`'s indices unshifted) and gated on the whole corpus
+   plus the bean⇄mean differential, because a re-anchoring that fixes `Fintype.subsingleton` must be shown not to
+   make any `bad/` fixture accept. Divergence #4 (bean *declines* where the reference *rejects*) is **not** covered
+   by this ruling — those fixtures are rejected by the Arena, so abstention there is not accepting something
+   rejected, and the abstain→reject trade-off stays a separate owner question.
+
+### What was changed in the repo under these answers
+
+- `tests/corpora/expected.tsv` row 17: `good/perf/grind-ring-5.ndjson accept` → `accept` + `slow-ok` (owner
+  ruling 1). Tag census is now 4 `slow-ok` and 2 `beyond-harness-(…);slow-ok`; the pin counts (123 accept / 65
+  reject / 12 decline / 2 timeout) and the 202 rows are unchanged.
+- `scripts/corpora-check.sh`: slow lane `ulimit_v=4000000` → `6000000` (owner ruling 3), with the header comment
+  restating the lane as 6 GB / 600 s. The default lane (2 GB / 30 s) and the wall of the slow lane (600 s) are
+  untouched. Sweeps of **leanchecker** keep the official 4 GB envelope: the owner raised *our gate's* slow lane,
+  not the arena's sweep envelope, and the published reference's own peaks are quoted at 4 GB.
+- `upstream-draft/checkers/*.yaml`: the lane description is corrected to 6 GB / 600 s so the draft does not
+  describe a gate that no longer exists.
+
+Not done in this part, because each needs a measurement first: the `proj-applied-struct*` pins (they are
+live-corpus fixtures, absent from the pinned corpus, and their pin must come from the 6 GB envelope), and the
+live-corpus install (blocked until `fueled-chain` is measured at 6 GB).

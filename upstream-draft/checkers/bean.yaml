@@ -58,8 +58,16 @@ description: |
   bean is single-threaded and declines (exit 2) instead of guessing: Nat
   literals over 10,000 decimal digits, oversized String literals, `Nat.pow` /
   `Nat.shiftLeft` counts over 10⁷, recursion past its 12,000-frame depth cap,
-  and malformed ingest. Current measured results on the arena corpus (at `main`'s landed head `ed26d06f8d1d`:
-  `corpora-check` green on all 202 pinned rows, 21 `dune` tests, bare-`ocamlopt` and LOC legs green, CI green —
+  and malformed ingest. Current measured results on the arena corpus (at `main`'s landed head `504efa03f85c`:
+  `corpora-check` green on all 202 pinned rows, 21 `dune` tests, bare-`ocamlopt` and LOC legs green —
+  PLAN.md parts 257-259, 2026-12-08. **CI at this head is RED on one fixture**: `good/perf/grind-ring-5`
+  `expected=accept got=timeout` (CI run 48208013147). bean verifies that fixture in 18.14 s / 955,476 kB
+  uncontended on the development box, and this project measures GitHub's runner at 2.06x the box, so the
+  ~37 s it takes there exceeds the 30 s default lane the owner set for it on 2026-12-08. That was put to the
+  owner as STOP-AND-ASK Q20 and **ruled on 2026-12-09: the `slow-ok` tag is restored**, so the fixture verifies
+  in the slow lane, whose ceiling the owner raised from 4 GB to 6 GB in the same ruling (PLAN.md part 267). The
+  default 2 GB / 30 s lane is unchanged for every other fixture, and no perf work was spent on this one.
+  **This draft remains on publication hold**, not submitted.
   PLAN.md parts 243 and 247, both 2026-12-08. The slow-lane numbers below are quoted from TWO green gate runs on
   byte-identical fixtures in the same 4 GB / 600 s lane, because the two runs disagree about walls and agree about
   peaks): all 193 pinned release-corpus fixtures plus 9 in-repo controls (202 pinned rows) match their expected
@@ -71,7 +79,8 @@ description: |
   16-19 throttled to 1.3 GHz while cores 0-11 ran at 4.1-4.2 GHz — so read the peaks, not the walls);
   `magma-list-pair-n21` and `magma-list-deep-n36` run their full 600 s lane
   without crashing — beyond the official sweep envelope for Lean's own checker
-  too). CI green on the same commit.
+  too). CI at `504efa03f85c` is red on `grind-ring-5` alone, for the lane reason stated above; the six
+  CI runs before it were green.
 
   Known limitations (disclosed). (a) **Definitional-equality context alignment on the public grh-lean
   corpora** (Sernau/Sutherland RH-proof exports — compact 5.17 GB, readable 4.49 GB, original 61.6 GB).
@@ -142,8 +151,9 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: ed26d06f8d1db83c39b7d31b39d095c6173e7cb1
-  # Re-pinned 2026-12-08 to `main`'s landed head: the context-anchoring cure (f81452e9, PLAN part 243) and the
+rev: 504efa03f85c27e122a2a71fe5cf80147bb6e099
+  # Re-pinned 2026-12-09 to `main`'s landed head: Nat.shiftLeft zero guard (504efa03f85c, PLAN part 259), over the
+  # context-anchoring cure (f81452e9, PLAN part 243), the JSON \uXXXX decoder (ed26d06f, PLAN part 247) and the
   # JSON \uXXXX decoder (ed26d06f, PLAN part 247). A YAML cannot cite its own commit, so whoever submits must
   # re-pin this to `main`'s head at submission time; the numbers quoted in this file are labelled with the commit
   # they were measured on, and where two gate runs disagree about a wall the disagreement is quoted too.

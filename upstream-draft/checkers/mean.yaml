@@ -67,6 +67,11 @@ description: |
   reports "all 202 pinned fixtures match"; the previous batch at 5af9a2b7, `gate_mean_repo2.log`, gave the same
   202/0 with CI run 48029580506 green on that commit; the heavy-fixture
   walls below were measured 2026-12-08 at 5cf18d76 on byte-identical tiers).
+  At the current head 504efa03f85c the shared corpus gate is 202/202 locally and the four suites, the
+  bare-`ocamlopt` leg and the LOC leg are green; **CI is red there on one bean-side fixture**
+  (`grind-ring-5`: GitHub's runner measures 2.06x this box and the owner moved the fixture to the 30 s
+  default lane on 2026-12-08). mean's own verdict on that fixture is unchanged. The remedies are an owner
+  decision (PLAN.md STOP-AND-ASK Q20) and **this draft is on publication hold** until the owner rules.
   magma-list-deep-n36 600.07 s / 2,287,932 kB). Heavies from the same batch (grind-ring-5 23.45 s / 1,210,484 kB,
   fueled-chain 146.38 s / 2,943,672 kB, magma-list-deep-n21 67.39 s / 1,046,268 kB, magma-list-pair-n7 154.22 s /
   2,311,192 kB; reject/decline codes identical to bean's). Peak RSS, not wall, is the comparable metric on this
@@ -121,8 +126,9 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: ed26d06f8d1db83c39b7d31b39d095c6173e7cb1
-  # Re-pinned 2026-12-08 to `main`'s landed head: the context-anchoring cure (f81452e9, PLAN part 243) changed the
+rev: 504efa03f85c27e122a2a71fe5cf80147bb6e099
+  # Re-pinned 2026-12-09 to `main`'s landed head 504efa03f85c (PLAN parts 257-259). The context-anchoring cure
+  # (f81452e9, PLAN part 243) changed the
   # shared kernel; the JSON \uXXXX decoder (ed26d06f, PLAN part 247) is bean-tier only and left mean's footprint
   # unchanged at 1,929 lines (kernel 1,144 + mean tier 785). A YAML cannot cite its own commit, so whoever submits
   # must re-pin this to `main`'s head at submission time.

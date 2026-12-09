@@ -14,7 +14,7 @@ good/perf/discarded-argument.ndjson	accept
 good/perf/folded-constant-first.ndjson	accept	
 good/perf/folded-constant-last.ndjson	accept	
 good/perf/fueled-chain.ndjson	accept	slow-ok
-good/perf/grind-ring-5.ndjson	accept
+good/perf/grind-ring-5.ndjson	accept	slow-ok
 good/perf/identical-nesting.ndjson	accept	
 good/perf/irrelevance-before-evaluation.ndjson	accept	
 good/perf/let-ladder.ndjson	accept	

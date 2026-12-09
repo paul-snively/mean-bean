@@ -18,12 +18,14 @@
 # known defect can be policed by the gate instead of only by scratch audits.
 # Upstream bytes stay upstream: nothing is overlaid into tests/corpora/arena.
 # Two lanes (owner decision 2026-11-30): the default lane is 2 GB / 30 s; a
-# fixture tagged `slow-ok` is verified in the slow lane, 4 GB / 600 s — the
+# fixture tagged `slow-ok` is verified in the slow lane, 6 GB / 600 s — the
 # owner accepts verification inside that envelope, so no perf work is spent
 # shrinking fixtures that already verify there. (Wall raised 300 -> 600 s by
 # owner decision 2026-12-01: fueled-chain accepts in 175 s on the local box but
-# exceeds 300 s on CI's 2-vCPU ubuntu-latest runner; the 4 GB ceiling is
-# unchanged, and raising a wall is an owner call, never an agent's.)
+# exceeds 300 s on CI's 2-vCPU ubuntu-latest runner. Ceiling raised 4 GB -> 6 GB
+# by owner decision 2026-12-09 (Q19, PLAN part 267): the live-corpus
+# fueled-chain bytes peak 3.68-3.73 GB and die at rc=3 under a 4 GB cap. Both
+# raises are owner calls, never an agent's; the default lane is untouched.)
 set -u
 cd "$(dirname "$0")/.." || exit 1
 BEAN=_build/default/bean/bean.exe
@@ -42,7 +44,7 @@ while IFS=$'\t' read -r rel want tag; do
     echo "corpora-check: MISSING fixture $rel"; fails=$((fails+1)); continue
   fi
   case "$tag" in
-    *slow-ok*) ulimit_v=4000000; wall=600 ;;
+    *slow-ok*) ulimit_v=6000000; wall=600 ;;
     *)         ulimit_v=2000000; wall=30  ;;
   esac
   tfile=$(mktemp); t0=$SECONDS
