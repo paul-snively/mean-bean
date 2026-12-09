@@ -483,7 +483,29 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-09 (parts 256-263), read this first.** Landed `main` is **`504efa03f85c27e122a2a71fe5cf80147bb6e099`**
+**AS OF 2026-12-09 (parts 267-268), read this first.** The owner answered all open STOP-AND-ASK questions on
+2026-12-09 (part 267) and the two gate-side rulings are **landed**: `main` is
+**`1222f7088d59914e508d84adf14a7d9f83c8bf5f`** and **CI run 48278417681 is GREEN** (part 268). The landed diff is
+harness/pin/records only: `grind-ring-5` back to `slow-ok` (Q20), the gate slow lane raised 4 GB → 6 GB (Q19,
+mirrored in `scripts/mean-corpus-sweep.sh` so the differential stays same-lane; leanchecker sweeps keep the
+official 4 GB envelope). Footprint unchanged: kernel **1,144**, bean tier **651**, mean tier **785** →
+**kernel+bean 1,795 / 2,000**, **kernel+mean 1,929 / 2,000**; gap tags **zero** (4 `slow-ok` + 2
+`beyond-harness-(…);slow-ok`, all owner-set); pins 202 = 123 accept / 65 reject / 12 decline / 2 timeout; local
+gate 5/5 green (`/tmp/opencode/gate_267.log`). **Q19 is resolved by measurement**: live-corpus `fueled-chain`
+peaks **4,090,480 kB** — above the old 4 GB cap, which is why it exited `rc=3` — and at 6 GB bean `accept`
+236.33 s and mean `accept` 276.63 s, matching leanchecker. The live-corpus install is still not performed: it
+awaits the post-patch re-derivation of all 238 live fixtures. **Q18 measured**: both `proj-applied-struct*`
+fixtures reject for bean and mean in the 6 GB lane, but `…-arg-bad` is wall-critical (bean 501.81 s on a 4.7 GHz
+core, **no verdict** on a 3.6 GHz core), and CI's runner is **1.0–1.6×** this box per fixture (not the 2.06×
+part 262 assumed) — so CI takes `grind-ring-5` in 29.30 s, 0.7 s *inside* the 30 s default lane. **Q15 ruled both
+directions**, which makes divergence #3 (`Fintype.subsingleton`) mandatory correctness work; its fatal frame is
+diagnosed in part 266 and its cure is corpus-gated, not attempted. **Q17 ruled**: `strata-host` is never touched;
+every wall sample carries its core, that core's frequency, `load1` and `MemAvailable`. Still open: whether to
+spend perf work (part 265's `dietB` is −22 %, enough for the default lane by the corrected arithmetic), the
+live-corpus install, and the divergence-#4 abstain→reject trade-off. Below is the previous status block, kept for
+chronology.
+
+**Superseded: AS OF 2026-12-09 (parts 256-263).** Landed `main` is **`504efa03f85c27e122a2a71fe5cf80147bb6e099`**
 (nat0 zero-guard, part 259; `grind-ring-5` `slow-ok` tag removed per owner answer 6). Footprint: kernel **1,144**,
 bean tier **651**, mean tier **785** → **kernel+bean 1,795 / 2,000**, **kernel+mean 1,929 / 2,000**; gap tags
 **zero** (3 `slow-ok`, 2 `beyond-harness-(…);slow-ok` lane markers, all owner-set); pins 202 = 123 accept / 65
@@ -10250,3 +10272,91 @@ the rulings the gate now has to implement:
 Not done in this part, because each needs a measurement first: the `proj-applied-struct*` pins (they are
 live-corpus fixtures, absent from the pinned corpus, and their pin must come from the 6 GB envelope), and the
 live-corpus install (blocked until `fueled-chain` is measured at 6 GB).
+
+## PART 268 — the owner's rulings are landed and CI is green again; and the 6 GB lane immediately changed three measured facts
+
+### 1. Landed: `main` = `1222f7088d59914e508d84adf14a7d9f83c8bf5f`, CI **green**
+
+The five-leg gate on the owner-answered tree (`/tmp/opencode/gate_267.log`, start stamp load1 13.11,
+MemAvailable 8,583,780 kB; end stamp load1 1.69): build green, 21 tests green, corpora-check `rc=0` (202/202),
+bare-`ocamlopt` `rc=0`, LOC `rc=0` — kernel **1,144**, bean tier **651**, kernel+bean **1,795**, kernel+mean
+**1,929**. The slow-lane leg now prints its own numbers:
+
+```
+fueled-chain        accept  203.52 s   2,640,972 kB
+grind-ring-5        accept   27.94 s   1,049,700 kB      <- back in the slow lane (Q20 answer 1)
+magma-list-deep-n21 accept   52.51 s   1,000,736 kB
+magma-list-pair-n7  accept   76.69 s   1,655,820 kB
+magma-list-pair-n21 timeout 600.06 s   2,474,344 kB      (beyond-harness, time-bound, unchanged)
+magma-list-deep-n36 timeout 600.05 s   2,017,428 kB      (beyond-harness, time-bound, unchanged)
+```
+
+No pinned verdict moved when the ceiling went 4 GB → 6 GB, including the two `timeout` pins: the
+beyond-harness pair are limited by the 600 s wall, not by memory (peaks 2.0–2.5 GB, under both ceilings).
+Pushed; **CI run 48278417681 completed `success`** at 2026-12-09T10:40:57Z after 82 polls with zero read
+failures (`ciwatch3.sh`, the API-tolerant poller from part 262).
+
+### 2. The "2.06×" runner factor was wrong, and the correction matters
+
+CI's own leg-3 output for this head, against the local gate on byte-identical fixtures:
+
+| fixture | CI runner | this box | ratio |
+|---|---|---|---|
+| fueled-chain | 204.59 s / 2,733,112 kB | 203.52 s / 2,640,972 kB | 1.005 |
+| grind-ring-5 | 29.30 s / 1,049,748 kB | 27.94 s / 1,049,700 kB | 1.049 |
+| magma-list-deep-n21 | 84.65 s / 994,356 kB | 52.51 s / 1,000,736 kB | 1.612 |
+| magma-list-pair-n7 | 119.18 s / 1,659,328 kB | 76.69 s / 1,655,820 kB | 1.554 |
+
+The runner is **1.0–1.6× this box, fixture by fixture**, not a single 2.06×. So my part-262 estimate for
+`grind-ring-5` ("18.14 s × 2.06 ≈ 37 s") overstated the deficit: CI actually takes **29.30 s** there, which is
+0.7 s *inside* the 30 s default lane. The red run was a near-miss, not a blowout, and the owner's tag restore is
+still the right call — a fixture that finishes 2 % inside its wall on a good day is not a default-lane fixture.
+But the honest number for "how much faster must bean be to earn the default lane" is now ~4 %, not 2.3×, and
+part 265's `dietB` candidate (−22 %) would clear it. That is recorded for the owner; **no default-lane change or
+perf work has been done.**
+
+### 3. Q19 is resolved by measurement: 6 GB is exactly what `fueled-chain` needed
+
+Live-corpus `good/perf/fueled-chain.ndjson` (878,023 B; sha256 `48b8b93f…`, distinct from the pinned corpus's
+`b4bcef85…`), measured in the new 6 GB / 600 s lane pinned to cpu1 (`/tmp/opencode/q19q18_results.tsv`):
+
+```
+bean  accept rc=0  236.33 s  peak 4,090,480 kB   (load1 2.11, MemAvail 8,930,696 kB)
+mean  accept rc=0  276.63 s  peak 3,863,436 kB   (load1 1.89)
+```
+
+`bean`'s peak is **4,090,480 kB** — above the 4 GB ceiling it was being run under. That is the whole of Q19: the
+`rc=3` exits were the envelope killing a run that was still working, not bean failing. With the owner's 6 GB
+ceiling both binaries produce `accept`, which is what leanchecker 4.36.0 says about the same bytes (0.31 s /
+103 MB). The pin `accept` + `slow-ok` is therefore honest in the lane it will be checked in. The live-corpus
+install itself is **not performed**: it still needs the post-patch re-derivation of all 238 live fixtures and the
+sweep/report sequence the owner attached to `--install`.
+
+### 4. Q18 measured in the 6 GB lane — and the honest answer is more interesting than "reject"
+
+The two live `bad/perf/proj-applied-struct*` fixtures, 6 GB / 600 s, pinned (`/tmp/opencode/q18_results_v2.tsv`):
+
+| fixture | bean cpu1 | mean cpu1 | bean cpu17 |
+|---|---|---|---|
+| proj-applied-struct-bad | **reject** 256.86 s / 1,076,468 kB | **reject** 316.60 s / 1,361,872 kB | — |
+| proj-applied-struct-arg-bad | **reject** 501.81 s / 1,655,964 kB | **reject** 592.53 s / 1,927,192 kB | **no verdict**, `rc=124` at 600.08 s / 1,462,556 kB |
+
+The owner's ruling (`slow-ok` + `reject`) is what a fast core produces, and bean and mean agree with
+leanchecker 4.36.0 (which rejects both in 8.44 s and 14.44 s). But `…-arg-bad`'s reject is **wall-critical**: 502 s
+on cpu1, 593 s for mean on cpu1, and **no verdict at all** on the 3.6 GHz core. A pin is a promise about the
+lane, and this one is 100–17 % of the wall wide: on CI's runner (1.0–1.6×, section 2) it lands at 500–800 s.
+Recording that arithmetic rather than acting on it: these two are live-corpus fixtures, absent from the pinned
+corpus `fixtures.lock` (round-2026-09), so they are not gate rows today and **no pin was written**. When the
+live corpus is installed they enter the table, and the owner's `reject` + `slow-ok` ruling is the ruling I would
+implement — with this reproducibility caveat now on the record, so the owner can see what the pin costs on a
+slower machine before it becomes a CI leg.
+
+### 5. Instrument notes (both cost a run)
+
+- `/usr/bin/time -o F -f '%e %M'` also writes `Command exited with non-zero status N` **into the same file**, so
+  `read` from the first line returns prose and the wall/peak columns garble — only for non-zero exits, which is
+  exactly the `reject` cases a pin needs. Take `tail -1` and request `%x` too, so the exit code seen by
+  `time` corroborates the shell's.
+- Editing a bash script **while bash is executing it** corrupts the running copy: `measure` died with
+  `line 37: syntax error near unexpected token 'do'` mid-campaign, after 4 of 5 samples. Fix by writing a new
+  file (`measure_q18_v2.sh`) instead of editing the live one.
