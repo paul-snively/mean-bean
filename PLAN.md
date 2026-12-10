@@ -483,7 +483,7 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-10 19:2xZ (parts 283-298), read this first.** **OWNER GATE 2026-12-10: purity conversions
+**AS OF 2026-12-10 17:2xZ (parts 283-299), read this first.** **OWNER GATE 2026-12-10: purity conversions
 land BEFORE any Arena publication; no submission now (owner declined this session; part 291).** **OWNER BATCH
 15:0xZ (part 294): FULL purity conformance ruled; P-1..P-3 land before corpcheck; D1 reclassification
 RATIFIED; `proj-applied-struct` install approved (honest gate-lane pin), `arg-bad` stays unpinned;
@@ -497,7 +497,11 @@ zero-beat on both backends; the proj family fully profiled (≈1.05M whnf/nat_fo
 the allocation storm lives OUTSIDE whnf boundaries; STOP latch fired on scratch-instrumented rows only, pins
 untouched.** **P-1..P-3 PURITY INCREMENT LANDED (part 298): `main` = `96d7cf5a8ed6…`** — kernel purity
 hits 78→23 (canonical rescan: 21, part 298 correction); five-leg gate green (227/227 pins, runtest 64/64, locgate code-only 523/922/1445/1560); **CI run
-48639405085 GREEN 32m52s**. Corpcheck retirement is next in owner order.** **cand_d8
+48639405085 GREEN 32m52s**. **CORPCHECK RETIREMENT LANDED (part 299): `main` = `040d641296d3…`** — the corpora
+gate is the audited OCaml binary `corpcheck.exe` (lanes/semantics/pins UNCHANGED; `wait4`-only verdicts) with
+`scripts/corpora-check.sh` a zero-logic carrier and CI calling the binary directly; 227-row shell-vs-binary
+differential GREEN (all verdicts identical); **CI run 48659036331 GREEN 27m37s**. Remaining shell legs
+with logic: `ocamlopt-check.sh`, `fetch-fixtures.sh` (port designs staged).** **cand_d8
 (divergence #8 cure) was landed at `2f0087dbee0c…`** (pushed 08:08Z, CI run 48501788894 **GREEN 32m35s**,
 confirmed 08:41Z; part 288).
 Five-leg gate green: 4 suites 64 tests;
@@ -13131,6 +13135,50 @@ Owner landing order (ruling 2) executed: the first purity conversions land befor
 - **Next, in owner order**: corpcheck retirement (build in the repo, shell-vs-binary 227-row differential,
   land); then the purity ladder: rebase purity2 onto `96d7cf5a`, verify P-4a1/a2 as one increment (suites +
   differential + every lane re-measured — good fixtures in-lane or STOP-AND-ASK per ruling 1).
+
+### Part 299 — CORPCHECK RETIREMENT LANDED: the corpora gate is now an audited OCaml binary (`main` = `040d641296d3…`) (17:2xZ)
+
+The second shell-gate retirement under the owner's infrastructure order (locgate, part 293, was the first).
+- **Increment content**: `corpcheck/corpcheck.ml` (audited gate binary: lanes (2 000 000 kB, 30 s) default /
+  (6 000 000 kB, 600 s) for tags containing `slow-ok`; child-side `RLIMIT_AS` between fork and `execv`;
+  verdicts from `wait4` status only — 0/1/2 accept/reject/decline, signal death or SIGKILL wall kill →
+  `timeout`; bad-accept guard; table/fixture-tree cross-check mirroring `cut -f1` vs the `.ndjson` walks;
+  slow rows print wall+peak from `wait4` **rusage**; exit 0/1/2, preconditions fail closed at 2) +
+  `corpcheck/stubs.c` (4 primitives: `setrlimit_as_kb`, `monotonic_ms`, `nap`, `wait4_nb`) + dune stanza
+  (`foreign_stubs`, `-O2`). `scripts/corpora-check.sh` reduced to a 10-line zero-logic carrier; the CI
+  corpora step now calls `./_build/default/corpcheck/corpcheck.exe .` directly (locgate convention).
+  The 92-line shell gate's semantics were audited line by line before the swap; the four recorded deltas
+  (exit-2 preconditions, monotonic-ms walls, direct SIGKILL, policed-row count) are the only differences.
+- **Shell-vs-binary differential (decisive evidence)**: pre-swap sweep (quietgate, core 1, 500 s start-wait)
+  `corpcheck rc=0, all 227 pinned fixtures match`; comparator `corpcheck_diff` (pure OCaml, self-tested
+  green/red/usage = rc 0/1/2) verdict **DIFFERENTIAL GREEN rc=0**: 227-row coverage both directions,
+  want-column identity, lane-vs-tag consistency, **all six slow-row verdicts identical** to the banked shell
+  leg. Advisory wall drift recorded, not hidden: one contended-looking run drifted fuel/grind/deep-n21 up
+  29–48 % under a mid-run load spike (quietgate gates the START, not the middle), while the clean landing-gate
+  run below matched the shell leg within noise (grind +0.04 s, deep-n21 −0.01 s, fueled +3 %); pair-n7 ran
+  23–36 % FASTER in the OCaml gate both times (120.51 shell vs 88.54/77.53 corpcheck) — consistent with the
+  shell's coarser SECONDS-around-`/usr/bin/time` wall vs `wait4`-interval walls; verdicts identical throughout.
+- **Five-leg gate on the landing working copy, separate carrier calls, all green**: `dune build` rc=0;
+  `dune runtest --force` 64/64; **`scripts/corpora-check.sh` (carrier → corpcheck) rc=0 `all 227 pinned
+  fixtures match`** (quietgate, core 1, 240 s start-wait: fueled-chain accept 130.06 s / 2,719,440 kB,
+  grind-ring-5 accept 19.76 s / 1,058,360 kB, deep-n21 accept 53.26 s / 982,648 kB, pair-n7 accept 77.53 s /
+  1,660,160 kB, n36 + pair-n21 honest 600 s timeouts at 1,968,972 / 2,455,352 kB); `ocamlopt-check` rc=0;
+  **locgate GREEN** 523/922/1445/1560 code-only (audited tiers untouched by this increment).
+- **Same-tick type-check rule strikes again**: `open Unix` shadows `Stdlib.stdout` (`Unix.stdout` is a
+  `file_descr`) — caught by `ocamlc -i` seconds after the `--ledger` edit, before any dune run. `--ledger`
+  is differential instrumentation only: the gate surface (prints, exit codes) is untouched.
+- **Landed**: describe → `jj bookmark set main` → `jj git push` (`main` `96d7cf5a… → 040d6412…`). **CI run
+  48659036331 GREEN 27m37s** (22:07:56Z → 22:35:36Z; `gh run watch --exit-status` rc=0) — landing confirmed.
+  Records 291–298 +
+  the upstream-draft re-pin to `96d7cf5a` rode in this change; part 299 itself lands with the next increment.
+- **Retirement ladder remaining** (designs staged at `/tmp/opencode/harness/shell_retirement_ladder.md`):
+  the only remaining CI shell legs with logic are `ocamlopt-check.sh` (23 lines) and `fetch-fixtures.sh`
+  (35); port designs for both written (gate binaries, carrier swap). `mean-corpus-sweep.sh` and
+  `purity-check.sh` are PLAN-history-only — retire/delete at the relevant landings. One landing in flight
+  at a time.
+- **Next, in owner order**: P-4a1/a2 verification on the (rebase-confirmed: purity1 kernel byte-identical to
+  the landed head) purity2 tree as one increment — suites + differential + lanes, good fixtures in-lane or
+  STOP-AND-ASK per ruling 1.
 
 Still open after this batch: install of the remaining live fixtures (beyond the two rulings above — the
 classification evidence is the running D4b/D5 leg); upstream publication + claim text (gated behind the purity
