@@ -1,15 +1,16 @@
 # DRAFT — upstream submission candidate for checkers/mean.yaml (lean-kernel-arena).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md).
-# Refreshed 2026-12-09 at `main`'s landed head 733a3f5e985094f67542ed5485d3e03b03d85b83 (divergence-#4 cure: the
-# shared kernel now rejects recursor shapes it detects as invalid instead of abstaining; plus one classification
-# line in mean's own scanner): footprint is now **1,183 kernel + 785 mean tier = 1,968** audited (kernel grew
-# 1,144 -> 1,183 at this cure; the mean tier is unchanged at 785 — 260 backend + 314 scanner + 146 shared
-# scheduler + 65 driver). loc-check rc=0 against the walls 1,550/760/2,000/2,000. Wall/peak numbers quoted below
+# Refreshed 2026-12-10 at `main`'s landed head 9ba2de1d871b (install landing: 30 live-corpus fixtures — 25 newly
+# committed under tests/corpora/local with sha256 provenance in INSTALL-LIVE.tsv + 5 byte-identical controls —
+# pin table 227 rows, CI 48452630443 GREEN 32m52s) plus THE MEAN NAT-GUARD LANDING committed with this draft
+# (owner ruling ①, PLAN parts 274 §6 / 282): footprint is now **1,183 kernel + 804 mean tier = 1,987** audited
+# (kernel unchanged since the divergence-#4 cure 733a3f5e9850; mean tier 785 -> 804 = 279 backend + 314 scanner
+# + 146 shared scheduler + 65 driver). loc-check rc=0 against the walls 1,550/760/2,000/2,000. Wall/peak numbers quoted below
 # that were measured at earlier heads (`5cf18d76`, `8278fb85`, `1222f7088d59`) are labelled with those heads;
 # the numbers re-measured at THIS head are the gate legs and the bean<->mean differential quoted in "Measured".
 # `timeout`/`threads` added 2026-12-08 after re-fetching schemas/checker.json from master.
 # Owner ruling 2026-12-08 (PLAN part 242): mean IS submitted, as a second entrant alongside bean. That makes the
-# TCB disclosure below a submission requirement, not a caveat: mean's 785-line tier calls Zarith, hc, yojson and
+# TCB disclosure below a submission requirement, not a caveat: mean's 804-line tier calls Zarith, hc, yojson and
 # domainslib, so what mean verifies is a larger program than what bean verifies.
 # Corpus caveat MEASURED 2026-12-07 (PLAN PART 192; owner ruling on Q10, 2026-12-08: `fixtures.lock` is to be
 # re-pinned to the arena's LIVE set): every "193/193" claim below is about the corpus this entrant pins
@@ -17,10 +18,11 @@
 # our tests/corpora/arena matches byte-for-byte. The arena's LIVE test set (results.json 2026-12-06, lean 4.36.0 /
 # export 3.1.0; site tarball lean-arena-tests.tar.gz, 8,788,614 B, sha256 c097054b55776139…, 238 files) contains all 193 of those names but only 13 are
 # byte-identical: 180 were re-exported and 45 live fixtures did not exist in this entrant's corpus. INSTALL STATUS
-# 2026-12-09 (owner authorization, PLAN part 276): 30 of those 45 are now installed as repo-committed `local/`
-# fixtures (25 installed at that ruling + 5 already-present byte-identical controls); 20 remain uninstalled. A
-# submission is judged on the live bytes, so until the full live re-pin lands these claims are stated as being
-# about the pinned corpus this entrant commits today (227 rows), not the whole live one.
+# 2026-12-10: the install authorized in PLAN part 276 has LANDED (CI 48452630443 GREEN, 32m52s): 30 of those 45 are
+# repo-committed `local/` fixtures (25 installed + 5 already-present byte-identical controls), pin table 227 rows,
+# `corpora-check` green on all of them; 20 remain uninstalled. A submission is judged on the live bytes, so until the
+# full live re-pin lands these claims are stated as being about the pinned corpus this entrant commits (227 rows),
+# not the whole live one.
 # Schema facts (schemas/checker.json @ master, verified 2026-12-01): required
 # `run` + `language`; git entrant needs `url` (+ `ref`/`rev`); additionalProperties
 # false; `ocaml` is already an allowed language. lka.py maps exit 0/1/2 to
@@ -29,9 +31,9 @@
 description: |
   **mean** — the industrial-scale sibling of `bean`: the *same* audited
   1,183-line shared kernel functor (`Kernel.Make`, the identical code bean
-  audits) over a 785-line tier: a 260-line Zarith-based hash-consing backend,
+  audits) over an 804-line tier: a 279-line Zarith-based hash-consing backend,
   a dense id-indexed streaming scanner sized for the 93M-fragment grh-compact export (314),
-  a 146-line shared DAG scheduler, and a 65-line streaming driver: 1,968 audited
+  a 146-line shared DAG scheduler, and a 65-line streaming driver: 1,987 audited
   lines total. What the audited code actually calls, in full: **Zarith** for Nat
   bignums (`Z.add/Z.mul/Z.of_string`, decimal literals), **hc** for hash-consing
   (one canonical node per distinct structure — a Lean export is an arena DAG and a
@@ -49,6 +51,12 @@ description: |
   (`tests/differential.ml`) proves defeq/whnf/infer agreement between the bean
   (stdlib-only) and mean (Zarith) instantiations of the kernel over literal and
   structural spots, so Nat-semantics drift in either backend is a test failure.
+  Both checkers' `Nat.pow`/`Nat.shiftLeft` claims guard the **result envelope**: a
+  result is computed only if it fits the 10,000-decimal-digit cap (bean's dec_cap,
+  mirrored over Z by mean's `pow_ok`/`shift_left_ok`), with the measured zero/one-base
+  exceptions (`0 <<< k = 0` for every k — tc436's `rfl : 0 <<< 2^64 = 0`; `1^k = 1`);
+  refusing at the envelope is honest, guessing never happens (owner ruling, PLAN part 282;
+  witnessed by the `tests/nat_props.ml` claims battery).
 
   Checking is driven by a **hybrid pipeline**: declaration lines REGISTER eagerly
   (fragments materialize in wire order) while the kernel check itself is DEFERRED
@@ -62,15 +70,20 @@ description: |
   progress. Each worker instance owns a disjoint fresh-identifier base, so
   instances cannot poison each other's hash-consed node tables.
 
-  Measured at the current head `733a3f5e985094f67542ed5485d3e03b03d85b83`: the bean<->mean differential ran all
-  202 pinned fixtures in both gate lanes — 404 rows, bean as baseline — recording **0 verdict movements, 0 pin
-  mismatches, 0 crashes** (PLAN.md part 274): mean reproduces every one of bean's 202 pinned verdicts (123
-  accept, 77 reject, 2 declared below). The bean-side gate batch on the same head is rc=0 end to end —
-  `corpora-check` "all 202 pinned fixtures match", four test suites (64 tests), the bare-`ocamlopt` leg, the
-  LOC leg — and **CI is green** (run 48379507583, 2026-12-09). bean's 202 pinned verdicts agree
-  fixture-by-fixture with the arena's own reference, leanchecker 4.36.0 at the official 4 GB / 600 s envelope
-  (123 accept / 77 reject / 2 no-verdict; PLAN.md part 274 §4), and mean equals bean on all 202, so mean's do
-  too. The previous head `504efa03f85c` was red on one bean-side fixture (`grind-ring-5`, in the 30 s default
+  Measured at `main`'s landed head `9ba2de1d…` + the guard commit drafted with this file: the mean differential
+  ran all **227** pinned fixtures in both gate lanes plus 4 live Nat-shape targets — 462 rows, landed mean as
+  baseline — recording **0 bad-side movements, 0 pin mismatches, 0 crashes** and exactly the two ruling-① cures on
+  unpinned live names (`nat-shift-huge` decline→accept 0.10 s / 19,864 kB; `gf3-matrix-product` OOM-crash 1.64 GB →
+  honest decline 0.28 s / 35,936 kB; PLAN.md part 282): landed mean reproduces every one of bean's 227 pinned
+  verdicts (131 accept, 94 reject, 2 honest beyond-harness `timeout` rows declared below), and the guard moves
+  nothing else. At the previous head `733a3f5e985094f67542ed5485d3e03b03d85b83` the bean-baseline differential
+  measured 202 fixtures / 404 rows with 0 movements, 0 mismatches, 0 crashes (PLAN.md part 274). The bean-side
+  gate batch at the install head is rc=0 end to end — `corpora-check` "all 227 pinned fixtures match", four test
+  suites (64 tests), the bare-`ocamlopt` leg, the LOC leg — and **CI is green** (run 48452630443, 32m52s,
+  2026-12-10; at `733a3f5e`: run 48379507583). bean's 202 arena-pinned verdicts agree fixture-by-fixture with the
+  arena's own reference, leanchecker 4.36.0 at the official 4 GB / 600 s envelope
+  (123 accept / 77 reject / 2 no-verdict; PLAN.md part 274 §4); the 25 installed live fixtures' pins were set from
+  that same reference column's measurements (parts 277-280), and mean equals bean on all 227, so mean's do too. The previous head `504efa03f85c` was red on one bean-side fixture (`grind-ring-5`, in the 30 s default
   lane); the owner ruled on 2026-12-09 to restore its `slow-ok` tag and to raise the slow lane's ceiling from
   4 GB to 6 GB (PLAN.md parts 267-268). mean's own verdict on that fixture is unchanged by the ruling.
   **This draft remains on publication hold**, pending the owner's sign-off to submit. mean's heavy-fixture
@@ -122,14 +135,15 @@ description: |
   where the reference has a verdict**: on the arena's LIVE corpus mean and bean both exit 2 on
   `bad/bugs/rec-type-proof-irrel` ("recursor synthesis mismatch", 0.02 s) while our leanchecker 4.36.0 exits 1
   (reject) — per the repo owner's ruling of 2026-12-09 a `Declined` from inability to decide is a defect, not
-  an abstention (bean's disclosure item (g), PLAN.md parts 273-274); and landed mean abstains on
-  `good/bugs/nat-shift-huge` where bean and leanchecker both accept — a `Nat.shiftLeft` claims-guard gap in
-  mean's backend, cured by a **prepared, measured, unlanded** candidate (PLAN.md part 274 §6-7). mean further
-  has **no verdict** on `perf/gf3-matrix-product` where bean declines: mean runs out of memory at a ~1.64 GB
-  peak, surfacing as exit 3 (`out of memory`, 2.16 s) on one re-measurement and as SIGABRT (6.61 s) on another
-  at the same peak — the *form* is nondeterministic, neither is a verdict, and the reference itself has no
-  verdict on those bytes either (SIGABRT at 677 MB); the same candidate guard declines it at ~35 MB before any
-  large allocation. The earlier unsound kind was found once and closed: on the arena's LIVE corpus (exports
+  an abstention (bean's disclosure item (g), PLAN.md parts 273-274). The gap where landed mean abstained on
+  `good/bugs/nat-shift-huge` (bean and leanchecker both accept) is **cured at this head**: mean now exits 0 in
+  0.10 s / 19,864 kB via the zero-base `Nat.shiftLeft` claim (PLAN.md parts 274 §6-7, 282). mean further
+  has **no verdict** on `perf/gf3-matrix-product` where bean declines — but at this head the no-verdict is
+  **honest instead of a crash**: mean declines in 0.28 s / 35,936 kB, refusing before any large allocation
+  (previously it ran out of memory at a ~1.64 GB peak, surfacing as exit 3 `out of memory` 2.16 s on one
+  re-measurement and SIGABRT 6.61 s on another at the same peak — a nondeterministic crash *form*, never a
+  verdict; the reference itself has no verdict on those bytes either, SIGABRT at 677 MB; PLAN.md part 282).
+  The earlier unsound kind was found once and closed: on the arena's LIVE corpus (exports
   sha256-matched to the published tests) mean accepted the same two proofs of `False` bean does —
   `bugs/quot-bad-type` and `bugs/inductive-split-all` — and rejected `bugs/str-lit-utf8`, which is good; all
   three are fixed in the shared kernel and pinned as controls in `tests/corpora/expected.tsv` (PLAN.md parts
@@ -142,14 +156,14 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 733a3f5e985094f67542ed5485d3e03b03d85b83
-  # Re-pinned 2026-12-09 to `main`'s landed head 733a3f5e985094f67542ed5485d3e03b03d85b83 — the divergence-#4
-  # cure (the shared kernel rejects recursor shapes it detects as invalid instead of abstaining; 12 pinned bad/
-  # fixtures re-pinned decline -> reject in the same commit) plus mean's one scanner classification line; CI
-  # green at this head, run 48379507583; PLAN.md parts 269-274 — over the slow-lane re-pin 1222f7088d59 (PLAN
-  # parts 267-268), over 504efa03f85c, the context-anchoring cure (f81452e9, PLAN part 243) and the JSON
-  # \uXXXX decoder (ed26d06f, PLAN part 247, bean-tier only). This cure grew the shared kernel 1,144 -> 1,183;
-  # the mean tier is unchanged at 785, so the audited footprint is 1,968. A YAML cannot cite its own commit, so
+rev: 9ba2de1d871bd061a972d8959e164cb981a3995b
+  # Re-pinned 2026-12-10 to `main`'s landed install head 9ba2de1d871b — 25 live-corpus fixtures committed under
+  # tests/corpora/local with sha256 provenance (INSTALL-LIVE.tsv), 227-row pin table, CI 48452630443 GREEN 32m52s —
+  # plus the mean Nat-guard landing committed on top of it in the same change as this draft (owner ruling ①, PLAN
+  # parts 274 §6 / 282: pow_ok/shift_left_ok result envelopes + zero-base shiftLeft law; mean tier 785 -> 804,
+  # audited footprint 1,987; differential 462 rows with 0 bad-side movements, 0 pin mismatches, 0 crashes and the
+  # two intended cures). Over 733a3f5e9850 (divergence-#4 cure, CI 48379507583), 1222f7088d59 (slow-lane re-pin),
+  # f81452e9 (context-anchoring cure) and ed26d06f (JSON \uXXXX decoder). A YAML cannot cite its own commit, so
   # whoever submits must re-pin this to `main`'s head at submission time.
 build: |
   opam install dune zarith hc yojson domainslib

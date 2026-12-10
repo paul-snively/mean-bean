@@ -1,12 +1,14 @@
 # DRAFT — upstream submission candidate for lean-kernel-arena (checkers/bean.yaml).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md).
-# Refreshed 2026-12-09 after the recursor-certification cure landed (PLAN parts 269-274; `main` head
-# 733a3f5e985094f67542ed5485d3e03b03d85b83, CI run 48379507583 green). Component footprint is now **1,183 kernel +
-# 651 tier = 1,834**, and the same kernel with the mean tier is **1,968**; loc-check rc=0 against the walls
-# 1,550/760/2,000/2,000. This cure changed the shared kernel (1,144 -> 1,183) and the bean tier grew (623 -> 651),
-# so wall/peak numbers below that were measured at `5cf18d76` or `1222f7088d59` are labelled with those heads and
-# should not be read as numbers from this binary; the slow-lane numbers re-measured on THIS head are quoted in the
-# "measured results" paragraph and in the slow-lane comment.
+# Refreshed 2026-12-10 at `main`'s landed install head 9ba2de1d871bd061a972d8959e164cb981a3995b (install landing:
+# 30 live-corpus fixtures as repo-committed `local/` files, pin table 227 rows, CI 48452630443 GREEN 32m52s), over
+# 733a3f5e9850 (recursor-certification cure, PLAN parts 269-274, CI 48379507583 green). Component footprint is
+# unchanged for bean: **1,183 kernel + 651 tier = 1,834**; the same kernel with the mean tier is now **1,987**
+# (mean's Nat-guard landing, PLAN part 282 — it does not touch bean); loc-check rc=0 against the walls
+# 1,550/760/2,000/2,000. The divergence-#4 cure changed the shared kernel (1,144 -> 1,183) and the bean tier grew
+# (623 -> 651), so wall/peak numbers below that were measured at `5cf18d76` or `1222f7088d59` are labelled with
+# those heads and should not be read as numbers from this binary; the slow-lane numbers re-measured on THIS head
+# are quoted in the "measured results" paragraph and in the slow-lane comment.
 # The "measured results" paragraph below quotes the 2026-12-08 re-measure at 5cf18d76 (two reps
 # where a fixture showed run-to-run variance), and the `-O2` canonical build was measured to be within
 # 1-2 % of the gate build (PLAN parts 151-152). `timeout`/`threads` were added after
@@ -18,16 +20,18 @@
 # our tests/corpora/arena matches byte-for-byte. The arena's LIVE test set (results.json 2026-12-06, lean 4.36.0 /
 # export 3.1.0; site tarball lean-arena-tests.tar.gz, 8,788,614 B, sha256 c097054b55776139…, 238 files) contains all
 # 193 of those names but only 13 are byte-identical: 180 were re-exported and 45 live fixtures did not exist in this
-# entrant's corpus. INSTALL STATUS 2026-12-09 (owner authorization, PLAN part 276): 30 of those 45 are now installed
-# as repo-committed `local/` fixtures (25 installed at that ruling + 5 already-present byte-identical controls);
-# 20 remain uninstalled. A submission is judged on the live bytes, so until the full live re-pin lands these claims
-# are stated as being about the pinned corpus this entrant commits today (227 rows), not the whole live one.
-# Live-corpus status MEASURED 2026-12-09 with the binaries at this head, default 2 GB / 30 s lane, exit codes only
-# (PLAN part 274): bean returns a verdict on 221 of the 238 live fixtures — 127 accept, 92 reject, 2 decline — and no
-# verdict on 17 inside 30 s; the reference (`leanchecker --from-export`, 4 GB / 600 s) returns 136 accept, 97 reject
-# and 5 SIGABRT (no verdict). The 17 are a lane question, not yet a divergence question: the 6 GB / 600 s re-derivation
-# of them is what decides whether bean and the reference agree on the live bytes, and this draft therefore makes NO
-# live-corpus verdict claim. The two live declines are `bugs/rec-type-proof-irrel` (a recursor-shape question,
+# entrant's corpus. INSTALL STATUS 2026-12-10: the install authorized in PLAN part 276 has LANDED (CI 48452630443
+# GREEN): 30 of those 45 are repo-committed `local/` fixtures (25 installed + 5 already-present byte-identical
+# controls); 20 remain uninstalled. A submission is judged on the live bytes, so until the full live re-pin lands
+# these claims are stated as being about the pinned corpus this entrant commits (227 rows), not the whole live one.
+# Live-corpus status MEASURED 2026-12-09/10 (PLAN parts 274, 277-280): bean returns a verdict on 221 of the 238
+# live fixtures in the default 2 GB / 30 s lane (127 accept, 92 reject, 2 decline; reference `leanchecker` 4.36.0
+# at 4 GB / 600 s: 136 accept, 97 reject, 5 SIGABRT). The 17 default-lane no-verdict names were re-measured in the
+# 6 GB / 600 s slow lane (part 280): bean has a verdict on 6 of them (4 honest accepts/rejects, 2 on fixtures where
+# MEAN is the slower checker), 4 more are the class where the reference has no verdict either, and 7 remain
+# no-verdict rows recorded as measured defects (1 bean-side, 6 where bean and mean both fail while the reference
+# decides in 0.04-19 s) — open cures, so this draft still makes NO live-corpus verdict claim. The two live declines
+# are `bugs/rec-type-proof-irrel` (a recursor-shape question,
 # disclosed under "Known limitations") and `perf/gf3-matrix-product` (bean's `Nat.pow` claims gate at 33 MB; the
 # reference itself SIGABRTs on it at 677 MB, so there is no reference verdict to agree or disagree with).
 # Schema facts (schemas/checker.json @ master, verified 2026-12-01): required
@@ -70,16 +74,20 @@ description: |
   literals over 10,000 decimal digits, oversized String literals, `Nat.pow` and `Nat.shiftLeft` whose **result**
   would exceed that 10,000-digit cap (exponent and shift count are capped at 10⁷ too; `0 <<< k = 0` is the exact
   exception Lean itself has), recursion past its 12,000-frame depth cap,
-  and malformed ingest. Current measured results on the arena corpus (at `main`'s landed head
-  `733a3f5e985094f67542ed5485d3e03b03d85b83`: `corpora-check` rc=0, "all 202 pinned fixtures match"; `dune runtest
+  and malformed ingest. Current measured results on the arena corpus (at `main`'s landed install head
+  `9ba2de1d…`: `corpora-check` rc=0, "all **227** pinned fixtures match" — 131 accept, 94 reject, 2 honest
+  beyond-harness `timeout` rows, the 25 newly committed live fixtures included; `dune runtest
   --force` rc=0 — four suites, **64 tests**; bare-`ocamlopt` and `loc-check` legs rc=0; **CI green**, run
-  48379507583 — PLAN.md parts 269-274): bean's 202 pinned verdicts — 123 accept, 77 reject, and the 2 fixtures
-  declared below — agree **fixture by fixture** with the arena's own reference, Lean 4.36.0's `leanchecker
+  48452630443, 32m52s — PLAN.md parts 276-281): bean's 202 arena-pinned verdicts — 123 accept, 77 reject, and the 2
+  fixtures declared below — agree **fixture by fixture** with the arena's own reference, Lean 4.36.0's `leanchecker
   --from-export` measured at the official 4 GB / 600 s sweep envelope (its whole 202-fixture column ran in 77 s and
   recorded 123 accept / 77 reject / 2 no-verdict-SIGABRT, and those 2 are exactly `perf/magma-list-deep-n36` and
-  `perf/magma-list-pair-n21`, on which the reference has no verdict either). bean and its sibling entrant `mean`
-  (same kernel functor, Zarith backend) agree with each other on all 202 in both lanes: 404 rows, 0 divergences,
-  0 crashes. The one red leg at the previous head `504efa03f85c`
+  `perf/magma-list-pair-n21`, on which the reference has no verdict either); the 25 installed live fixtures' pins
+  were set from that same reference column (PLAN part 277, provenance in `tests/corpora/INSTALL-LIVE.tsv`). bean
+  and its sibling entrant `mean` (same kernel functor, Zarith backend) agree on all pinned fixtures in both lanes —
+  most recently 462 rows over 227 pinned fixtures + 4 live targets at the guard head, 0 pin mismatches, 0 crashes,
+  0 bad-side movements (PLAN part 282); at `733a3f5e` the same agreement measured 404 rows / 0 divergences (part
+  274). The one red leg at the previous head `504efa03f85c`
   (`good/perf/grind-ring-5` `expected=accept got=timeout`, CI run 48208013147) is closed by the owner's ruling of
   2026-12-09: the fixture is back in the slow lane and the slow lane's ceiling was raised from 4 GB to 6 GB.
   bean verified it in 27.94 s / 1,049,700 kB on the development box and 29.30 s / 1,049,748 kB on GitHub's runner at
@@ -185,12 +193,13 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 733a3f5e985094f67542ed5485d3e03b03d85b83
-  # Re-pinned 2026-12-09 to `main`'s landed head 733a3f5e9850 — the divergence-#4 cure (the shared kernel now
-  # rejects recursor shapes it can detect as invalid instead of abstaining) plus mean's scanner classification
-  # fix; CI green at this head, run 48379507583; PLAN.md parts 269-274 — over the slow-lane re-pin
-  # (1222f7088d59, PLAN parts 267-268), the Nat.shiftLeft zero guard (504efa03f85c, PLAN part 259), the
-  # context-anchoring cure (f81452e9, PLAN part 243) and the JSON \uXXXX decoder (ed26d06f, PLAN part 247).
+rev: 9ba2de1d871bd061a972d8959e164cb981a3995b
+  # Re-pinned 2026-12-10 to `main`'s landed install head 9ba2de1d871b — 25 live-corpus fixtures committed under
+  # tests/corpora/local with sha256 provenance (INSTALL-LIVE.tsv), 227-row pin table, `corpora-check` green on all
+  # 227, CI 48452630443 GREEN 32m52s — plus the mean Nat-guard landing committed on top of it (PLAN part 282; bean
+  # code untouched, footprint still 1,183 + 651 = 1,834). Over 733a3f5e9850 (divergence-#4 cure, CI 48379507583),
+  # the slow-lane re-pin (1222f7088d59, PLAN parts 267-268), the Nat.shiftLeft zero guard (504efa03f85c, PLAN part
+  # 259), the context-anchoring cure (f81452e9, PLAN part 243) and the JSON \uXXXX decoder (ed26d06f, PLAN part 247).
   # A YAML cannot cite its own commit, so whoever submits must re-pin this to `main`'s head at submission time;
   # the numbers quoted in this file are labelled with the commit they were measured on, and where two gate runs
   # disagree about a wall the disagreement is quoted too.

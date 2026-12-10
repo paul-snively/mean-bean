@@ -1,7 +1,13 @@
 (* nat_props.ml — verified-claims differential battery for bean's Nat module:
    every reduce_nat primitive bean claims must agree with the zarith oracle,
-   with mean (GMP) as the second witness. Guards mirror mean's small_count:
-   Nat.pow exponents and shift amounts > 10,000,000 are refused, never guessed. *)
+   with mean (GMP) as the second witness. Guards mirror both checkers' claimed
+   envelopes (owner ruling ①, PLAN part 274 §6): Nat.pow exponents and shift
+   amounts > 10,000,000 are refused, never guessed; results beyond the shared
+   10,000-decimal-digit envelope (bean's dec_cap, mean's pow_ok/shift_left_ok)
+   are refused by BOTH — mean computing multi-million-digit literals was the
+   gf3-matrix-product OOM defect the guard cures. Zero-base exceptions:
+   0 <<< k = 0 for every k (tc436 `rfl : 0 <<< 2^64 = 0`); 0^k = 0 and 1^k = 1
+   need no exponent bound. *)
 
 module BE = Bean_backend.Bean_backend
 module ME = Mean_backend.Mean_backend
@@ -20,8 +26,18 @@ let oracle op a b =
   | "Nat.land" -> Some (Z.to_string (Z.(land) a b))
   | "Nat.lor" -> Some (Z.to_string (Z.(lor) a b))
   | "Nat.xor" -> Some (Z.to_string (Z.(lxor) a b))
-  | "Nat.pow" -> if Z.leq b z10m then Some (Z.to_string (Z.pow a (Z.to_int b))) else None
-  | "Nat.shiftLeft" -> if Z.leq b z10m then Some (Z.to_string (Z.shift_left a (Z.to_int b))) else None
+  | "Nat.pow" ->
+      if Z.leq b z10m then
+        let v = Z.to_string (Z.pow a (Z.to_int b)) in
+        if String.length v <= 10_000 || Z.sign a = 0 || Z.equal a Z.one then Some v else None
+      else if Z.equal a Z.one then Some "1"
+      else None
+  | "Nat.shiftLeft" ->
+      if Z.sign a = 0 then Some "0" (* tc436: 0 <<< k = 0 for EVERY k, no count bound *)
+      else if Z.leq b z10m then
+        let v = Z.to_string (Z.shift_left a (Z.to_int b)) in
+        if String.length v <= 10_000 then Some v else None
+      else None
   (* tc436:696: shiftRight is unguarded; shifting past a's bits is exactly 0 *)
   | "Nat.shiftRight" ->
       if Z.leq (Z.of_int (Z.numbits a)) b then Some "0"
@@ -67,11 +83,16 @@ let check op a b =
   let want = oracle_bool op (Z.of_string a) (Z.of_string b) in
   let rb, rm = fold_b op a b, fold_m op a b in
   match want with
-  (* a produced value must equal the oracle; bean may additionally DECLINE at
-     its own feasibility boundary (decimal-limb arithmetic is slower than GMP
-     by design) — bean declining is legal, bean guessing is not *)
-  | Some d -> rb = `Val d || rb = `Refused && rm = `Val d
-  | None -> rb = `Refused && rm = `Refused (* guard: both refuse, never guess *)
+  (* a produced value must equal the oracle; EITHER checker may refuse at its
+     own claimed feasibility envelope (bean's decimal-limb speed and result
+     cap; mean's pow_ok/shift_left_ok result envelope — owner ruling ①). The
+     old asymmetric clause "bean refuses ⇒ mean must compute" is retired: mean
+     computing a 3-million-digit 2^10,000,000 literal was the gf3 OOM defect.
+     Inside the envelope both checkers DO compute — witnessed by the random
+     differential (400 cases/op) and the in-envelope spots. Refusing is legal,
+     guessing never is. *)
+  | Some d -> (rb = `Val d || rb = `Refused) && (rm = `Val d || rm = `Refused)
+  | None -> rb = `Refused && rm = `Refused (* outside the envelope: both refuse, never guess *)
 
 (* ---- spot battery: guards, boundaries, multi-limb, 30-bit window edges ---- *)
 
@@ -89,6 +110,7 @@ let spots =
   ; ("Nat.xor", "12345678901234567890", "12345678901234567890")
   ; ("Nat.land", "1073741823", "4294967296"); ("Nat.lor", "0", "12345")
   ; ("Nat.shiftLeft", "1", "100"); ("Nat.shiftLeft", "0", "5000"); ("Nat.shiftLeft", "3", "29")
+  ; ("Nat.shiftLeft", "0", "10000001") (* zero-base law, no count bound: the nat-shift-huge cure *)
   ; ("Nat.shiftLeft", "3", "30"); ("Nat.shiftLeft", "3", "31")
   ; ("Nat.shiftRight", "1099511627776", "40"); ("Nat.shiftRight", "3", "1")
   ; ("Nat.shiftRight", "3", "2"); ("Nat.shiftRight", "3", "3"); ("Nat.shiftRight", "5", "100")

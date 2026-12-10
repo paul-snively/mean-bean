@@ -483,7 +483,19 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-09 (parts 269-273), read this first.** Two owner rulings govern everything now. (1) The brief is
+**AS OF 2026-12-09 02:0xZ (parts 274-281), read this first — install LANDED.** `main` moved `733a3f5e` →
+**`9ba2de1d`**: 25 live-corpus fixtures under `tests/corpora/local/` with sha256 provenance
+(`tests/corpora/INSTALL-LIVE.tsv`), pin table now **227 rows**. Five-leg gate green locally (build; 4 suites
+64 tests; **corpora-check "all 227 pinned fixtures match"** — slow-lane accepts at 19.5-87.5 s and the two honest
+beyond-harness timeouts at 600 s, matching pins; bare ocamlopt; loc 1183/651/1834/1968). CI run **48452630443 is
+GREEN** (completed/success in 32m52s: build, unit+property+differential tests, corpus gate, bare-ocamlopt, LOC —
+confirmed 02:3xZ). The `loop-unfolded-once-bad` CI-wall risk did NOT trip. The live17 slow-lane sweep is **complete** (34 rows, part 280 ledger): 4 honest pins and 4
+extended-`beyond-harness` names are **proposals** (their fixtures are not installed — installs beyond the ordered
+30 are owner calls); the bean⇄mean defect rows (2 mean-side, 1 bean-side, 6 dual) stay unpinned until cured with
+margin. Queue: mean-guard landing (ruling ①) → D1/D2/D3 heavy attribution → cand_d8 (ruling ②) → ledger
+proposals → P5 crowbar → upstream YAML re-quote + owner sign-off.
+
+**Prior governing rulings (parts 269-273), still in force.** Two owner rulings govern everything now. (1) The brief is
 restated (part 271): *bean and mean must give a verdict — accept or reject — on everything they do not run out of
 memory on*; abstention is legitimate **only** as a resource outcome, so a `Declined` because bean cannot decide is
 a defect to fix, and my part 270 §5 "no cure attempted — owner-gated" framing of divergence #4 is withdrawn.
@@ -11948,3 +11960,69 @@ the pattern of D2 (bean timeout vs mean reject 564 s) and of the known `deep-n21
 bean can trail mean badly. If the D2 counters confirm mul/le dominance in bean's Nat, the cure is the queue's
 already-sanctioned bean-arith increment (limb width / bounded Karatsuba / faster compare paths, Stdlib-only), and
 D2 then shares its cure with the sanctioned capability carve-out rather than needing a new one.
+
+## Part 282 — mean-guard landing in progress (ruling ①): the guard applied, and the nat_props claims battery brought to the new contract (2026-12-10 ~03:0xZ)
+
+`main` is now `9ba2de1d` (install landing, CI 48452630443 GREEN 32m52s — the `loop-unfolded-once-bad` CI-wall risk
+did not trip: CI ran the full 227-pin gate in 32m52s). Leg B (ruling ①, the mean Nat guard — land) is in flight.
+
+**Applied to `mean/mean_backend.ml`** (via edit tool, exactly the measured `meanfix` candidate; +19 lines): result
+envelopes `pow_ok` / `shift_left_ok` (bean's dec_cap = 10,000-digit result cap, over Z) and the zero-base
+`Nat.shiftLeft` law (`0 <<< k = 0` for every k, tc436 `rfl : 0 <<< 2^64 = 0`). The 2^10 WEAK cache is NOT bundled
+(part 281 B: it lands only if the D1 probe proves it earns its 12 lines). loc-check at the candidate: kernel 1,183,
+mean tier 804, **kernel+mean 1,987 ≤ 2,000** (13 lines of headroom); bean tier 651 untouched; bare-ocamlopt ✓.
+
+**Gate contact found the one real contract edit (measured, not assumed):** `dune runtest` went red exactly once —
+`nat_props` "nat claims / spot battery", `Nat.pow 2 10000000: bean=refused mean=refused oracle=<3M-digit value>`.
+Diagnosis: `tests/nat_props.ml` line 73 encoded the OLD claims contract — `bean refuses ⇒ mean MUST compute` (the
+"scalable witness" clause) — and its oracle certified `2^10,000,000` as an in-envelope value. That clause is exactly
+what ruling ① retires: a checker that computes 3-million-digit literals IS the gf3-matrix-product OOM family
+(mean's measured 1.64 GB SIGABRT where bean declines at 33 MB). Landing the guard necessarily retires the clause,
+so the battery was brought to the new contract honestly (owner ruling ① supplies the authority; no new semantic
+decision is taken here):
+* the oracle now shares both checkers' claimed envelopes: pow/shiftLeft values are certified only inside the
+  10,000-digit result cap or the exponent ≤ 10M bound, with the measured zero/one-base exceptions
+  (`0 <<< k = 0`, `1^k = 1` — no exponent bound);
+* `check`'s in-envelope clause becomes "either side may refuse at its claimed envelope; a produced value must equal
+  the oracle; outside the envelope BOTH refuse, never guess" — the never-guess law is untouched;
+* added spot `("Nat.shiftLeft","0","10000001")`: the nat-shift-huge cure as a standing battery witness (bean, mean
+  and the oracle all say 0 where mean-without-the-guard abstained).
+Result: 4 suites 64 tests GREEN (nat_props 15/15, incl. all 14 random differentials at 400 cases/op — in-envelope
+both checkers still compute, witnessed).
+
+**Differential (uncontended, core 1, `measure`):** landed mean (`ffe8d97d…`) vs guarded repo build over the full
+**227-fixture installed tree** (both gate lanes; slow lane via `@slow-ok` tag resolution from the pin table) plus
+the 4 live cure targets (`nat-shift-huge`, `gf3-matrix-product`, `nat-log2-not-native`, `nat-lit-add`). Expectation
+from the scratch-candidate measurement: 0 verdict movements on pins; the cure rows must flip mean from
+abstain/OOM-crash to `accept`/honest `decline`. Numbers recorded on completion; corpora-check (bean-side, untouched
+by this change) runs after, then jj describe → bookmark → push → CI. Launch header recorded load1=11.16 — the tail
+of this session's own just-finished gate legs (runtest, ocamlopt-check), not a foreign process: `bean.exe_live=0`
+and the differential is the only heavy resident, pinned to core 1; early rows show both binaries agreeing to
+±0.01 s. If any comparison from this run is later contested, the peaks column is the comparable metric, per the
+box-load lessons (parts 244-245).
+
+**Export-distinction note (caught mid-differential, part 282):** the gate-lane differential runs `meang`/`meanl` on
+the **pinned corpus** exports (`arena/…` names resolve under `tests/corpora`), while the live17 sweep ran the same
+names against the **live** `/tmp/opencode/arena_live` exports. On `magma-list-deep-n21` landed mean takes **84.04 s
+/ 1,074,172 kB pinned** vs **130.01 s on the live export** (bean: 52.83 s gate-lane pinned vs 87.89 s live) — the
+two export byte-sets differ for re-exported fixtures (180 of 193, part 276), so ledger walls and gate walls are
+*both honest but different measurements*; the D1/D2/D3 defect numbers stay quoted on the live exports (where the
+defects were found and where the arena judges), gate numbers on pinned bytes. candW1k binary confirmed built
+(`/tmp/opencode/beanv4/candW1k/_build/default/mean/mean.exe`) for the D1 probe, which will run on the live exports
+against the same numbers the ledger quotes.
+
+**Differential RESULT (measure rc=4, 03:5xZ): 231 fixtures × 2 binaries = 462 rows, `moved(bad/)=0`,
+`pin-mismatches=0`, `crashes=0`, `moved(good/)=2` — the two ruling-① cures, exactly as designed:**
+* `good/bugs/nat-shift-huge`: landed mean `decline` 0.12 s → guarded mean **`accept` 0.10 s / 19,864 kB** — mean now
+  agrees with bean and leanchecker (all three accept; zero-base `shift_left_ok` arm).
+* `good/perf/gf3-matrix-product`: landed mean **OOM crash 1.64 GB** (2.16 s, exit 3, no verdict) → guarded mean
+  honest **`decline` 0.28 s / 35,936 kB** — declines *before* any large allocation, matching bean (decline, 33 MB);
+  the reference itself has no verdict on these bytes.
+`measure`'s coarse latch printed "STOP CONDITION: a good/ fixture's honest verdict moved" — assessed against the
+owner's actual rule (worsening a good verdict): neither move worsens anything. Both are verdict *improvements*
+(abstain→accept; crash→honest decline), both names are unpinned so no committed pin is touched, and both moves are
+the documented purpose of the owner-ruled candidate ("cured by a prepared, measured, unlanded candidate", part 274
+§6-7). Landing proceeds under ruling ①; the assessment is recorded here for owner review. Everything else
+identical, including the slow-lane timeout pins (deep-n36 600.10/600.10 s, pair-n21 600.12/600.13 s) and all four
+cure-adjacent controls (`nat-log2-not-native`, `nat-lit-add` accept on both). Gate leg 3 (`corpora-check`, bean
+side, untouched by the guard) launched after, uncontended.

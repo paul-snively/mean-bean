@@ -168,6 +168,16 @@ module Make (C : sig end) = struct
     | _ -> None
   let small_count z =
     if Z.sign z >= 0 && Z.leq z (Z.of_int 10_000_000) then Some (Z.to_int z) else None
+  (* bean bounds the RESULT of pow/shiftLeft before computing it (bean/bean_backend.ml:27,242-245,
+     Nat.dec_cap = 10_000); mean guarded only the exponent, so a big base with a "small" exponent let
+     GMP allocate until the OCaml heap died (`good/perf/gf3-matrix-product`: mean SIGABRT at
+     1,644,648 kB where bean declines at 33,392 kB and Lean itself has no verdict). Same shape, over Z. *)
+  let dec_cap = 10_000
+  let ndigits a = String.length (Z.to_string a)
+  let pow_ok a k =
+    Z.sign a = 0 || Z.equal a Z.one || (k <= 10_000_000 && k * ndigits a <= dec_cap)
+  let shift_left_ok a k =
+    Z.sign a = 0 || (k <= 10_000_000 && 10 * ndigits a + 3 * k <= 10 * dec_cap)
   let mk_bool b = mk_const (if b then "Bool.true" else "Bool.false") []
   let nat_fold name args =
     match name, List.map as_nat args with
@@ -191,10 +201,19 @@ module Make (C : sig end) = struct
          | "Nat.ble" -> N_val (mk_bool (Z.leq a b))
          | "Nat.pow" ->
              (match small_count b with
-              | Some k -> N_val (mk_nat (Z.pow a k))
-              | None -> raise (Kernel.Declined "Nat.pow exponent outside mean's claims"))
+              | Some k when pow_ok a k -> N_val (mk_nat (Z.pow a k))
+              (* N_unclaimed, not a local Declined: bean's gate reports through the scanner ("literal
+                 application of Nat.pow is outside bean's verified claims"), so the two checkers' reasons
+                 line up in the differential ledger. Both paths are exit 2. *)
+              | _ -> N_unclaimed)
          | "Nat.shiftLeft" ->
-             (match small_count b with Some k -> N_val (mk_nat (Z.shift_left a k)) | None -> N_unclaimed)
+             (match small_count b with
+              | Some k when shift_left_ok a k -> N_val (mk_nat (Z.shift_left a k))
+              (* bean/bean_backend.ml:265-270, measured from tc436's `rfl : 0 <<< 2^64 = 0`: 0 <<< k = 0
+                 for every k, so a zero base needs no count bound. mean lacked this and abstained on
+                 `good/bugs/nat-shift-huge`, which bean and leanchecker both accept. *)
+              | _ when Z.sign a = 0 -> N_val (mk_nat Z.zero)
+              | _ -> N_unclaimed)
          (* tc436:696 shifts unguarded; a shift by >= a's bit-length is 0 *)
          | "Nat.shiftRight" -> if Z.leq (Z.of_int (Z.numbits a)) b then N_val (mk_nat Z.zero)
               else N_val (mk_nat (Z.shift_right a (Z.to_int b)))
