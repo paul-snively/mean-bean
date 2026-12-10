@@ -1,10 +1,14 @@
 # DRAFT — upstream submission candidate for lean-kernel-arena (checkers/bean.yaml).
-# NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md).
-# Refreshed 2026-12-10 at `main`'s landed head 2f0087dbee0c (divergence-#8 cure, PLAN part 287, CI 48501788894
-# GREEN 32m35s), atop 1b4860919a71 (mean Nat guard, CI 48470661516) atop 9ba2de1d871b (install landing: 30
+# NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md); owner gate 2026-12-10 holds
+# submission until the purity conversions land (PLAN part 291).
+# Refreshed 2026-12-10 at `main`'s landed head beec5332360a (locgate retirement, PLAN part 293, CI 48588824749
+# GREEN 28m12s), atop 2f0087dbee0c (divergence-#8 cure, PLAN part 287, CI 48501788894 GREEN 32m35s), atop
+# 1b4860919a71 (mean Nat guard, CI 48470661516) atop 9ba2de1d871b (install landing: 30
 # live-corpus fixtures as repo-committed `local/` files, pin table 227 rows, CI 48452630443) atop 733a3f5e9850
-# (recursor-certification cure, CI 48379507583). Component footprint: **1,190 kernel + 651 bean tier = 1,841**;
-# the same kernel with the mean tier is **1,994**; loc-check rc=0 against the walls 1,550/760/2,000/2,000. The
+# (recursor-certification cure, CI 48379507583). Component footprint: **1,190 kernel + 651 bean tier = 1,841
+# raw / 900 + 523 = 1,423 code-only** (owner ruling 2026-12-10: the walls 1,550/760/2,000/2,000 are enforced on
+# code-only text by the audited `locgate` binary, raw reported secondary);
+# the same kernel with the mean tier is **1,994 raw / 1,538 code-only**; gate rc=0 against the walls. The
 # shared kernel moved 1,183 -> 1,190 when the divergence-#8 cure landed (a two-line abstention became a typed
 # rejection plus its provenance comment); bean's tier is unchanged since divergence #4 (623 -> 651). Wall/peak
 # numbers below measured at `5cf18d76` or `1222f7088d59` keep those head labels and should not be read as
@@ -201,7 +205,7 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 2f0087dbee0cc6d89bb9137f259740d7ed1f1c3a
+rev: beec5332360ad392c4c65353ee33ad7847056cb6
   # Re-pinned 2026-12-10 to `main`'s landed install head 9ba2de1d871b — 25 live-corpus fixtures committed under
   # tests/corpora/local with sha256 provenance (INSTALL-LIVE.tsv), 227-row pin table, `corpora-check` green on all
   # 227, CI 48452630443 GREEN 32m52s — plus the mean Nat-guard landing committed on top of it (PLAN part 282; bean

@@ -1,11 +1,14 @@
-# Upstream submission drafts — NOT PUBLISHED
+# Upstream submission drafts — NOT PUBLISHED (owner gate 2026-12-10: purity conversions land first)
 
 Draft Arena checker definitions for <https://github.com/leanprover/lean-kernel-arena>
 (`checkers/*.yaml`). **Publishing anything upstream requires an explicit owner
 sign-off** (PLAN.md owner-decision rule); nothing in this directory has been
-pushed to the arena repo. Both drafts describe buildable, runnable programs, refreshed 2026-12-10 at `main`'s
-landed head `2f0087dbee0c` — the chain install landing `9ba2de1d` (CI 48452630443) → mean Nat guard `1b486091`
-(CI 48470661516) → divergence-#8 cure `2f0087db` (CI 48501788894, PLAN parts 276-287): `bean` builds with one bare
+pushed to the arena repo. **OWNER GATE 2026-12-10 (PLAN part 291): the owner declined submission this
+session and ruled that the purity conversions land before any Arena publication; these YAMLs stay local
+drafts.** Both drafts describe buildable, runnable programs, refreshed 2026-12-10 at `main`'s
+landed head `beec5332360a` — the chain install landing `9ba2de1d` (CI 48452630443) → mean Nat guard `1b486091`
+(CI 48470661516) → divergence-#8 cure `2f0087db` (CI 48501788894, PLAN parts 276-287) → locgate retirement
+`beec5332` (CI 48588824749, PLAN part 293): `bean` builds with one bare
 `ocamlopt -O2` command and matches all 227 pinned verdicts (`corpora-check` rc=0), and `mean` builds with
 `dune build` and reproduces every one of them with zero divergences in both gate lanes (462-row differential at
 the guard head, PLAN parts 274-275/282; re-verified at this head by the landing gate and the 1,736-row exposure

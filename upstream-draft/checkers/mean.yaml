@@ -1,13 +1,17 @@
 # DRAFT — upstream submission candidate for checkers/mean.yaml (lean-kernel-arena).
-# NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md).
-# Refreshed 2026-12-10 at `main`'s landed head 2f0087dbee0c (divergence-#8 cure, PLAN part 287, CI 48501788894
-# GREEN 32m35s), atop 1b4860919a71 (the MEAN NAT-GUARD LANDING, owner ruling ①, PLAN parts 274 §6 / 282, CI
+# NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md); owner gate 2026-12-10 holds
+# submission until the purity conversions land (PLAN part 291).
+# Refreshed 2026-12-10 at `main`'s landed head beec5332360a (locgate retirement, PLAN part 293, CI 48588824749
+# GREEN 28m12s), atop 2f0087dbee0c (divergence-#8 cure, PLAN part 287, CI 48501788894 GREEN 32m35s), atop
+# 1b4860919a71 (the MEAN NAT-GUARD LANDING, owner ruling ①, PLAN parts 274 §6 / 282, CI
 # 48470661516) atop 9ba2de1d871b (install landing: 30 live-corpus fixtures — 25 newly committed under
 # tests/corpora/local with sha256 provenance in INSTALL-LIVE.tsv + 5 byte-identical controls — pin table 227
-# rows, CI 48452630443 GREEN 32m52s): footprint is now **1,190 kernel + 804 mean tier = 1,994** audited (the
+# rows, CI 48452630443 GREEN 32m52s): footprint is now **1,190 kernel + 804 mean tier = 1,994 raw / 900 + 638 =
+# 1,538 code-only** audited (owner ruling 2026-12-10: the walls 1,550/760/2,000/2,000 are enforced on code-only
+# text by the audited `locgate` binary, raw reported secondary; the
 # shared kernel moved 1,183 -> 1,190 with the divergence-#8 cure — the recursor-mismatch abstention became a
 # typed rejection; mean tier 785 -> 804 at the guard = 279 backend + 314 scanner + 146 shared scheduler + 65
-# driver). loc-check rc=0 against the walls 1,550/760/2,000/2,000. Rev blocks to be re-pinned to this rev+CI at
+# driver). gate rc=0 against the walls. Rev blocks to be re-pinned to this rev+CI at
 # submission. Wall/peak numbers quoted below
 # that were measured at earlier heads (`5cf18d76`, `8278fb85`, `1222f7088d59`) are labelled with those heads;
 # the numbers re-measured at THIS head are the gate legs and the bean<->mean differential quoted in "Measured".
@@ -163,7 +167,7 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 2f0087dbee0cc6d89bb9137f259740d7ed1f1c3a
+rev: beec5332360ad392c4c65353ee33ad7847056cb6
   # Re-pinned 2026-12-10 to `main`'s landed install head 9ba2de1d871b — 25 live-corpus fixtures committed under
   # tests/corpora/local with sha256 provenance (INSTALL-LIVE.tsv), 227-row pin table, CI 48452630443 GREEN 32m52s —
   # plus the mean Nat-guard landing committed on top of it in the same change as this draft (owner ruling ①, PLAN
