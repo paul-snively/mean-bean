@@ -1,15 +1,18 @@
 # DRAFT — upstream submission candidate for lean-kernel-arena (checkers/bean.yaml).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md); owner gate 2026-12-10 holds
 # submission until the purity conversions land (PLAN part 291).
-# Refreshed 2026-12-10 at `main`'s landed head beec5332360a (locgate retirement, PLAN part 293, CI 48588824749
-# GREEN 28m12s), atop 2f0087dbee0c (divergence-#8 cure, PLAN part 287, CI 48501788894 GREEN 32m35s), atop
+# Refreshed 2026-12-10 at `main`'s landed head 96d7cf5a8ed6 (P-1..P-3 purity increment, PLAN part 298; five-leg
+# gate green incl. all 227 pins; CI 48639405085 GREEN 32m52s), atop
+# beec5332360a (locgate retirement, PLAN part 293, CI 48588824749 GREEN 28m12s), atop 2f0087dbee0c (divergence-#8 cure, PLAN part 287, CI 48501788894 GREEN 32m35s), atop
 # 1b4860919a71 (mean Nat guard, CI 48470661516) atop 9ba2de1d871b (install landing: 30
 # live-corpus fixtures as repo-committed `local/` files, pin table 227 rows, CI 48452630443) atop 733a3f5e9850
-# (recursor-certification cure, CI 48379507583). Component footprint: **1,190 kernel + 651 bean tier = 1,841
-# raw / 900 + 523 = 1,423 code-only** (owner ruling 2026-12-10: the walls 1,550/760/2,000/2,000 are enforced on
-# code-only text by the audited `locgate` binary, raw reported secondary);
-# the same kernel with the mean tier is **1,994 raw / 1,538 code-only**; gate rc=0 against the walls. The
-# shared kernel moved 1,183 -> 1,190 when the divergence-#8 cure landed (a two-line abstention became a typed
+# (recursor-certification cure, CI 48379507583). Component footprint at THIS rev: **1,237 kernel + 651 bean tier
+# = 1,888 raw / 922 + 523 = 1,445 code-only** (owner ruling 2026-12-10: the walls 1,550/760/2,000/2,000 are
+# enforced on code-only text by the audited `locgate` binary, raw reported secondary);
+# the same kernel with the mean tier is **2,041 raw / 1,560 code-only**; gate rc=0 against the walls. The shared
+# kernel moved 1,190 -> 1,237 raw (900 -> 922 code-only) with the P-1..P-3 purity increment — level-algebra and
+# peel/anchor helpers rewritten from mutation as value-threading recursion (purity hits 78 -> 23). The kernel was
+# 1,183 -> 1,190 raw when the divergence-#8 cure landed (a two-line abstention became a typed
 # rejection plus its provenance comment); bean's tier is unchanged since divergence #4 (623 -> 651). Wall/peak
 # numbers below measured at `5cf18d76` or `1222f7088d59` keep those head labels and should not be read as
 # numbers from this binary; the slow-lane numbers re-measured on a post-#4 head are quoted in the "measured
@@ -44,9 +47,9 @@
 # false; `ocaml` is already an allowed language. lka.py maps exit 0/1/2 to
 # accepted/rejected/declined, which is exactly bean's own convention.
 description: |
-  **bean** — a full Lean 4 kernel verifier in 1,834 auditable OCaml lines
-  (a 1,183-line shared kernel functor plus a 651-line backend, scanner and
-  driver), built by a single bare `ocamlopt -O2` command with **no library
+  **bean** — a full Lean 4 kernel verifier in 1,888 auditable OCaml lines
+  (a 1,237-line shared kernel functor plus a 651-line backend, scanner and
+  driver; 1,445 on the code-only gate metric), built by a single bare `ocamlopt -O2` command with **no library
   dependencies at all** — OCaml stdlib only, so bean adds no external TCB.
 
   bean reads lean4export NDJSON streams and re-derives rather than trusts them:
@@ -205,8 +208,13 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: beec5332360ad392c4c65353ee33ad7847056cb6
-  # Re-pinned 2026-12-10 to `main`'s landed install head 9ba2de1d871b — 25 live-corpus fixtures committed under
+rev: 96d7cf5a8ed60943b33428975a003d4fc9be87f2
+  # Re-pinned 2026-12-10 to the P-1..P-3 purity landing 96d7cf5a8ed6 (PLAN part 298): five-leg gate green on
+  # this head — dune build; runtest 64/64; corpora-check all 227 match (quietgate, core 1: fueled-chain 126.31 s
+  # / 2,682,736 kB, grind-ring-5 19.72 s / 1,058,156 kB, deep-n21 53.27 s / 983,004 kB, pair-n7 120.51 s /
+  # 1,594,520 kB, n36 + pair-n21 honest 600 s timeouts); bare ocamlopt; locgate GREEN 523/922/1445/1560
+  # code-only. CI 48639405085 GREEN 32m52s (20:23:41Z→20:56:33Z). Earlier pin history follows.
+  # Originally re-pinned 2026-12-10 to `main`'s landed install head 9ba2de1d871b — 25 live-corpus fixtures committed under
   # tests/corpora/local with sha256 provenance (INSTALL-LIVE.tsv), 227-row pin table, `corpora-check` green on all
   # 227, CI 48452630443 GREEN 32m52s — plus the mean Nat-guard landing committed on top of it (PLAN part 282; bean
   # code untouched, footprint still 1,183 + 651 = 1,834). Over 733a3f5e9850 (divergence-#4 cure, CI 48379507583),

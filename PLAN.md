@@ -483,7 +483,7 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-10 15:0xZ (parts 283-294), read this first.** **OWNER GATE 2026-12-10: purity conversions
+**AS OF 2026-12-10 19:2xZ (parts 283-298), read this first.** **OWNER GATE 2026-12-10: purity conversions
 land BEFORE any Arena publication; no submission now (owner declined this session; part 291).** **OWNER BATCH
 15:0xZ (part 294): FULL purity conformance ruled; P-1..P-3 land before corpcheck; D1 reclassification
 RATIFIED; `proj-applied-struct` install approved (honest gate-lane pin), `arg-bad` stays unpinned;
@@ -495,7 +495,9 @@ families print ZERO beats in 600 s — the time is outside whnf/delta/Nat machin
 zero-beat on both backends; the proj family fully profiled (≈1.05M whnf/nat_fold, ≈7.35M delta_use, Nat
 `sub`/`cmp` chains with mul=0); `proj-lazy-struct` crash reproduced a third time with ZERO pre-crash beats —
 the allocation storm lives OUTSIDE whnf boundaries; STOP latch fired on scratch-instrumented rows only, pins
-untouched.** The uncontended P-1..P-3 verification round (owner ruling 2) is RUNNING now (part 295).** **cand_d8
+untouched.** **P-1..P-3 PURITY INCREMENT LANDED (part 298): `main` = `96d7cf5a8ed6…`** — kernel purity
+hits 78→23 (canonical rescan: 21, part 298 correction); five-leg gate green (227/227 pins, runtest 64/64, locgate code-only 523/922/1445/1560); **CI run
+48639405085 GREEN 32m52s**. Corpcheck retirement is next in owner order.** **cand_d8
 (divergence #8 cure) was landed at `2f0087dbee0c…`** (pushed 08:08Z, CI run 48501788894 **GREEN 32m35s**,
 confirmed 08:41Z; part 288).
 Five-leg gate green: 4 suites 64 tests;
@@ -13089,6 +13091,46 @@ on core 1):
   (driver-bound)? That answer feeds both the cure question and the crash-guard shape.
 - This increment is scratch-only diagnostics — no landing content. The purity ladder remains first in the
   landing queue (ruling 2); the 227-pin sweep runs now under quietgate.
+
+### Part 298 — P-1..P-3 purity increment LANDED: `main` = `96d7cf5a8ed6…` (19:2xZ)
+
+Owner landing order (ruling 2) executed: the first purity conversions land before everything else.
+- **Increment content**: P-1 (level-algebra cluster pure), P-2 (`find_idx` tail-recursive jump scans; anchor
+  chain threaded as values), P-3 (`rec_ih`/`field_ih` peels, projection walks, `ctx_hash` fold,
+  `Array.make`→`Array.init`) — plus the two latent defects caught by the same-tick type-check rule (anchor
+  `begin/end` balance; `flat_rules` 3-tuple destructuring). Kernel code-only purity hits **78 → 23**; the
+  remainder is exactly the architectural cluster (probeK shape; P-4a1/a2 already staged in the scratch ladder).
+- **Five-leg gate, separate carrier calls, 5.4 switch, all green**: `dune build`; `dune runtest --force`
+  64/64 (levels-200k, delta-chain-50k, spine-iota-200k); **`corpora-check: all 227 pinned fixtures match`**
+  (quietgate, core 1, serialized; slow-lane rows: fueled-chain accept 126.31 s / 2,682,736 kB, grind-ring-5
+  accept 19.72 s / 1,058,156 kB, deep-n21 accept 53.27 s / 983,004 kB, pair-n7 accept 120.51 s / 1,594,520 kB,
+  n36 + pair-n21 honest 600 s timeouts); `ocamlopt-check` green (bare ocamlopt); **locgate GREEN**: bean
+  523/760, kernel 922/1,550, kernel+bean 1,445/2,000, kernel+mean 1,560/2,000 — code-only metric per the Q7
+  ruling (raw 651/1,237/1,888/2,041 reported only; the raw pair total 2,041 sits over the old raw 2,000
+  shape and is stated plainly, not hidden).
+- **Landed**: describe → `jj bookmark set main` → `jj git push` (`main` `beec5332… → 96d7cf5a…`). **CI run
+  48639405085 GREEN 32m52s** (20:23:41Z → 20:56:33Z; `gh run watch --exit-status` rc=0) — the landing is
+  confirmed end to end. Honest bookkeeping:
+  the describe message says "records parts 291-298" while the pushed tree carries 291–297 — this part 298
+  lands with the next records-only change.
+- **Also staged this tick — puritygate prototype** (the gate the FULL-conformance ruling will eventually
+  enforce): `purity_scan` gained `--budget FILE` gate mode — the budget IS a purity ledger (`purity: TIER
+  occurrences=…` rows); a tier exceeding its occurrences/`Obj.magic`/`Obj.obj` budget is a violation (**exit
+  1**); a tier missing from the budget, or a budget row for an unaudited tier, is fail-closed (**exit 2**,
+  locgate convention); under-budget is green with a printed ratchet suggestion. Functionally tested on
+  purity2: at-budget green (29/112/149 OK), tightened kernel budget → VIOLATION rc=1, missing mean row →
+  fail-closed rc=2. Lands as a repo gate (CI step + committed budget file) with the terminal-zero increment,
+  or as a ratchet guard earlier — sequence is an owner-visible choice at its landing ask.
+- **Count correction (recorded honestly, same-day rescan)**: the canonical purity-scan count at the landed
+  head is kernel **21** occurrences (with `Obj.magic` 4 and `Obj.obj` 0 tallied separately), bean **112**
+  (`Obj` 0), mean **149** (`Obj.obj` 1) — the describe message's "78 → 23" came from an earlier scratch
+  tally before the scan's `ref'`-exclusion scope. The landed purity ledger is
+  `/tmp/opencode/harness/purity_landed_baseline_code.tsv`; it doubles as the budget file for the future
+  purity gate (`/tmp/opencode/harness/purity_budget_landed.tsv`, gate self-test rc=0). The scan's
+  code-only LOC (922/523/638) matches locgate exactly — the two gates agree on the metric definition.
+- **Next, in owner order**: corpcheck retirement (build in the repo, shell-vs-binary 227-row differential,
+  land); then the purity ladder: rebase purity2 onto `96d7cf5a`, verify P-4a1/a2 as one increment (suites +
+  differential + every lane re-measured — good fixtures in-lane or STOP-AND-ASK per ruling 1).
 
 Still open after this batch: install of the remaining live fixtures (beyond the two rulings above — the
 classification evidence is the running D4b/D5 leg); upstream publication + claim text (gated behind the purity

@@ -1,0 +1,8 @@
+; corpcheck — the corpora gate as an audited OCaml binary (replaces scripts/corpora-check.sh,
+; owner ruling 2026-12-10). Tooling-only: NOT part of either verifier's audited footprint, like
+; tests/ and locgate/. Stdlib + Unix + four C primitives that Unix does not expose.
+(executable
+ (name corpcheck)
+ (libraries unix)
+ (foreign_stubs (language c) (names stubs))
+ (ocamlopt_flags (-O2)))

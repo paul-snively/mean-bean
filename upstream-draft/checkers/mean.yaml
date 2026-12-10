@@ -1,15 +1,17 @@
 # DRAFT — upstream submission candidate for checkers/mean.yaml (lean-kernel-arena).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md); owner gate 2026-12-10 holds
 # submission until the purity conversions land (PLAN part 291).
-# Refreshed 2026-12-10 at `main`'s landed head beec5332360a (locgate retirement, PLAN part 293, CI 48588824749
-# GREEN 28m12s), atop 2f0087dbee0c (divergence-#8 cure, PLAN part 287, CI 48501788894 GREEN 32m35s), atop
+# Refreshed 2026-12-10 at `main`'s landed head 96d7cf5a8ed6 (P-1..P-3 purity increment, PLAN part 298; CI
+# 48639405085 GREEN 32m52s), atop beec5332360a (locgate retirement, PLAN part
+# 293, CI 48588824749 GREEN 28m12s), atop 2f0087dbee0c (divergence-#8 cure, PLAN part 287, CI 48501788894 GREEN 32m35s), atop
 # 1b4860919a71 (the MEAN NAT-GUARD LANDING, owner ruling ①, PLAN parts 274 §6 / 282, CI
 # 48470661516) atop 9ba2de1d871b (install landing: 30 live-corpus fixtures — 25 newly committed under
 # tests/corpora/local with sha256 provenance in INSTALL-LIVE.tsv + 5 byte-identical controls — pin table 227
-# rows, CI 48452630443 GREEN 32m52s): footprint is now **1,190 kernel + 804 mean tier = 1,994 raw / 900 + 638 =
-# 1,538 code-only** audited (owner ruling 2026-12-10: the walls 1,550/760/2,000/2,000 are enforced on code-only
-# text by the audited `locgate` binary, raw reported secondary; the
-# shared kernel moved 1,183 -> 1,190 with the divergence-#8 cure — the recursor-mismatch abstention became a
+# rows, CI 48452630443 GREEN 32m52s): footprint at THIS rev is **1,237 kernel + 804 mean tier = 2,041 raw / 922 +
+# 638 = 1,560 code-only** audited (owner ruling 2026-12-10: the walls 1,550/760/2,000/2,000 are enforced on code-only
+# text by the audited `locgate` binary, raw reported secondary; the shared kernel moved 1,190 -> 1,237 raw
+# (900 -> 922 code-only) with the P-1..P-3 purity increment — value-threading rewrite, purity hits 78 -> 23; it was
+# 1,183 -> 1,190 with the divergence-#8 cure — the recursor-mismatch abstention became a
 # typed rejection; mean tier 785 -> 804 at the guard = 279 backend + 314 scanner + 146 shared scheduler + 65
 # driver). gate rc=0 against the walls. Rev blocks to be re-pinned to this rev+CI at
 # submission. Wall/peak numbers quoted below
@@ -37,11 +39,11 @@
 # surfaces as crash class 3, never a verdict).
 description: |
   **mean** — the industrial-scale sibling of `bean`: the *same* audited
-  1,183-line shared kernel functor (`Kernel.Make`, the identical code bean
+  1,237-line shared kernel functor (`Kernel.Make`, the identical code bean
   audits) over an 804-line tier: a 279-line Zarith-based hash-consing backend,
   a dense id-indexed streaming scanner sized for the 93M-fragment grh-compact export (314),
-  a 146-line shared DAG scheduler, and a 65-line streaming driver: 1,987 audited
-  lines total. What the audited code actually calls, in full: **Zarith** for Nat
+  a 146-line shared DAG scheduler, and a 65-line streaming driver: 2,041 audited
+  lines total (1,560 on the code-only gate metric). What the audited code actually calls, in full: **Zarith** for Nat
   bignums (`Z.add/Z.mul/Z.of_string`, decimal literals), **hc** for hash-consing
   (one canonical node per distinct structure — a Lean export is an arena DAG and a
   plain ADT re-expands it), and **yojson** as the NDJSON ingest layer (bean's
@@ -167,8 +169,12 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: beec5332360ad392c4c65353ee33ad7847056cb6
-  # Re-pinned 2026-12-10 to `main`'s landed install head 9ba2de1d871b — 25 live-corpus fixtures committed under
+rev: 96d7cf5a8ed60943b33428975a003d4fc9be87f2
+  # Re-pinned 2026-12-10 to the P-1..P-3 purity landing 96d7cf5a8ed6 (PLAN part 298): five-leg gate green on
+  # this head incl. all 227 pins and locgate 922/1560 code-only for the kernel/kernel+mean footprints; the mean
+  # tier itself is untouched by the increment (bean/mean divergence: zero). CI 48639405085 GREEN 32m52s. Earlier
+  # pin history follows.
+  # Originally re-pinned 2026-12-10 to `main`'s landed install head 9ba2de1d871b — 25 live-corpus fixtures committed under
   # tests/corpora/local with sha256 provenance (INSTALL-LIVE.tsv), 227-row pin table, CI 48452630443 GREEN 32m52s —
   # plus the mean Nat-guard landing committed on top of it in the same change as this draft (owner ruling ①, PLAN
   # parts 274 §6 / 282: pow_ok/shift_left_ok result envelopes + zero-base shiftLeft law; mean tier 785 -> 804,
