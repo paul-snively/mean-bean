@@ -52,5 +52,5 @@ jobs:
       - name: Firewall — bean compiles with bare ocamlopt, no findlib
         run: opam exec -- scripts/ocamlopt-check.sh
 
-      - name: Firewall — LOC budget (2,200-line audit line per verifier)
-        run: opam exec -- scripts/loc-check.sh
+      - name: Firewall — LOC budget (locgate binary; code-only metric, raw reported)
+        run: opam exec -- ./_build/default/locgate/locgate.exe .

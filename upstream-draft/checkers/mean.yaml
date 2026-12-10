@@ -1,11 +1,14 @@
 # DRAFT — upstream submission candidate for checkers/mean.yaml (lean-kernel-arena).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md).
-# Refreshed 2026-12-10 at `main`'s landed head 9ba2de1d871b (install landing: 30 live-corpus fixtures — 25 newly
-# committed under tests/corpora/local with sha256 provenance in INSTALL-LIVE.tsv + 5 byte-identical controls —
-# pin table 227 rows, CI 48452630443 GREEN 32m52s) plus THE MEAN NAT-GUARD LANDING committed with this draft
-# (owner ruling ①, PLAN parts 274 §6 / 282): footprint is now **1,183 kernel + 804 mean tier = 1,987** audited
-# (kernel unchanged since the divergence-#4 cure 733a3f5e9850; mean tier 785 -> 804 = 279 backend + 314 scanner
-# + 146 shared scheduler + 65 driver). loc-check rc=0 against the walls 1,550/760/2,000/2,000. Wall/peak numbers quoted below
+# Refreshed 2026-12-10 at `main`'s landed head 2f0087dbee0c (divergence-#8 cure, PLAN part 287, CI 48501788894
+# GREEN 32m35s), atop 1b4860919a71 (the MEAN NAT-GUARD LANDING, owner ruling ①, PLAN parts 274 §6 / 282, CI
+# 48470661516) atop 9ba2de1d871b (install landing: 30 live-corpus fixtures — 25 newly committed under
+# tests/corpora/local with sha256 provenance in INSTALL-LIVE.tsv + 5 byte-identical controls — pin table 227
+# rows, CI 48452630443 GREEN 32m52s): footprint is now **1,190 kernel + 804 mean tier = 1,994** audited (the
+# shared kernel moved 1,183 -> 1,190 with the divergence-#8 cure — the recursor-mismatch abstention became a
+# typed rejection; mean tier 785 -> 804 at the guard = 279 backend + 314 scanner + 146 shared scheduler + 65
+# driver). loc-check rc=0 against the walls 1,550/760/2,000/2,000. Rev blocks to be re-pinned to this rev+CI at
+# submission. Wall/peak numbers quoted below
 # that were measured at earlier heads (`5cf18d76`, `8278fb85`, `1222f7088d59`) are labelled with those heads;
 # the numbers re-measured at THIS head are the gate legs and the bean<->mean differential quoted in "Measured".
 # `timeout`/`threads` added 2026-12-08 after re-fetching schemas/checker.json from master.
@@ -78,9 +81,10 @@ description: |
   verdicts (131 accept, 94 reject, 2 honest beyond-harness `timeout` rows declared below), and the guard moves
   nothing else. At the previous head `733a3f5e985094f67542ed5485d3e03b03d85b83` the bean-baseline differential
   measured 202 fixtures / 404 rows with 0 movements, 0 mismatches, 0 crashes (PLAN.md part 274). The bean-side
-  gate batch at the install head is rc=0 end to end — `corpora-check` "all 227 pinned fixtures match", four test
-  suites (64 tests), the bare-`ocamlopt` leg, the LOC leg — and **CI is green** (run 48452630443, 32m52s,
-  2026-12-10; at `733a3f5e`: run 48379507583). bean's 202 arena-pinned verdicts agree fixture-by-fixture with the
+  gate batch is rc=0 end to end at every landed head — `corpora-check` "all 227 pinned fixtures match", four
+  test suites (64 tests), the bare-`ocamlopt` leg, the LOC leg — and **CI is green** at this draft's rev (run
+  48501788894, 32m35s; at the install head `9ba2de1d`: run 48452630443, 32m52s, 2026-12-10; at `733a3f5e`:
+  run 48379507583). bean's 202 arena-pinned verdicts agree fixture-by-fixture with the
   arena's own reference, leanchecker 4.36.0 at the official 4 GB / 600 s envelope
   (123 accept / 77 reject / 2 no-verdict; PLAN.md part 274 §4); the 25 installed live fixtures' pins were set from
   that same reference column's measurements (parts 277-280), and mean equals bean on all 227, so mean's do too. The previous head `504efa03f85c` was red on one bean-side fixture (`grind-ring-5`, in the 30 s default
@@ -132,10 +136,13 @@ description: |
   bean's fixture-by-fixture agreement with leanchecker (123 accept / 77 reject / 2 no-verdict on both sides;
   measured 2026-12-09 at this head, PLAN.md part 274). What is open is over-strictness (item (b) on the grh
   exports, and a live-corpus instance in bean's item (b)) and, disclosed rather than glossed, **abstention
-  where the reference has a verdict**: on the arena's LIVE corpus mean and bean both exit 2 on
+  where the reference has a verdict** — now CURED: on the arena's LIVE corpus mean and bean both used to exit 2 on
   `bad/bugs/rec-type-proof-irrel` ("recursor synthesis mismatch", 0.02 s) while our leanchecker 4.36.0 exits 1
   (reject) — per the repo owner's ruling of 2026-12-09 a `Declined` from inability to decide is a defect, not
-  an abstention (bean's disclosure item (g), PLAN.md parts 273-274). The gap where landed mean abstained on
+  an abstention. The shared-kernel cure landed 2026-12-10 (`2f0087dbee0c`, PLAN.md part 287): both checkers now
+  exit 1 with `invalid recursor Q.rec` (mean 0.02 s / 9.8 MB, bean 0.02 s / 6.9 MB), and the four-leg,
+  1,736-row exposure sweep moved no other row on pinned or live bytes (bean's disclosure item (g),
+  PLAN.md parts 273, 287). The gap where landed mean abstained on
   `good/bugs/nat-shift-huge` (bean and leanchecker both accept) is **cured at this head**: mean now exits 0 in
   0.10 s / 19,864 kB via the zero-base `Nat.shiftLeft` claim (PLAN.md parts 274 §6-7, 282). mean further
   has **no verdict** on `perf/gf3-matrix-product` where bean declines — but at this head the no-verdict is
@@ -156,7 +163,7 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 9ba2de1d871bd061a972d8959e164cb981a3995b
+rev: 2f0087dbee0cc6d89bb9137f259740d7ed1f1c3a
   # Re-pinned 2026-12-10 to `main`'s landed install head 9ba2de1d871b — 25 live-corpus fixtures committed under
   # tests/corpora/local with sha256 provenance (INSTALL-LIVE.tsv), 227-row pin table, CI 48452630443 GREEN 32m52s —
   # plus the mean Nat-guard landing committed on top of it in the same change as this draft (owner ruling ①, PLAN

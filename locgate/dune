@@ -1,0 +1,4 @@
+; locgate — the LOC firewall binary (audited tooling; not part of the verifier footprint).
+; Semantics documented in locgate.ml. Build: dune build. Run: _build/default/locgate/locgate.exe .
+(executable
+ (name locgate))

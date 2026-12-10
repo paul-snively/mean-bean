@@ -483,18 +483,40 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-10 07:1xZ (parts 283-287), read this first.** `main` is still `1b4860919a71…` (mean Nat guard, CI
-48470661516 GREEN). Since then, measured: **candW1k2 (2^10 Nat cache) RETIRED unlanded** — probe #2 quiet-window
-final shows it fixes neither D1 defect fixture (both at the 600 s cap where bean decides; its −10.2 % only touched
-`struct-bad`), and the anchor rows expose +5 % cross-session wall drift on the proj family (part 285). The
-**cand_d8 exposure sweep (ruling ②) is in flight**: pinned legs **A (bean pair) and B (mean pair) GREEN — 784 rows,
-0 movements, 0 pin-mismatches, 0 crashes** under the new `quietgate` (part 287); the 238-live legs C (bean) and D
-(mean) run next, acceptance bar = no movement anywhere + live `rec-type-proof-irrel` decline→reject on both
-candidates. If green: land cand_d8 (kernel 1,190 / kernel+mean 1,994 / kernel+bean 1,841 — inside every wall),
-then D1/D2/D3 attribution with the instrumented `meandiag` tree (now heartbeat-equipped: `KERNEL beat` cumulative
-lines every 10M whnf steps survive wall-timeouts via harness `--trace KERNEL`), then the P5 overnight campaign
-(crowbar 10 M → grh 12 → Sutherland stretch; MemAvailable measured 8.05 GB). Gap tags remain **zero**. Upstream
-drafts stay private, owner sign-off only.
+**AS OF 2026-12-10 13:0xZ (parts 283-292), read this first.** **OWNER GATE 2026-12-10: purity conversions
+land BEFORE any Arena publication; no submission now (owner declined this session; part 291).** **locgate
+retirement (part 291) IN THE GATE now: five-leg gate running at working copy `1dec3285`; D4 attribution FINAL
+(part 292): grind families print ZERO beats in 600 s — the time is outside whnf/delta/Nat machinery;
+D4b+D5 merged leg queued with all-counter beats + GC fields.** **cand_d8
+(divergence #8 cure) is LANDED:
+`main` = `2f0087dbee0c…`** (pushed 08:08Z, CI run 48501788894 **GREEN 32m35s**, confirmed 08:41Z; part 288).
+Five-leg gate green: 4 suites 64 tests;
+corpora-check all 227 match; bare ocamlopt; **loc kernel 1,190 / bean tier 651 / kernel+bean 1,841 / kernel+mean
+1,994** — every wall holds (candW1k2's retirement kept the room). The four-leg exposure sweep (1,736 rows: both
+checkers × 196 pins and × 238 live) was neutral everywhere except the two intended cure rows: live
+`rec-type-proof-irrel` decline→**reject `invalid recursor Q.rec`** on bean AND mean. Gap tags zero.
+**D1 attribution + control (parts 287-288, quiet, pinned 800 MHz): the D1 defect rows are RECLASSIFIED as
+knife-edge cap artifacts (proposal, owner to ratify).** The 9-row same-session control (landed mean vs
+instrumented mean vs bean anchor) shows the landed `2f0087db` mean deciding all three proj-family fixtures —
+`arg-bad` **reject 509.24 s**, `good/proj-applied-struct` **accept 568.64 s** — unanimous with bean, which itself
+moved −16 % between sessions (598.34→500.33): probe #2's timeouts were a box-regime artifact, mean trails bean
+by only 1.8–2.3 % on this family. Counter anatomy: cost is linear Nat-fold volume (~490 µs/fold, delta_use 7×
+whnf), no re-expansion pathology. `good/struct` margins (5–7 %) stay below the 10 % pin bar — its honest lane
+pin remains `timeout`. **D2 leg #1 (part 289): schoolbook-mul is DEAD as the unfold family's 600 s — instrumented
+bean timed out all three fixtures (peaks 1.53–1.73 GB, a time defect) with zero limb-work beats (< 10⁹
+limb-pairs ≈ < 6 s at 800 MHz). Instruments upgraded (total-limb-work log beats from 10⁶; multi-needle
+`--trace`). **The combined d23 leg is FINAL (part 290): the tower family (`arg-bad`, `good/struct`,
+`unfold-bad`) is ONE workload (whnf ≈ 1.05M, nat_fold ≈ 2^20, delta_use/whnf = 6.99) with Nat arithmetic
+EXONERATED (4.2M limb units total ≈ 0.1 s vs 560 µs per whnf step); H1-geometric is dead; the good-side
+no-verdict families are Nat-POOR H2/H3 territory; `proj-lazy-struct` mean crashes at minor-GC allocation
+failure (3.6 GB) — STOP latch fired on the instrumented crash and assessed as pathology evidence, landed
+verdicts untouched.** The `arg-bad` rep leg is FINAL with a SPLIT: bean side clears rule 1(a) (500.33 / 511.50,
+≥ 10 % margins); landed mean finished 544.21 s at 9.3 % — rule 1(b) classification holds, no pin applied
+(owner-gated). **D4 attribution leg in flight** (six Nat-POOR fixtures × instrumented bean & mean, finer log
+beats + scanner `DIAG` allocation cross-check) → then the
+P5 chain (crowbar 10 M → grh 12 → Sutherland with the ≥8 GB launch gate — crowbar binary re-statted fresh at the
+landed head, no rebuild owed). Upstream drafts rewritten to the landed truth, rev blocks pinned to
+`2f0087dbee0cc6d89bb9137f259740d7ed1f1c3a` + CI ids (private still — publication owner sign-off only).
 
 **AS OF 2026-12-10 04:2xZ (parts 274-282), guard LANDED, `main` is `1b4860919a71…`.** Two
 landings since the last status: (1) `9ba2de1d871b…` — live-corpus INSTALL (25 fixtures + provenance + 227-row pin
@@ -11858,6 +11880,9 @@ The loop prompt's legacy clause "verdict pins only from shell/timeout exit codes
 OCaml harness's `wait4` status (the same exit-code law, measured not parsed). The repo's `scripts/{corpora-check,
 ocamlopt-check,loc-check}.sh` are owner-ordered landing-procedure artifacts (they delegate to OCaml tools) and are
 run exactly as the landing procedure specifies; replacing them is an owner-scope decision, flagged, untouched.
+**UPDATE 2026-12-10 12:4xZ: the owner made that scope decision for the LOC leg** — *"I don't understand what we're
+still doing with loc-check.sh, which is a forbidden shell script"* — retiring it to the `locgate` OCaml binary
+(part 291); the remaining `scripts/` legs await the owner's word on the same treatment.
 
 **Violations this session, named:** shell `for`+`/usr/bin/time`+`$?` verdict/CPU timing loops (the shell logic
 itself manufactured the false `exit=0` "candFG accepts a bad fixture" alarm — zsh evaluates `$?` *after*
@@ -12175,16 +12200,27 @@ Pre-flight facts checked without contending:
 * **Disk:** `/` at 94 % (57 GB free) — sufficient for tonight's local corpora (no new downloads needed; all 12
   crowbar targets already staged in `/tmp/opencode/harness/p5_targets.txt`), but any future re-acquisition
   (e.g. Sutherland `.zst`) must check this first per the queue rule.
-* **Crowbar campaign freshness:** `tests/fuzz_campaign.exe` on disk is dated 2026-12-09 21:36:15 — the **same
-  build as the guarded `mean.exe`** (the gate build that preceded corpora-check and the 04:16Z push), i.e. it is
-  already current-head code; a `dune build` re-check before the run stays on the checklist as cheap insurance.
-  The 10 M-case clean pass of 2026-12-01 was on an old head, so the campaign must simply be *re-run* at this
-  head for the DONE checklist. Memory caution recorded: the old campaign peaked 3.9 GB while the Strata engine
-  now holds most of the box's RAM — launch under `quietgate` and check MemAvail before the 1 M-case run; the
-  campaign is `dune exec`-free direct `./_build/default/tests/fuzz_campaign.exe -r 1000000`.
+* **Crowbar campaign freshness (re-statted 09:5xZ):** `tests/fuzz_campaign.exe` on disk is dated 2026-12-10
+  02:42:10 — **after** the d8-cured `kernel/kernel.ml` (02:42:04), i.e. it is the landing-gate build itself,
+  byte-current at the landed head `2f0087db` alongside `mean.exe` and `bean.exe` (same 02:42:10 batch); no
+  rebuild is owed before the campaign. Memory caution recorded: the old campaign peaked 3.9 GB while the Strata
+  engine now holds most of the box's RAM — launch under `quietgate` and check MemAvail before the 1 M-case run;
+  the campaign is `dune exec`-free direct `./_build/default/tests/fuzz_campaign.exe -r 1000000`.
 * **Torture envelope:** the 12 grh crowbar fixtures run with the head `mean.exe` at the queue's ~1–2 GB envelope
   (2 GB ulimit / 600 s lane via `measure --lane p5=2000000:600`), honest exit-code pins only; `suth_original`
   stays the stretch attempt, run last, with its 8 GB note kept from the increment-12-era forensics.
+* **Battery expectation ledger (from `grh/NOTES.md` + increment 12, prepared 10:4xZ — measures are measured,
+  expectations only pre-label the known ones):** `ext_cone` expect **accept** (divergence #2 cured via the F2
+  `lifted ()` fix now in the landed kernel); `slice84681` expect **accept** (~1.4 s / 176 MB measured at 4 GB —
+  fits 2 GB); `slice632966` expect **accept but TIGHT** — peak 1,915,720 kB vs the 2,000,000 kB cap (≈4 %
+  margin; a decline at this lane is honest and informative, not a failure); `slice904402` expect **decline**
+  (OOM 3.73 GB at 461 s in the 4 GB lane — far beyond 2 GB); `sub_cone` expect **reject** (the second
+  mis-alignment site, open); `pre_84680/84681`, `rb_632966/904402`, `min_natlitconel`, `min_all`
+  (forensics artifacts) — measure, no predictions. `suth_original` is a **61.6 GB input file** (stat: 61,570,595,788
+  B) — the stretch attempt runs LAST, only if MemAvailable ≥ 8.6 GB at launch (Strata engine's permanent hold
+  makes the recorded 8 GB note borderline); an OOM-decline there is an honest, recorded outcome, and deferral
+  with the reason recorded is equally honest. Any verdict that CONTRADICTS a pre-labeled expectation gets a
+  same-session rep before it goes into any classification.
 
 Campaign order once core 1 frees (after probe #2 verdict and the cand_d8 sweep): crowbar 10 M → grh 12-fixture
 battery → Sutherland stretch. All legs under `quietgate`, core 1, one at a time.
@@ -12291,9 +12327,63 @@ mismatches, cure fires on live rec-type-proof-irrel (bean AND mean reject at 0.0
   --trace NATBEAN` — logarithmic Nat-work beats confirm/kill the schoolbook-Nat hypothesis on
   `unfold-before-literal-bad`.
 * D3: `--fixtures d3probe.txt` both instrumented binaries in one table — `proj-lazy-struct` bean 2.10 GB / mean
-  4.16 GB under the 4 GB cap, whose counters decide between H1/H2/H3.
+  4.16 GB under the 4 GB cap, whose counters decide between H1/H2/H3. Probe file corrected 09:5xZ before launch: a
+  duplicate `short-circuit-and-bad` line (typo) replaced by `good/perf/short-circuit-and.ndjson`, restoring the
+  planned composition — `grind-field-kernel-cancel` + `short-circuit-and{,-bad}` + `proj-lazy-struct` — and covering
+  the ledger's good-side defect row instead of measuring the bad side twice. Harness check: `--trace` takes ONE
+  needle (`measure.ml` line 333, last-wins), but that suffices for a both-binaries D3 table because the
+  instrumented bean in `meandiag` also links `Kernel_diag` and prints `KERNEL` beats (smoke evidence:
+  `nat-lit-add` shows `NATBEAN …` beside `KERNEL …`) — one `--trace KERNEL` leg records H1/H2/H3 counters for
+  mean AND bean; `NATBEAN` is D2's evidence and already collected.
 Distortion note: the instrumented kernels carry the beat `mod` on the hot path — recorded, expected < a few %;
 instrumented verdicts are cross-checked against the landed-binary sweep rows before any conclusion.
+
+### D1 attribution FINAL (3 rows, quiet `load1=1.17`, pinned 800000 Hz, slow 4 GB / 600 s) — the D1 premise cracks
+
+| fixture | instrumented mean | kernel counters (whnf / defeq / infer / nat_fold / delta_use) |
+|---|---|---|
+| `bad/…/proj-applied-struct-arg-bad` | **reject 510.80 s** / 1,869,884 kB | 1,051,941 / 1,829 / 223 / 1,048,611 / 7,345,272 |
+| `bad/…/proj-applied-struct-bad` | reject 258.03 s / 1,360,756 kB | 527,509 / 1,740 / 202 / 524,320 / 3,674,842 |
+| `good/…/proj-applied-struct` | timeout 600.14 s / 1,827,776 kB | (wall-killed; whnf < 10M so no beats — itself a fact: < 10M whnf in 600 s) |
+
+Findings: (1) **The instrumented mean decides `arg-bad`** with an honest reject at 510.80 s — ~90 s under the cap
+that produced probe #2's 600.08/600.13 timeouts for the *landed* binary in the same nominal regime (quiet,
+800 MHz pinned). Combined with bean's own +5 % drift on this family, the honest reading of D1's no-verdict rows
+is now **knife-edge cap behavior, not a mean-specific pathology** — pending the control run that re-measures the
+landed binary and bean anchor in one session. (2) **Counter anatomy kills H1-for-this-family**: wall ratio
+arg/struct = 1.98; EVERY counter ratio ≈ 2.0 (whnf 2.00, nat_fold 2.00, delta_use 2.00, defeq 1.05, infer 1.11).
+Work is linear in the same op mix; `nat_fold ≈ whnf` (99.7 % of whnf steps land in Nat folds), defeq/infer are
+noise, `delta_use = 7× whnf`. The tax is Nat-fold + delta-toggle VOLUME — consistent with the retired cache
+result (literals outside ≤ 2^10) and pointing any future cure at the fold/intern path cost per Nat literal, not
+at a whnf memo. (3) The `good/proj-applied-struct` timeout with < 10M whnf steps means its 600 s are spent in
+fewer, heavier steps — same family, same anatomy, one rep needed.
+
+### D1 CONTROL FINAL (9 rows, one session, quiet `load1=1.00`, pinned 800000 Hz, slow 4 GB / 600 s) — D1 RECLASSIFIED
+
+| fixture | landed mean `2f0087db` (`ml`) | instrumented mean (`md`) | bean anchor (`bean0`) |
+|---|---|---|---|
+| `arg-bad` | **reject 509.24 s** / 1,874,648 kB | reject 567.80 s | reject **500.33 s** / 1,630,812 kB |
+| `struct-bad` | reject 268.38 s | reject 250.61 s | reject 249.17 s |
+| `good/proj-applied-struct` | **accept 568.64 s** / 1,856,380 kB | accept 519.69 s (`KERNEL exit whnf=1.052M nat_fold=1.049M delta_use=7.34M`) | accept 555.87 s |
+
+Verdicts unanimous (reject/reject/accept), 0 movements, 0 crashes. **The D1 defect rows are knife-edge cap
+artifacts under protocol rule 1(b)**: probe #2 and this session differ as a REGIME — every binary moved together
+(bean `arg-bad` 598.34→500.33 −16 %; landed mean >600→509.24; good/struct >600→568.64 accept). In the same
+session mean trails bean by only 8.9 s (1.8 %) on `arg-bad` and 12.8 s (2.3 %) on `good/struct` — no meaningful
+mean-vs-bean tax on this family. Margin honesty per protocol: `arg-bad` finished with 15 % margin (16.6 % bean)
+— the sole qualifying slow-lane finishing rep yet measured for the landed mean (precision 10:2xZ: the sweep legs
+ran the proj family in the 30 s default lane and timed out there, so they generate no slow-lane reps; probe #2
+timed out; the instrumented 567.80 s rep sits at 5.4 %, below the bar. **One more quiet slow-lane rep of the
+landed binaries on `arg-bad` is needed before a rep-pinned proposal is protocol-complete** — queued as a short
+single-fixture leg after d23); `good/proj-applied-struct` finished with only 5.2 % margin (mean) /
+7.4 % (bean), and its verdict straddles the cap across sessions — its honest lane pin stays `timeout` (proposal
+record only; ledger changes owner-gated). md-vs-ml spread (567.80 vs 509.24 on `arg-bad`, inverted on
+`good/struct`) re-measures the ±10–15 % wall noise on this family even under pinned clock + core pinning.
+Consequences: the two mean-side D1 defect rows are **withdrawn as capability defects** (proposal, owner to
+ratify in the ledger); the live-corpus bean⇄mean parity claim on the proj family holds verdict-for-verdict; the
+remaining ledger defect rows (`fueled-chain`-class timeouts, `unfold-before-literal` family, `grind-field-kernel-cancel`,
+`short-circuit-and`, magma trio) keep their classification pending their own protocol runs — D2 leg launching
+now, then D3.
 * **Landing kit staged (non-contending): `harness/apply_d8`** (OCaml, pattern of `apply_cure`): asserts candidate
   kernel = 1190 lines and the footprint 1,190/651/1,841/1,994 against the four walls; repo kernel pristine
   (1,183 lines, exactly one occurrence of the hedge string); candidate carries the `TypeError ("invalid recursor "
@@ -12317,3 +12407,460 @@ runs; `whnf'` calls `Kernel_diag.beat ()` after each incr (mod-on-hot-path disto
 %). Smoke test: instrumented `mean.exe` on a tutorial fixture prints `KERNEL exit whnf=1 defeq=1 infer=2 …`
 alongside the landed scanner's own `PHASE`/`DIAG` lines (which carry `minor_words` — GC allocation is a second
 free attribution signal). Sweep attribution legs will use `--trace KERNEL`.
+
+## Part 288 — divergence-#8 cure LANDED: `main = 2f0087dbee0c…` (2026-12-10 08:08Z, CI GREEN 08:41Z)
+
+Measured chain, exactly per the landing procedure:
+
+* `apply_d8` (new kit, assertions above): kernel-only write `kernel/kernel.ml` 1,183 → **1,190**; hedge removed,
+  `TypeError ("invalid recursor " ^ n)` in; pins untouched; head backed up at `harness/kernel.before_d8.ml`.
+* Five-leg gate on the 5.4 switch, all rc=0: `dune build`; `dune runtest --force` **4 suites, 64 tests**
+  (15 nat_props + 7 differential + 21 kernel + 21 kernel2); `scripts/corpora-check.sh` **"all 227 pinned
+  fixtures match"** (slow lane: fueled-chain accept 127.98 s / 2,709,016 kB, grind-ring-5 accept 18.94 s,
+  deep-n21 accept 51.16 s, pair-n7 accept 74.04 s, the two honest beyond-harness timeouts at 600.06/600.07 s);
+  `scripts/ocamlopt-check.sh` bare-ocamlopt rc=0; `scripts/loc-check.sh` rc=0 — **kernel 1,190 (1,550) / bean
+  tier 651 (760) / kernel+bean 1,841 (2,000) / kernel+mean 1,994 (2,000)**.
+* `jj describe` (sweep-numbers message) → `jj bookmark set main -r @` → `jj git push --bookmark main`:
+  **`main` `1b4860919a71` → `2f0087dbee0c`**.
+* CI run **48501788894 GREEN** (`gh run watch --exit-status` rc 0; completed/success in **32m35s**: build, unit +
+  property + differential tests, gate on 227 pins, bare-ocamlopt firewall, LOC firewall — confirmed 08:41Z).
+* Upstream drafts re-pinned to the new head chain (README + bean.yaml + mean.yaml headers: install `9ba2de1d` →
+  guard `1b486091` → #8 cure `2f0087db`, footprints 1,841 / 1,994); the divergence-#8 disclosure paragraphs in
+  both YAMLs rewritten from "defect, cure not landed" to "cured and landed" with the 1,736-row sweep evidence.
+  Still **private — publication owner sign-off only**.
+
+Divergences closed to date: #4 (12 pins re-pinned at `733a3f5e`), mean-scanner twin (part 273), Nat-guard pair
+(`nat-shift-huge`, `gf3` honest decline, `1b486091`), **#8 (`rec-type-proof-irrel`, this landing)**. Open defect
+rows now: the part 280 slow-lane ledger's 7 no-verdict defects (1 bean-side, 6 dual) — under the D1 control-run
+evidence in flight (part 287 D1 section), the 2 mean-side proj-family rows may re-classify as knife-edge
+lane-cap artifacts rather than checkability defects; the control table decides before any ledger edit, and ledger
+pins remain owner-gated installs.
+
+### Classification protocol for no-verdict rows (drafted pre-data 09:0xZ; every output is a PROPOSAL — pins/tags stay owner-gated)
+
+Given a row where a checker has no verdict (timeout/decline) while the reference decides (0.04–19 s) or the other
+checker decides, under quietgate, pinned 800 MHz, core 1:
+
+1. **Knife-edge cap artifact** if (a) two admissible quiet runs of the SAME landed binary in the SAME lane both
+   finish with an honest verdict with minimum margin ≥ 10 % of the lane cap, or (b) finishings straddle the cap
+   across admissible sessions while the counter profile shows *linear, bounded* work (no runaway growth — the
+   part 287 D1 anatomy: wall ratio = counter ratios ≈ 2.0). Then the row is wall drift, not a capability defect:
+   the honest pin is the finishing verdict **with reps**, else the honest lane verdict `timeout` stays.
+   (Calibration on file: bean's own walls on the proj family drift +5 % across sessions; lane walls move ±5–30 %.)
+2. **True perf defect** if every admissible quiet run hits the cap AND the reference decides far inside it, with
+   counters showing superlinear growth or allocation blowup — cure hunt proceeds (counters feed candidate design).
+3. **True abstention defect** (owner-brief class) if a checker `Declined`s with ample resources — bean saying
+   "cannot certify" is a defect to fix, independent of walls. (`rec-type-proof-irrel` was this class; cured at
+   `2f0087db`.)
+4. A reclassification never deletes a ledger row: the row records the reclassification with its measurements, and
+   any resulting pin/tag change goes to the owner as a proposal.
+
+Inputs queued: `d1_control.tsv` (3 binaries × 3 fixtures, same session) for the two D1 rows; existing probe
+tables for `fueled-chain`/`ite-taken-branch`-class rows; the D2 `NATBEAN` leg feeds rule 2's growth test on
+`unfold-before-literal-bad`. Cost note from D1 counters: ~490 µs per whnf step on BOTH proj fixtures (510.8 s /
+1.05M and 258.0 s / 527K) — the per-fold cost is the same monster on both, so the mean-side cure target is the
+fold path itself (Z-literal arithmetic + intern per fold), not the op count.
+
+**Queue-item reconciliation (09:1xZ, from the part 288 gate output already on file):** the ONE sanctioned
+capability carve-out — bean verifying `magma-list-deep-n21` in its lane — is **met at the landed head**:
+gate leg measured `deep-n21 accept 51.16 s / 952,976 kB` (4 GB / 300 s slow lane), with `pair-n7 accept 74.04 s`
+and `grind-ring-5 accept 18.94 s` also clean. Queue item 2 (bean-arith increment) therefore needs NO further
+capability work at this head; the historical schoolbook-Nat diagnosis (10^9-limb burns) stays as context for
+the D2 counter leg. With it: gap tags zero AND deep-n21 verified in lane — the DONE checklist's first clause is
+fully satisfied as measured at `2f0087db`. **Queue item 3 (diet-to-2,000 ratchet, owner commitment of
+2026-11-28, PLAN line "Diet-to-2,000 ratchet") is likewise MET as measured**: its start condition (gap tags
+zero) holds and both totals are already inside the committed walls — kernel+bean **1,841** and kernel+mean
+**1,994** ≤ 2,000 at `2f0087db` (kernel 1,190 ≤ 1,550, bean tier 651 ≤ 760). No ratchet diet is owed; the
+remaining headroom arithmetic to remember for future shared-kernel cures: **6 lines** kernel+mean,
+**159 lines** kernel+bean, **109 lines** bean tier. Queue items 4 (P5 torture) and 5 (Upstream, owner sign-off)
+are the only open queue work; the rest of the board is defect attribution (D1 control leg in flight, D2/D3
+queued).
+
+## Part 289 — D2 leg #1: schoolbook-mul DIES on the unfold family; instruments upgraded (2026-12-10 ~10:0xZ)
+
+**D2 leg #1 (3 rows, quiet `load1=0.96`, pinned 800000 Hz, slow 4 GB / 600 s, instrumented bean `bd`):**
+
+| fixture | verdict | peak | NATBEAN beats |
+|---|---|---|---|
+| `bad/…/unfold-before-literal-bad` | timeout 600.13 s | 1,527,188 kB | none |
+| `good/…/unfold-before-literal` | timeout 600.08 s | 1,542,376 kB | none |
+| `good/…/unfold-before-literal-fallback` | timeout 600.08 s | 1,729,760 kB | none |
+
+0 movements, 0 crashes. Peaks sit far under the 4 GB lane — this family's defect is **time, not memory**. All
+three rows time out, including both good-side variants (their ledger classification still follows protocol rule
+2's evidence, below).
+
+**The decisive counter semantics (found while reading the scratch instrument):** `d_mul_ops += na * nb` — the
+counter was *already* limb-pair work, not call counts. So the beat silence says: total Nat **multiplication**
+limb work < the 10⁹ starting threshold ≈ **< 6 s of schoolbook mul at 800 MHz** (10⁹ limb-pairs ≈ 1–5 cycles
+each). **The schoolbook-mul hypothesis (queue item 2's historical diagnosis) is dead as the explanation for the
+unfold family's 600 s.** Honest caveat that motivated the upgrade: add/sub/cmp were call-counted but carried no
+limb-work counter and no beats, and a SIGKILL'd victim never reaches the `at_exit` dump — silence could not yet
+distinguish "no big Nat work at all" from "Nat work hiding in add/sub/cmp".
+
+**Instrument upgrades (scratch-only, both rebuilt + smoke-green):**
+* `meandiag/bean/bean_backend.ml`: beats now fire on `d_work = mul_ops + muls_ops + add_limbs + sub_limbs +
+  cmp_limbs`, logarithmic from **10⁶** (a capped run prints its whole growth curve through beats alone);
+  `add`/`sub`/`cmp` instrumented with limbs-touched counters. Smoke: `nat-lit-add` → `NATBEAN exit … work=4
+  add=1 add_limbs=2 cmp=1 cmp_limbs=2 …` beside the `KERNEL` line.
+* `harness/measure.ml`: `--trace` repeatable (multi-needle list — one leg can now collect `KERNEL` for mean AND
+  bean plus `NATBEAN` for bean), plus an unknown-`--flag` guard: a mistyped flag would otherwise fall into the
+  fixture catch-all. Incident record: the failed smoke was `--fixtures` pointing at a nonexistent list file —
+  `read_lines` maps `Sys_error` to `[]` silently, and the harness's resolve gate correctly refused with "no
+  fixtures given". No behavior change pending; the on-disk binary already carries the guard.
+
+**Combined attribution leg in flight (the D2 re-attribution + D3 in one serialized leg):** `d23probe.txt` =
+unfold family ×3 + `grind-field-kernel-cancel` + `short-circuit-and{,-bad}` + `proj-lazy-struct`, binaries
+{`bd` instrumented bean, `md` instrumented mean}, slow 4 GB / 600 s, `--trace KERNEL --trace NATBEAN` →
+`harness/d23_attr.tsv`. Evidence it must produce: (a) unfold-family `work=` growth curve — flat curves + high
+wall ⇒ time is NOT in Nat arithmetic at all (whnf/delta/infer path or GC), step-shaped curves ⇒ Nat add/sub/cmp
+volume; (b) the `proj-lazy-struct` H1/H2/H3 verdict (bean 2.10 GB / mean 4.16 GB pathology) from whnf/nat_fold/
+delta_use counters; (c) good-vs-bad counter symmetry on `short-circuit-and` and `grind-field-kernel-cancel`.
+
+**Interpretation matrix prepared pre-data (10:3xZ, from part 283's hypothesis definitions):**
+* `proj-lazy-struct` (bean 2.10 GB / mean 4.16 GB pathology): **H1 re-expansion** confirmed if whnf/delta_use
+  counters grow geometrically across beats (beat spacing in time SHRINKS while work doubles) or counters ≫ what
+  the export record count licenses; **H2 cancel-grind** if defeq/infer unbounded while whnf/delta bounded;
+  **H3 ingest-tables** if counters stay small while memory soars (scanner `DIAG`/`minor_words` lines are the
+  allocation cross-check; bean peaks LOWER than mean yet both huge ⇒ locus is shared kernel/bean-shared
+  machinery either way). Cure directions per hypothesis: H1 whnf/delta memoization (kernel, verdict-neutral,
+  **6-line kernel+mean headroom is the binding constraint** — a diet candidate or scratch-proven ≤6-line design
+  only); H2 defeq-entry cancel pruning (kernel); H3 backend-tier streaming.
+* `unfold-before-literal` ×3: total-limb-work (`work=`) beat curves vs wall — flat/low final `work` at 600 s ⇒
+  the time is NOT Nat arithmetic at all (look at KERNEL beat density: few-but-heavy whnf steps ⇒ delta/whnf
+  path; no KERNEL beats either ⇒ allocation/GC or scanner side); steep curves ⇒ Nat add/sub/cmp volume, cure
+  direction the fold/intern path (same target the D1 counters pointed at: per-fold Z-literal cost, not op count).
+* `short-circuit-and{,-bad}` + `grind-field-kernel-cancel`: counter symmetry good-vs-bad; a defect row whose
+  counters match the deciding binary's profile scaled by a constant ⇒ protocol rule 2 perf defect; matching
+  profiles within wall noise ⇒ knife-edge candidate under rule 1(b).
+* Distortion discipline unchanged: instrumented verdicts cross-checked against landed-binary sweep rows before
+  any classification (instrumented rows are evidence about PATHOLOGY, landed rows are evidence about VERDICTS).
+
+## Part 290 — d23 combined attribution leg: ONE workload signature in the tower family; Nat arithmetic EXONERATED by measurement (2026-12-10 ~11:0xZ)
+
+14 rows (quiet `load1=1.12`, pinned 800000 Hz, slow 4 GB / 600 s; `bd` = instrumented bean, `md` = instrumented
+mean):
+
+| fixture | bd (instrumented bean) | md (instrumented mean) |
+|---|---|---|
+| `bad/…/unfold-before-literal-bad` | **reject 588.84 s** / 1,597,080 kB (1.9 % margin — knife-edge) | reject 509.14 s / 1,874,224 (15.1 %) |
+| `good/…/unfold-before-literal` | timeout / 1,554,108 | timeout / 2,140,760 |
+| `good/…/unfold-before-literal-fallback` | timeout / 1,665,076 | timeout / 1,947,632 |
+| `good/…/grind-field-kernel-cancel` | timeout / 2,754,976 | timeout / 2,784,592 |
+| `bad/…/short-circuit-and-bad` | timeout / 1,801,480 | timeout / 2,720,500 |
+| `good/…/short-circuit-and` | timeout / 1,790,916 | timeout / 2,694,032 |
+| `good/…/proj-lazy-struct` | timeout / 2,685,388 | **signal-6 210.46 s** / 3,604,760 — `Fatal error: allocation failure during minor GC` |
+
+**STOP latch fired and assessed** (moved good/ ×1: md signal-6 vs baseline bd timeout): `md` is the
+scratch-instrumented binary, not a landed one; the landed mean's honest row on `proj-lazy-struct` remains the
+part 283 measurement (`timeout`, 4.16 GB), the fixture is live-unpinned, and no pin/tag/ledger row exists to
+worsen. Assessed as **pathology evidence, not a worsened landed verdict**; owner-gated actions unchanged.
+Distortion discipline held: landed rows remain the verdict evidence.
+
+**Finding 1 — the tower family is ONE workload.** `arg-bad` (part 287), `good/struct` (md control row, part 288:
+accept 519.69 s) and `unfold-before-literal-bad` (here) share a signature: whnf ≈ 1,050,183–1,051,941;
+nat_fold ≈ 1,048,583–1,048,611; delta_use ≈ 7,342,390–7,345,272; `delta_use/whnf = 6.99` in all three;
+defeq ≤ 2 K, infer ≤ 225. `nat_fold ≈ 2^20` and `sub_limbs = 1,048,574 = 2^20 − 2`: these exports iterate a
+Nat tower of height 2^20, unfolded one predecessor at a time.
+
+**Finding 2 — Nat arithmetic EXONERATED.** `bd` finished `unfold-before-literal-bad` with total limb work
+**4,194,487** (`mul = 0`, and every `sub`/`cmp` single-limb) — ≤ 0.1 s of arithmetic at 800 MHz. The beats
+(267.0 s → 10⁶, 295.9 s → 2×10⁶, 588.5 s → 4×10⁶) show steady linear accumulation. The ~560 µs spent per
+whnf/fold step does **not** live in Nat arithmetic. This retro-legitimizes candW1k2's retirement (a literal
+*cache* could only have touched literal *construction*) and redirects the cure hunt: the per-fold constant is
+non-Nat machinery — expansion/interning/allocation churn accompanying each fold (`delta_use` ≈ 7 per whnf,
+multi-GB resident). **H1 as geometric counter explosion is DEAD for this family** (counters linear, per-fold
+wall constant ≈ 500–575 µs, and family variants scale linearly: `struct-bad` = exactly half the counters at
+half the wall, part 287).
+
+**Finding 3 — the good-side no-verdict families are Nat-POOR and different.** `good/unfold-before-literal` ×2,
+`grind-field-kernel-cancel`, and `short-circuit-and` BOTH sides produced **zero NATBEAN beats** across 600 s
+(total limb work < 10⁶) and **zero KERNEL beats** (whnf < 10M), at 1.6–2.75 GB resident. Bounded counters,
+high memory, no verdict — H2/H3 territory, not the tower signature. Next attribution step for them (scratch,
+non-contending): finer KERNEL beat period (10⁶ not 10⁷) plus delta-path counters, to see what the 600 s are
+actually doing.
+
+**Finding 4 — `proj-lazy-struct` anatomy updated.** At the 4 GB cap instrumented bean now *times out* at
+2.69 GB (its earlier signal-6 was at the 2 GB lane) and instrumented mean **crashes at 210.46 s / 3.60 GB with
+`allocation failure during minor GC`** — whnf < 10M, Nat work < 10⁶: a memory/allocation-side (H3-leaning)
+signature distinct from the tower family. Landed mean's verdict evidence remains part 283 (`timeout` 4.16 GB).
+
+**Consequences (all owner-gated as ever):** tower-family bad-side rows (`arg-bad`, `unfold-bad`) now carry
+linear-bounded counter evidence — rule 1(b)/2 knife-edge candidates; the `arg-bad` rep leg (landed bean +
+landed mean, slow lane) is in flight to complete its rep ledger. The good-side no-verdict rows
+(`good/struct`, `good/unfold` ×2, `grind-field`, `short-circuit-and`, `proj-lazy-struct`) stay honest
+`timeout` defect rows for the cure hunt; no ledger edits, no pins, no tags.
+
+**D4 attribution leg queued (instruments pre-edited 11:1xZ, scratch-only, rebuild deliberately deferred while the
+rep leg runs):** `kernel_diag.ml` now beats logarithmically (doubling from 10⁵) on `whnf + delta_use` with a
+program-start `t=` anchor, and `with_delta` calls `beat()` — closing part 290 finding 3's blind spot (a delta-heavy,
+whnf-poor run could previously print NOTHING for 600 s). After the rep leg: rebuild `meandiag` (`opam exec
+--switch=5.4.0 -- dune build`, quick smoke on `nat-lit-add`), then **D4** = `good/unfold-before-literal`,
+`good/unfold-before-literal-fallback`, `grind-field-kernel-cancel`, `short-circuit-and{,-bad}`, `proj-lazy-struct`
+× {`bd`, `md`}, slow lane, `--trace KERNEL --trace DIAG` (multi-needle now works; the mean scanner's `DIAG`
+`minor_words` lines are the H3 allocation cross-check).
+
+**Next discriminator staged (H4-GC, 11:4xZ; edit only — `meandiag` rebuild deliberately DEFERRED while D4 runs,
+D4 uses the pre-GC-stat build):** the tower family's ~500 µs per-fold constant has a candidate explanation in
+GC cost — a resident 1.5–1.9 GB live heap with 1.05M folds gives ~400k cycles/fold if roughly one major slice
+fires per fold. `kernel_diag`'s dump now carries `Gc.quick_stat` fields (`gc_minorc`, `gc_majorc`, `gc_heapw`,
+`gc_topw`, `gc_compact`) at every beat. Read rule for the next (D5) leg: `gc_majorc ≈ nat_fold` (≈ one major
+slice per fold) **and** `gc_heapw` tracking the multi-GB resident set ⇒ allocation/GC-bound, cure direction =
+cut per-fold allocation / re-materialization (kernel-side structure sharing or backend arenas); `gc_majorc`
+far below fold counts while walls stay ⇒ GC exonerated and the constant lives in traversal/interning machinery.
+
+**Diet inventory + cure-design landscape (analysis 11:5xZ, repo untouched):** `loc-check` counts RAW `wc -l`,
+so comments and blanks spend the 6-line kernel+mean headroom directly. `kernel.ml` at 1,190 carries **16 blank
+lines and 143 comment-START lines** (multi-line provenance blocks add more) — collapsing provenance comments is
+verdict-neutral diet and the sanctioned way to pay for a >6-line kernel cure. Design facts from the memo
+landscape in the landed kernel: the tree walker has a per-call (node, binder-depth) memo; the infer cache is
+content-keyed; **the whnf memo covers closed terms only** ("an open term's whnf is ctx-dependent") — the tower
+family folds run on open, ctx-dependent terms, so today every fold recomputes; candW1k2's measured −10.2 % on
+`struct-bad` (while Nat arithmetic is exonerated) says the literal-fold-then-delta path (kernel.ml:548 region)
+carries a real constant. Candidate directions to evaluate against D4/D5 data: (i) fold-path caching keyed on
+(ctx, node, unfolding state) within the existing memo discipline, (ii) avoiding re-materialization of the fold
+result spine, (iii) if H4-GC confirms, allocation diet on the fold path (fewer per-fold conses). All candidates:
+verdict-neutral first (differential + corpora-check + 4-suite gate), 6-line headroom or comment diet first.
+**D5 queued after the `meandiag` rebuild**: tower family ×3 (`d5probe.txt`) × {bd, md} with the GC-field beats.
+
+**Scratch-instrument snapshot (12:0xZ):** all attribution tooling sources — instrumented kernel + `kernel_diag`
+(GC-field beats), `bean_backend` NATBEAN counters, `measure`/`quietgate`/`apply_d8`/`verify`, every probe list,
+and the pre-d8 kernel backup — archived to `/tmp/opencode/instruments-2026-12-10.tar` (20 members, verified by
+listing). Scratch never enters the repo. Scope of the guard, stated honestly: it pins the EXACT instrument
+sources behind the recorded measurements (rebuild-provenance) and protects against bad edits/accidental
+deletions within the scratch trees; `/tmp` is on the same physical disk as everything else on this box (no
+tmpfs, no second device), so it guards against NOTHING at whole-/tmp-wipe or disk-failure scale. True
+off-machine durability would mean publishing scratch to a remote — owner sign-off territory, left alone.
+**OWNER WORD 2026-12-10: leave it at that** — scratch stays local-only; the box has rebuilt `/tmp/opencode`
+before and the recorded rebuild path (PLAN + Strata + tar) is the accepted recovery route. No remote proposal.
+
+Then the queue chain: crowbar 10 M → grh 12 battery → Sutherland stretch.
+
+### arg-bad rep leg FINAL (2 rows, quiet `load1=1.11`, pinned 800000 Hz, slow 4 GB / 600 s) — split outcome
+
+| binary | rep A (d1_control session) | rep B (this leg) | margin B |
+|---|---|---|---|
+| landed mean `2f0087db` | reject 509.24 s (15.1 %) ✓ | **reject 544.21 s** | **9.3 % — just under the 10 % bar** |
+| landed bean (repo `_build`) | (anchor `bean0` 500.33 s, 16.6 %) ✓ | **reject 511.50 s** | 14.75 % ✓ |
+
+Verdicts unanimous `reject` (`body type mismatch at line 2009`), 0 crashes. Honest ledger state: **bean side
+satisfies protocol rule 1(a)** (two quiet finishing reps ≥ 10 % margin: 500.33 pre-d8 anchor — d8 never touched
+bean verdicts on this family — and landed 511.50); **mean side does NOT** (544.21 at 9.3 %, plus the earlier
+600.08 timeout), but **satisfies rule 1(b)**: cross-session straddling (509 → 544 → 600) with the linear,
+bounded counter profile established in part 290 Finding 1–2. The +6.9 % session-to-session move *within the
+pinned quiet regime* re-confirms the wall-drift law and the knife-edge reading. No pin applied (owner-gated as
+ever); the pending-owner item 2 proposal stands with these numbers.
+
+## Part 291 — OWNER GATE: purity before publication; purity inventory rebuilt in OCaml and measured at the landed head (2026-12-10 ~12:1xZ)
+
+**OWNER WORD 2026-12-10 (three answers to the publication questions asked this session):**
+
+1. **"Land purity conversions before publishing."** No Arena submission before the no-mutation law zeroes out
+   (kernel/bean/mean) and the purity leg flips to blocking (Path to conformance, steps 1–5).
+2. **Submission declined NOW, explicitly** — asked which entrants to submit: *"What? Neither! I was just
+   observing that in terms of the Arena logic, things look good, so I could publish now if I wanted to. But I
+   don't. :)"* The upstream YAMLs stay local drafts (re-pinned to `2f0087db` + CI chain). DONE's upstream
+   clause remains: drafted ✓ + merged-or-declined at a future owner decision.
+3. **Claim-text protocol:** the agent drafts from measured numbers; the owner approves the text before any
+   submission.
+
+**Purity inventory at the landed head, measured with a new OCaml tool (owner infra rule: zero shell logic):**
+
+- `/tmp/opencode/harness/purity_scan.ml` (Stdlib-only, bare ocamlopt): scans the audited tiers; `--raw` mode =
+  v1 semantics (directly comparable to `scripts/purity-check.sh`), default mode = v2 semantics (comments and
+  string/char literals blanked — the semantics of the old probe record `/tmp/opencode/purity_v2_probeK.txt`,
+  whose tool no longer existed). Deliberate divergence from v1 `\b`: a primed identifier `ref'` does not count
+  as a `ref` occurrence (false-positive class).
+- **Validation:** raw-mode kernel = **80**, exactly the `purity-check.sh` reading at the same commit (2026-12-10
+  11:5xZ run).
+- **Inventory at `2f0087db`** (ledgers `/tmp/opencode/harness/purity_landed_code.tsv` /
+  `purity_landed_raw.tsv`):
+  - code-only (v2): **kernel 78 / bean 112 / mean 149 — total 339**
+  - raw (v1): kernel 80 / bean 113 / mean 150 — total 343
+  - per file: bean.ml 1, bean_backend 91 (the Nat limb arrays — step-4 functionalization target), bean_scanner
+    20 (Hashtbl-typed id tables, `pos :=`, `mutable env`); mean.ml 5, mean_backend 8, mean_scanner 39,
+    **mean_shared 97** (Mutex/Condition scheduler — retired at step 5).
+  - `Obj.magic`: 4 hits, all kernel memo-hash forms `Obj.magic (Obj.repr e) : int` (kernel.ml 304, 371, 426×2)
+    — law-compliant hash-only use (never compared); the conformant replacement is the hand-rolled `hmix`
+    content-hash (probe A measured zero magic in pure-kernel text, PART 155). `Obj.obj`: 1 (mean_scanner.ml
+    188) — a kernel-checked proof value entering `Env`, documented safe cast.
+- vs the 2026-12-05 v1 baseline 79/118/152: kernel +1 (the d8 cure), bean −5, mean −2 — tier drift only, no
+  discipline regression.
+
+**Consequences for the conformance roadmap (steps 1–5 as written):**
+
+- Step 1's inventory leg now has an honest, shell-free tool at the landed head; the repo's
+  `scripts/purity-check.sh` remains the landed report-mode leg; swapping the v2 scanner in as a gate leg is
+  prepared and awaits the owner's word.
+- **Two long-standing STOP-AND-ASK purity questions gate probe A's landing economics — both asked the owner
+  2026-12-10 (answers pending, no action taken in their absence):** (i) **Q7 — audit prose vs the LOC wall**:
+  `loc-check` counts raw lines while probe A's pure kernel is 59 % comments; do the 1,550 / 2,000 walls measure
+  raw text, code-only text, or must prose move out of the audited files? (Probe-A landing math: scratch
+  kernel+bean 2,077 vs the 2,000 wall ⇒ ~77 lines of clawback needed under raw semantics; comfortably inside
+  all walls under code-only semantics.) (ii) **single-construction `Array.make`**: the ban list bans
+  `Array.make` categorically — is an array built once and never assigned legal (`Array.init` required, or
+  frozen-after-`make` tolerated)?
+- Lane-risk check for step 4 (bean Nat functionalization): `deep-n21` must stay inside 4 GB / 300 s. Probe A
+  scratch measured 86.2 / 86.9 s on the pure kernel (landed: 50.9 / 51.0) — in-lane with large margin, so the
+  pure-kernel side is no lane threat; the functional-Nat rewrite's own cost is unmeasured and gets its own
+  lane measurement before any landing.
+- **Queue effect:** upstream (item 5) is HOLD by owner word — the DONE condition cannot complete until the
+  purity landings finish and a fresh owner decision opens submission. The measured chain (D4 → D5 → crowbar
+  10 M → grh battery → Sutherland stretch) continues unchanged: P5 torture outcomes are NOT publication-gated.
+  Purity conversion work proceeds as non-contending scratch preparation and goes through the full landing gate.
+
+**OWNER ANSWERS received 2026-12-10 12:2xZ (the two purity STOP-AND-ASK questions above — both resolved,
+recommended option chosen):**
+
+1. **Q7 RULED: the LOC walls measure CODE-ONLY text.** Audit prose stays IN the audited files; raw counts
+   remain visible as a secondary report. The wall NUMBERS (1,550 / 760 / 2,000 / 2,200) are unchanged — only
+   the counting basis. Landed head measured both ways with `purity_scan`:
+
+   | footprint | raw | code-only | wall | headroom (raw / code-only) |
+   |---|---|---|---|---|
+   | kernel | 1,190 | **900** | 1,550 | 360 / 650 |
+   | bean tier | 651 | **523** | 760 | 109 / 237 |
+   | kernel+bean | 1,841 | **1,423** | 2,000 | 159 / 577 |
+   | kernel+mean | 1,994 | **1,538** | 2,000 | 6 / 462 |
+
+   Green under both metrics. The raw 6-line kernel+mean headroom that gated every cure candidate for weeks is
+   462 code-only lines under the ruling — cure and purity economics fundamentally re-shaped. The gate leg itself:
+   see the retirement record immediately below. Landings before the locgate swap lands keep satisfying the old
+   raw gate; no renegotiation either way.
+2. **Array rule RULED: frozen arrays require `Array.init`.** `Array.make` stays categorically banned;
+   single-construction arrays are built by function-of-index so the audit is mechanical. Applies to the bean
+   Nat functionalization (step 4) and to whatever replaces `mean_shared.ml` (step 5).
+
+**Probe-tree truth check (12:3xZ, `purity_scan` on the scratch trees):** the trees on disk named `probeA` /
+`probeA_stats` are 2026-12-06-era snapshots (kernel raw 1,194 / code-only 841, occurrences 78, `Obj.magic` 4)
+— NOT the pure probe A scratch. `probeP` (same era) measures kernel occurrences **48** (−30: the verified,
+unlanded 6-chain threading increment). The recorded pure probe A tree (PART 155: kernel raw 1,397, zero
+`Hashtbl`/`Obj.magic` in kernel text) is not on disk — the conformant kernel gets rebuilt from the recorded
+design (persistent hash-bucket node tables, `let*`-threaded state, value-passed fresh supply) under the new
+owner-ruled economics. Landed-head kernel hit clusters for the rebuild (78 occurrences): level-algebra loops
+~21 (lines 52–90), ambient/threading refs ~8 (`fresh_ctr`, `ambient_ctx`, `delta_on`, `memo_gen`,
+`rec_depth`), memo tables + content-hash refs ~8 (six `Hashtbl.Make` tables + `ctx_hash`), search loops ~20
+(`Array.iteri` index hunts, ctor-type construction refs 508–524, `pi_open`). bean's 112: bean_backend 91 (Nat
+limb arrays — step-4 targets), scanner 20, driver 1. mean's 149: mean_shared 97 (retired at step 5), scanner
+39, backend 8, driver 5.
+
+**LOC FIREWALL RETIRED FROM SHELL — OWNER ORDER 2026-12-10 12:4xZ.** Owner word: *"I don't understand what
+we're still doing with loc-check.sh, which is a forbidden shell script."* Correct — `loc-check.sh` predated the
+shell ban and was wired into CI and the landing-chain text; `wc`, loops, and arithmetic are exactly the banned
+shell-logic class. The honest answer for why it survived until now: gate legs are owner-scope artifacts (the
+flag at part 283/285 said so), and the flag was never resolved — flagged is not fixed. Retirement (prepared
+12:4–12:5xZ, landing deferred until core 1 frees — the full gate's corpora-check leg must run uncontended while
+the D4 attribution leg is in flight):
+
+- **`locgate/locgate.ml`** — the firewall as an audited OCaml binary (Stdlib only, dune stanza added): enforces
+  the four walls — bean tier 760 / kernel 1,550 / kernel+bean 2,000 / kernel+mean 2,000, NUMBERS UNCHANGED —
+  measured on **code-only text per the Q7 ruling above**, with raw counts reported as secondary information.
+  A missing audited source is a violation in itself. Exit codes: 0 green / 1 violation / 2 usage.
+- Standalone verification at the landed head (`2f0087db`), bare ocamlopt: bean tier **523** [raw 651], kernel
+  **900** [raw 1,190], kernel+bean **1,423** [raw 1,841], kernel+mean **1,538** [raw 1,994] — GREEN, exit 0;
+  identical to the independent `purity_scan` ledgers.
+- `scripts/loc-check.sh` becomes a **zero-logic carrier** (single `exec` of the binary; no control flow);
+  `ci.yml`'s LOC step calls `./_build/default/locgate/locgate.exe .` directly.
+- The remaining `scripts/` legs fall under the same infrastructure law and await the owner's word on ordering:
+  `corpora-check.sh` (pin-running shell logic ⇒ natural successor: an OCaml pin runner — the scratch `measure`
+  harness is already such a tool), `purity-check.sh` (grep/sed/wc ⇒ `purity_scan` already exists as its OCaml
+  twin), `ocamlopt-check.sh` (mktemp/cp sequence around one bare-ocamlopt call), `fetch-fixtures.sh` (download +
+  sha256 + extract). Until each retires, the landing chain runs them as specified.
+
+**OWNER RULING 2026-12-10 12:5xZ: all four retire, as gate-safe landings**, sequenced:
+`locgate` (drafted + verified) → `corpora-check` → `purity-check` → `ocamlopt-check` → `fetch-fixtures`.
+Each lands only through a fully green five-leg gate, and every landing is its own increment. Port designs
+recorded: **`corpcheck`** — OCaml pin runner (draft `/tmp/opencode/harness/corpcheck_draft.ml`): table/lanes/
+missing-fixture/bad-accept-guard/tree-cross-check semantics mirrored exactly from the 92-line shell leg, slow
+lane = ulimit 6,000,000 kB / 600 s (Q19 envelope), caps applied in the forked child before `execv` and verdicts
+read from `wait4` status (the proven scratch-`measure` pattern; `/usr/bin/time` disappears — peak from
+rusage/VmHWM), stubs.c = the four Unix-missing primitives (setrlimit/wait4-rusage/monotonic/nap), tooling-only,
+outside the audited footprint like `tests/`. **`puritygate`** — `purity_scan` (already built and validated)
+lands as a repo gate tool, report-mode until the counts reach zero. **`barebuild`** — `ocamlopt-check` as an
+OCaml driver (tmpdir + copies + one `ocamlopt` child + `wait4`), the mktemp/cp shell sequence gone.
+**`fetchfixtures`** — reads `fixtures.lock`, launches `curl`/`zstd`/`tar` as single-binary children, verifies
+sha256 in OCaml (digest via the `sha256sum` child compared in code, not in shell). Build of `corpcheck`
+deliberately deferred until core 1 frees (D4 in flight).
+
+## Part 292 — D4 attribution leg: the grind-family 600 s touches NONE of the instrumented machinery; the trace is EMPTY (2026-12-10 ~12:5xZ)
+
+12 rows (quiet `load1=1.27`, pinned 800000 Hz, scratch slow lane 4 GB / 600 s; `bd` = instrumented bean,
+`md` = instrumented mean; beats logarithmic from 10⁵ on `whnf + delta_use`, hooked into `with_delta`):
+
+| fixture | bd | md |
+|---|---|---|
+| `good/unfold-before-literal` | timeout 600.09 s / 1,693,752 kB | timeout 600.09 s / 1,880,384 |
+| `good/unfold-before-literal-fallback` | timeout 600.09 s / 1,781,032 | timeout 600.09 s / 2,062,984 |
+| `grind-field-kernel-cancel` | timeout 600.13 s / 2,588,440 | timeout 600.12 s / 2,746,456 |
+| `bad/short-circuit-and-bad` | timeout 600.13 s / 1,766,296 | timeout 600.16 s / 1,924,040 |
+| `good/short-circuit-and` | timeout 600.13 s / 1,793,240 | timeout 600.17 s / 2,329,880 |
+| `good/proj-lazy-struct` | timeout 600.10 s / 2,056,752 | **signal-6 412.11 s / 3,616,452 — `Fatal error: allocation failure during minor GC`** |
+
+**STOP latch fired and re-assessed** (md signal-6 vs bd timeout on a good/ fixture): identical reading as part
+290 — `md` is the scratch-instrumented binary, not a landed one; the landed mean's honest `proj-lazy-struct`
+row remains part 283 (`timeout`, 4.16 GB); pathology evidence only; owner-gated actions unchanged.
+
+**Finding 1 — the trace file is EMPTY: zero `KERNEL` beats across 12 runs × 600 s** even at the 100× finer
+trigger. These families' `whnf + delta_use` stay **below 10⁵** for the entire envelope. The 600 s is not whnf
+stepping, not the delta machinery, and — from part 290/d23 — not Nat arithmetic either. The grind families live
+in some other machinery.
+
+**Finding 2 — named instrumentation gaps, closed for the next leg:** (a) `defeq`/`infer` counters sat in NO
+beat condition: a run grinding inside `is_def_eq` recursion or `infer` would print nothing at any period;
+(b) the `NATBEAN` needle was not requested on this leg, so bean-Nat beats — had they occurred — were emitted
+but not copied into the trace. The **D4b+D5 merged leg** (queued behind the locgate landing): 9 fixtures —
+grind family ×6 (`d4probe.txt`) + tower family ×3 (`d5probe.txt`) — × {bd, md}, scratch slow lane, with beats
+on **whnf + delta_use + defeq + infer** (log from 10⁵), the **GC-stat fields** added to `kernel_diag` at
+11:4xZ (this leg ran the pre-GC build), and needles `KERNEL + NATBEAN + DIAG`.
+
+**Finding 3 — `proj-lazy-struct` crash REPRODUCED:** signal-6 at 412.11 s / 3.62 GB (d23: 210.46 s / 3.60 GB),
+same message. Cross-leg reproducible, all counters quiet ⇒ consistent with a **single enormous allocation step**
+(one structure built to multi-GB in one evaluation move). Cure-design candidates (all owner-gated, and the
+code-only headroom now makes them payable): a step-size/size guard turning this crash path into an honest
+`decline`, or removing the re-materialization that builds the giant structure. Not started; attribution first.
+
+### Purity increment P-1 PREPARED (13:1xZ, scratch-only, build deferred behind the gate chain)
+
+Conformant-kernel rebuild resumes per the owner's purity-before-publication gate, cluster order from part 291's
+hit map. Scratch tree `/tmp/opencode/beanv5/purity1` (rsync copy of the landed head, minus `_build`/arena
+corpus/jj metadata). **P-1 = the level-algebra cluster (20 hits):** `peel_succ`/`succ_repeat` → tail-recursive
+jump loops (200k+-safe — ocamlopt compiles the tail call exactly like the old while/for loops);
+`build_max` → `List.fold_left` (identical accumulation order); `atomize` → worklist threaded as values
+(`atomize_go stack out`, every step a tail call; head-cons output order identical; the mutual `norm` cycle
+unchanged). Measured by `purity_scan`: kernel occurrences **78 → 58**, code-only LOC 900 → 901. Semantics are
+identical by construction — verdict-neutrality still gets the proof: scratch `dune runtest` + the 4 suites +
+differential when core 1 frees (the corpora-check gate leg is running: slow-lane rows green so far —
+fueled-chain 122.27 s/2.70 GB, grind-ring-5 19.10 s, deep-n21 51.09 s, `deep-n36` honest `timeout` row).
+
+## Pending owner decisions (consolidated 2026-12-10 10:1xZ; items 5–6 amended 12:1xZ — all PROPOSALS, nothing acted)
+
+The pre-2026-12-09 question queue (Q1–Q20b) was answered by the owner on 2026-12-09. What is open now, each
+with its measured evidence:
+
+1. **Ratify the D1 reclassification** (part 287/288): the two mean-side proj-family no-verdict ledger rows
+   (`arg-bad`, `good/proj-applied-struct`) are knife-edge cap artifacts per protocol rule 1(b) — 9-row
+   same-session control, unanimous verdicts, all binaries moving together across sessions. Ratification edits the
+   part 280 ledger text; agent proposes, owner disposes.
+2. **Pin decisions (installs are owner-gated):** `bad/perf/proj-applied-struct-arg-bad` → proposed rep-pinned
+   `reject` with the FULL honest rep ledger (part 290): bean side meets rule 1(a) (500.33 / 511.50, both ≥ 10 %
+   margin); mean side meets rule 1(b), not 1(a) — finishes straddle the cap (509.24 ✓ / 544.21 at 9.3 % / 600.08
+   timeout). `good/perf/proj-applied-struct` → the honest lane pin stays `timeout` (5.2–7.4 % margins, verdict
+   straddles the cap across sessions); a verdict pin there needs reps reaching the bar.
+3. **`gf3-matrix-product` tag ruling** (carried from part 275): bean's honest `decline` (0.28 s / 35.9 MB after
+   the guard) pins only with a tag, and tags are owner-only. Reference SIGABRTs at 670 MB.
+4. **Install of the remaining 20 live fixtures** (30 of 238 installed; 7 defect rows unpinned): classification
+   evidence arrives from `d23_attr.tsv` (unfold family, `grind-field-kernel-cancel`, `short-circuit-and{,-bad}`,
+   `proj-lazy-struct`) plus the classification protocol; magma trio already settled by the 2026-11-30 rulings
+   (n21/n36 beyond-harness; deep-n21 verified in lane at `2f0087db`).
+5. **Upstream publication** (DONE's last clause) — **ANSWERED 2026-12-10 by the owner: no submission now
+   ("I could publish now if I wanted to. But I don't.") and "Land purity conversions before publishing."**
+   `upstream-draft/checkers/{bean,mean}.yaml` + README stay local drafts re-pinned to
+   `2f0087dbee0cc6d89bb9137f259740d7ed1f1c3a` with the full CI chain; if publication ever reopens, the claim
+   text is drafted by the agent from measured numbers and approved by the owner first; whether `mean` enters
+   separately given its contracted TCB stays open until then.
+6. **Purity questions ASKED and ANSWERED 2026-12-10** (part 291): walls measure **code-only** text (prose
+   stays in audited files; raw counts secondary) and frozen arrays require **`Array.init`** (`Array.make`
+   stays banned). A follow-on gate-mechanics decision sits here: swapping `scripts/loc-check.sh` to the
+   code-only tally is gate-adjacent — drafted, awaiting explicit owner GO; landings before the swap keep
+   satisfying the raw gate.
+7. **On DONE only:** the owner deletes the bean-loop automation `aut_24bfc072e001UGlrQ7iYMyIOiN`.

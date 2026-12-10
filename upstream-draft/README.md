@@ -4,11 +4,12 @@ Draft Arena checker definitions for <https://github.com/leanprover/lean-kernel-a
 (`checkers/*.yaml`). **Publishing anything upstream requires an explicit owner
 sign-off** (PLAN.md owner-decision rule); nothing in this directory has been
 pushed to the arena repo. Both drafts describe buildable, runnable programs, refreshed 2026-12-10 at `main`'s
-landed install head `9ba2de1d871bd061a972d8959e164cb981a3995b` + the mean Nat-guard landing committed with the
-drafts (CI run 48452630443 green, PLAN parts 276-282): `bean` builds with one bare
+landed head `2f0087dbee0c` — the chain install landing `9ba2de1d` (CI 48452630443) → mean Nat guard `1b486091`
+(CI 48470661516) → divergence-#8 cure `2f0087db` (CI 48501788894, PLAN parts 276-287): `bean` builds with one bare
 `ocamlopt -O2` command and matches all 227 pinned verdicts (`corpora-check` rc=0), and `mean` builds with
-`dune build` and reproduces every one of them with zero divergences in both gate lanes (404-row differential,
-PLAN parts 274-275) —
+`dune build` and reproduces every one of them with zero divergences in both gate lanes (462-row differential at
+the guard head, PLAN parts 274-275/282; re-verified at this head by the landing gate and the 1,736-row exposure
+sweep, parts 287-288) —
 `mean`'s eligibility as a *separate entrant* is its own owner decision, since its
 audited tier depends on the contracted TCB (hc, yojson, zarith, domainslib).
 
