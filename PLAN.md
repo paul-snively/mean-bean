@@ -483,6 +483,37 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
+**AS OF 2026-12-10 07:1xZ (parts 283-287), read this first.** `main` is still `1b4860919a71…` (mean Nat guard, CI
+48470661516 GREEN). Since then, measured: **candW1k2 (2^10 Nat cache) RETIRED unlanded** — probe #2 quiet-window
+final shows it fixes neither D1 defect fixture (both at the 600 s cap where bean decides; its −10.2 % only touched
+`struct-bad`), and the anchor rows expose +5 % cross-session wall drift on the proj family (part 285). The
+**cand_d8 exposure sweep (ruling ②) is in flight**: pinned legs **A (bean pair) and B (mean pair) GREEN — 784 rows,
+0 movements, 0 pin-mismatches, 0 crashes** under the new `quietgate` (part 287); the 238-live legs C (bean) and D
+(mean) run next, acceptance bar = no movement anywhere + live `rec-type-proof-irrel` decline→reject on both
+candidates. If green: land cand_d8 (kernel 1,190 / kernel+mean 1,994 / kernel+bean 1,841 — inside every wall),
+then D1/D2/D3 attribution with the instrumented `meandiag` tree (now heartbeat-equipped: `KERNEL beat` cumulative
+lines every 10M whnf steps survive wall-timeouts via harness `--trace KERNEL`), then the P5 overnight campaign
+(crowbar 10 M → grh 12 → Sutherland stretch; MemAvailable measured 8.05 GB). Gap tags remain **zero**. Upstream
+drafts stay private, owner sign-off only.
+
+**AS OF 2026-12-10 04:2xZ (parts 274-282), guard LANDED, `main` is `1b4860919a71…`.** Two
+landings since the last status: (1) `9ba2de1d871b…` — live-corpus INSTALL (25 fixtures + provenance + 227-row pin
+table; CI 48452630443 GREEN 32m52s); (2) `1b4860919a717bf4202ecb655da77709e8348df6` — the **mean Nat guard**
+(ruling ①): `pow_ok`/`shift_left_ok` result envelopes + zero-base `Nat.shiftLeft` law in `mean/mean_backend.ml`
+(+19 lines; mean tier 785→804, **kernel+mean 1,987 ≤ 2,000**, bean 1,834 untouched), with the `nat_props` claims
+battery honestly re-derived to the new envelope contract (part 282). Five-leg gate green (corpora-check "all 227
+pinned fixtures match"; 64 tests; bare ocamlopt; loc). Differential at the candidate: 462 rows, 0 bad-side
+movements, 0 pin mismatches, 0 crashes, the two cures firing (`nat-shift-huge` mean accept; `gf3-matrix-product`
+honest decline 35.9 MB). CI run **48470661516 GREEN** (31m50s: gate on 227 pins, bare-ocamlopt, LOC, all suites —
+confirmed 04:4xZ). In flight at launch: **D1 probe** (part 281
+C) on core 1 — landed-guarded mean vs candW1k2 (guard + 2^10 WEAK cache rebase, built, would take kernel+mean to
+1,999) on the three live proj-family exports, slow lane; the cache lands only on proven margin (part 281 D).
+**Update (part 285): probe #2 FINAL — candW1k cache RETIRED unlanded** (defect fixtures unmoved at the cap;
+its −10.2 % only touched `struct-bad`; bean's own bars on this family drift +5 % across sessions, measured).
+kernel+mean stays 1,987; cand_d8 fits at 1,994.
+Then D2/D3 instrumented attribution, cand_d8 (ruling ②), ledger proposals, P5 crowbar, upstream YAML owner
+sign-off.
+
 **AS OF 2026-12-09 02:0xZ (parts 274-281), read this first — install LANDED.** `main` moved `733a3f5e` →
 **`9ba2de1d`**: 25 live-corpus fixtures under `tests/corpora/local/` with sha256 provenance
 (`tests/corpora/INSTALL-LIVE.tsv`), pin table now **227 rows**. Five-leg gate green locally (build; 4 suites
@@ -12026,3 +12057,263 @@ the documented purpose of the owner-ruled candidate ("cured by a prepared, measu
 identical, including the slow-lane timeout pins (deep-n36 600.10/600.10 s, pair-n21 600.12/600.13 s) and all four
 cure-adjacent controls (`nat-log2-not-native`, `nat-lit-add` accept on both). Gate leg 3 (`corpora-check`, bean
 side, untouched by the guard) launched after, uncontended.
+
+**Landing EXECUTED (04:1xZ):** corpora-check green — "all 227 pinned fixtures match" (slow-lane walls on this run
+ran ~2× the previous gate: fueled-chain 288.54 s, grind-ring-5 32.09 s, deep-n21 120.74 s, pair-n7 73.82 s, while
+**peaks matched the previous run to within 0.1 %** — box-load artifact per parts 244-245, verdicts exact). `main`
+moved `9ba2de1d` → **`1b4860919a71…`**; CI run **48470661516** watched from 04:16Z. D1 probe launched immediately
+on the freed core 1: landed-guarded `mean.exe` vs **candW1k2** (rebuilt as *guard + 2^10 WEAK cache* so the tested
+delta equals the landable delta; would take kernel+mean to 1,999) on the three live proj-family exports, slow lane
+— the numbers decide whether the cache earns its 12 lines (part 281 D).
+
+## Part 283 — D3 desk anatomy (prepared 04:3xZ, pre-measurement hypotheses only — no claims until the instrumented runs)
+
+Before spending core-1 time, the D3 fixtures themselves were inspected (read-only). Structural facts:
+
+* **No Nat literals at all** in `grind-field-kernel-cancel` (2.4 MB) or its family mates (`grep "lit":` zero
+  hits): D3 is **not** Nat-arithmetic pathology — the D2 hypothesis (schoolbook decimal Nat) does NOT extend here.
+* `proj-lazy-struct` is **46 KB** yet beans burn **2.10-4.16 GB** and 600 s where Lean sits at 61 MB / 0.04 s:
+  a ~10⁵× memory amplification of a tiny input — pure checker-side explosion.
+* Its anatomy: dense `hints:"abbrev"` definitions interleaved with `hints:{regular:N}` deltas, single-field
+  structure inductives with recursor rules, indexed families — i.e., exactly the shape where **lazy delta
+  unfolding re-expands an arena DAG** if whnf/delta results are not memoized: Lean traverses the DAG once
+  (0.04 s), a checker that re-forces shared abbrev chains multiplies nodes geometrically.
+* `short-circuit-and{,-bad}` (4.0 MB each, byte-similar twins): same shape class at scale — both polarities die
+  the same way (reject-side and accept-side), consistent with a *reduction-path* pathology, not a verdict
+  question.
+
+Hypotheses to be discriminated by the instrumented runs (meandiag trees: bean-diag Nat/SUBST/WHNF counters,
+mean-diag phase counters, already built; the runs go on core 1 after the D1 probe finishes):
+* **H1 (re-expansion):** hash-consed node count ≫ export record count; whnf/delta call count exploding
+  geometrically → cure direction: memoize whnf/delta results per (node, unfolding state) — a kernel change,
+  verdict-neutral candidates only.
+* **H2 (cancel-loop grind):** bounded nodes but defeq/iota step counts unbounded (kernel cancel retries on
+  stuck spine pairs) → cure direction: cancel-pruning at the defeq entry, matching what Lean's `isDefEq` struct
+  recursion does.
+* **H3 (arena/scanner tables):** memory dominated by ingest structures (scanner tables, name indices) not by
+  reduction at all → cure direction: streaming/GC side, backend tier only.
+The peaks already discriminate weakly: bean (no GMP, no yojson arena) peaks LOWER than mean on
+`proj-lazy-struct` (2.10 vs 4.16 GB) — both huge, so whatever blows up lives in the SHARED kernel or bean-shared
+machinery, not in mean-only tiers. H1 is the strongest prior.
+
+## Part 284 — cand_d8 rebase + exposure-sweep staging (2026-12-10, owner-absent prep; no contended measurement yet)
+
+The guard landing completed while these were prepared (CI 48470661516 GREEN, recorded in Status). Divergence-#8's
+candidate (ruling ②: "land if neutral") was rebased onto the landed head `1b486091` and staged for its exposure
+sweep:
+
+* **Patch still exact.** `diff kernel/kernel.ml(head) cand_d8_kernel.ml` shows exactly the d8 hunk and nothing
+  else: `Declined "recursor synthesis mismatch …"` → `TypeError ("invalid recursor " ^ n)` plus the 7-line
+  provenance comment (net +7 kernel lines, as part 273 recorded). Fresh tree `/tmp/opencode/beanv4/cand_d8` =
+  head tree + that hunk applied via the edit tool.
+* **Binaries staged:** `cand_d8/bean_d8` built with the gate's exact bare-`ocamlopt -O2` recipe (flat-directory
+  invocation per `scripts/ocamlopt-check.sh`); `cand_d8/_build/default/mean/mean.exe` (dune, 5.4 switch); pristine
+  side `pristine_head/bean_head` built the same bare way from the head sources.
+* **Footprint measured** (`scripts/loc-check.sh` on the candidate tree): kernel **1,190**, bean 651 unchanged,
+  **kernel+bean 1,841**, **kernel+mean 1,994** — all under the walls. **But:** if cand_d8 (+7 kernel) AND the
+  candW1k cache (+12 mean tier) both land, kernel+mean = **2,006 > 2,000 wall by 6 lines**. Walls are never
+  renegotiated, so at most one of them lands unless ≥6 lines of verdict-neutral diet are paid first. The D1
+  verdict on candW1k decides; if both earn their keep, that is a STOP-AND-ASK (ordering/diet trade-off), not a
+  unilateral call.
+* **Sweep lists staged** (commands prepared, deliberately not run — core 1 is on the D1 probe):
+  `d8_pins_nonperf.txt` = **196** pinned non-`perf` names (all 227 pins minus the 31 `perf`-family pins; covers
+  and supersedes the 179 named in part 274's queue, since the install grew the pin table), plus the existing
+  `live238.txt` for the live default-lane leg. Planned uncontended runs on core 1, in order: bean pair
+  (`pristine_head/bean_head` vs `cand_d8/bean_d8`) on the 196 pins, default lane; mean pair (head
+  `mean.exe` vs `cand_d8/_build/…/mean.exe`) on the same list; then the 238-live default-lane leg for both
+  pairs. Acceptance = part 274's contract: 0 verdict movements on non-`bad`-recursor fixtures, `bad/bugs/
+  rec-type-proof-irrel` (live) declines→rejects, no pin mismatches, no crashes.
+
+P5 side-prep also landed with this tick: `/tmp/opencode/harness/slice.exe` (OCaml prefix cutter replacing the
+retired python crowbar scripts — verified byte-faithful against `grh/slice84681.ndjson`) and the target list
+`/tmp/opencode/harness/p5_targets.txt` (12 crowbar fixtures under `/tmp/opencode/grh/`), ready for tonight's
+overnight campaign once core 1 is free of the queue's heavier legs.
+
+## Part 285 — D1 probe #1: loaded-box run, calibration of "uncontended", quiet re-run launched (2026-12-10)
+
+**Probe #1 completed (all 6 rows) but ran under heavy background load** (`load1=8.78` at launch; box load
+avg 11.3 during). Cause identified by inspection: `strata-host` (PID 1919990) — the owner's Strata inference
+engine (`--serve`, 9 pool workers, CUDA, IQ3_XXS Qwen3.8-Flash-Next pack, 429 % CPU, 75.8 % RAM) that this very
+session's local model runs on. It is permanent infrastructure: untouchable, and this machine has never been a
+quiet box — **historical accepted sweeps ran at load1 5.9–12.5** (live17 sweep, which produced the bean bars
+569.63/560.38 s, logged `load1=5.92`; per-row loads in `repin_report.txt` range 1.2–13.0). "Uncontended" in
+practice has always meant core-1 pinning + no concurrent sweep of ours, with quiet windows occurring naturally.
+
+Probe #1 rows (live exports, slow lane, core 1):
+
+| fixture | landed mean | candW1k2 (cache) |
+|---|---|---|
+| `bad/perf/proj-applied-struct-arg-bad` | **timeout** 600.08 s / 1,825 MB | **timeout** 600.08 s / 1,817 MB |
+| `bad/perf/proj-applied-struct-bad` | reject 316.45 s / 1,368 MB | reject 317.09 s / 1,361 MB |
+| `good/perf/proj-applied-struct` | **timeout** 600.13 s / 1,688 MB | **timeout** 600.12 s / 1,710 MB |
+
+Read: on these live bytes the 2^10 cache moved nothing measurable (arg-bad identical at the cap; struct-bad
++0.64 s ≈ noise; peak deltas ≤ 8 MB), and neither timeout flipped. The −3.5 % CPU from the pinned-export
+ablation does **not** translate on the live exports. The comparison latch reported 0 movements / 0 crashes.
+
+**Decision held pending probe #2** (fair test): probe #2 launched under the new `quietgate` wrapper — a small
+OCaml chain-runner (harness/quietgate.ml) that waits for load1 ≤ 3.0 sustained over 4 samples × 20 s before
+execing, now on 3 binaries: landed mean, candW1k2, and the `bean_landed.exe` anchor (re-anchors the 569.63/560.38 s
+bars in the same session and conditions; bean code unchanged since those bars were set). Out: `d1_probe2.tsv`.
+
+**Decision rule restated (part 281 D applied):** the cache lands only on a *proven, stable* margin. A finish
+within ~4 s of the 600 s cap on a box whose walls move ±30 % with load (fueled-chain 213 s live vs 288.5 s gate)
+is **not** a proven margin — it is a gate-flake bomb waiting to happen. If probe #2 shows the cache not clearly
+inside the lane, candW1k **retires**, the D1 defect stays open, and the cure hunt moves to the tax's actual
+locus — plausibly the same re-expansion pathology (H1, part 283) that makes mean trail bean ~7.6–8.5 % on the
+proj family (316–317 s vs bean's 294 s on struct-bad) and explodes on `proj-lazy-struct`; a whnf/delta memo
+attacking that could cut ≫3.5 %. Bonus of retiring the cache: the 2,006 > 2,000 wall collision (part 284) with
+cand_d8 disappears — cand_d8 fits at 1,994 alone.
+
+## Part 286 — P5 overnight campaign staged (2026-12-10, preparation only; core 1 serialized behind probe #2)
+
+Pre-flight facts checked without contending:
+
+* **Upstream status re-verified:** drafts remain on publication hold (part 275 wording reconfirmed; the
+  2026-12-04 HOLD's intent — no sign-off review until the grh family resolved — was superseded by the 2026-12-09
+  answer-all, but publishing remains owner sign-off only). No action this tick; STOP-AND-ASK stands.
+* **Disk:** `/` at 94 % (57 GB free) — sufficient for tonight's local corpora (no new downloads needed; all 12
+  crowbar targets already staged in `/tmp/opencode/harness/p5_targets.txt`), but any future re-acquisition
+  (e.g. Sutherland `.zst`) must check this first per the queue rule.
+* **Crowbar campaign freshness:** `tests/fuzz_campaign.exe` on disk is dated 2026-12-09 21:36:15 — the **same
+  build as the guarded `mean.exe`** (the gate build that preceded corpora-check and the 04:16Z push), i.e. it is
+  already current-head code; a `dune build` re-check before the run stays on the checklist as cheap insurance.
+  The 10 M-case clean pass of 2026-12-01 was on an old head, so the campaign must simply be *re-run* at this
+  head for the DONE checklist. Memory caution recorded: the old campaign peaked 3.9 GB while the Strata engine
+  now holds most of the box's RAM — launch under `quietgate` and check MemAvail before the 1 M-case run; the
+  campaign is `dune exec`-free direct `./_build/default/tests/fuzz_campaign.exe -r 1000000`.
+* **Torture envelope:** the 12 grh crowbar fixtures run with the head `mean.exe` at the queue's ~1–2 GB envelope
+  (2 GB ulimit / 600 s lane via `measure --lane p5=2000000:600`), honest exit-code pins only; `suth_original`
+  stays the stretch attempt, run last, with its 8 GB note kept from the increment-12-era forensics.
+
+Campaign order once core 1 frees (after probe #2 verdict and the cand_d8 sweep): crowbar 10 M → grh 12-fixture
+battery → Sutherland stretch. All legs under `quietgate`, core 1, one at a time.
+
+### Probe #2 FINAL (9 rows, quiet window `load1=1.00`, hz pinned 800000) — decision: **candW1k2 RETIRES**
+
+| fixture | landed mean | candW1k2 (2^10 cache) | bean anchor |
+|---|---|---|---|
+| `bad/…/proj-applied-struct-arg-bad` | timeout 600.08 / 1,827 MB | **timeout 600.13 / 1,784 MB** | **reject 598.34 s** / 1,632 MB |
+| `bad/…/proj-applied-struct-bad` | reject 317.58 s | reject **285.08 s** (−10.2 %) | reject 296.90 s |
+| `good/…/proj-applied-struct` | timeout 600.08 / 1,792 MB | **timeout 600.08 / 1,844 MB** | **accept 591.99 s** / 1,598 MB |
+
+**The D1 defect is not cured**: on the two fixtures that define it, `meanw` is unchanged at the cap (600.13 /
+600.08) where bean has honest verdicts (598.34 reject / 591.99 accept). The cache's win is confined to
+`struct-bad` (−10.2 %, 285.08 s — under bean's own 296.90 s). Part 281 D required a *proven, stable* margin on
+the defect; there is none → **candW1k2 retires, unlanded**; the measurement stands as its epitaph. kernel+mean
+stays 1,987, so cand_d8 fits at 1,994 and the 2,006 collision of part 284 never materializes.
+
+*Latch assessment*: the run's `STOP CONDITION` flag fired only because the *reference anchor* bean differs from
+the `meanl` baseline on `arg-bad`/`good/proj-applied-struct` — those are the already-recorded D1 defect rows
+(ledger part 280), not candidate-induced movements: meanw's good-side verdict equals meanl's exactly (timeout =
+timeout). No good honest verdict worsened ⇒ the owner rule is untouched (stored latch procedure applied).
+
+Two durable measurement facts (anchor rows): (1) bean's own walls on this family drifted +5 % across sessions
+(569.63→598.34, 560.38→591.99 — same binary, same pinned clock, quiet box), putting bean itself within 2–8 s of
+the 600 s cap there; lane-cap verdicts on the proj family are knife-edge for **both** checkers and any pin from
+this family needs reps. (2) Tax anatomy: on `struct-bad` mean runs 1.07× bean, and the Nat-lit cache removes
+the whole tax *there* — but `arg-bad`/`good/struct` hot paths live outside the ≤2^10 literal window. Cure hunt
+(next contended step after the cand_d8 sweep): instrumented D1 attribution on `arg-bad` with the mean-diag
+counters — where does mean spend the extra ~45 s? — then a candidate aimed at that hot path inside the 13-line
+kernel+mean headroom (or paid by diet first), not at the literal cache. Headroom arithmetic: bean-side wall has
+166 lines of its own headroom; the mean-side 13 lines are the binding constraint for shared-kernel work.
+
+*Attribution tooling BUILT (2026-12-10)*: `/tmp/opencode/beanv4/meandiag` = head-fresh scratch tree, verified by
+diff: its `kernel.ml` is head + `Kernel_diag` phase counters (`whnf_steps`, `defeq_calls`, `infer_calls`,
+`nat_folds`, `delta_*`, dumped at `at_exit`); its `bean_backend.ml` is head + the D2 `NATBEAN` counters
+(`mul/mul_ops/muls/add/sub/cmp/div_limbs/le_mul`); its `mean_backend` equals head's guarded version (two scratch
+only deviations recorded: a comment, an extra `| Some _ -> N_unclaimed` pow fallback arm keeping the
+instrumented tree crash-free and exit-2-equivalent). Executables: `_build/default/{bean,mean}/​.exe`. The older
+`diag/` tree is confirmed stale (pre-divergence-#4 kernel) and set aside. First attribution targets (queued
+behind the cand_d8 sweep legs): D1 — instrumented `mean.exe` on the three `d1probe` live fixtures, slow lane,
+counters vs wall (does `arg-bad` explode in whnf/defeq/delta counts ⇒ H1 re-expansion, or counts track
+`struct-bad` ⇒ the tax is elsewhere); D2 — instrumented `bean.exe` on `unfold-before-literal-bad` (bean-diag
+NAT counters confirm/kill the schoolbook-Nat hypothesis).
+
+## Part 287 — cand_d8 exposure sweep in flight (2026-12-10, ruling ② measurement)
+
+All legs core 1 under `quietgate` (load1 ≤ 3.0 × 4 samples before exec), serialized; pins leg uses
+`--pins tests/corpora/expected.tsv` with `arena/…`+`local/…` fixture names (same resolution that gave the
+guard differential 0 pin-mismatches); 196-name non-`perf` list `d8_pins_nonperf.txt` = 227 pins − 31 `perf`
+pins (the perf fixtures are knife-edge lanes already certified by the guard differential + gate).
+
+* **Leg A — bean pair on the 196 pins** (`pristine_head/bean_head` vs `cand_d8/bean_d8`, `d8_pins_bean.tsv`):
+  392 rows, **0 movements vs baseline, 0 pin-mismatches, 0 crashes, 0 void-launches**. Quiet window after
+  540 s wait (load1 11–12 while the Strata engine ran; gate did its job). Message texts identical on every
+  rejection row between head and candidate (the d8 hunk did not alter any pinned rejection reason).
+* **Leg B — mean pair on the same 196 pins** (head `mean.exe` vs `cand_d8/_build/default/mean/mean.exe`,
+  `d8_pins_mean.tsv`): 392 rows, **0 movements / 0 pin-mismatches / 0 crashes**. Quiet window after 280 s.
+  Notable: `local/bad/bugs/rec-rule-proof-irrel` stays reject (arg type mismatch) on both binaries — the d8
+  hunk fires on the *live* export family (`bad/bugs/rec-type-proof-irrel`), not on the pinned twin, exactly as
+  part 273 predicted.
+* **Leg C — 238 live exports, bean pair, default lane** (`d8_live_bean.tsv`): **acceptance bar hit.** 476 rows:
+  good-side **0 movements**, 0 crashes, 0 pin-mismatches, and exactly **one bad-side movement — the intended
+  cure**: `bad/bugs/rec-type-proof-irrel` head-bean `decline` → cand_d8-bean **reject `invalid recursor Q.rec
+  (at line 443)`** — the same fact Lean itself states (`Invalid recursor Q.rec`, part 273 truncation experiment).
+  Latch check: no good honest verdict moved; the bad-side movement makes a checker *decide where it abstained*,
+  toward the reference's verdict — a cure under the owner brief, not a worsening. Quiet window after 80 s.
+  (Row note: live `good/perf/proj-lazy-struct` hits `signal-6` "allocation failure during minor GC" at 1.73 GB
+  under the 2 GB cap **identically on both binaries** — the recorded D3 pathology, unchanged by the d8 hunk.)
+* **Leg D — 238 live exports, mean pair** (head `mean.exe` vs `cand_d8/_build/default/mean/mean.exe`,
+  `d8_live_mean.tsv`): in flight. Acceptance bar: the same single intended movement (mean decline→reject with
+  `invalid recursor Q.rec`), no good-side movement, no crashes.
+
+**SWEEP FINAL (2026-12-10, ruling ② measurement complete): NEUTRAL EVERYWHERE EXACTLY THE CURE.**
+
+| leg | corpus | rows | good-moves | bad-moves | crashes | pin-mismatches |
+|---|---|---|---|---|---|---|
+| A bean pair | 196 non-`perf` pins | 392 | 0 | 0 | 0 | 0 |
+| B mean pair | 196 non-`perf` pins | 392 | 0 | 0 | 0 | 0 |
+| C bean pair | 238 live exports | 476 | 0 | **1 = cure** | 0 | 0 |
+| D mean pair | 238 live exports | 476 | 0 | **1 = cure** | 0 | 0 |
+
+Both live cure rows: `bad/bugs/rec-type-proof-irrel` decline → **reject `invalid recursor Q.rec (at line 443)`**
+on bean (`bean: rejected: …`, 0.02 s / 6.9 MB) and on mean (`mean: rejected: …`, 0.02 s / 9.8 MB) — Lean's own
+rejection shape, at bean's own recorded wall/peak from part 273. Latch assessment: zero good-side movements in
+all 1,736 sweep rows; the two bad-side movements replace abstentions with the reference's verdict — cures under
+the owner brief, not worsenings. **Verdict: land cand_d8** (ruling ② "Yes, land if neutral" satisfied literally:
+the only non-neutrality is the divergence the ruling exists to cure). Landing proceeds via `apply_d8` + the full
+five-leg gate.
+
+**Landing executed 08:0xZ**: `apply_d8` wrote `kernel/kernel.ml` 1,183 → 1,190 (previous head at
+`harness/kernel.before_d8.ml`, pins untouched); five-leg gate chain launched on the 5.4 switch. jj describe
+message drafted for the green case: *"land divergence-#8 cure (ruling 2): recursor synthesis mismatch hedge ->
+TypeError 'invalid recursor <name>'; exposure sweep 4 legs 1736 rows 0 good-side moves 0 crashes 0 pin
+mismatches, cure fires on live rec-type-proof-irrel (bean AND mean reject at 0.02 s); kernel 1190 / kernel+bean
+1841 / kernel+mean 1994; pins 227 untouched"*.
+
+**Queued measured legs (strictly after the gate+CI chain, core 1, `quietgate`)** — attribution battery:
+* D1: `measure --root live=…/arena_live --bin md=/tmp/opencode/beanv4/meandiag/_build/default/mean/mean.exe
+  --lane slow=4000000:600 --fixtures d1probe.txt --trace KERNEL --out d1_attr.tsv` — compare the three fixtures'
+  whnf/defeq/infer/delta curves; `arg-bad` exploding relative to `struct-bad` ⇒ H1 re-expansion; parallel
+  scanner `DIAG`/`PHASE` lines (minor_words) land in the same trace as a GC-allocation cross-check.
+* D2: same harness with `--bin bd=…/meandiag/_build/default/bean/bean.exe --fixtures d2probe.txt
+  --trace NATBEAN` — logarithmic Nat-work beats confirm/kill the schoolbook-Nat hypothesis on
+  `unfold-before-literal-bad`.
+* D3: `--fixtures d3probe.txt` both instrumented binaries in one table — `proj-lazy-struct` bean 2.10 GB / mean
+  4.16 GB under the 4 GB cap, whose counters decide between H1/H2/H3.
+Distortion note: the instrumented kernels carry the beat `mod` on the hot path — recorded, expected < a few %;
+instrumented verdicts are cross-checked against the landed-binary sweep rows before any conclusion.
+* **Landing kit staged (non-contending): `harness/apply_d8`** (OCaml, pattern of `apply_cure`): asserts candidate
+  kernel = 1190 lines and the footprint 1,190/651/1,841/1,994 against the four walls; repo kernel pristine
+  (1,183 lines, exactly one occurrence of the hedge string); candidate carries the `TypeError ("invalid recursor "
+  ^ n)` replacement + provenance comment and no hedge; pin table 227 rows with **no** `rec-type-proof-irrel` row
+  (the cured fixture is a live export, not a pin — **zero pins re-pin**). Writes kernel only, backs the replaced
+  head to `harness/kernel.before_d8.ml`. Dry-run at current head: all assertions pass.
+* **D2 counters heartbeat-equipped too**: `meandiag/bean` NATBEAN dump was `at_exit`-only — same timeout-victim
+  blind spot. Now a **logarithmic beat**: every time accumulated quadratic Nat work (`mul_ops + muls_ops`)
+  doubles from 10⁹, a cumulative `NATBEAN beat t=… mul=… mul_ops=… muls=… muls_ops=… add=… sub=… cmp=…
+  div_limbs=… le_mul=…` line is written from inside `mul`/`mul_small`; `t` anchors at module init via
+  `Sys.time` (kept Stdlib-only so the instrumented bean stays a faithful mimic — `Unix` is not even linked into
+  `bean.exe`'s dune stanza). Smoke: `nat-lit-add` gives `NATBEAN exit … add=1 cmp=1` beside
+  `KERNEL exit whnf=604 defeq=240 …`. Attribution legs will take `--trace KERNEL` and `--trace NATBEAN`.
+
+*Attribution plumbing verified (non-contending, 07:1xZ)*: the harness `--trace NEEDLE` copies instrument lines
+verbatim to `<out>.trace` per fixture/lane/binary — exit codes remain the only verdict source. Gap found and
+cured in scratch: the `Kernel_diag` dump was `at_exit`-only, so wall-timeout victims (SIGKILL — exactly the
+`arg-bad` case) lost their counters. `meandiag/kernel_diag.ml` now also **beats** every 10M whnf steps
+(`KERNEL beat whnf=… defeq=… infer=… nat_fold=… delta_use=…`), giving a cumulative profile even for capped
+runs; `whnf'` calls `Kernel_diag.beat ()` after each incr (mod-on-hot-path distortion recorded, expected < a few
+%). Smoke test: instrumented `mean.exe` on a tutorial fixture prints `KERNEL exit whnf=1 defeq=1 infer=2 …`
+alongside the landed scanner's own `PHASE`/`DIAG` lines (which carry `minor_words` — GC allocation is a second
+free attribution signal). Sweep attribution legs will use `--trace KERNEL`.

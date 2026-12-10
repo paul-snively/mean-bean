@@ -1059,8 +1059,15 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                together, and what is installed is bean's shape under the export's names, so every later
                `I.rec <levels>` in the same file resolves against the file. *)
             else let ty_r = rename_level_params s.levels r.levels s.ty in
-            if not (is_def_eq env ty_r r.ty) then raise (Declined
-                "recursor synthesis mismatch (bean cannot yet certify this variant) (open)")
+            (* CANDIDATE (divergence #8, PLAN part 273). Ground truth measured 2026-12-09 with the arena
+               reference at its official envelope: on `bad/bugs/rec-type-proof-irrel` the truncated export
+               (inductive + its recursor, theorem removed) gives `leanchecker --from-export` rc=1 with
+               "Invalid recursor Q.rec", and the full export rc=1 at the theorem. Lean treats a recursor whose
+               declared type is not the one its kernel derives as a defect in the export; bean detecting the
+               same mismatch and calling it an abstention is the divergence (bean 0.02 s / 6.8 MB, mean the
+               same — no resource excuse). Lean's message shape is kept. *)
+            if not (is_def_eq env ty_r r.ty) then raise (TypeError
+                ("invalid recursor " ^ n))
             else Decl.Recursor { s with levels = r.levels; ty = ty_r } end
         | _ -> raise (TypeError "recursor without inductive") end | _ -> d
 
