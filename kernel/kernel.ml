@@ -242,46 +242,33 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   module DK = struct type t = int * int * int * int * B.expr list * B.expr * B.expr
     let equal (g, i, j, cx, x, a, b) (h, k, l, cy, y, c, d) =
       g = h && i = k && j = l && cx = cy && (x == y || ctx_equal x y) && same a c && same b d
-    let hash (g, i, j, cx, _, _, _) = ((g * 1000003) lxor (i * 49157) lxor (j * 7919) lxor cx) land max_int end module PM = Map.Make (Int)
-  let wmap = ref PM.empty and cmap = ref PM.empty and dmap = ref PM.empty and fmap = ref PM.empty
-  let wmap_n = ref 0 and cmap_n = ref 0 and dmap_n = ref 0 and fmap_n = ref 0
+    let hash (g, i, j, cx, _, _, _) = ((g * 1000003) lxor (i * 49157) lxor (j * 7919) lxor cx) land max_int end module WH = Hashtbl.Make (WK) module DQ = Hashtbl.Make (DK) let wmap = WH.create 1024
+  let dmap = DQ.create 4096
   (* caches, not truth: full-clear on overflow bounds the live set (costs recompute) *)
   let memo_cap = 120_000
-  (* P-4a1 PARTIAL (2026-12-10 perf differential): ONE entry per hash slot — the functional dual of
-     Hashtbl.replace (no duplicate keys, no bucket scans). A collision loses a cached hit, never an
-     answer: hits are validated by `equal`. The hot per-run machine tables (Tbl/Memo/Intern) stay
-     Hashtbl until the memo layer learns to pay its way as pure maps (naive full Map port measured
-     ~2x wall on the whnf hot loop — P-4c design work). *)
-  let pm_add tbl cnt cap h k v =
-    if !cnt > cap then (cnt := 0; tbl := PM.empty);
-    incr cnt;
-    tbl := PM.add h (k, v) !tbl
-  let pm_find tbl h equal k = match PM.find h !tbl with
-    | (k', v) -> if equal k k' then v else raise Not_found
   (* Lean scope_rec_depth: a depth cap turns stack exhaustion into Declined. *)
   let rec_depth = ref 0
   let enter () = incr rec_depth;
     if !rec_depth > 12000 then (decr rec_depth; raise (Declined "recursion depth exceeded (bean limit) (open)"))
   let memo_whnf f e = let cx = ctx_hash !ambient_ctx in let k = (!memo_gen, cx, !ambient_ctx, e) in
-    match pm_find wmap (WK.hash k) WK.equal k with r -> r
-    (* X2: alias write-through DROPPED. In the Hashtbl era it was harmless (buckets hold both);
-       in a single-slot map every alias competes for a genuine lookup's slot — eviction churn
-       measured at 2x insert volume / +166% alloc on grind. Without the alias, whnf(whnf e)
-       recomputes cheaply (peel memo covers the spine). Caches are never truth. *)
-    | exception Not_found -> let r = f e in pm_add wmap wmap_n memo_cap (WK.hash k) k r; r
+    match WH.find wmap k with r -> r
+    | exception Not_found -> if WH.length wmap > memo_cap then WH.clear wmap;
+        let r = f e in WH.replace wmap k r; WH.replace wmap (!memo_gen, cx, !ambient_ctx, r) r; r
   (* whnf_core memo is a separate table: delta-off results never mix with delta-on *)
+  let cmap = WH.create 1024
   let memo_whnf_core f e = let cx = ctx_hash !ambient_ctx in let k = (!memo_gen, cx, !ambient_ctx, e) in
-    match pm_find cmap (WK.hash k) WK.equal k with r -> r
-    | exception Not_found -> let r = f e in pm_add cmap cmap_n memo_cap (WK.hash k) k r; r
+    match WH.find cmap k with r -> r
+    | exception Not_found -> if WH.length cmap > memo_cap then WH.clear cmap; let r = f e in WH.replace cmap k r; r
   let ord_pair a b = let ha = B.expr_hash a and hb = B.expr_hash b in
     if ha <= hb then (ha, hb, a, b) else (hb, ha, b, a) let dq_key a b = let (i, j, ka, kb) = ord_pair a b in
-    (!memo_gen, i, j, ctx_hash !ambient_ctx, !ambient_ctx, ka, kb) let memo_def_eq f a b = let k = dq_key a b in match pm_find dmap (DK.hash k) DK.equal k with r -> r
-    | exception Not_found -> let r = f a b in if r then pm_add dmap dmap_n memo_cap (DK.hash k) k r; r (* Lean m_success only *)
+    (!memo_gen, i, j, ctx_hash !ambient_ctx, !ambient_ctx, ka, kb) let memo_def_eq f a b = let k = dq_key a b in match DQ.find dmap k with r -> r
+    | exception Not_found -> if DQ.length dmap > memo_cap then DQ.clear dmap;
+        let r = f a b in if r then DQ.replace dmap k r; r (* Lean m_success only *)
   (* Lean m_failure (type_checker.cpp): a failed args-first attempt for this exact
      stuck pair is never retried. ATTEMPT memo only — it never answers a defeq query *)
-  let failed_before a b = let k = dq_key a b in
-    (try ignore (pm_find fmap (DK.hash k) DK.equal k); true with Not_found -> false)
-  let cache_failure a b = let k = dq_key a b in pm_add fmap fmap_n memo_cap (DK.hash k) k ()
+  let fmap = DQ.create 4096
+  let failed_before a b = DQ.mem fmap (dq_key a b)
+  let cache_failure a b = if DQ.length fmap > memo_cap then DQ.clear fmap; DQ.replace fmap (dq_key a b) ()
 
   (* ---- declarations & environment ---- *)
   module Decl = struct type ctor = { ctor_name : name; ctor_type : B.expr; n_fields : int }
@@ -387,15 +374,15 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   type elim = SArg of B.expr | SProj of name * int
   (* peel is a pure function of the immutable node; interning makes spine nodes physical, so the memo hits on every re-peel of the same spine
      (the defeq loop peels shared spines millions of times) *)
-  let peel_p = ref PM.empty and peel_n = ref 0
-  (* X1: validation stays PHYSICAL (landed PeelH semantics — immutable cells make `==` sound:
-     same address implies same content), the KEY is the content hash (pure, no magic). Hits can
-     only be fewer than `same`-validation would give; answers identical. The deep `same` per
-     lookup was measured as a suspect in the grind-family tax. *)
-  let peel e = let hh = B.expr_hash e in match pm_find peel_p hh ( == ) e with r -> r
+  module PeelH = Hashtbl.Make (struct type t = B.expr
+    let equal (x : t) (y : t) = x == y
+    let hash e = (Obj.magic (Obj.repr e) : int) lsr 3
+  end) let peel_p = PeelH.create 4096
+  let peel e = match PeelH.find peel_p e with r -> r
     | exception Not_found -> let rec go e acc = match B.view e with
           | B.App (f, a) -> go f (SArg a :: acc) | B.Proj (n, i, b) -> go b (SProj (n, i) :: acc)
-          | _ -> (e, acc) in let r = go e [] in pm_add peel_p peel_n 200_000 hh e r; r let rebuild head elims = List.fold_left (fun h k ->
+          | _ -> (e, acc) in let r = go e [] in if PeelH.length peel_p > 200_000 then PeelH.clear peel_p;
+        PeelH.replace peel_p e r; r let rebuild head elims = List.fold_left (fun h k ->
         match k with SArg a -> B.mk_app h a | SProj (n, i) -> B.mk_proj n i h) head elims
   (* take k leading SArg eliminations; None if the shape does not match *)
   let take_args k elims = let rec go k acc es = if k = 0 then Some (List.rev acc, es) else match es with
@@ -447,11 +434,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     let hash (e, c) = ((Obj.magic (Obj.repr e) : int) lsr 3) lxor ((Obj.magic (Obj.repr c) : int) lsr 6) end
   module Memo = Hashtbl.Make (PtrKey) module Intern = Hashtbl.Make (PtrKey)
   (* Lean's inferType cache; content ctx keys (alpha-opening rebuilds cells). *)
-  (* X1: term arm validation restored to the landed InferH semantics (`a == b` physical) —
-     subset of hits, identical answers; the deep `same` per infer-memo lookup was a grind suspect. *)
-  let infer_ck_eq (g, cx, x, a) (h, cy, y, b) = g = h && cx = cy && (x == y || ctx_equal x y) && a == b
-  let infer_ck_hash (g, cx, _, e) = ((g * 1000003) lxor (cx * 49157) lxor B.expr_hash e) land max_int
-  let infer_p = ref PM.empty and infer_n = ref 0
+  module InferH = Hashtbl.Make (struct type t = int * int * B.expr list * B.expr
+    let equal (g, cx, x, a) (h, cy, y, b) = g = h && cx = cy && (x == y || ctx_equal x y) && a == b
+    let hash (g, cx, _, e) = ((g * 1000003) lxor (cx * 49157) lxor B.expr_hash e) land max_int end)
+  let infer_p = InferH.create 4096
   (* Open proof-irrelevance frames, content-keyed. A pair whose TYPE comparison re-enters the same PI frame (relative-BVar re-relativization
      can close such a loop where Lean's absolute FVars cannot) gets "not via PI" and falls to the structural arms — PI is an oracle-only shortcut, so
      skipping it never changes an accepted verdict, only a solved-by-PI one that would otherwise diverge. *)
@@ -648,9 +634,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      unify; alpha = opening both sides with the *same* fresh id. No metas. ---- *)
   and infer env ctx0 e0 = enter ();
     Fun.protect ~finally:(fun () -> decr rec_depth) (fun () -> let ck = (!memo_gen, ctx_hash ctx0, ctx0, e0) in
-    let ckh = infer_ck_hash ck in
-    match pm_find infer_p ckh infer_ck_eq ck with
-    | t -> t | exception Not_found ->
+    match InferH.find infer_p ck with
+    | t -> t | exception Not_found -> if InferH.length infer_p > memo_cap then InferH.clear infer_p;
       let memo = Memo.create 256 in let intern = Intern.create 64 in
     let push ctx dom = match Intern.find intern (dom, ctx) with
       | c -> c
@@ -731,7 +716,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       | KLet3 v :: is -> k1 (fun tbody vs -> step is (subst_bvar0 tbody v :: vs))
       | KProj (sn, idx, base, ctx) :: is -> k1 (fun tbase vs ->
             step is (in_ctx ctx (fun () -> infer_proj env ctx sn idx base tbase) :: vs)) in
-      let r = step [ V (e0, ctx0) ] [] in pm_add infer_p infer_n memo_cap ckh ck r; r)
+      let r = step [ V (e0, ctx0) ] [] in InferH.replace infer_p ck r; r)
   (* Lean is_prop: the inferred sort level normalizes to zero *)
   and is_prop env ctx e = Level.is_zero (as_sort env (infer env ctx e)) and is_def_eq env a b = enter ();
     Fun.protect ~finally:(fun () -> decr rec_depth) (fun () -> let rec loop pending = match pending with

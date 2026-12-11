@@ -1,0 +1,91 @@
+Testing `nat_props'.
+This run has ID `BCPGD45Q'.
+
+  [OK]          nat claims                0   spot battery.
+  [OK]          nat differential          0   Nat.add.
+  [OK]          nat differential          1   Nat.sub.
+  [OK]          nat differential          2   Nat.mul.
+  [OK]          nat differential          3   Nat.gcd.
+  [OK]          nat differential          4   Nat.div.
+  [OK]          nat differential          5   Nat.mod.
+  [OK]          nat differential          6   Nat.land.
+  [OK]          nat differential          7   Nat.lor.
+  [OK]          nat differential          8   Nat.xor.
+  [OK]          nat differential          9   Nat.beq.
+  [OK]          nat differential         10   Nat.ble.
+  [OK]          nat differential         11   Nat.pow.
+  [OK]          nat differential         12   Nat.shiftLeft.
+  [OK]          nat differential         13   Nat.shiftRight.
+
+Full test results in `~/mean-bean/_build/default/tests/_build/_tests/nat_props'.
+Test Successful in 0.251s. 15 tests run.
+qcheck random seed: 884123115
+Testing `differential'.
+This run has ID `ATAFBBT4'.
+
+  [OK]          differential_laws          0   defeq-verdict.
+  [OK]          differential_laws          1   whnf-agree.
+  [OK]          differential_laws          2   whnf-idempotent-mean.
+  [OK]          differential_laws          3   infer-agree.
+  [OK]          literal_spots              0   literals.
+  [OK]          literal_spots              1   deep-literal.
+  [OK]          literal_spots              2   arith-anchor.
+
+Full test results in `~/mean-bean/_build/default/tests/_build/_tests/differential'.
+Test Successful in 0.546s. 7 tests run.
+qcheck random seed: 555003085
+Testing `kernel'.
+This run has ID `N1SJENPV'.
+
+  [OK]          level_laws          0   norm-idempotent.
+  [OK]          level_laws          1   max-comm.
+  [OK]          level_laws          2   max-assoc.
+  [OK]          level_laws          3   zero-absorb.
+  [OK]          level_laws          4   succ-max-swap.
+  [OK]          level_laws          5   imax-zero-is-zero.
+  [OK]          level_laws          6   imax-succ-is-max.
+  [OK]          level_laws          7   leq-refl.
+  [OK]          level_laws          8   leq-zero.
+  [OK]          level_laws          9   leq-max-left.
+  [OK]          level_laws         10   leq-antisym.
+  [OK]          level_laws         11   leq-trans.
+  [OK]          level_laws         12   subst-param-atom.
+  [OK]          level_laws         13   geq-kernel-spots.
+  [OK]          level_spot          0   spot.
+  [OK]          subst_laws          0   open-then-abstract-identity.
+  [OK]          subst_laws          1   abstract-kills-fresh-fvar.
+  [OK]          subst_laws          2   open-replaces-outer-bvar.
+  [OK]          deep_terms          0   apps-200k.
+  [OK]          deep_terms          1   lam-telescope-100k.
+  [OK]          deep_terms          2   levels-200k.
+
+Full test results in `~/mean-bean/_build/default/tests/_build/_tests/kernel'.
+Test Successful in 1.317s. 21 tests run.
+qcheck random seed: 715790654
+Testing `kernel2'.
+This run has ID `H0MK2OH6'.
+
+  [OK]          reduction_laws          0   whnf-idempotent.
+  [OK]          reduction_laws          1   defeq-reflects-whnf.
+  [OK]          reduction_laws          2   defeq-refl.
+  [OK]          reduction_laws          3   defeq-sym.
+  [OK]          reduction_laws          4   defeq-cong-app.
+  [OK]          reduction_laws          5   beta-law.
+  [OK]          reduction_laws          6   zeta-law.
+  [OK]          reduction_laws          7   defeq-trans.
+  [OK]          reduction_laws          8   renaming-invariance.
+  [OK]          reduction_laws          9   infer-whnf-sort.
+  [OK]          typing_laws             0   subject-reduction.
+  [OK]          kernel_spot             0   whnf.
+  [OK]          kernel_spot             1   iota.
+  [OK]          kernel_spot             2   quot.
+  [OK]          kernel_spot             3   zeta.
+  [OK]          kernel_spot             4   eta.
+  [OK]          infer                   0   accept.
+  [OK]          infer                   1   reject.
+  [OK]          infer                   2   decl_reject.
+  [OK]          deep_terms2             0   delta-chain-50k.
+  [OK]          deep_terms2             1   spine-iota-200k.
+
+Full test results in `~/mean-bean/_build/default/tests/_build/_tests/kernel2'.
+Test Successful in 3.148s. 21 tests run.

@@ -1,0 +1,5 @@
+; Tooling tier gate binary (NOT part of either verifier's audited footprint, like tests/, locgate/,
+; corpcheck/). Pure Stdlib + Unix: no foreign stubs.
+(executable
+ (name ocamloptcheck)
+ (libraries unix))

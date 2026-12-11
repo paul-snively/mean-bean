@@ -50,7 +50,7 @@ jobs:
         run: opam exec -- ./_build/default/corpcheck/corpcheck.exe .
 
       - name: Firewall — bean compiles with bare ocamlopt, no findlib
-        run: opam exec -- scripts/ocamlopt-check.sh
+        run: opam exec -- ./_build/default/ocamloptcheck/ocamloptcheck.exe .
 
       - name: Firewall — LOC budget (locgate binary; code-only metric, raw reported)
         run: opam exec -- ./_build/default/locgate/locgate.exe .

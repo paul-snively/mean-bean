@@ -483,7 +483,7 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-10 17:2xZ (parts 283-299), read this first.** **OWNER GATE 2026-12-10: purity conversions
+**AS OF 2026-12-10 20:4xZ (parts 283-300), read this first.** **OWNER GATE 2026-12-10: purity conversions
 land BEFORE any Arena publication; no submission now (owner declined this session; part 291).** **OWNER BATCH
 15:0xZ (part 294): FULL purity conformance ruled; P-1..P-3 land before corpcheck; D1 reclassification
 RATIFIED; `proj-applied-struct` install approved (honest gate-lane pin), `arg-bad` stays unpinned;
@@ -500,7 +500,14 @@ hits 78→23 (canonical rescan: 21, part 298 correction); five-leg gate green (2
 48639405085 GREEN 32m52s**. **CORPCHECK RETIREMENT LANDED (part 299): `main` = `040d641296d3…`** — the corpora
 gate is the audited OCaml binary `corpcheck.exe` (lanes/semantics/pins UNCHANGED; `wait4`-only verdicts) with
 `scripts/corpora-check.sh` a zero-logic carrier and CI calling the binary directly; 227-row shell-vs-binary
-differential GREEN (all verdicts identical); **CI run 48659036331 GREEN 27m37s**. Remaining shell legs
+differential GREEN (all verdicts identical); **CI run 48659036331 GREEN 27m37s**. **P-4a1-PARTIAL PURITY
+INCREMENT LANDED (part 300): `main` = `bf546f0358f9…`** — global memos (verdict memos + peel_p + infer_p)
+now single-slot persistent maps (Hashtbls 7→3, `Obj.magic` 4→3, machines untouched); first sweep attempt
+RED (loop-bad timeout 31 s) → counter attribution → cap variants rejected (fuel 400 s timeout) → **X2 alias
+write-through dropped** → gate green all 227 (loop reject 21–22 s, fuel 164.31 s, deep-n21 58.14 s; locgate
+523/922/1445/1560 code-only). **CI run 48696792023 RED on the loop row (runner ~1.6x slower; loop
+timeout crossed the 30 s pinned wall) — kernel REVERTED to landed-head bytes in the next increment,
+records retained, re-land queued behind P-4c loop work.** Remaining shell legs
 with logic: `ocamlopt-check.sh`, `fetch-fixtures.sh` (port designs staged).** **cand_d8
 (divergence #8 cure) was landed at `2f0087dbee0c…`** (pushed 08:08Z, CI run 48501788894 **GREEN 32m35s**,
 confirmed 08:41Z; part 288).
@@ -13183,6 +13190,57 @@ The second shell-gate retirement under the owner's infrastructure order (locgate
 Still open after this batch: install of the remaining live fixtures (beyond the two rulings above — the
 classification evidence is the running D4b/D5 leg); upstream publication + claim text (gated behind the purity
 landings per the 2026-12-10 gate); `mean` as separate entrant (subsumed under publication).
+
+### Part 300 — P-4a1-PARTIAL PURITY INCREMENT: the memo layer learns to pay (`main` `040d6412… → bf546f03…`) (20:4xZ)
+
+- **What landed**: the four verdict memos (whnf/whnf_core/def_eq/failed-before) + `peel_p` + `infer_p`
+  are now single-slot persistent-map tables — `PM.add h (k,v)` overwrite is the functional dual of
+  `Hashtbl.replace` (no duplicate keys, no bucket lists; every hit validated before use; counter
+  full-clear is the dual of length/clear). The `WH`/`DQ`/`PeelH`/`InferH` Hashtbls retire with the peel
+  address-hash `Obj.magic`: **`Obj.magic` 4 → 3** (survivors: `Tbl` + `PtrKey` — the per-run machine
+  tables, declared P-4c territory), Hashtbl declarations **7 → 3**, machines byte-identical to the
+  landed head. Verdict semantics unchanged: caches are never truth.
+- **The measurement arc (all uncontended, landed controls re-measured in-regime; full log
+  `/tmp/opencode/harness/p4a1_leg3_diagnosis.md`)**:
+  1. The staged full conversion (all memos + machines value-threaded) hit leg 3 RED on the first
+     227-sweep (226/227): `loop-unfolded-once-bad` (pinned `reject`, default lane 30 s) TIMED OUT at
+     31–32 s vs landed 15–16 s. Not landed; diagnosis first.
+  2. Instrumented counter attribution: landed 43.2M O(1) mutations / 6.83G minor words / 15 s →
+     staged 60M path-copy inserts + 75M log-n lookups / 9.69G words (+42 %) / 32 s. Bucket-cons
+     variant 31 s vs single-slot 32 s: **the functional-INSERT structure is the tax, not the scan**.
+  3. Capped variants measured WORSE — fueled-chain TIMEOUT at 400 s (landed 130 s): rejected, not shipped.
+  4. X1 (physical hit validation) no effect. **X2: the whnf memo write-through alias DROPPED** —
+     Hashtbl-era duplicate keys become slot-competitors in single-slot maps (instrumented grind:
+     2.1× insert volume, +166 % alloc → recompute cascade). Post-X2: grind 22.51 s (landed control
+     19.76–23), deep-n21 58.14 s (53–55), fueled 164.31 s (130, lane 600 s), pair-n7 79.25 s,
+     loop reject 21–22 s (lane 30 s). The alias was found by counters, not guesswork.
+- **Five-leg gate on the landing working copy (separate carrier calls, all green)**: `dune build` rc=0;
+  `dune runtest --force` 64/64; **`scripts/corpora-check.sh` rc=0 `all 227 pinned fixtures match`**
+  (quietgate, core 1, 160 s start-wait; slow rows fueled 164.31 s / 3,427,944 kB, grind 22.51 s /
+  1,225,464 kB, deep-n21 58.14 s / 1,116,948 kB, pair-n7 79.25 s / 1,758,832 kB, n36 + pair-n21 honest
+  600 s timeouts at 2,043,640 / 2,508,916 kB); `ocamlopt-check` rc=0; **locgate GREEN 523/922/1445/1560
+  code-only** (raw 651/1252/1903/2056; kernel code-only unchanged vs landed head).
+- **Purity ledger** (code-only scan, `purity_p4a1partial_code.tsv`): kernel **21 → 32** occurrences —
+  a species-shift stated plainly, not a regression dressed as progress: Hashtbls −4, address-magic −1,
+  but +12 pure-map bridge refs + size counters, which are exactly the cluster P-4b/P-4c retire by
+  threading or a paying structure. bean 112, mean 149 untouched.
+- **Lessons banked (Strata)**: functional-map ports must preserve REPLACE semantics; the alias-write
+  churn mechanism; `pm_get_v`'s missing `exception` arm crashing as fake exit-2 decline (re-run the
+  FAST legs after every semantics edit); cap-the-trees fixes can break good-fixture verdict safety.
+- **Landing**: describe → bookmark → push (`bf546f0358f97c626995b8222f1ea9d5d905c68b` pushed to
+  origin/main). **CI run 48696792023 RED**: 226/227 match on the runner and exactly the predicted
+  at-risk row failed — `local/bad/perf/loop-unfolded-once-bad` got=timeout. The CI box runs ~1.6x
+  slower than the local quiet core (fueled 260.08 s vs 164.31 s local; deep-n21 102.89 s; grind
+  37.19 s — all accept-in-lane), so the loop's 21–22 s local wall crossed the pinned 30 s wall on
+  CI. **Kernel change REVERTED to landed-head bytes in the next increment (records retained); the
+  purity increment is re-queued for relanding once the loop family pays its way at CI margin
+  (target ~16–18 s local, inside ~26 s on CI). Fix path: P-4c candidates (ladder buckets /
+  insertion volume), design banked at /tmp/opencode/harness/p4c_memo_design.md.**
+- **Notes**: a screening runner's `proj-applied-struct` rc=2-at-0 s was a wrong-path artifact (the
+  owner-approved install of that fixture has not happened yet — item 4 stays queued). Next in order:
+  ocamloptcheck retirement increment (gate binary proven, draft ready) → P-4c ladder design (needed
+  only if CI's loop margin proves thin) → D4c → P5 window → bean/mean tiers → fetchcheck port.
+
 
 ### corpcheck port PREPARED (14:4xZ — next retirement after locgate; scratch staging, typed clean)
 
