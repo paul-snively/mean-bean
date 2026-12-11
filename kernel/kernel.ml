@@ -246,12 +246,19 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   let wmap = ref PM.empty and cmap = ref PM.empty and dmap = ref PM.empty and fmap = ref PM.empty
   let wmap_n = ref 0 and cmap_n = ref 0 and dmap_n = ref 0 and fmap_n = ref 0
   (* caches, not truth: full-clear on overflow bounds the live set (costs recompute) *)
-  let memo_cap = 3_000
+  let memo_cap = 1_000_000
+  (* P-8 (2026-12-12, PLAN parts 310-319): cap raised 3_000 -> 1_000_000 by measurement. The 3k
+     window evicted per-case working sets (tower tests thrash themselves: 20k campaign UNFINISHED
+     at 2.5 h landed vs 13.63 s here at 200k 36.86 s / 1,639,736 kB); eviction, not the Map shape,
+     is the cliff (V4a unbounded-Hashtbl probe: same verdicts, faster campaign BUT good-fixture
+     margins breach — fueled +60 % vs the same-session control, rejected by the decision rule,
+     PLAN part 319). 1M = no eviction on any measured corpus or campaign working set; whole-map
+     clears stay campaign-scale-only. *)
   (* P-4a1 PARTIAL (2026-12-10 perf differential): ONE entry per hash slot — the functional dual of
      Hashtbl.replace (no duplicate keys, no bucket scans). A collision loses a cached hit, never an
      answer: hits are validated by `equal`. The hot per-run machine tables (Tbl/Memo/Intern) stay
-     Hashtbl until the memo layer learns to pay its way as pure maps (naive full Map port measured
-     ~2x wall on the whnf hot loop — P-4c design work). *)
+     Hashtbl — the memo layer keeps the pure-Map shape (naive full Map port measured ~2x wall on the
+     whnf hot loop — P-4c design work). *)
   let pm_add tbl cnt cap h k v =
     if !cnt > cap then (cnt := 0; tbl := PM.empty);
     incr cnt;
@@ -446,6 +453,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     let equal (e1, c1) (e2, c2) = e1 == e2 && c1 == c2
     let hash (e, c) = ((Obj.magic (Obj.repr e) : int) lsr 3) lxor ((Obj.magic (Obj.repr c) : int) lsr 6) end
   module Memo = Hashtbl.Make (PtrKey) module Intern = Hashtbl.Make (PtrKey)
+  (* Purity contract (PURE_CONTRACT.md): addresses are HASHED here (Obj.magic, hash-only, never a
+     comparison); every hit is validated physically (==), so a stale bucket cannot return a value.
+     The design assumes non-compacting GC: gc_compact is recorded in every diag row (measured 0);
+     compactions > 0 re-opens this design. *)
   (* Lean's inferType cache; content ctx keys (alpha-opening rebuilds cells). *)
   (* X1: term arm validation restored to the landed InferH semantics (`a == b` physical) —
      subset of hits, identical answers; the deep `same` per infer-memo lookup was a grind suspect. *)

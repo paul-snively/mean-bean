@@ -1,5 +1,14 @@
 # Upstream submission drafts — NOT PUBLISHED (owner gate 2026-12-10: purity conversions land first)
 
+> **Refresh 2026-12-11**: both checker YAMLs re-dated to the current landed chain — P-4a1 purity RE-LAND
+> `ef764b8771be` (CI 48716036482 GREEN 31m34s) → P-5a banned-species retirement `af98765d45fb`
+> (CI 48737928086 GREEN 30m58s; `Array.make` occurrences now ZERO in bean+mean) → P-5b scanner-purity
+> `2cb8b63923f7` (CI 48747587665 GREEN 30m36s). bean.yaml `rev:` pinned to `af98765d45fb`, mean.yaml to
+> `2cb8b63923f7`; purity ledger at this head: kernel 32 bridge occurrences, bean 98, mean 142; footprints
+> 1,445 (kernel+bean) and 1,560 (kernel+mean) code-only, locgate GREEN. The submission HOLD stands: the
+> owner declined publication this session (part 291); the ask happens only at its own landing. Historical
+> paragraphs below keep their rev-labelled provenance.
+
 Draft Arena checker definitions for <https://github.com/leanprover/lean-kernel-arena>
 (`checkers/*.yaml`). **Publishing anything upstream requires an explicit owner
 sign-off** (PLAN.md owner-decision rule); nothing in this directory has been

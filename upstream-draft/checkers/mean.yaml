@@ -1,7 +1,11 @@
 # DRAFT — upstream submission candidate for checkers/mean.yaml (lean-kernel-arena).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md); owner gate 2026-12-10 holds
 # submission until the purity conversions land (PLAN part 291).
-# Refreshed 2026-12-10 at `main`'s landed head 96d7cf5a8ed6 (P-1..P-3 purity increment, PLAN part 298; CI
+# Refreshed 2026-12-11 at `main`'s landed head 2cb8b63923f7 (P-5b scanner-purity increment, PLAN part 305; CI
+# 48747587665 GREEN 30m36s) — mean-side footprint/purity unchanged by P-5a/P-5b (mean tier 804 raw / 638
+# code-only; purity occurrences mean 142 incl. the 7 `Array.make` -> `Array.init` retirements in mean_scanner/
+# mean_shared, PLAN part 304); kernel now 1,252 raw / 922 code-only since the P-4a1 memo re-land (part 302).
+# Prior refresh 2026-12-10 at 96d7cf5a8ed6 (P-1..P-3 purity increment, PLAN part 298; CI
 # 48639405085 GREEN 32m52s), atop beec5332360a (locgate retirement, PLAN part
 # 293, CI 48588824749 GREEN 28m12s), atop 2f0087dbee0c (divergence-#8 cure, PLAN part 287, CI 48501788894 GREEN 32m35s), atop
 # 1b4860919a71 (the MEAN NAT-GUARD LANDING, owner ruling ①, PLAN parts 274 §6 / 282, CI
@@ -169,8 +173,11 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 96d7cf5a8ed60943b33428975a003d4fc9be87f2
-  # Re-pinned 2026-12-10 to the P-1..P-3 purity landing 96d7cf5a8ed6 (PLAN part 298): five-leg gate green on
+rev: 2cb8b63923f7398ccfaae835e6366988af9d88a0
+  # Re-pinned 2026-12-11 to the P-5b head 2cb8b63923f7 (CI 48747587665 GREEN 30m36s; five-leg gate green:
+  # runtest 64/64, corpora all 227 at landed parity on quiet core 1, bare ocamlopt (ocamloptcheck leg), locgate
+  # 922/1560 code-only for the kernel/kernel+mean footprints). Re-pin again to `main`'s head + its CI id at
+  # submission time. Earlier pin history: 96d7cf5a8ed6 (P-1..P-3 purity landing, PLAN part 298): five-leg gate green on
   # this head incl. all 227 pins and locgate 922/1560 code-only for the kernel/kernel+mean footprints; the mean
   # tier itself is untouched by the increment (bean/mean divergence: zero). CI 48639405085 GREEN 32m52s. Earlier
   # pin history follows.

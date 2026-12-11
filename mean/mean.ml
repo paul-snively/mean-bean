@@ -52,6 +52,8 @@ let () =
   let open_ic = if file = "-" then (fun () -> stdin)
     else (fun () -> try open_in file with Sys_error e -> Printf.eprintf "mean: %s\n" e; exit 2) in
   let k = 1 in Shared.k_workers := k;
+  (* Purity contract (PURE_CONTRACT.md): the product's only spawn site; workers communicate solely
+     through the Shared mutex-serialized log. *)
   let hs = Array.init k (fun i -> Domain.spawn (fun () -> match i with
     | 0 -> W0.run open_ic 0 | 1 -> W1.run open_ic (1 lsl 24)
     | 2 -> W2.run open_ic (2 lsl 24) | _ -> W3.run open_ic (3 lsl 24))) in

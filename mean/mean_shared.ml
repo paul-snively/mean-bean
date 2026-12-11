@@ -11,6 +11,8 @@ type json = Yojson.Safe.t (* contracted ingest AST (PLAN part 133): yojson IS th
 module Shared = struct
   type rec_t = { ord : int; line : int; kind : string; jd : json }
   type st = Pending | Done | Failed
+  (* Purity contract (PURE_CONTRACT.md): mean's only concurrency — k domain workers serialized
+     through this one mutex/condition pair; ALL Shared-state mutation happens under the lock. *)
   let mtx = Mutex.create () and cv = Condition.create ()
   let k_workers = ref 1
   let blank = { ord = 0; line = 0; kind = ""; jd = `String "" }

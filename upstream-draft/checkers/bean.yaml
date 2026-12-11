@@ -1,8 +1,21 @@
 # DRAFT — upstream submission candidate for lean-kernel-arena (checkers/bean.yaml).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md); owner gate 2026-12-10 holds
 # submission until the purity conversions land (PLAN part 291).
-# Refreshed 2026-12-10 at `main`'s landed head 96d7cf5a8ed6 (P-1..P-3 purity increment, PLAN part 298; five-leg
-# gate green incl. all 227 pins; CI 48639405085 GREEN 32m52s), atop
+# Refreshed 2026-12-11 at `main`'s landed head 2cb8b63923f7 (P-5b scanner-purity increment, PLAN part 305; atop
+# af98765d45fb P-5a banned-species retirement, part 304, CI 48737928086 GREEN 30m58s; atop ef764b8771be P-4a1
+# purity RE-LAND tuned shape, part 302, CI 48716036482 GREEN 31m34s). Purity ledger at this head (code-only,
+# audited scan): kernel 32 bridge occurrences (single-slot persistent-map memos + id/epoch refs), bean 98, mean
+# 142; `Array.make` occurrences ZERO across bean+mean (owner ruling Q6: `Array.init` only); `Obj.magic` kernel 3,
+# all hashing-only, never compared; `Obj.obj` mean 1. Footprint at THIS rev: 1,252 kernel raw / 922 code-only,
+# bean tier 656 raw / 523 code-only (kernel+bean 1,445 code-only), mean footprint 1,560 code-only — locgate GREEN
+# against walls 1,550/760/2,000/2,000 on the code-only metric. Fastest recent gate walls (2026-12-11 quiet core
+# 1, P-5b leg 3, all 227 match): fueled-chain 133.63 s / 2,771,964 kB, grind-ring-5 23.78 s / 1,188,580 kB,
+# magma-list-deep-n21 60.65 s / 1,106,556 kB (owner ruling (c): an in-scope capability case, accepted in its
+# slow lane), pair-n7 79.41 s / 1,642,504 kB; deep-n36 + pair-n21 honest 600 s timeouts, declared via `declines:`
+# below. The bare-ocamlopt firewall leg is now an audited binary (`ocamloptcheck/`, PLAN part 301) with a
+# zero-logic carrier; the corpora gate likewise (corpcheck, part 299). Prior refresh: 2026-12-10 at 96d7cf5a8ed6
+# (P-1..P-3 purity increment, PLAN part 298; five-leg gate green incl. all 227 pins; CI 48639405085 GREEN
+# 32m52s), atop
 # beec5332360a (locgate retirement, PLAN part 293, CI 48588824749 GREEN 28m12s), atop 2f0087dbee0c (divergence-#8 cure, PLAN part 287, CI 48501788894 GREEN 32m35s), atop
 # 1b4860919a71 (mean Nat guard, CI 48470661516) atop 9ba2de1d871b (install landing: 30
 # live-corpus fixtures as repo-committed `local/` files, pin table 227 rows, CI 48452630443) atop 733a3f5e9850
@@ -199,7 +212,9 @@ description: |
 
   Which binary the timings come from (disclosed and measured): every wall/peak quoted above was produced
   by the repo's CI gate build (`dune build`, dev profile), the same build `scripts/corpora-check.sh`
-  gates. The canonical bean build advertised above and verified by `scripts/ocamlopt-check.sh` is a bare
+  gates (the corpora gate itself is the audited binary `corpcheck.exe` since PLAN part 299; the carrier script
+  has zero logic). The canonical bean build advertised above and verified by the audited `ocamloptcheck`
+  binary (PLAN part 301, replacing `scripts/ocamlopt-check.sh`) is a bare
   `ocamlopt -O2` compile of the same four audited files. Measured 2026-12-06 (2 reps each, 4 GB
   envelope): the `-O2` build is 149.1 s and 125.9 s on fueled-chain, 18.9 s grind-ring-5, 50.6–50.8 s
   deep-n21, 73.1–73.2 s pair-n7 — within 1–2 % of the gate build above. The quoted numbers are therefore
@@ -208,8 +223,12 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 96d7cf5a8ed60943b33428975a003d4fc9be87f2
-  # Re-pinned 2026-12-10 to the P-1..P-3 purity landing 96d7cf5a8ed6 (PLAN part 298): five-leg gate green on
+rev: af98765d45fb1a4b6023749d86aaedf762fe86bc
+  # Re-pinned 2026-12-11 to the P-5a banned-species-retirement head af98765d45fb — the most recent CI-CONFIRMED
+  # head (CI 48737928086 GREEN 30m58s; five-leg gate green: runtest 64/64, corpora all 227, bare ocamlopt 3,481,248 B,
+  # locgate 523/922/1445/1560 code-only). `main` has advanced to 2cb8b63923f7 (P-5b, PLAN part 305, local gate green
+  # incl. 227/227 at landed parity; CI watch in flight at draft time) — re-pin again to `main`'s head + its CI id at
+  # submission time. Earlier pin: 96d7cf5a8ed6 (P-1..P-3 purity landing, PLAN part 298): five-leg gate green on
   # this head — dune build; runtest 64/64; corpora-check all 227 match (quietgate, core 1: fueled-chain 126.31 s
   # / 2,682,736 kB, grind-ring-5 19.72 s / 1,058,156 kB, deep-n21 53.27 s / 983,004 kB, pair-n7 120.51 s /
   # 1,594,520 kB, n36 + pair-n21 honest 600 s timeouts); bare ocamlopt; locgate GREEN 523/922/1445/1560

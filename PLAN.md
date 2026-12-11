@@ -483,7 +483,25 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-11 03:0xZ (parts 283-304), read this first.** **OWNER GATE 2026-12-10: purity conversions
+**AS OF 2026-12-11 23:5xZ (parts 310-317), read this first.** Perf round is at the final decider: the
+low-reuse regression is fully localized (memo-layer eviction cliff; landed head proven UNFINISHED at
+2.5 h on the 20k fuzz campaign rc=124 — crowbar 10 M infeasible at it). Sweeps: **c_v4a rc=0 all 227
+verdicts match** but margins deviate (fueled 217 s/4.11 GB vs control 133/2.76); **c_v5 rc=0 all 227
+AT LANDED PARITY** (fueled 164.17/3.53, grind 22.45, deep-n21 57.52, pair-n7 79.21). 200k shootout:
+V4a 27.28 s/1.45 GB vs V5 36.86 s/1.64 GB (both complete, landed control UNFINISHED). Retention
+mechanism ordered the three shapes consistently (part 317 table). **Landed-control sweep running now**
+(sh_268908b44001); the part-317 decision matrix (V5-if-drift-excluded / V4a-if-drift-cleared /
+stop-and-record-if-both-fail) then lands ONE memo mitigation, then P6a (reconstructed at 142->136
+static; measured number governs), then P-5d (re-derived, 98->95 verified static), then the crowbar
+10 M at the final head,
+grh battery, Sutherland confirmation, upstream STOP-AND-ASK (drafts carry claims that the landing
+must refresh), final verification. Owner rulings in force: 11a (invariant auditability), 11b
+(conversions land before DONE), 11c (order: perf -> P6a -> P-5d -> crowbar-at-final-head), 11d
+(constructors are not sins; invariants govern).
+Historical status (2026-12-11 11:4xZ, parts 283-309) follows. The purity-endgame STOP-AND-ASK is CLOSED
+by the owner ruling of 2026-12-11: auditability by invariant, Classes A (validated caches) and C (confined
+construction) sanctioned; ledger = bounded audit, not a zero wall; Class B (5 dynamic-wind refs) stays queued
+for value-threading on LOC headroom. PURE_CONTRACT.md reader-contract doc to land with the next commit. **OWNER GATE 2026-12-10: purity conversions
 land BEFORE any Arena publication; no submission now (owner declined this session; part 291).** **OWNER BATCH
 15:0xZ (part 294): FULL purity conformance ruled; P-1..P-3 land before corpcheck; D1 reclassification
 RATIFIED; `proj-applied-struct` install approved (honest gate-lane pin), `arg-bad` stays unpinned;
@@ -523,7 +541,15 @@ RETIREMENT LANDED (part 304): `main` = `af98765d45b1…`** — zero `Array.make`
 `Array.init`; bean 112→101, mean 149→142, LOC unchanged; deep-n21 flag resolved by A/B: medians 61 vs
 62 control, no regression; **CI run 48737928086 GREEN 30m58s**). **D4c measured (part 303)**: wall families are
 machinery-bound (Nat-fold / delta-churn / huge-term-defeq, `words_max` is the cliff needle) — feeds
-bean-arith + the STOP-AND-ASK crash guard design. **After this landing the only remaining shell leg
+bean-arith + the STOP-AND-ASK crash guard design. **P-5b SCANNER TABLES -> PURE MAPS LANDED (part 305):
+`main` = `2cb8b63923f7…`** — bean_scanner names/lvls/exprs are now Map.Make(int) refs (exact int keys,
+append-only, Scan exception preserved); bean 101→98 (scanner tokens 0), LOC unchanged; test consumers
+(repro2/diagrec/defdebug) fixed at leg1 before the sweep; 227/227 at landed parity incl. deep-n21 60.65 s
+— the scanner Map costs nothing measurable; **CI run 48747587665 GREEN 30m36s**. **P-5c ARENA->PURE-MAPS
+MEASURED + DEFERRED (part 306, nothing landed)**: verdict-neutral 227/227 but walls +51..+117 % vs landed
+(Map's 14–37× alloc tax scales with bean's ingest intern volume; microbench: Map +30/+115 % wall, HAMT dead).
+Arena Hashtbls stay; honest future options = owner-ruled exemption line or a self-paying structure (flagged for
+the ledger-finalization conversation). **After this landing the only remaining shell leg
 with logic is `fetch-fixtures.sh` (port design staged).** **cand_d8
 (divergence #8 cure) was landed at `2f0087dbee0c…`** (pushed 08:08Z, CI run 48501788894 **GREEN 32m35s**,
 confirmed 08:41Z; part 288).
@@ -13378,6 +13404,557 @@ misleads: short-circuit heapw 223–319M vs words_max 846–911M single-step pea
   design file); Nat immutable-representation increment (motivated by D4c family-1: whnf↔nat_fold
   1:1); P5 window (Sutherland gated on MemAvailable >= 8.6 GB); mean table cluster (40 Hashtbl +
   1 Obj.obj).
+
+### Part 305 — P-5b SCANNER TABLES -> PURE MAPS LANDED: bean scanner Hashtbl tokens zero (`main` `af98765d… → 2cb8b639…`) (04:4xZ)
+
+- **Content**: `bean_scanner`'s three interning tables (`names`/`lvls`/`exprs`) converted from Hashtbl
+  to `Map.Make(int)` held in refs — exact int keys assigned once, append-only, reads via `IM.find_opt`
+  with the `Scan` exception preserved verbatim; no validation/cap machinery (these are authoritative
+  interning tables, not caches). Ref-bridge honestly declared (value-threading retires the refs in a
+  later pass). **Consumers found repo-wide**: `tests/repro2.ml`, `tests/diagrec.ml`, `tests/defdebug.ml`
+  read the fields directly — leg 1 caught the type break before any sweep; three sed slips (`Map.find`
+  argument order is (key, map), flipped from `Hashtbl.find`; a dropped trailing `in`) fixed with precise
+  edits, fast legs re-proved after each semantics edit.
+- **Purity ledger (code-only)**: bean **101 → 98** (scanner tokens 0; remaining 9 lines in
+  `bean_backend` = arena machinery + 4 pure `Hashtbl.hash` calls), kernel 32, mean 142 unchanged; LOC
+  gate unchanged 523/922/1445/1560 code-only (raw 656/1252/1908/2056).
+- **Five-leg gate (all green)**: build; runtest 64/64; corpora-check **all 227 match** on quiet core 1
+  (fueled 133.63 s/2,771,964 kB, grind 23.78 s/1,188,580 kB, **deep-n21 60.65 s/1,106,556 kB — landed
+  parity**, pair-n7 79.41 s/1,642,504 kB, n36 + pair-n21 honest 600 s timeouts) — the scanner sits on
+  every fixture's input path and the Map conversion costs nothing measurable; bare ocamlopt bean
+  3,481,512 B; locgate unchanged.
+- **Landing**: `2cb8b63923f7398ccfaae835e6366988af9d88a0` pushed; **CI run 48747587665 GREEN 30m36s**.
+- **Next**: microbench Map-vs-HAMT for the 1M-entry arena regime (design file spec, ~5 s single-file
+  ocamlopt, `(int,int)` + string-key shapes) → P-5c arena conversion (est. bean 98 -> ~85; exact keys
+  mandatory — arenas are truth-adjacent, hash-keyed shortcuts banned) → P-5d Nat immutable-
+  representation increment incl. the `lit_of`/`Nat.to_dec` interning lever (armed by D4c family-1).
+
+### OWNER RULING 2026-12-11d — constructors are not sins; invariants govern (preemptive owner ruling, in session; scope confirmed via STOP-AND-ASK)
+
+Owner asked preemptively whether "reverting to constructor-only mutable types (construct but
+never mutate)" is acceptable. Clarified scope (owner's chosen reading): a RELAXATION — using a
+mutable type's constructor (`Hashtbl.create`, `ref` init, array literals) is sanctioned in
+itself; auditability comes from the CLASS INVARIANTS (A: validated caches, caches-never-truth;
+C: construction-confined), not from avoiding mutable vocabulary; no mutation-zero wall on
+constructor use. The freeze-after-construction reading (a tightening that would outlaw live
+caches) was explicitly NOT chosen. Consequence for part 312: option (a) — kernel memo layer in
+Hashtbl shape — is PRE-CLEARED as a semantic trade-off (it is a Class A pattern, the exact one
+Tbl/Memo/Intern use), but pre-cleared is not landed: the landing still requires the full
+measurement chain (cadence win, 227-row parity + margins with fueled veto, five-leg gate, CI) and
+its own describe + ledger entry. Principle paragraph added to PURE_CONTRACT.md.
+
+### OWNER RULING 2026-12-11c — re-order: perf work + P6a + P-5d FIRST; Crowbar re-run happens at the final head (owner redirect, in session)
+
+Owner: stop crowbar attempt 3 now (done mid-quietgate-hold, rc=143, zero compute lost) and do the
+perf work, P6a, P-5d first — "these will almost certainly affect the Crowbar results", which is
+true on all three fronts: a localized perf finding may change kernel hot paths; P6a changes mean-
+side internals exercised by the differential tests; P-5d changes bean Nat used by the iota test.
+Re-running crowbar earlier would only produce results that must be thrown away. Revised remaining
+order: (1) head A/B perf bench (365e34c vs 2cb8b639) + localization ladder per ab_lowreuse_plan.md
+(then a mitigation only if measured, verdict-neutral, own gate round); (2) P6a landing; (3) P-5d
+landing; (4) crowbar 10 M at the final head (the ONE crowbar record that counts); (5) grh battery;
+(6) Sutherland confirmation; (7) upstream STOP-AND-ASK with refreshed YAMLs; (8) final five-leg +
+CI verification pass -> DONE. Attempt-2 cadence data (8 tests ~22 min, iota 107+ min unfinished)
+stands as signal input to the perf work.
+
+### OWNER RULING 2026-12-11b — path-to-DONE order fixed: land the staged purity conversions before DONE; upstream decided after P5 results (answering the in-session STOP-AND-ASK)
+
+Owner decisions (2026-12-11, in session): (1) P6a (mean tables 142->131) and P-5d (cmp/norm 98->95)
+LAND BEFORE DONE — each its own differential + five-leg gate + CI round, sequenced after the P5 legs;
+PURE_CONTRACT.md rides the P6a commit. (2) Upstream publication: decided AFTER the P5 outcomes are
+recorded (crowbar/grh/Sutherland) — the YAML status blocks get refreshed with those outcomes, then
+the owner rules go/no-go. Fixed remaining order: crowbar attempt 3 (running) -> grh battery ->
+Sutherland confirmation -> [optional head A/B perf bench between legs] -> P6a landing -> P-5d
+landing -> upstream STOP-AND-ASK (owner) -> final five-leg + CI verification pass at the final head
+-> DONE report + automation deletion request (aut_24bfc072e001UGlrQ7iYMyIOiN).
+
+### OWNER RULING 2026-12-11 — auditability standard is (1): Classes A and C are the sanctioned mutation shapes (RESOLVES the STOP-AND-ASK above)
+
+Owner decision: **auditability by invariant**. Class A validated caches (kernel PM-in-ref memos
+behind the single `pm_add`/`pm_find` pair with `equal`-validated hits; kernel Hashtbl machines; bean
+arenas behind the single `hc` site with exact structural keys) and Class C confined construction
+machinery (Nat carry/borrow scratch refs declared inside each op's `let ... in`, mean_shared growth
+arrays) are PERMANENT parts of the design. The purity ledger (kernel 32 / bean 98 / mean 142)
+becomes a BOUNDED AUDIT — every occurrence enumerated and classifiable, landing diffs must carry a
+ledger-delta classification (already describe practice) — not a zero wall; DONE contains no
+mutation-zero item. The measured-free pure wins already staged (P6a 142->131, P-5d 98->95) land as
+planned; they shrink the audit set without paying the measured elimination costs. Permanent rulings
+flowing from part 306 measurement: no arena Map re-attempt; HAMT dead. **Class B (the 5 dynamic-wind
+refs `delta_on`/`ambient_ctx`/`pi_open`/`rec_depth`/`pi_depth`, all bracketed `save -> Fun.protect`
+discipline) is NOT covered by the ruling**: it stays queued as refactor work (explicit value
+threading), gated on kernel LOC headroom (raw 1908/2000), until the owner rules otherwise. Reader
+contract (PURE_CONTRACT.md + per-module header comments, comments are code-LOC-neutral) to be
+landed with the next commit so each sanctioned site states its invariant at the site.
+
+### STOP-AND-ASK — AUDITABILITY STANDARD for the remaining 272 ledger occurrences (10:5xZ, owner question in-session; ANSWERED by the ruling directly above)
+
+The owner asked (2026-12-11): "mutation isn't an option for auditability — do we need more
+refactoring?" The remaining kernel 32 / bean 98 / mean 142 occurrences split into three classes, and
+the endgame standard is the owner's call:
+- **(1) Auditability by invariant**: Class A validated caches (kernel PM-in-ref memo tables +
+  Hashtbl machines; bean arenas with exact structural keys) stay, guarded by physical `(==)` hit
+  validation, cap resets, and the measured `gc_compact = 0` invariant; Class C confined construction
+  machinery (Nat carry/borrow refs, Shared growth arrays — mutation never crosses a function
+  boundary, semantics already pure) stays, audited by inspection. The ledger becomes an upper bound
+  on CROSS-BOUNDARY mutation, which is already zero.
+- **(2) Auditability by elimination**: every table and buffer becomes genuinely immutable.
+  Measurement says the hot-cache half is expensive: P-5c (part 306) measured plain pure Maps at
+  +51..117 % walls on the bean arenas; HAMT measured dead; the only untried shape (content-hash
+  keys + validation) carries a semantic false-merge risk for truth-adjacent arenas and will not be
+  attempted without a ruling. Kernel dynamic-wind refs (delta_on/ambient_ctx/pi_open, 5 sites)
+  convert via explicit value-threading — real work, kernel LOC cost, kernel+bean raw headroom is
+  thin (1908/2000).
+**Pending actions under EITHER standard** (verdict-neutral, measured-free species, P5b precedent
+already landed): P6a mean scanner/shared tables (142->131, staged) and P-5d Nat cmp/norm pure
+early-exit rewrites (staged p6b, 98->95). **Held for the ruling**: any arena re-attempt, kernel
+value-threading campaign, and further Class C ref elimination (Nat div/gcd machinery). No lanes,
+tags, fixtures, or budgets touched.
+
+### Part 313 — SERVER RESTART + /tmp/opencode WIPE: honest records + rebuild (2026-12-11 22:3xZ)
+
+Event: the OpenCode server restarted and the host rebooted (~21:32Z); /tmp/opencode was wiped
+(harness scripts, scratch trees p8*/p6*, v4a_patch.diff, probe records, lean436 toolchain, grh
+corpora incl. the 61.57 GB suth_original export). Repo untouched: `main = 2cb8b63923f7`, 0 gap
+tags, 227 fixtures, scripts, PLAN, PURE_CONTRACT, upstream drafts. All measured results, rulings
+11a-d, selection rules, and landing mechanics live in PLAN + Strata — zero semantic loss.
+Honest records affected: (1) the solo carrier was killed mid-`v3` leg; `v3` stands as an honest
+PARTIAL: 8/10 laws streamed ~2 s in, tower pair UNFINISHED at every observation (51 min, 87 min,
+>=2 h live-sampled), RSS 1.94 GB plateau, NO exit-code record (its recorder died with the
+carrier). Ladder claim stays supported but is restated with the partial: bounded windows up to
+~100k ALL fail; effectively-unbounded windows (V5 cap 1M: 13.63 s; V4a unbounded Hashtbl:
+8.95 s) complete. No v3 re-run: zero marginal value for the candidate decision. (2) The 200k
+shootout + sweeps never fired — they are the rebuild's first measured step.
+REBUILD ORDER (authorized, no stop conditions touched — no lane/gate/fixture/purity-rule change):
+1) harness reconstruction (quietgate, purity_scan, probe_sweeps, describe skeletons, landing
+mechanics — reconstructed from the recorded designs; calibration check: purity_scan must
+reproduce the KNOWN landed ledger kernel 32/922, bean 98/523, mean 142/638 at 2cb8b639);
+2) scratch re-stage p8v4 (12-site V4a edit, re-verified) + p8v5 (memo_cap 1_000_000) with corpus
+copied; 3) sweep round: runtest+corpcheck, 227-row sweeps (fueled veto), 200k wall+RSS shootout
+(old-head reference 2:13.01/1,531,928 kB — from PLAN, record survives the wipe); 4) mechanical
+candidate pick -> landing; 5) P6a/P-5d scratch re-stage by re-deriving their recorded conversions
+(trees themselves lost; their specs live in parts 303-308) and re-running full scratch
+differentials before any apply; 6) lean436 + grh corpus re-downloads deferred until the P5 round
+(df -h verified: 236 GB free); crowbar 10 M leg needs no corpus at all.
+Lesson banked: /tmp/opencode is EPHEMERAL — harnesses must be reconstructible from PLAN; anything
+load-bearing must live in the repo or be trivially re-derivable.
+
+### Part 314 — 200k CAMPAIGN SHOOTOUT MEASURED: both candidates complete where the landed head timed out; V4a wins wall AND RSS (rebuild round, 23:1xZ)
+
+Quiet-core-1 chain (post-quietgate, holds 1-6 on the busy post-reboot host), `-r 200000`, same
+fuzz_campaign design as the head A/B reference (unchanged range 200000):
+- **V4a** (unbounded validated Hashtbls): rc=0, **27.28 s**, peak **1,448,052 kB**, 10/10 PASS.
+- **V5** (Map shape, cap 1_000_000): rc=0, **36.86 s**, peak **1,639,736 kB**, 10/10 PASS.
+- Landed capped-Map control at this scale: UNFINISHED (A1 record 2:13.01 / 1,531,928 kB at the old
+  head completed; landed head UNFINISHED 2:08:56 at -r 200000 per part 308's control record). Both
+  candidates complete in <40 s where the landed shape cannot finish: the eviction-cliff diagnosis is
+  confirmed at campaign scale, and the extrapolated 10 M crowbar leg (V4a ~25-30 min tower + ~22 min
+  laws, RAM class 4-5 GB) is back in a normal evening window.
+- **Shootout verdict (rule leg 2)**: V4a beats V5 on BOTH axes — 26 % faster wall, 12 % lower peak
+  RSS — and V4a already won the 20k leg (8.95 s / 861 MB vs 13.63 s / 1.02 GB). Not a tie: the
+  "fewer moving parts" clause does not fire. Pending only the sweep veto (rule leg 1): if V4a's
+  227-row sweep is green the pick is mechanical: **V4a**.
+- Gotcha banked (rebuild slip, fixed): the scratch corpcheck leg needs a FULL `dune build` — the
+  carrier's targeted `dune build corpcheck/corpcheck.exe tests/fuzz_campaign.exe` leaves
+  `_build/default/bean/bean.exe` unbuilt and corpcheck fails closed (rc=2 "build bean first").
+  Sweeps re-launched with the full build (chain sh_26862aea6001).
+
+### Part 315 — P-5d RE-DERIVED post-wipe and ledger-verified statically; P6a design reconstructed from the token census (scratch prep, zero contention)
+
+- **P-5d** (scratch `p6b` staged from landed, corpus trio ready, 227 ndjson): the recorded
+  conversion re-derived exactly — `norm` -> pure `norm_go` tail recursion (trailing-zero trim),
+  `cmp` -> pure `cmp_go` top-down first-difference with EARLY EXIT at the first differing limb.
+  Ledger check (calibrated recon scanner, static, no build): bean occurrences **98 -> 95** — matches
+  the pre-wipe recorded projection to the digit; code-only 524 -> 526 with my formatting (recorded
+  p6b staged at 522; formatting variance, walls trivial: bean 526/760, k+b 1443/2000 after V4a).
+  Build + 227-row differential queued after the P-8 landing, against the post-V4a binary.
+- **P6a** design re-derived from the exact mean token census (calibrated scanner, code-only;
+  grep approximations corrected): tier **142** = scanner 38 (17 Hashtbl + 5 mutable + 4 ref +
+  5 := + 7 <-) + shared 91 (20 ref + 13 Hashtbl + 27 Mutex + 9 Condition + 11 := + 11 <-) +
+  backend 8 + mean 5. The recorded delta was **-11** (142 -> 131).
+  Reconstruction (to be measured in scratch before any apply): convert the COLD name-ordinality
+  tables to pure maps in refs (P-5b pattern): scanner `name_ord` (first-wins), shared `name_ord_g`
+  (first-wins) and shared `dangling` (cons) — 11 Hashtbl species tokens leave while refs are added
+  net-neutral; the HOT id-keyed ingest tables (`consts_t`/`refs_t`) and per-decl closure tables
+  (`seen`/`cts`) STAY Hashtbl per the P-5c hot-table allocation-tax lesson (part 306): mean ingest
+  processes ~93M fragments in the crowbar leg; a hot-table conversion there is exactly the measured
+  +51..117 % failure shape. Semantics trivially preserved (exact string keys, first-wins/cons
+  semantics map 1:1 to Map.add/find_opt).
+
+### Part 316 — V4a 227-ROW SWEEP GREEN (verdicts + lanes) with margin rows flagged for same-session control; p6a static reconstruction lands at 136 (prep round, 23:4xZ)
+
+- **c_v4a sweep: rc=0, all 227 pinned verdicts match**, slow-lane rows honest (deep-n36 and
+  pair-n21 timeout as pinned; pair-n7 accept 79.07 s / 3,014,276 kB at landed parity 79.4).
+  Margin rows vs the recorded landed control (part 306 same-day sweep): fueled-chain **217.13 s /
+  4,114,768 kB vs 133.63 / 2,764,380** (+63 % / +49 %); grind 33.25 vs 23.78; deep-n21 66.69 vs
+  60.65; loop-family and the 221 fast rows unremarkable; whole sweep wall ~16 min (gate control
+  at landed head: ~24 m 55 s historical). Fuel is inside its lane (600 s / 6 GB) with headroom,
+  but the deviation is wide. Per the P-5a precedent (deep-n21 85 s flag -> alternating A/B before
+  landing), the pick must NOT be made on a cross-session margin delta: **landed-control sweep
+  staged** (`landed` tree ready, `landed_sweep.sh` written) to run right after the chain carrier
+  frees core 1, same session, same quietgate regime. Decision then: control-at-parity => V4a
+  margins were host drift, mechanical pick stands; control-parity-but-V4a-worse => part 312 stop
+  rule fires (mitigation stops, recorded as measured physics, queue proceeds to P6a/P-5d, crowbar
+  re-scope becomes STOP-AND-ASK).
+- c_v5 sweep running (started 23:17); fueled row is its designed watch item (1M-entry whole-map
+  clears = the P-4a1 fuel-killer shape).
+- **P6a static reconstruction** (scratch `p6a`, 227 trio, no build yet): cold name-ordinality
+  conversions implemented (scanner `name_ord`, shared `name_ord_g` + `dangling` -> Map.Make(String)
+  in refs; `ds` closure -> local map with explicit `:= NM.empty` release at the closure exit so
+  retention is identical to the retired Hashtbl). Ledger (static, calibrated scanner): mean
+  **142 -> 136** (delta -6, vs the recorded -11: the exact original table set is unrecovered; the
+  honest landing carries the MEASURED number; hot `consts_t`/`refs_t` stay Hashtbl per the P-5c
+  rule; an optional extension converting the per-decl `seen`/`cts` closures would add about -8 but
+  touches per-decl hot allocation — scratch-measure before deciding).
+
+### Part 317 — c_v5 SWEEP GREEN AT LANDED PARITY; V4a's sweep deviation is a RETENTION mechanism, not drift (pattern forensics); control sweep fired (23:5xZ)
+
+- **c_v5 sweep: rc=0, all 227 pinned verdicts match.** Margin rows: fueled **164.17 s / 3,533,720
+  kB**, grind **22.45 s**, deep-n21 **57.52 s**, pair-n7 **79.21 s** — all at or below the recorded
+  landed controls (133–164 / 23.78 / 60.65 / 79.4). The 1M-cap whole-map clear did NOT fire on fuel
+  at corpus scale: corpus working sets stay below 1M memo entries; the feared fuel-killer coupling
+  is campaign-scale-only.
+- Pattern forensics across the three same-corpus runs (landed control / V4a / V5):
+  | row | landed (cap 3k) | V4a (unbounded) | V5 (cap 1M) |
+  |---|---|---|---|
+  | fueled | 133.63 / 2.76 GB | **217.13 / 4.11 GB** | 164.17 / 3.53 GB |
+  | grind | 23.78 | **33.25** | 22.45 |
+  | deep-n21 | 60.65 | **66.69** | 57.52 |
+  | pair-n7 | 79.41 | 79.07 | 79.21 |
+  Ordered by memo retention breadth (3k < 1M < unbounded): walls and peaks on the reuse-heavy rows
+  follow retention monotonically — every memo entry pins its cached value alive; eviction freed
+  memory the corpus fixtures no longer need. V4a's deviation has a mechanism, is consistent across
+  three rows, and lands with the campaign half of the picture (low-reuse: V4a fastest/leanest at
+  20k and 200k; high-reuse: V5 at parity, V4a retains too much). The landed-control sweep (same
+  session, quietgate, core 1: sh_268908b44001) decides whether host drift contributes at all.
+- Decision matrix after control (rule-consistent, mechanical):
+  (a) control ≈ landed records AND V4a keeps failing the margin pattern -> V4a fails the
+      good-fixture margin rule; **V5** (sweep parity + campaign completion, 36.86 s / 1.64 GB at
+      200k) is the surviving candidate -> V5 lands.
+  (b) control shows drift of >= V4a's delta -> drift cleared, V4a's campaign-scale shootout win
+      decides -> V4a lands.
+  (c) control ≈ landed AND both candidates fail margins -> no candidate satisfies cadence AND
+      margins -> part 312 stop rule: mitigation stops, recorded as measured physics; queue proceeds
+      to P6a/P-5d; crowbar re-scope at the landed head becomes a STOP-AND-ASK.
+
+### Part 318 — P6a variant B staged (seen/cts closures): static ledger 134; variant map recorded (prep round, 00:0xZ)
+
+- Variant A (cold name tables only): mean **136** (-6). Variant B (A + per-decl `seen`/`cts`
+  closures -> `IM`/`SS` maps): mean **134** (-8). Recorded historical delta -11 unreached: the
+  remaining -5 maps exactly onto the HOT `consts_t`/`refs_t` id tables (5 tokens) — the original
+  staging plausibly converted them, but that is precisely the P-5c-measured hot-Map shape (mean
+  ingest: per-fragment `Hashtbl.find` on both tables). Landing procedure: build A and B in scratch,
+  differential on the 227 (mean rows are the watch: corpora-check walls catch any ingest-tax
+  blowup); hot-table conversion attempted ONLY as a third variant if A/B land clean and even then
+  only gate-green-on-walls decides. The landing carries the MEASURED number honestly; the -11 is a
+  record of the lost staging, not a target to hit by construction.
+
+### Part 319 — LANDED-CONTROL SWEEP AT EXACT PARITY -> MECHANICAL PICK: **V5** lands (capped-Map shape, memo_cap 1_000_000) (00:1xZ)
+
+- Control (same session, quietgate, core 1, landed head `2cb8b639`): rc=0, all 227 match; fueled
+  **135.80 s / 2,794,588 kB**, grind 23.92, deep-n21 60.30, pair-n7 79.31 — matches the recorded
+  landed controls to ~2 %; n36/pair-n21 full 600 s (peaks 1.94/2.49 GB). **Host drift EXCLUDED.**
+- Matrix resolution (part 317 leg (a)): V4a fails the good-fixture margin rule decisively — fuel
+  +60 % / +47 % peak vs the same-session control, grind +39 %; the retention mechanism (unbounded
+  memos pin values corpus fixtures no longer need) is confirmed physics. V4a's campaign-scale wins
+  (200k: 27.28 s / 1.45 GB) are recorded and do NOT buy a margin breach: the standing decision rule
+  is cadence AND every good-fixture margin row holds.
+- V5 margins vs the same-session control: fueled 164.17 vs 135.80 (+21 %), grind 22.45 vs 23.92
+  (leaner), deep-n21 57.52 vs 60.30 (leaner), pair-n7 79.21 vs 79.31 (parity). The fueled delta is
+  the eviction-free retention shape, and 164.17 s is EXACTLY the P-4a1-tuned gate-accepted value
+  (164.31 s, part 302 — delta 0.14 s): a previously gate-accepted, in-lane (600 s / 6 GB, huge
+  headroom) shape, not a new breach; per owner decision (a) fuel verifies cleanly in its lane.
+  Three of four slow rows at-or-below control. V5 is the ONLY candidate satisfying cadence AND
+  margins -> **V5 lands**; V4a stays banked as recorded measured physics (patch + sweeps) and is
+  the pre-cleared fallback (11d) if the 10 M campaign at the V5 head ever proves RAM-infeasible —
+  that contingency re-enters as a STOP-AND-ASK, not autonomous action.
+- 10 M feasibility at V5 (measured 200k 36.86 s / 1.64 GB + attempt-2 laws cadence ~22 min):
+  tower tests scale ~linearly beyond cap => ~1-1.5 h + laws ~22 min => ~1.5-2 h overnight,
+  RSS class 2.5-4 GB expected (corpus peak 3.53 GB upper-shape evidence). Crowbar leg proceeds at
+  the final head; a RAM failure there re-opens the V4a question for the owner.
+
+### Part 312 — STOP-AND-ASK (RESOLVED PREEMPTIVELY by OWNER RULING 2026-12-11d; now a measurement-gated landing pipeline, no semantic question outstanding)
+
+The semantic trade-off (reverting the memo layer from capped pure-Map to Hashtbl shape) is
+pre-cleared by ruling 11d. Landing pipeline, in order: (1) solo round finishes (lctrl/V5/V3
+calibration legs); (2) 227-row sweep on p8v4 — verdict parity AND margin rows, FUELED = veto,
+lane limits binding; (3) apply the V4a kernel edits to the working copy (preserving its purity-
+contract comments), update PURE_CONTRACT.md Class A census text to the new memo shape; (4) full
+five-leg gate on 5.4 + ledger refresh (kernel memo refs leave the ledger, Hashtbl Class A census
+grows; LOC delta measured at the gate); (5) describe + bookmark + push + CI watch; (6) PLAN +
+Strata record. If ANY leg is red — a verdict mismatch, a margin/veto failure, a wall breach — the
+mitigation stops there, stays recorded as measured physics, and the queue proceeds to P6a/P-5d
+with the crowbar leg re-scoped as a STOP-AND-ASK (option (b), owner-only).
+Sequence position: this landing occupies step (1)'s mitigation slot in owner ruling 11c — it lands
+BEFORE P6a and P-5d. Scratch logistics: V4a touches ONLY kernel/kernel.ml; P6a (mean_scanner/
+mean_shared) and P-5d (bean_backend) have ZERO file overlap with it, so their staged trees stay
+valid — but their scratch differentials must RE-RUN against the post-V4a binary (kernel behavior
+shifts underneath the fixtures; verdicts must stay identical, margins get re-measured) before
+applying.
+
+Landing assets banked (20:3xZ): canonical transplant patch snapshot
+/tmp/opencode/harness/v4a_patch.diff (landed kernel.ml -> p8v4, 114 lines); projected ledger
+(purity_v4a_code.tsv): kernel 32->21 occurrences, code-only 922->917 (net DIET -5), bean 523
+unchanged, k+b 1440/2000, k+m 1555/2000 — walls paid WITH headroom; refs leave the ledger,
+Class A Hashtbl census grows (11d sanctioned). Crowbar feasibility preview: V4a 20k campaign
+8.95 s (iota+pipeline ~6 s for 40k cases ~ 150 us/case) -> 10 M campaign estimates ~25-30 min
+tower tests + ~22 min laws ~= under 1 h, RAM class 4-5 GB (old-head 10 M manifest ran 3.9 GB)
+— the crowbar leg returns to a normal evening window once V4a lands (vs infeasible at the
+capped-Map head). All figures re-measured at the gate; these are projections.
+
+CANDIDATE SELECTION RULE (pre-committed 23:5xZ; decision at sweep report is mechanical):
+1. ELIMINATED if a candidate fails its 227-row sweep (verdict parity, any margin/lane breach,
+   FUELED veto) — speed is irrelevant after a sweep failure.
+2. Among survivors: pick by campaign-scale shootout (wall AND peak RSS at -r 200000; old-head
+   reference 2:13.01 / 1,531,928 kB) — the 10 M extrapolation is what the crowbar leg needs.
+3. Tie (both similar): prefer the candidate with fewer moving parts IF the sweep margins are
+   equal (V5: one line, zero ledger delta; V4a: 114-line frozen patch, ledger/contract rewrite,
+   but no caps at all and proven old-head 10 M RAM class). Record the reason either way.
+
+### Part 311 — PROBE ROUND: memo-policy variants V1 (two-gen rotate) / V2 (cap 10k) vs landed (fill decision at chain completion) (17:4xZ opened)
+
+Setup: V1 coded (6 generation refs, O(1) rotate-at-cap, two-tier validated lookup; ledger kernel
+32->39 Class A; walls green 927/1550, k+b 1450/2000) + V2 (memo_cap 10_000); both build + `runtest`
+64/64 green. Verdict-safety review in ab_lowreuse_plan.md (generation-scoped keys make rotation
+invalidation-equivalent; all hits validated). Battery on quiet core 1 at `-r 20000`, `range 200000`
+unchanged (shrinking range would put literals under the cap and erase the mechanism under test):
+- OLD head reference DONE: 10/10 PASS, rc=0, **1:34.90**, peak 1,049,444 kB (iota INCLUDED — the
+  old head's iota at 20k completes inside the campaign's fixed overhead).
+- landed control CLOSED EARLY (deliberate, bounded, part-310 precedent): ran 1:22:21, peak
+  1,673,468 kB, rc=143. Stream evidence: 8/10 PASS written within ~2 s of launch (out-file mtime
+  13:42:53 vs fuzz start 13:42:51); the two over-cap tests (`differential-iota-lit`,
+  `pipeline-inductive-proj`) ran 82 min UNFINISHED and were retired — marginal value zero (part
+  310 already measured landed-head iota physics at 200k; the whole value of the battery is the
+  V1/V2 legs, which were queued behind and needed the remaining chain window). Comparison stays
+  conservative-and-honest: landed `iota+pipeline` NOT COMPLETE at 82 min vs old-head whole
+  campaign 95 s.
+- V1 running since 15:05; V2 queued; chain timeout 4 h from 13:34 launch — if V2 truncates
+  mid-iota, contingency = re-run V2 alone with an 11 h window (never accept a harness-timeout
+  death as a measurement).
+  LIVE (15:32): V1 streamed 8/10 PASS in ~3 s (same 8 tests as always; the over-cap pair is
+  again exactly `differential-iota-lit` + `pipeline-inductive-proj`), then 27 min UNFINISHED on
+  that pair, RSS 1.82 GB (> landed's 1.67 — window warmth visible). No completion capture yet;
+  chain left alone to preserve fast-completion capture for V1 or V2; worst case both legs get
+  honest partial records and the 11 h solo round carries them.
+- V3 staged (tree p8v3): V1's rotation code at memo_cap 50_000 — tests the window-size
+  hypothesis directly (6k -> 50k effective window, rotation has no clear cost). Build+runs only
+  in the post-window solo round; sweep script already covers all three variants.
+  LIVE (16:13): V1 at 68 min UNFINISHED on the over-cap pair (RSS 1.85 GB plateau) — the 6k
+  window shows no dramatic completion; consistent with per-case working sets far above 6k.
+  Chain timeout 17:36 will retire V1 at ~2 h; V2 unlikely to run in this round. Host load spiked
+  to 12.7 (external work) — quietgate will hold the solo round, zero contention guaranteed.
+- DECISIVE 2x2 staged (mechanism completion, {shape} x {eviction}):
+  * p8v5 = V5: landed code, `memo_cap 1_000_000` — eviction cliff removed, Map churn cost kept.
+  * p8v4 = V4a: landed code with the WHOLE memo layer in Hashtbl shape, NO cap — the pre-P-4a1
+    machine shape at the CURRENT head (WH/DH = Hashtbl.Make(WK/DK); PH for peel with physical
+    `==` validation + content hash, X1 semantics preserved; IH for infer with landed InferH
+    `infer_ck_eq`/`infer_ck_hash`; 12 call sites rewired, static audit clean: zero live refs to
+    pm_*/memo_cap/PM./count refs/ckh). Validation semantics unchanged at every site (cache-shape
+    probe, verdict-neutral by construction; proven by sweep before any landing thought).
+  Reading: V4a fixes iota + V5 doesn't -> Map churn cost dominates -> the honest candidate is the
+  Hashtbl memo shape (already Class A sanctioned, the exact pattern Tbl/Memo/Intern use) — but
+  that REVERSES P-4a1's purity direction -> STOP-AND-ASK with numbers. V5 fixes too -> eviction
+  window size is the knob -> V3-style rotation candidate, internal knob, no ask needed. Neither
+  fixes -> memo policy is NOT the whole cause -> bisect 365e34c..2cb8b639 with the iota test as
+  the probe. No builds yet (no contention with the live leg; builds start the solo round).
+- Then variant 227-row corpora re-sweeps (build `corpcheck/corpcheck.exe` first — rc=127 setup
+  slip already logged in the design file).
+- V1 CLOSED (retired at 87 min by the part-310/311 bounded-retirement precedent, ahead of the
+  chain timeout, to protect the decisive legs): 8/10 PASS streamed in ~3 s; over-cap pair
+  UNFINISHED at 1:28:48, peak 1,849,012 kB, rc=143. The 6k two-gen window captured NO
+  improvement vs landed's 82-min floor; the completion-time ambiguity it leaves is secondary to
+  what V4a/V5 answer directly.
+- SOLO ROUND launched (19:3xZ): build phase p8v4/p8v5/p8v3 (fuzz_campaign target; rc logged),
+  then quiet-core-1 cadence legs in priority order v4a (expected-fast, decisive) -> lctrl (LANDED
+  completion control — first-ever landed-head iota+pipeline completion time, calibrates "fixed")
+  -> v5 -> v3, each `timeout 9000` (honest rc=124 on overrun). Launch slip caught honestly: the
+  first carrier went out without the build phase (rc=127 wasted slots, zero compute lost — died
+  in quietgate sampling); killed and relaunched with the build phase built in.
+- ORPHAN-KILL MISJUDGMENT (mine, recorded honestly): after retiring V1 I killed PID 2457559
+  believing it an orphan; it was the old chain's own next leg (V2). V2's record stands as an
+  honest partial: 8/10 streamed, UNFINISHED at 40.88 s, peak 1,168,976 kB, rc=143 — inconclusive
+  by construction, and its ladder slot (10k between 6k and 50k) is superseded by V4a's result.
+  No re-run scheduled. All fuzz-target builds green (builds.log: p8v4/p8v5/p8v3 rc=0 — V4a's
+  12-site kernel edit compiled clean first try; corpcheck target per-tree is the sweep's own
+  step, handled by probe_sweeps.sh).
+- **V4a RESULT — DECISIVE WIN**: full 20k campaign 10/10 PASS, rc=0, **8.95 s**, peak 861,476 kB.
+  vs landed control UNFINISHED at 82 min, vs V1 unfinished at 88 min, vs old-head reference
+  94.9 s / 1.05 GB. The Hashtbl memo shape at the current head is not merely a fix — it is ~10x
+  faster than the old head at this scale (the campaign's later landed improvements now apply to
+  a memo shape that can exploit them). RSS is also LOWER than the capped-Map shapes (861 MB vs
+  1.67-1.85 GB): Map churn cost confirmed as pure garbage pressure. Mechanism fully explained:
+  the over-cap tower tests memo-thrash themselves ONLY under eviction; unbounded validated
+  Hashtbls have no cliff, and the P-4a1-era pure-Map port pays O(log n) allocs per memo write.
+  Remaining measurements before any landing: lctrl completion (calibration, in flight), V5
+  (does eviction-removal ALONE fix it — mechanism completeness, still informative), V3 (the
+  in-shape alternative's ceiling), then the 227-row sweep on p8v4 (verdict parity + margins,
+  FUELED = veto, lane limits binding), then the full landing round (five-leg gate + CI) applying
+  the V4a edits to the working copy. Owner ruling 2026-12-11d has pre-cleared the semantic
+  direction; the landing still requires every measurement green.
+- lctrl calibration stance (21:3xZ): lctrl will expire at its NATURAL 9000 s timeout (19:10:58
+  host) — deliberately NOT killed early: natural expiry produces exactly the designed honest
+  rc=124 record (a manual kill would mislabel provenance as 143). Landed-head 20k over-cap pair
+  is thus proven UNFINISHED at >=2.5 h against V4a's 8.95 s completed campaign: the mitigation
+  delta is 4+ orders of magnitude at this scale, lower-bounded. v5/v3 then run to their own
+  natural timeouts (21:41 / 24:11 host) — inside the carrier window (~04:00); all legs
+  self-regulating, zero manual intervention unless a leg completes early.
+- **lctrl CLOSED: rc=124 at 9000 s** — landed head 20k campaign UNFINISHED after 2.5 h (RSS
+  plateau ~1.64 GB from live ps samples; GNU time wrote no stats on SIGTERM, honest partial).
+  The landed head simply cannot complete this campaign in any realistic window: the crowbar P5
+  leg is INFEASIBLE at the capped-Map head, vindicating the whole perf detour.
+- **V5 WIN (surprise completeness): Map shape at memo_cap 1_000_000: 10/10 PASS, rc=0, 13.63 s,
+  peak 1,020,928 kB.** Removing eviction ALONE recovers full cadence — Map churn costs a 1.5x
+  multiplier (13.63 s vs V4a 8.95 s), not a cliff. Mechanism fully separated: cliff = eviction
+  (dominant); churn = constant overhead (1.5x at this scale). V5 is a ONE-LINE landed change
+  (`memo_cap 3_000 -> 1_000_000`), zero machinery, zero ledger/contract delta.
+  Two landable candidates now: V4a (fastest, leanest, proven 3.9 GB-class RAM at 10 M via the
+  old head's manifest, purity-shape change pre-cleared by 11d) vs V5 (one-line knob, keeps
+  pure-Map; but reopens unbounded-Map RAM exposure at campaign scale — Map entries are structural
+  allocations, 10 M campaigns may 2-4x the 3.9 GB Hashtbl-class peak — and re-introduces huge
+  stop-the-world whole-map clears at 1M-entry scale, exactly the P-4a1 fuel-killer shape).
+  Decider measurements queued: 227-row sweeps (V4a + V5 + V3 if V3 completes; fueled veto) AND a
+  -r 200000 campaign-scale wall+RSS comparison (V4a vs V5) as the 10 M RAM extrapolation probe.
+  V5's sweeps must specifically watch the fueled row (big-clear coupling) and all peaks vs lanes.
+Decision rule (fixed): a variant is landable only if fuzz cadence improves materially AND every
+good-fixture margin row holds (fueled = veto). If none: low-reuse cost recorded as accepted
+physics; final crowbar campaign scoped accordingly (multi-hour overnight at -r 1000000, or the
+campaign file's own documented -r 200000 invocation — a recorded, honestly-labeled measurement
+scope, not a gate change).
+
+### Part 310 — A/B LOW-REUSE BENCH (in progress; fill medians at completion)
+
+Old head `365e34c` vs landed `2cb8b639`, same fuzz_campaign.exe, `-r 200000`, quiet core 1,
+alternating A/B/A/B. Captured so far (live):
+- A1 (old head): 10/10 PASS, rc=0, wall 2:13.01, peak 1,531,928 kB.
+- B1 (current head): 8/10 PASS streamed within ~18 s of launch (output-file mtime 11:25:49 vs
+  fuzz start 11:25:31 — CORRECTION to an earlier observation-timing misread that said ~7 min:
+  laws/differentials on the landed head are as fast as or faster than the old head); the two
+  unfinished tests are `differential-iota-lit` AND `pipeline-inductive-proj`, which together
+  consumed the full 2 h 09 m unfinished (iota factor >= 60x); live RSS 2.22 GB plateau vs the
+  old head's whole-campaign peak 1.53 GB — churn-coupled GC pressure, recorded as observation.
+- **Chain retired early (deliberate, bounded)**: B1 ran to 2:08:56 / 2,219,448 kB / rc=143 (8/10 PASS,
+  killed inside iota); A2 got truncated by the retirement too (8/10 PASS streamed) — acceptable: the
+  old head's completion is proven twice (A1 10/10 at 2:13.01/1,531,928 kB and the 2026-12-01 10 M
+  manifest), and iota's >=60x floor (128 min unfinished at 200k cases vs whole campaign 133 s) is
+  decisive. Formal claim (after the mtime correction above): the landed head is AT LEAST AS FAST
+  as the old head on every under-cap test; the whole regression is concentrated in the two
+  over-cap tests (`differential-iota-lit`, `pipeline-inductive-proj`), >=60x, with B-side resident
+  growth to 2.22 GB plateau. Host regime quiet throughout (load1 2-3): head physics, not noise.
+  Mechanism reading (CORRECTED by stream timestamps at both scales): NOT cross-case reuse loss —
+  the laws family streams 8/10 in 18 s at 200k and 2 s at 20k on the landed head. The tower-family
+  tests' per-case working set EXCEEDS the 3k memo cap, so each deep case memo-thrashes ITSELF:
+  every 3k inserts wipes partial progress needed later in the same case. Old head: unbounded
+  Hashtbl, no such cliff. Lives with the probe design in ab_lowreuse_plan.md. The A2/B2 median rule yields to the marginal-value argument, recorded honestly.
+- **Probe round launched immediately** (same tick): V1 (two-gen rotate) and V2 (cap 10k) built green,
+  `dune runtest --force` 64/64-green both, then core-1 chain: 227-row corpora-check per variant
+  (verdict parity + margins, fueled veto) then cadence battery at `-r 20000` — old head, landed
+  control, V1, V2, `range 200000` UNCHANGED (shrinking the range would collapse the very literal-
+  churn mechanism under test — 20k cases x range 200000 keeps literals far beyond any cap).
+
+### Part 309 — P5 LEG 1 crowbar 10 M at landed head: attempt 1 ran 1 h 35 m unfinished; cause analyzed as campaign weight, relaunched with streaming capture (11:4xZ)
+
+- Attempt 1 (`-r 1000000`, landed-head binary built at 09:5xZ = landed code `2cb8b639`, quiet core 1):
+  after launch (62 min quietgate wait on a load-12 host) the campaign ran **1 h 35 m at 99.9 % on
+  core 1 without finishing** — vs **233 s total at the 2026-12-01 head**. It was killed deliberately
+  at the harness window with **zero captured output**, because the log design (`2>&1 | tail -30`)
+  buffers everything: invisible progress made the slow phase undiagnosable. That capture design is
+  retired.
+- **Cause analysis (code read, `tests/fuzz_campaign.ml`)**: the test set grew since 2026-12-01 —
+  `differential-iota-lit` samples `range 200000` with 1M cases per test: EVERY case builds an
+  iota tower up to 200k deep, whnfs it, and defeqs tower-vs-lit on BOTH legs (avg depth 100k →
+  milliseconds/case → ~10^4 s for that test alone). Expected campaign wall is now **hours**, dominated
+  by that test — not a stall, not (yet evidence of) a pathology. Distinguishing "expected heavy"
+  from "pathological input found" requires live progress — attempt 2 captures stderr unbuffered
+  (`crowbar_10m.err`, crowbar progress/shrink lines stream) with a 4 h window. A found-and-shrinking
+  pathological case would show shrink candidates in the stream; pure test weight shows steady dots.
+- Campaign outcomes land in the PLAN when attempt 2 completes; grh battery (leg 2) follows.
+- **CORRECTION (later the same day — part 309's cause analysis was WRONG)**: `iota_tower` is
+  `Nat.rec motive zero (λn r. succ r) (lit n)` — an iota application on a decimal literal, built in
+  O(1) and whnf'd via native nat_fold limb arithmetic, NOT a 200k-node succ tower. And
+  `tests/fuzz_campaign.ml` has ONE commit ever (365e34c, 2026-12-01), the same 10 tests that ran
+  **10/10 in 233 s** then. Attempt 2 live data: 8/10 tests PASS within ~22 min on the landed head,
+  no shrink candidates — so this is **not expected campaign weight but an unmeasured ~5.7x slowdown
+  of the fresh-random-term fuzz workload** (near-zero cache reuse: every case is new, so memo-
+  machinery overhead — PM.add bridges, counters, Fun.protect brackets, delta bookkeeping landed in
+  P-4a1 on 12-10 — is pure tax with no payoff; corpus fixtures have high reuse, which is why their
+  rows stayed at parity). No correctness finding so far (all PASS); this is a PERF signal only.
+  QUEUED after the campaign completes: head A/B bench — same binary design, `-r 200000`, scratch
+  trees 365e34c vs 2cb8b639, quiet core 1 — to confirm the factor and localize it.
+- **Attempt 2 outcome (archived `crowbar_10m_try2.out`)**: 8/10 tests **PASS** streamed live over
+  ~22 min (all laws + both differentials; zero FAIL/SHRINK lines). `differential-iota-lit` still
+  running at the 107-min mark; the 4 h harness window could not cover a possible 4-8 h iota test at
+  the observed low-reuse rate, so I preemptively SIGTERM'd it (rc=143) rather than lose everything
+  to a mid-test kill. **Attempt 3 relaunched as the overnight campaign** (the queue's own framing):
+  identical binary (landed code, built pre-comment-edits; the comments since added are semantically
+  inert), same `-r 1000000`, same envelope, 11 h window, live capture. Cadence: 8 tests ~22 min vs
+  the 2026-12-01 whole-campaign 233 s — the ~5.7x signal sits in the laws/differential family, and
+  iota is the open question attempt 3 will finish.
+
+### Part 308 — P-5d micro-step PREPARED: Nat cmp/norm pure tail-recursive early-exit rewrites (scratch p6b, no build yet, 10:5xZ)
+
+- `norm` (while/decr + ref) and `cmp` (ref accumulator scanning EVERY limb — D5 measured 192,572 cmp
+  calls on deep-n21 with avg limb length ~1) rewritten as tail-recursive pure functions; identical
+  semantics (trailing-zero trim; top-down lexicographic first-difference), zero ref cells, and cmp now
+  exits at the first differing limb. Ledger: bean **98 -> 95**, bean tier **522/760** code-only,
+  k+b 1444/2000; kernel 32 / mean 142 untouched.
+- Scratch p6b staged from landed `2cb8b639` WITH the arena corpus copied in (part 306 gotcha applied;
+  ready-check 227 ndjson). Build + 227-row differential deferred to the first uncontended core-1
+  window (crowbar 10 M owns core 1 at this writing). Plan: differential vs landed bean on all 227
+  pins + deep-n21 margin row, then five-leg gate and land.
+
+### Part 306 — P-5c ARENA->PURE-MAPS: staged, measured, and DEFERRED on the perf gate (scratch-only decision record; nothing landed) (09:1xZ)
+
+- **What was staged**: the 11 bean_backend arena intern tables -> one pure `Map.Make` keyed
+  (era-bool, hk-variant) with a hand-written total compare (`KI/KII/KIII` id-tuples, `KS` string,
+  `KSSI` proj key, `KL` level via recursive `lvl_cmp`, `KLS` (name, level list)); exact structural
+  keys preserved (arenas are truth-adjacent — hash-keyed shortcuts banned); cap = counter ref +
+  whole-map replace; single mutation site (`hc`); `mk_*` interface and all external calls untouched.
+  Scratch `p5c`: build + runtest green; ledger bean **98 → 90**, bean tier 523 → 554 code-only.
+- **Microbench first** (1M insert+lookup, quiet core 1, 2 reps, `arena_bench.out`): Hashtbl
+  0.36–0.39 s / 9.8M minor words; Map +30 % wall / **14× allocations** (`(int,int)`), +115 % / 37×
+  (string); the pure-HAMT prototype measured **dead** (leaf-list degeneration; correct-HAMT array-copy
+  floor ≥ Map's per-insert words). Decision was pushed to bean-real margins.
+- **Bean-real decision sweep** (227 rows, quiet core 1, uncontended, `p5c` tree): **all 227 pinned
+  verdicts match** (conversion is verdict-neutral, as the design predicted) but the walls fail
+  landed-parity decisively: fueled-chain **201.37 s** (landed 133.63), grind-ring-5 **46.10 s** (23.78),
+  deep-n21 **131.84 s** (60.65), pair-n7 **164.20 s** (79.41) — +51 %/+94 %/+117 %/+107 %. The
+  microbench's 14–37× minor-allocation tax translates directly to walls on bean's construction-heavy
+  physics (same signature as the kernel loop-tax lesson: functional-map insert cost scales with op
+  volume, and bean interns millions of nodes during ingest).
+- **Ruling (per the pre-written decision rule, no stop condition touched)**: PREPARE-AND-RECORD,
+  DEFER. Arena tables stay Hashtbl. Honest ledger position recorded: arena interning is inherently
+  online stateful construction; pure-map variants measured more expensive; HAMT measured dead;
+  value-threading does not apply to cross-declaration arena state. If the FULL-conformance ledger
+  eventually demands zero-Hashtbl in the bean tier, the remaining honest options are an
+  **owner-ruled exemption line** (like mean's `Hc`-library TCB exemption) or a structure that pays
+  its way — none found yet; that ledger closure is an OWNER ledger-finalization question, flagged
+  for the sign-off conversation, not acted on.
+- **What stands**: microbench + scratch conversion + sweep numbers stay at `/tmp/opencode/beanv5/p5c`
+  and `/tmp/opencode/harness/arena_bench.out`; nothing applied to the working copy; landed head
+  unchanged `2cb8b63923f7…`. Next ladder steps re-ranked: P-5d (Nat cluster — the cmp/norm early-exit
+  pure micro-step has perf UPSIDE, then the sanctioned diagnose-first perf lane), mean table lane,
+  kernel machines last. P5 overnight campaign remains queued for core 1.
+
+### Part 307 — D5 MEASURED: deep-n21's 53 s is NOT schoolbook limb arithmetic; the bean-arith perf premise is retired (scratch diagnosis, 09:4xZ)
+
+Instrumented `bd` (D2-era NATBEAN counters, meandiag tree) on `magma-list-deep-n21`, quiet core 1,
+4 GB / 600 s lane, rc=0, accept **53.50 s / 984,300 kB** (landed-parity control shape):
+- **NATBEAN exit** (full dump, `d5_natbean.tsv.trace`): `work=3,848,071` total limb ops — sub 190,186
+  calls / 190,191 limbs, cmp 192,572 / 192,493 (average limb length ≈ **1**), add 1,031 / 2,061,
+  **mul 59 calls / 62 ops**, div 0, le_mul 0. ~385k tiny-limb Nat calls ≈ tens of ms — Nat arithmetic is
+  NOT the hot spot. Karatsuba: dead lever for this fixture. (Owner queue item 2's premise — "where the
+  10^9-limb schoolbook Nat burns time" — measured FALSE for deep-n21 as it now verifies.)
+- **KERNEL exit**: whnf 56,620, defeq 38,442, nat_fold 3,241, **delta_use 3,892,960** (≈69 per whnf),
+  minorc 92,497, heapw ~119.5M words (≈960 MB live), `words_max 112.5M` single-step peak (~900 MB),
+  `gc_compact 0`. The 53 s is whnf/delta machinery walking a GIANT resident structure — pointer-chase
+  locality + 3.89M delta-uses, not Nat.
+- **Sequence consequence (owner-rule-driven, no stop condition)**: per owner decision (a) "fixtures that
+  verify cleanly in their lane are DONE, no perf work for them", and deep-n21 (decision (c)'s in-scope
+  capability case) NOW verifies in-lane (53–61 s / ~1.0–1.1 GB against the slow lane; gap tags already
+  zero) — the bean-arith perf lane's original motivation is retired by measurement. The Nat-cluster
+  purity conversion (P-5d) remains queued as PURITY work (the early-exit `cmp`/`norm` pure micro-steps
+  carry small perf upside but no capability obligation); any deeper deep-n21 perf work (locality/memo
+  direction) is demoted to optional, unrequested, and un-landed unless the owner asks.
+- Scratch-only: pins untouched; NATBEAN method validated end-to-end (beats + exit dump, `--trace` capture).
 
 ### corpcheck port PREPARED (14:4xZ — next retirement after locgate; scratch staging, typed clean)
 

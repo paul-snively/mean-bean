@@ -20,7 +20,10 @@ module Bean_backend : Kernel.BACKEND = struct
   let level_eq  (* only canonical levels stored (kernel smart constructors) *) (a : level) (b : level) = a = b
   let level_hash l = Hashtbl.hash l
 
-  (* numerals: decimal limbs base 10^9, little-endian, empty = 0; dec_cap at ingest *)
+  (* numerals: decimal limbs base 10^9, little-endian, empty = 0; dec_cap at ingest.
+     Purity contract (PURE_CONTRACT.md): every Nat function is a pure function of its args; the
+     carry/borrow/loop refs inside the ops are scratch declared in their own `let .. in` and never
+     escape — the textbook bignum loop. cmp/norm are already pure tail recursion. *)
   module Nat = struct
     type t = int array
     let base = 1_000_000_000
@@ -185,7 +188,11 @@ module Bean_backend : Kernel.BACKEND = struct
     | BVar _ -> (false, false) | FVar _ -> (true, true) | Sort _ | Const _ | Other _ -> (true, false)
     | App (f, a) | Lam (_, f, a) | Pi (_, f, a) -> (f.closed && a.closed, f.fvars || a.fvars)
     | Proj (_, _, f) -> (f.closed, f.fvars)
-    | Let (_, f, g, h) -> (f.closed && g.closed && h.closed, f.fvars || g.fvars || h.fvars) let hc k tbl v =
+    | Let (_, f, g, h) -> (f.closed && g.closed && h.closed, f.fvars || g.fvars || h.fvars)
+  (* Purity contract (PURE_CONTRACT.md): the 11 intern tables have exactly ONE mutation site, this
+     hc; keys are EXACT structural views (no hash shortcuts); the era bool splits scanner-born from
+     kernel-born nodes; cap clear at arena_cap is measured verdict-neutral across all pins + fuzz. *)
+  let hc k tbl v =
     (* world split: scanner-born export nodes and kernel-born products never
        merge — physical identity (expr_eq is id-based) must carry the era *)
     match Hashtbl.find tbl (!scan_stamp >= 0, k) with e -> e
