@@ -57,10 +57,10 @@ let () =
           | Some (Jobj io) ->
               let fld_of k r = try List.assoc k r with Not_found -> Jstr "" in
               let nm r k =
-                try Hashtbl.find sc.names (jnum (fld_of k r))
+                try S.IM.find (jnum (fld_of k r)) !(sc.names)
                 with Not_found -> "<name?>" in
               let ty r =
-                try Hashtbl.find sc.exprs (jnum (fld_of "type" r))
+                try S.IM.find (jnum (fld_of "type" r)) !(sc.exprs)
                 with Not_found -> assert false in
               let stripped = Jobj (List.map (fun (k, v) ->
                   if k = "recs" then (k, Jarr []) else (k, v)) io) in
@@ -72,7 +72,7 @@ let () =
                   | Jobj ro ->
                       (match jarr (List.assoc "all" ro) with
                        | x :: _ ->
-                           let ind = (try Hashtbl.find sc.names (jnum x) with Not_found -> "?") in
+                           let ind = (try S.IM.find (jnum x) !(sc.names) with Not_found -> "?") in
                            (match K.Env.lookup sc.env ind with
                             | Some (K.Decl.Inductive i) ->
                                 let _pdoms, ps, _idoms, _ixs, result = K.ind_telescope sc.env i in
@@ -106,13 +106,13 @@ let () =
                   | Jobj ro ->
                       let rname = nm ro "name" in
                       let lps = List.map (fun id ->
-                          try Hashtbl.find sc.names (jnum id) with Not_found -> "?")
+                          try S.IM.find (jnum id) !(sc.names) with Not_found -> "?")
                         (jarr (fld_of "levelParams" ro)) in
                       Printf.printf "%s export   lvls [%s]\n  type: %s\n"
                         rname (String.concat ", " lps) (pp_expr (ty ro));
                       (match jarr (fld_of "all" ro) with
                        | x :: _ ->
-                           let ind = (try Hashtbl.find sc.names (jnum x) with Not_found -> "?") in
+                           let ind = (try S.IM.find (jnum x) !(sc.names) with Not_found -> "?") in
                            (match K.Env.lookup sc.env ind with
                             | Some (K.Decl.Inductive i) ->
                                 let s = K.synth_recursor sc.env ind i in

@@ -54,7 +54,7 @@ let main () =
     | exception End_of_file -> ()
   in
   loop ();
-  let g id = Hashtbl.find sc.exprs id in
+  let g id = S.IM.find id !(sc.exprs) in
   List.iter (fun id -> Printf.printf "ie%d = %s\n%!" id (dump (g id)))
     [15; 23; 24; 25; 26; 27; 31];
   (* value31 binder domains as ctx, innermost first: lam16 (mot) lam8 lam9 lam7 *)

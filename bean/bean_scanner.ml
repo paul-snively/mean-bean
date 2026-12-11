@@ -116,22 +116,27 @@ module Scan (B : Kernel.BACKEND) = struct
   module K = Kernel.Make (B) open Kernel (* Name, TypeError *)
   open K
 
+  (* P-5b: the three scanner interning tables become pure int-keyed maps (exact int keys, ids
+     assigned once, monotonically growing — no cap/clear machinery needed). Ref-held now (bridge
+     pattern, same honesty as the kernel globals); value-threading retires the refs later. *)
+  module IM = Map.Make (struct type t = int let compare = compare end)
+
   type t =
-    { names : (int, string) Hashtbl.t
-    ; lvls : (int, B.level) Hashtbl.t
-    ; exprs : (int, B.expr) Hashtbl.t
+    { names : string IM.t ref
+    ; lvls : B.level IM.t ref
+    ; exprs : B.expr IM.t ref
     ; mutable env : K.Env.t }
 
   let create () =
-    let sc = { names = Hashtbl.create 64; lvls = Hashtbl.create 16; exprs = Hashtbl.create 256; env = K.Env.empty } in
+    let sc = { names = ref (IM.add 0 "" IM.empty); lvls = ref (IM.add 0 K.Level.zero IM.empty); exprs = ref IM.empty; env = K.Env.empty } in
     (* Lean name id 0 = anonymous binder: referenced, never emitted as `in` *)
-    Hashtbl.replace sc.names 0 "";
-    Hashtbl.replace sc.lvls 0 K.Level.zero; (* level 0 is implicit Zero *)
+    (* level 0 is implicit Zero — both seeded in the maps above *)
     sc
 
   let get tbl k d =
-    try Hashtbl.find tbl k
-    with Not_found -> raise (Scan (Printf.sprintf "reference to undefined %s id %d" d k))
+    match IM.find_opt k !tbl with
+    | Some v -> v
+    | None -> raise (Scan (Printf.sprintf "reference to undefined %s id %d" d k))
 
   (* {"in":N,"str":{pre,str}} | {"in":N,"num":{pre,i}}; pre 0 is anonymous *)
   let add_name sc id o =
@@ -139,7 +144,7 @@ module Scan (B : Kernel.BACKEND) = struct
       | Some e, _ -> (jnum (fld "pre" e), jstr (fld "str" e))
       | _, Some e -> (jnum (fld "pre" e), string_of_int (jnum (fld "i" e)))
       | _ -> raise (Scan "name entry without str/num") in
-    Hashtbl.replace sc.names id (if pre = 0 then s else get sc.names pre "name" ^ "." ^ s)
+    sc.names := IM.add id (if pre = 0 then s else get sc.names pre "name" ^ "." ^ s) !(sc.names)
 
   let add_level sc id o =
     let pair mk v =
@@ -150,7 +155,7 @@ module Scan (B : Kernel.BACKEND) = struct
         [ ("succ", fun v -> K.Level.succ (get sc.lvls (jnum v) "level"))
         ; ("param", fun v -> K.Level.param (get sc.names (jnum v) "name"))
         ; ("max", pair K.Level.max); ("imax", pair K.Level.imax) ] in
-    Hashtbl.replace sc.lvls id l (* smart constructors keep every stored level canonical *)
+    sc.lvls := IM.add id l !(sc.lvls) (* smart constructors keep every stored level canonical *)
 
   (* Nat desugars only after genuine Nat/zero/succ are in the env (checked) *)
   let nat_gate sc =
@@ -175,7 +180,7 @@ module Scan (B : Kernel.BACKEND) = struct
         (* lean4export: proj struct = base expr id, typeName = structure name id *)
         ; ("proj", fun p -> B.mk_proj (get sc.names (jnum (fld "typeName" p)) "name") (jnum (fld "idx" p)) (eb p "struct"))
         ; ("natVal", natlit) ; ("strVal", fun v -> match B.mk_str_lit (jstr v) with Some e -> e
-             | None -> raise (Scan "String literal outside bean's claims")) ] in Hashtbl.replace sc.exprs id x
+             | None -> raise (Scan "String literal outside bean's claims")) ] in sc.exprs := IM.add id x !(sc.exprs)
 
   let levels_of sc o = List.map (fun id -> get sc.names (jnum id) "name") (jarr (fld "levelParams" o))
   let unsafe o k = (match fld k o with Jstr "true" -> true | _ -> false)

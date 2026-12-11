@@ -483,7 +483,7 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-11 00:1xZ (parts 283-302), read this first.** **OWNER GATE 2026-12-10: purity conversions
+**AS OF 2026-12-11 03:0xZ (parts 283-304), read this first.** **OWNER GATE 2026-12-10: purity conversions
 land BEFORE any Arena publication; no submission now (owner declined this session; part 291).** **OWNER BATCH
 15:0xZ (part 294): FULL purity conformance ruled; P-1..P-3 land before corpcheck; D1 reclassification
 RATIFIED; `proj-applied-struct` install approved (honest gate-lane pin), `arg-bad` stays unpinned;
@@ -518,7 +518,12 @@ passed its first real exposure. **P-4a1-PURITY RE-LAND, tuned shape (part 302): 
 X2 alias-drop + **trivial-whnf write skip** (`r == e` not inserted; loop 21-22 → 16-17 s) +
 `memo_cap 3_000` (measured sweep; heavy battery all accepts with headroom, fueled 129 s beats
 landed). Five-leg gate green all 227 (loop 16 s, locgate 523/922/1445/1560 code-only = landed
-walls), **CI run 48716036482 GREEN 31m34s — the loop margin held on the runner**. **After this landing the only remaining shell leg
+walls), **CI run 48716036482 GREEN 31m34s — the loop margin held on the runner**. **P-5a BANNED-SPECIES
+RETIREMENT LANDED (part 304): `main` = `af98765d45b1…`** — zero `Array.make` in bean+mean (18 sites ->
+`Array.init`; bean 112→101, mean 149→142, LOC unchanged; deep-n21 flag resolved by A/B: medians 61 vs
+62 control, no regression; **CI run 48737928086 GREEN 30m58s**). **D4c measured (part 303)**: wall families are
+machinery-bound (Nat-fold / delta-churn / huge-term-defeq, `words_max` is the cliff needle) — feeds
+bean-arith + the STOP-AND-ASK crash guard design. **After this landing the only remaining shell leg
 with logic is `fetch-fixtures.sh` (port design staged).** **cand_d8
 (divergence #8 cure) was landed at `2f0087dbee0c…`** (pushed 08:08Z, CI run 48501788894 **GREEN 32m35s**,
 confirmed 08:41Z; part 288).
@@ -13349,6 +13354,30 @@ defeq paths, not only the delta driver — the TERM-window method is now the pro
 Cure implications: bean-arith (sanctioned for deep-n21) also addresses family 1; family 3 informs
 the STOP-AND-ASK crash-guard calibration (words_max is the right needle — heap_words at exit
 misleads: short-circuit heapw 223–319M vs words_max 846–911M single-step peak).
+
+### Part 304 — P-5a BANNED-SPECIES RETIREMENT LANDED: zero Array.make in bean+mean (`main` `ef764b87… → af98765d…`) (03:0xZ)
+
+- **Content**: all 18 `Array.make` sites across the two tiers converted to `Array.init` with the
+  identical default element (11 bean: `bean_backend` Nat add/sub/mul/div buffers; 7 mean:
+  `mean_scanner` 1 + `mean_shared` 6 — type annotations on default elements preserved verbatim).
+  One gate round for both tiers deliberately (same species, zero semantic risk; gate+CI ≈ 30 min).
+- **Purity ledger (code-only)**: bean **112 → 101**, mean **149 → 142**, kernel 32 unchanged;
+  LOC gate unchanged 523/922/1445/1560 (raw 651/1252/1903/2056).
+- **Five-leg gate (all green)**: build; runtest 64/64; corpora-check **all 227 match** (fueled
+  136.56 s/2,764,380 kB, grind 25.63 s/1,181,540 kB, deep-n21 85.67 s/1,076,692 kB, pair-n7
+  79.98 s/1,648,632 kB, n36 + pair-n21 honest 600 s timeouts); bare ocamlopt 3,481,248 B; locgate
+  unchanged.
+- **Perf diligence (deep-n21 85.67 s flag)**: alternating A/B same-regime — control 60/72/62 vs
+  P-5a 61/86/61 (medians 62 vs 61), grind 24/24 → **no systematic regression**; the host's
+  deep-n21 drift band is wide (control hit 72 mid-run); lane margins huge (300/600 s). Root fact
+  banked: 5.4 `Array.init` = interpreted per-element closure loop vs `caml_array_make`'s C fill;
+  a species-legal fast fill (immutable zero-prototype + `Array.sub`) is banked in
+  `/tmp/opencode/harness/p5_bean_tier_design.md` should a future hot cluster need it.
+- **Landing**: `af98765d45fb1a4b6023749d86aaedf762fe86bc` pushed; **CI run 48737928086 GREEN 30m58s**.
+- **Next**: P-5b scanner/arena tables -> PM pattern (species-shift honestly pre-declared in the
+  design file); Nat immutable-representation increment (motivated by D4c family-1: whnf↔nat_fold
+  1:1); P5 window (Sutherland gated on MemAvailable >= 8.6 GB); mean table cluster (40 Hashtbl +
+  1 Obj.obj).
 
 ### corpcheck port PREPARED (14:4xZ — next retirement after locgate; scratch staging, typed clean)
 

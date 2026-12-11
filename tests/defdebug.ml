@@ -78,7 +78,7 @@ let () =
       ["axiom"; "def"; "thm"; "opaque"]
   in
   let o = Option.get (Bean_scanner.assoc key json) in
-  let g id = Hashtbl.find sc.exprs id in
+  let g id = S.IM.find id !(sc.exprs) in
   let ty_id = Bean_scanner.jnum (Bean_scanner.fld "type" o) in
   let val_id =
     (match Bean_scanner.assoc "value" o with
