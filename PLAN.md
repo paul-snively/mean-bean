@@ -483,7 +483,7 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-10 20:4xZ (parts 283-300), read this first.** **OWNER GATE 2026-12-10: purity conversions
+**AS OF 2026-12-10 22:0xZ (parts 283-301), read this first.** **OWNER GATE 2026-12-10: purity conversions
 land BEFORE any Arena publication; no submission now (owner declined this session; part 291).** **OWNER BATCH
 15:0xZ (part 294): FULL purity conformance ruled; P-1..P-3 land before corpcheck; D1 reclassification
 RATIFIED; `proj-applied-struct` install approved (honest gate-lane pin), `arg-bad` stays unpinned;
@@ -506,9 +506,14 @@ now single-slot persistent maps (Hashtbls 7→3, `Obj.magic` 4→3, machines unt
 RED (loop-bad timeout 31 s) → counter attribution → cap variants rejected (fuel 400 s timeout) → **X2 alias
 write-through dropped** → gate green all 227 (loop reject 21–22 s, fuel 164.31 s, deep-n21 58.14 s; locgate
 523/922/1445/1560 code-only). **CI run 48696792023 RED on the loop row (runner ~1.6x slower; loop
-timeout crossed the 30 s pinned wall) — kernel REVERTED to landed-head bytes in the next increment,
-records retained, re-land queued behind P-4c loop work.** Remaining shell legs
-with logic: `ocamlopt-check.sh`, `fetch-fixtures.sh` (port designs staged).** **cand_d8
+timeout crossed the 30 s pinned wall). **REVERT + OCAMLOPT-CHECK RETIREMENT LANDED (part 301):
+`main` = `abf5818974c4…`** — kernel byte-for-byte back to the `040d6412` blob (records retained;
+purity re-land queued behind P-4c loop work: E3 proved peel is not the loop tax, E4 trivial-write-skip
+staged, instrumented loop attribution running), and the bare-ocamlopt firewall is now the audited
+binary `ocamloptcheck/` with a zero-logic carrier; five-leg gate green all 227 at landed parity
+(locgate 523/922/1445/1560), **CI run 48705290873 GREEN 32m09s** — the new ocamloptcheck CI step
+passed its first real exposure. **After this landing the only remaining shell leg
+with logic is `fetch-fixtures.sh` (port design staged).** **cand_d8
 (divergence #8 cure) was landed at `2f0087dbee0c…`** (pushed 08:08Z, CI run 48501788894 **GREEN 32m35s**,
 confirmed 08:41Z; part 288).
 Five-leg gate green: 4 suites 64 tests;
@@ -13241,6 +13246,41 @@ landings per the 2026-12-10 gate); `mean` as separate entrant (subsumed under pu
   ocamloptcheck retirement increment (gate binary proven, draft ready) → P-4c ladder design (needed
   only if CI's loop margin proves thin) → D4c → P5 window → bean/mean tiers → fetchcheck port.
 
+
+### Part 301 — REVERT + OCAMLOPT-CHECK RETIREMENT (`main` `bf546f03… → abf58189…`) (22:0xZ)
+
+- **Two honest changes, one landing**: (1) `kernel/kernel.ml` restored byte-for-byte to the `040d6412`
+  blob (`cmp` proven) — the P-4a1-partial purity increment stays parked with its full record (part 300)
+  until the loop family pays its CI margin; (2) the bare-ocamlopt firewall shell leg is retired: the
+  audited gate binary `ocamloptcheck/ocamloptcheck.ml` (tooling tier, pure Stdlib+Unix, no foreign
+  stubs) replaces the 23-line shell logic; `scripts/ocamlopt-check.sh` is now a 6-line zero-logic
+  carrier; the CI firewall step calls the binary directly (locgate/corpcheck convention).
+- **Gate binary semantics** (mirrored from the shell leg, audited): missing audited source = violation
+  rc=1 (never a skip); FLAT copy of the four audited sources to a fresh `Filename.temp_dir`; chdir +
+  `Unix.create_process` bare `ocamlopt -O2 -o bean kernel.ml bean_backend.ml bean_scanner.ml bean.ml`
+  (no -I, no findlib, no shell); wait-status proof (WEXITED 0 only); non-empty output proof; compiler
+  dump on failure via a dedicated err-log (`create_process` CLOSES the descriptors it is handed —
+  lesson preserved in source comments); cleanup either way; exit 0/1/2 fail closed. Proven matrix in
+  scratch AND repo: green rc=0, missing rc=1, compile-fail rc=1 + dump, usage rc=2, zero residue.
+- **Five-leg gate on the landing working copy (separate carrier calls, all green)**: `dune build` rc=0;
+  `runtest --force` 64/64; `scripts/corpora-check.sh` rc=0 **all 227 pinned fixtures match** (quietgate,
+  core 1, 200 s start-wait; slow rows fueled 139.60 s / 2,740,164 kB, grind 19.66 s / 1,057,684 kB,
+  deep-n21 53.36 s / 981,200 kB, pair-n7 77.41 s / 1,596,196 kB, n36 + pair-n21 honest 600 s timeouts —
+  landed parity restored); `ocamlopt-check` carrier→binary rc=0 (bare-ocamlopt bean 3,480,624 B);
+  locgate GREEN **523/922/1445/1560 code-only** (raw 651/1237/1888/2041 = exactly the 040d6412 walls;
+  tooling tier confirmed outside the audited footprint).
+- **Landing**: describe → bookmark → push (`abf5818974c4989c3cdce78b6fcfbf8fd33b0162`). **CI run
+  48705290873 GREEN 32m09s** — the landed-head kernel restores the loop row's historical pace, and
+  the new ocamloptcheck CI step passed its first real CI exposure exactly as its local matrix
+  predicted.
+- **P-4c loop work started in scratch** (target: loop ≤ 16–18 s local = inside ~26 s on CI):
+  E3 (peel memo restored to the landed address-Hashtbl on top of X2 partial) measured loop 21–22 s —
+  peel is NOT the loop tax (grind 21 s, deep-n21 57 s at parity). E4 staged (P-4c-1a trivial-whnf write
+  skip: `if r == e` then no memo write — verdict-safe, cuts insertion volume on reduction-poor loops).
+  Instrumented loop attribution running (instr_land write counters vs instr_e3 find+write counters per
+  table) to pick the next lever. Ladder-buckets (P-4c-2) remains the structural fallback.
+- **After this landing, the only remaining shell-with-logic in CI is `scripts/fetch-fixtures.sh`**
+  (port design staged).
 
 ### corpcheck port PREPARED (14:4xZ — next retirement after locgate; scratch staging, typed clean)
 
