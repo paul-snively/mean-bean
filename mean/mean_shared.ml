@@ -14,12 +14,12 @@ module Shared = struct
   let mtx = Mutex.create () and cv = Condition.create ()
   let k_workers = ref 1
   let blank = { ord = 0; line = 0; kind = ""; jd = `String "" }
-  let recs = ref (Array.make 1024 blank)
-  let sts = ref (Array.make 1024 Pending)
-  let remaining = ref (Array.make 1024 0)
-  let revdeps = ref (Array.make 1024 ([] : int list))
-  let claimed = ref (Array.make 1024 false)
-  let log = ref (Array.make 1024 (0, ([] : (string * Obj.t) list)))
+  let recs = ref (Array.init 1024 (fun _ -> blank))
+  let sts = ref (Array.init 1024 (fun _ -> Pending))
+  let remaining = ref (Array.init 1024 (fun _ -> 0))
+  let revdeps = ref (Array.init 1024 (fun _ -> ([] : int list)))
+  let claimed = ref (Array.init 1024 (fun _ -> false))
+  let log = ref (Array.init 1024 (fun _ -> (0, ([] : (string * Obj.t) list))))
   let log_n = ref 0
   let rdy_f = ref ([] : int list) and rdy_b = ref ([] : int list)
   let name_ord_g = Hashtbl.create 8192          (* name -> FIRST declaring ordinal *)

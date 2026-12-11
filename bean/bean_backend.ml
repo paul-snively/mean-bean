@@ -34,7 +34,7 @@ module Bean_backend : Kernel.BACKEND = struct
       if n = 0 || n > dec_cap || not (String.for_all (fun c -> c >= '0' && c <= '9') s) then None
       else begin
         let st = ref 0 in while !st < n - 1 && s.[!st] = '0' do incr st done;
-        let a = Array.make ((n - !st + 8) / 9) 0 and pos = ref n in for i = 0 to Array.length a - 1 do
+        let a = Array.init ((n - !st + 8) / 9) (fun _ -> 0) and pos = ref n in for i = 0 to Array.length a - 1 do
           let len = min 9 (!pos - !st) in
           a.(i) <- int_of_string (String.sub s (!pos - len) len); pos := !pos - len
         done; Some (norm a) end
@@ -46,7 +46,7 @@ module Bean_backend : Kernel.BACKEND = struct
         for i = Array.length a - 1 downto 0 do if !r = 0 then r := compare a.(i) b.(i) done; !r end
 
     let add a b =
-      let k = max (Array.length a) (Array.length b) in let t = Array.make (k + 1) 0 and c = ref 0 in for i = 0 to k do
+      let k = max (Array.length a) (Array.length b) in let t = Array.init (k + 1) (fun _ -> 0) and c = ref 0 in for i = 0 to k do
         let s = !c + (if i < Array.length a then a.(i) else 0)
                 + (if i < Array.length b then b.(i) else 0) in t.(i) <- s mod base; c := s / base
       done; norm t
@@ -54,14 +54,14 @@ module Bean_backend : Kernel.BACKEND = struct
     (* Lean Nat.sub truncates at zero *)
     let sub a b =
       if cmp a b < 0 then [||] else begin
-        let k = Array.length a in let t = Array.make k 0 and br = ref 0 in for i = 0 to k - 1 do
+        let k = Array.length a in let t = Array.init k (fun _ -> 0) and br = ref 0 in for i = 0 to k - 1 do
           let d = a.(i) - (if i < Array.length b then b.(i) else 0) - !br in
           if d < 0 then (t.(i) <- d + base; br := 1) else (t.(i) <- d; br := 0) done; norm t
       end
 
     let mul a b =
       let na = Array.length a and nb = Array.length b in if na = 0 || nb = 0 then [||] else begin
-        let t = Array.make (na + nb) 0 in for i = 0 to na - 1 do
+        let t = Array.init (na + nb) (fun _ -> 0) in for i = 0 to na - 1 do
           let car = ref 0 in for j = 0 to nb - 1 do
             let cur = t.(i + j) + a.(i) * b.(j) + !car in t.(i + j) <- cur mod base; car := cur / base
           done; t.(i + nb) <- t.(i + nb) + !car
@@ -72,14 +72,14 @@ module Bean_backend : Kernel.BACKEND = struct
 
     (* div/mod/gcd/pow/shifts/bitwise — mirrors Lean's reduce_nat name for name *)
     let mul_small a k =
-      let t = Array.make (Array.length a + 1) 0 and c = ref 0 in for i = 0 to Array.length a - 1 do
+      let t = Array.init (Array.length a + 1) (fun _ -> 0) and c = ref 0 in for i = 0 to Array.length a - 1 do
         let cur = a.(i) * k + !c in t.(i) <- cur mod base; c := cur / base
       done; t.(Array.length a) <- !c; norm t
     let div_small a k =  (* single-limb divisor k > 0: short division *)
-      let q = Array.make (Array.length a) 0 and r = ref 0 in for i = Array.length a - 1 downto 0 do
+      let q = Array.init (Array.length a) (fun _ -> 0) and r = ref 0 in for i = Array.length a - 1 downto 0 do
         let cur = !r * base + a.(i) in q.(i) <- cur / k; r := cur mod k
       done; (norm q, norm [| !r |]) let le_mul b q rem =  (* b * q <= rem, comparing without extra limbs *)
-      let t = Array.make (Array.length b + 1) 0 and c = ref 0 in for i = 0 to Array.length b - 1 do
+      let t = Array.init (Array.length b + 1) (fun _ -> 0) and c = ref 0 in for i = 0 to Array.length b - 1 do
         let cur = b.(i) * q + !c in t.(i) <- cur mod base; c := cur / base
       done; t.(Array.length b) <- !c;
       let k = ref (Array.length b + 1) in while !k > 1 && t.(!k - 1) = 0 do decr k done;
@@ -88,7 +88,7 @@ module Bean_backend : Kernel.BACKEND = struct
         for i = !k - 1 downto 0 do if !s = 0 then s := compare t.(i) rem.(i) done; !s <= 0 end
     let div_mod a b =  (* truncating quotient and remainder; the caller guards b = 0 *)
       if Array.length b = 1 then div_small a b.(0) else begin
-        let q = Array.make (Array.length a) 0 and rem = ref [||] in for i = Array.length a - 1 downto 0 do
+        let q = Array.init (Array.length a) (fun _ -> 0) and rem = ref [||] in for i = Array.length a - 1 downto 0 do
           rem := add (mul_small !rem base) [| a.(i) |];  (* invariant: rem < b *)
           let lo = ref 0 and hi = ref base in while !hi - !lo > 1 do
             let mid = (!lo + !hi) / 2 in if le_mul b mid !rem then lo := mid else hi := mid
@@ -108,7 +108,7 @@ module Bean_backend : Kernel.BACKEND = struct
     let of_bin l =
       List.fold_left (fun acc k -> add (mul_small acc b26) [| k |]) [||] (List.rev l) let bin_zip f a b =
       let xa = Array.of_list (to_bin a) and xb = Array.of_list (to_bin b) in
-      let n = max (Array.length xa) (Array.length xb) in let t = Array.make n 0 in for i = 0 to n - 1 do
+      let n = max (Array.length xa) (Array.length xb) in let t = Array.init n (fun _ -> 0) in for i = 0 to n - 1 do
         t.(i) <- f (if i < Array.length xa then xa.(i) else 0)
                    (if i < Array.length xb then xb.(i) else 0) done; of_bin (Array.to_list t)
     let logand a b = bin_zip (fun x y -> x land y) a b
@@ -117,13 +117,13 @@ module Bean_backend : Kernel.BACKEND = struct
     let shift_left a k =
       let b = Array.of_list (to_bin a) in if Array.length b = 0 then [||] else begin
         let n = Array.length b and q = k / 26 and r = k mod 26 in
-        let t = Array.make (n + q + 1) 0 and carry = ref 0 in for i = 0 to n - 1 do
+        let t = Array.init (n + q + 1) (fun _ -> 0) and carry = ref 0 in for i = 0 to n - 1 do
           t.(i + q) <- ((b.(i) lsl r) lor !carry) land (b26 - 1);
           carry := (if r = 0 then 0 else b.(i) lsr (26 - r)) land (b26 - 1)
         done; t.(n + q) <- !carry; of_bin (Array.to_list t) end let shift_right a k =
       let b = Array.of_list (to_bin a) in let n = Array.length b and q = k / 26 and r = k mod 26 in
       if q >= n then [||] else begin
-        let t = Array.make (n - q) 0 in for i = q to n - 1 do
+        let t = Array.init (n - q) (fun _ -> 0) in for i = q to n - 1 do
           let hi = if r = 0 || i + 1 >= n then 0 else (b.(i + 1) lsl (26 - r)) land (b26 - 1) in
           t.(i - q) <- b.(i) lsr r lor hi
         done; of_bin (Array.to_list t) end

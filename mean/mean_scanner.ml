@@ -27,7 +27,7 @@ module Dyn (V : sig type t val dummy : t val valid : t -> bool end) = struct
   (* dense growable id-indexed table; unwritten slots and out-of-range ids are
      rejected — a fragment may only reference an earlier defined fragment *)
   type t = { mutable a : V.t array }
-  let create () = { a = Array.make 4096 V.dummy }
+  let create () = { a = Array.init 4096 (fun _ -> V.dummy) }
   let set t i v =
     if i >= Array.length t.a then begin
       let cap = ref (2 * Array.length t.a) in while !cap <= i do cap := 2 * !cap done;

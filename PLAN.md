@@ -483,7 +483,7 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-10 22:0xZ (parts 283-301), read this first.** **OWNER GATE 2026-12-10: purity conversions
+**AS OF 2026-12-11 00:1xZ (parts 283-302), read this first.** **OWNER GATE 2026-12-10: purity conversions
 land BEFORE any Arena publication; no submission now (owner declined this session; part 291).** **OWNER BATCH
 15:0xZ (part 294): FULL purity conformance ruled; P-1..P-3 land before corpcheck; D1 reclassification
 RATIFIED; `proj-applied-struct` install approved (honest gate-lane pin), `arg-bad` stays unpinned;
@@ -512,7 +512,13 @@ purity re-land queued behind P-4c loop work: E3 proved peel is not the loop tax,
 staged, instrumented loop attribution running), and the bare-ocamlopt firewall is now the audited
 binary `ocamloptcheck/` with a zero-logic carrier; five-leg gate green all 227 at landed parity
 (locgate 523/922/1445/1560), **CI run 48705290873 GREEN 32m09s** — the new ocamloptcheck CI step
-passed its first real exposure. **After this landing the only remaining shell leg
+passed its first real exposure. **P-4a1-PURITY RE-LAND, tuned shape (part 302): `main` =
+`ef764b8771be…`** — all six global verdict tables now pure single-slot persistent maps
+(Hashtbls 7→3, `Obj.magic` 4→3, machines untouched) with the counter-proven cache-policy fixes:
+X2 alias-drop + **trivial-whnf write skip** (`r == e` not inserted; loop 21-22 → 16-17 s) +
+`memo_cap 3_000` (measured sweep; heavy battery all accepts with headroom, fueled 129 s beats
+landed). Five-leg gate green all 227 (loop 16 s, locgate 523/922/1445/1560 code-only = landed
+walls), **CI run 48716036482 GREEN 31m34s — the loop margin held on the runner**. **After this landing the only remaining shell leg
 with logic is `fetch-fixtures.sh` (port design staged).** **cand_d8
 (divergence #8 cure) was landed at `2f0087dbee0c…`** (pushed 08:08Z, CI run 48501788894 **GREEN 32m35s**,
 confirmed 08:41Z; part 288).
@@ -13281,6 +13287,68 @@ landings per the 2026-12-10 gate); `mean` as separate entrant (subsumed under pu
   table) to pick the next lever. Ladder-buckets (P-4c-2) remains the structural fallback.
 - **After this landing, the only remaining shell-with-logic in CI is `scripts/fetch-fixtures.sh`**
   (port design staged).
+
+### Part 302 — P-4a1-PURITY RE-LAND, tuned shape: cache policy + tree depth pay the loop (`main` `abf58189… → ef764b87…`) (00:1xZ)
+
+- **What landed**: all six global verdict tables (whnf/whnf_core/def_eq/failed-before memos +
+  `peel_p` + `infer_p`) as single-slot persistent-map tables; `PeelH` and its address `Obj.magic`
+  retire (**4 → 3**; survivors are the per-run machines' Tbl + PtrKey hashes only, declared P-4c
+  territory); Hashtbl declarations **7 → 3** (Tbl/Memo/Intern, machines byte-identical to the landed
+  head). Verdict semantics unchanged: caches are never truth.
+- **The three measured levers** (full arc parts 300-301 + `/tmp/opencode/harness/p4a1_leg3_diagnosis.md`):
+  X2 alias-drop (duplicate keys become slot-competitors: 2.1× inserts, +166 % alloc on grind);
+  X1 physical hit validation; **P-4c-1a trivial-whnf write skip** (`if r == e` → no insert —
+  identity entries were the highest-volume lowest-value bloat: loop 21–22 → 17 s at parity
+  elsewhere) plus **`memo_cap 3_000`** by measured sweep (120k: 17 s → 30k: 16–17 → 10k: 15–16 →
+  3k: 15–16; internal tuning knob — global lookups are cache-chase-dominated; low caps verified
+  harmless on the heavy battery: fueled 129 s / pair-n7 78 s / grind 23 s / deep-n21 56 s, ALL
+  accepts with headroom; fueled even improves on landed 130–140). peel-PM chosen over
+  peel-Hashtbl at +1 s loop cost for FULL conformance: loop 16 s ×3 local ≈ 26 s projected on the
+  1.6× CI runner vs the pinned 30 s lane.
+- **Rejected on evidence, stated plainly**: naive full-Map machine port (~2× hot-loop wall);
+  capped-map variants at 120k (fueled 400 s TIMEOUT); machine value-threading deferred. Ladder-
+  buckets never needed on this evidence.
+- **Five-leg gate on the landing working copy (all green)**: `dune build`; `runtest --force` 64/64;
+  **`scripts/corpora-check.sh` rc=0 `all 227 pinned fixtures match`** (quietgate, core 1, 240 s
+  start-wait; slow rows fueled 137.44 s / 2,733,760 kB, grind 24.02 s / 1,179,876 kB, deep-n21
+  60.40 s / 1,076,964 kB, pair-n7 79.08 s / 1,634,060 kB, n36 + pair-n21 honest 600 s timeouts);
+  `ocamlopt-check` carrier→binary rc=0 (bean 3,479,944 B); locgate GREEN **523/922/1445/1560
+  code-only** (raw 651/1252/1903/2056 — kernel code-only identical to landed head `040d6412`).
+- **Purity ledger** (code-only, `purity_p4a1reland_code.tsv`): kernel **21 → 32** occurrences —
+  species-shift stated plainly (Hashtbl −4, address-magic −1; pure-map bridge refs + counters are
+  the P-4b/P-4c retirement cluster); bean 112, mean 149 unchanged.
+- **Landing**: describe → bookmark → push (`ef764b8771bef3cd7e99064f85e8cb486bbba90b`). **CI run
+  48716036482 GREEN 31m34s** — the loop margin held on the runner end to end. The purity increment
+  first red-lied (48696792023), reverted, was re-tuned by measurement, and now lands complete.
+- **Next** (owner order): D4c → P5 overnight window → bean (112) / mean (149) purity tiers →
+  fetchcheck port → STOP-AND-ASK for publication reopening. `proj-applied-struct` install stays
+  queued.
+
+### Part 303 — D4c MEASURED: the zero-beat mystery is a printing artifact; the wall families are machinery-bound, each in its own machinery (scratch-only, 01:5xZ)
+
+TERM-window leg ran clean (5 fixtures × {bd, md}, 4 GB / 600 s, quiet core 1, `--term-early 8` +
+`MEANDIAG_TERM=1`, `/tmp/opencode/repin2/d4c_rows.tsv`, all rows `timeout`, 0 pin-mismatches,
+crashes 0). Every wall victim dumped a full KERNEL counter snapshot at the wall — **the counters
+always moved; the old "zero beats" came from the beat hook living in the delta driver path**
+(`delta=0` on these families → the hook never fires mid-run; the TERM dump reads counters
+directly). Attribution per family (bd | md):
+- **unfold-before-literal(+fallback)**: whnf 1.26M/1.17M ≈ nat_fold 1.26M/1.17M 1:1 — EVERY whnf
+  step folds a Nat; ~2,100 whnf/s ⇒ ~500 µs per step ⇒ giant schoolbook operands; modest churn
+  (minorc 68k) but 195–216M heap words resident (≈1.6–1.7 GB). **Nat-fold-bound.** Same physics as
+  the deep-n21 tower (part 296): the bean-arith direction (limb width/representation, bounded
+  Karatsuba, faster le) targets this family too.
+- **grind-field-kernel-cancel**: delta_use 11.2M/8.5M, whnf 751k/595k (~15 delta-uses per whnf),
+  minorc 747k/600k, majorc 228/155. **Delta-heavy whnf + allocation churn** — the churn family.
+- **short-circuit-and(/bad)**: defeq 147k/147k ≈ 4 ms per call, nat_fold tiny, minorc 547k/417k,
+  **words_max 846M/911M** — a single step reaches ~0.9G words: defeq comparing enormous terms.
+  **Huge-term defeq-bound**; this is the family whose allocation cliff (proj-lazy-struct
+  signal-6 at ≈3.6 GB) the crash-guard design must cover.
+None are driver-bound (if they were, counters would sit near zero). Not landed content; pins
+untouched (part-287 rule). Tooling gap recorded: mid-run beats need hooks in the Nat-fold and
+defeq paths, not only the delta driver — the TERM-window method is now the proven fallback.
+Cure implications: bean-arith (sanctioned for deep-n21) also addresses family 1; family 3 informs
+the STOP-AND-ASK crash-guard calibration (words_max is the right needle — heap_words at exit
+misleads: short-circuit heapw 223–319M vs words_max 846–911M single-step peak).
 
 ### corpcheck port PREPARED (14:4xZ — next retirement after locgate; scratch staging, typed clean)
 
