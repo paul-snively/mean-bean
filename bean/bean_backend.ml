@@ -29,8 +29,9 @@ module Bean_backend : Kernel.BACKEND = struct
     let base = 1_000_000_000
     let dec_cap = 10_000
 
-    let norm a = let k = ref (Array.length a) in while !k > 0 && a.(!k - 1) = 0 do decr k done;
-      if !k = Array.length a then a else Array.sub a 0 !k
+    let rec norm_go k a = if k > 0 && a.(k - 1) = 0 then norm_go (k - 1) a else
+      if k = Array.length a then a else Array.sub a 0 k
+    let norm a = norm_go (Array.length a) a
 
     let of_dec s =
       let n = String.length s in
@@ -44,9 +45,13 @@ module Bean_backend : Kernel.BACKEND = struct
 
     let of_int v = norm [| v |] let is_zero a = Array.length a = 0
 
+    (* P-5d (pure tail recursion, early exit): first-difference cmp, top-down, exits at the first
+       differing limb; zero ref cells. cmp_go's arg order is the natural (a, b). *)
+    let rec cmp_go i a b = if i < 0 then 0 else match compare a.(i) b.(i) with
+      | 0 -> cmp_go (i - 1) a b | c -> c
     let cmp a b =
-      if Array.length a <> Array.length b then compare (Array.length a) (Array.length b) else begin let r = ref 0 in
-        for i = Array.length a - 1 downto 0 do if !r = 0 then r := compare a.(i) b.(i) done; !r end
+      if Array.length a <> Array.length b then compare (Array.length a) (Array.length b)
+      else cmp_go (Array.length a - 1) a b
 
     let add a b =
       let k = max (Array.length a) (Array.length b) in let t = Array.init (k + 1) (fun _ -> 0) and c = ref 0 in for i = 0 to k do

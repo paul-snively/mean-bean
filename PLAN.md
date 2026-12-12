@@ -483,29 +483,31 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-12 04:0xZ (parts 310-328), read this first.** **P8b LANDED AND CI-GREEN:
-`main = 609413da47bb06ab36b62dbd6103c0e3afec6917` — table-granular memo caps (`memo_cap = 3_000`
-default, only the whnf memos at 1_000_000).** The global 1M head (`650a6b3a`, kept in history as
-`p8v5_archive`) is CI-red and stays so: it put the pinned `loop-unfolded-once-bad` reject past the
-30 s lane on runner hardware. Measured pick (quiet core 1): whnf-only loop row 16.61 s (below the
-landed-3k 18.71) and the 20k fuzz campaign completes 10/10 in 12.91 s / 1,003,068 kB, while infer-only
-and defeq-only fail that leg (part 324). Five-leg gate green (227/227; fueled 144.48 s / 2,762,320 kB;
-locgate 922/524/1,446/1,560) and CI green (run 48952679364). Pushed FAST-FORWARD
-(`650a6b3..609413d`) via the HTTPS-token fallback after importing the red commit and parenting on it
-(no force, no history rewrite — part 325). V4a (unbounded Hashtbl memos) stays rejected by the
-cadence-AND-margins rule and banked as 11d fallback via STOP-AND-ASK only. P5 assets rebuilt and
-VERIFIED against the pre-wipe repros (exports + slices hash/byte-checked; cone_min rebuilt — ext_cone
-1,797 records, sub_cone 114,981 records; cone ritual bean/mean/leanchecker 0/0/0; leanchecker needs
-`--from-export`). Gap tags: zero. **Measurement-integrity correction on file (part 326): the earlier
-"P6a differential" measured the unmodified head; P6a variants have since been rebuilt, compile green,
-and their differentials are running (mean ledger 142 -> A 140 / B 138).** Chain: P6a landing decision
--> P-5d (patch banked) -> 200k probe -> crowbar 10 M at the final head -> grh battery -> Sutherland
--> upstream STOP-AND-ASK (drafts on HOLD, claims need refresh at the final head) -> final
-verification. Environment note: `strata-host` was measured at 49.8 GB RSS / ~400 % CPU during the gate
-window — owner infrastructure, untouched, but it eats the headroom the heavy legs want (MemAvailable
-~11 GB). Owner rulings in force: 11a (invariant auditability), 11b (conversions land before DONE),
-11c (order: perf -> P6a -> P-5d -> crowbar-at-final-head), 11d (constructors are not sins; invariants
-govern).
+**AS OF 2026-12-12 06:0xZ (parts 310-334), read this first.** **P6a LANDED: `main =
+fc11620378ff47c87702e0a3915fede10fcce3e9`** — mean cold `name_ord` as `int Map.Make(String).t ref`
+(four sites, first-wins preserved, hot tables deliberately untouched per P-5c); gate green all five
+legs (227/227 pins, 4 suites 21+21+7+15, bare ocamlopt 3,481,512 B, locgate 922/524/1,446/**1,561**
+code-only); pushed fast-forward `609413d..fc11620` through the reusable `land_on_remote.sh` identity-
+proven recovery (part 334); CI GREEN (run 48969837100, part 335: corpcheck 227/227 + locgate GREEN
+on-runner). Same-session control differential: variants A and B
+both `227 fixtures, 0 divergences` + bean 227/227, every row within ~1 % of control; A picked
+mechanically (−2 purity occurrences vs −4, closest control parity), B recorded as a proven verdict-
+neutral alternative (part 331/333). Audited ledger: kernel 32/922, bean 98/524, **mean 140/639**.
+Habit now enforced: after every push `jj new` so the pushed commit is never rewritten (the part-325/
+333 divergence recovery lives in `land_on_remote.sh`, banked in Strata). **P8b remains landed beneath
+this head** (`609413da`: table-granular memo caps — `memo_cap = 3_000` default, whnf memos at
+1_000_000; CI green run 48952679364). The global 1M head (`650a6b3a`, bookmark `p8v5_archive`) is
+CI-red and stays so: it put the pinned `loop-unfolded-once-bad` reject past the 30 s lane on runner
+hardware; whnf-only loop row 16.61 s, 20k fuzz campaign 10/10 in 12.91 s (part 324). V4a (unbounded
+Hashtbl memos) stays rejected by the cadence-AND-margins rule and banked as 11d fallback via
+STOP-AND-ASK only. P5 assets rebuilt and VERIFIED (exports + slices hash/byte-checked; cone_min —
+ext_cone 1,797 records, sub_cone 114,981 records; cone ritual 0/0/0; leanchecker needs
+`--from-export`). Gap tags: zero. Chain now: **P-5d differential at the new head (in flight, `p6c`)**
+-> P-5d landing -> 200k probe -> crowbar 10 M at the final head -> grh battery (carriers built, with
+`memfloor` guards — part 332: `strata-host` grew to 51.3 GB RSS, MemAvailable ~7 GB) -> Sutherland ->
+upstream STOP-AND-ASK (drafts on HOLD, refresh list banked) -> final verification. Owner rulings in
+force: 11a (invariant auditability), 11b (conversions land before DONE), 11c (order: perf -> P6a ->
+P-5d -> crowbar-at-final-head), 11d (constructors are not sins; invariants govern).
 Historical status (2026-12-11 11:4xZ, parts 283-309) follows. The purity-endgame STOP-AND-ASK is CLOSED
 by the owner ruling of 2026-12-11: auditability by invariant, Classes A (validated caches) and C (confined
 construction) sanctioned; ledger = bounded audit, not a zero wall; Class B (5 dynamic-wind refs) stays queued
@@ -14014,6 +14016,101 @@ fuzz_campaign design as the head A/B reference (unchanged range 200000):
   intended files, prove tree identity with `jj diff --from <rewritten> --to @ = 0 files`, abandon the
   rewritten twin, move main, push by hash. Lesson to bank: after a push, start a NEW change instead of
   leaving records in the pushed one.
+
+### Part 334 — **P6a LANDED: `main = fc11620378ff47c87702e0a3915fede10fcce3e9`** — gate green on all five legs, identity-proven fast-forward push, CI watching; P-5d differential started (06:0xZ)
+
+- **Working-copy five-leg gate at the P6a tree (5.4.0, quietgate + core 1): all rc=0.** build; runtest
+  (4 suites: 21+21+7+15 tests, all "Test Successful"); corpora **all 227 pinned fixtures match**;
+  ocamlopt bare (3,481,512 B); loc-check. Bean-side walls, unchanged by a mean-tier conversion and all
+  in-lane: fueled 146.43 s / 2,887,868 kB, grind 21.75 / 1,156,560, deep-n21 57.84 / 1,148,736,
+  pair-n7 79.13 / 1,816,672; deep-n36 600.09 / 2,023,844 and pair-n21 600.12 / 3,133,892 remain honest
+  lane timeouts. locgate: kernel 922/1,550, bean tier 524/760, kernel+bean 1,446/2,000,
+  **kernel+mean 1,561/2,000** (raw 2,079) — exactly the +1 predicted from the static ledger.
+- **Push executed through the reusable recovery carrier** (`/tmp/opencode/harness/land_on_remote.sh`),
+  which: fetched the published `650a6b3…`/`609413da` head into bookmark `p8b_archive`, `jj new` on it,
+  restored the three traveling files (mean_scanner.ml, kernel.ml, PLAN.md), **proved the new child's
+  tree equals the gate-measured twin (`jj diff --from c2ffa9fd --to @ = 0 files changed`)**, abandoned
+  the twin, moved main, described from `describe_p6a.txt`, and pushed: **`609413d..fc11620`
+  fast-forward**, remote main confirmed by the API. No force, no rewrite of published history.
+- **New habit applied immediately after the push:** `jj new` created a fresh empty change (`41a548f3`)
+  on top of `fc116203`, so all subsequent PLAN records land in the child and the pushed commit is never
+  rewritten again — the divergence that forced the part-325/333 recovery cannot recur.
+- Landed content: mean `name_ord` as `int Map.Make(String).t ref` (four sites, first-wins preserved,
+  hot `consts_t`/`refs_t` deliberately untouched per the P-5c measurement); audited ledger now kernel
+  32/922, bean 98/524, **mean 140/639** (was 142/638).
+- In flight: CI watch on the `fc116203` run (sh_26a0e3c2d001); **P-5d scratch differential at the new
+  head** (`p6c`, sh_26a0e583c001): re-stage -> asserted-unique `p5d_apply.py` edits -> `IDENTICAL-BAD`
+  guard -> ledger -> build -> runtest -> 227 mean pins -> 227 bean pins (bean physics ARE touched here,
+  so the bean corpora leg is the primary safety net).
+
+### Part 335 — **CI GREEN at `fc116203` (run 48969837100, conclusion=success): P6a landing fully closed (06:3xZ)**
+
+- The runner gate reports **`corpcheck: all 227 pinned fixtures match`** and the firewall step reports
+  **`locgate: GREEN`** on the P6a head — the loop-reject pin and the LOC walls both hold on runner
+  hardware after the mean-tier conversion, exactly as the local five-leg gate measured.
+- Only annotation is the recurring benign apt-index retry (`sudo … exit code 100`, then success) — the
+  same class present in every green run to date.
+- **P6a status: landed and CI-green at `main = fc11620378ff47c87702e0a3915fede10fcce3e9`.** DONE-audit
+  row 9 (CI green) now cites this fresh run; rows 2-8 measured at the landing gate (part 334). Gap
+  tags remain zero.
+- Remaining chain per ruling 11c: P-5d differential (`p6c`, in flight) -> P-5d landing -> 200k probe ->
+  crowbar 10 M at the final head -> grh battery -> Sutherland -> upstream STOP-AND-ASK -> final
+  verification.
+- Landing-prep assets ready for the P-5d round: `/tmp/opencode/harness/describe_p5d.txt` drafted with
+  the conversion write-up and static facts (98 -> 95 occurrences, +3 code lines), rcs/gate rows as
+  fill-ins; grh + Sutherland inventory re-verified on disk (all fixtures byte-sizes as recorded;
+  Sutherland `.zst` 7,699,933,588 B present; 214 GB free covers the 61.6 GB decompress); probe and
+  10 M carriers confirmed to build `tests/fuzz_campaign.exe` and honor their memory floors.
+
+### Part 336 — Sutherland leg made turnkey: `suth_run.sh` written and syntax-verified (prep, 06:5xZ)
+
+- `/tmp/opencode/harness/suth_run.sh <final-head tree>` now encodes the whole leg per
+  `suth_fixture.txt`: preflight rc=3 hold unless MemAvailable >= 9 GB **and** disk >= 64 GB; S1
+  decompress once on **core 3** (off the measurement core) under the 4 GB ulimit with honest
+  rc/wall/peak; then hard asset asserts — size == 61,570,595,788 B **and** sha256 ==
+  `5ea74b912147c5c93cc2b6d70cc727cf908df2f62ac6a20480a3fa02f6be244e` — the leg **aborts** rather than
+  measure against an unverified asset; a `verified.ok` marker keeps the 61.6 GB sha from re-running on
+  the row phase re-invocation. S2 bean / S3 mean / S4 leanchecker(`--from-export`) rows run at
+  4 GB / 2400 s under quietgate + `taskset -c 1` (exec-wrapped outer/inner, same proven pattern as
+  the grh battery), each behind a 9 GB `memfloor`. Rows append `rc/wall/peak/ulimit/msg` to
+  `/tmp/opencode/p5/suth/rows.tsv`; exit codes only, no predictions baked in.
+- Deliberate non-execution: no dry decompress this tick — the leg runs **after** the grh battery at
+  the final head, and a trial decompress would contend with the in-flight `p6c` differential.
+- In flight: P-5d scratch differential `p6c` (mean sweep was at fixture 22/227 at 06:4xZ, heavy
+  slow-lane rows already through; bean corpora leg follows).
+
+### Part 337 — P-5d differential `p6c` GREEN (227/227 both tiers, ledger exactly as predicted); applied to the working copy; landing gate running (07:1xZ)
+
+- **Scratch differential at head `fc116203`** (tree `p6c`, edits applied by `p5d_apply.py`,
+  `IDENTICAL-BAD` guard passed): build rc=0, runtest rc=0, **mean-sweep 227 fixtures / 0 divergences
+  (rc=0)**, **corpcheck "all 227 pinned fixtures match" (rc=0)** — the bean corpora leg is the primary
+  safety net here (bean's Nat `cmp`/`norm` are what actually changed) and it reproduces every pin.
+- **Purity ledger exact to prediction**: bean occurrences 98 -> **95**, code-only 524 -> **527**
+  (+3, matching the static copy measurement); kernel 32/922 and mean 140/639 untouched.
+- **Margins** (all in-lane; mean tier is untouched by P-5d, so mean rows are control-noise):
+  mean fueled 205.43 s / 3,007,524 kB, grind 30.43 / 1,331,504, deep-n21 90.02 / 1,184,016,
+  pair-n7 114.94 / 2,243,696. Bean corpora walls: fueled 151.95 s / 2,868,696 (control gate 146.43 —
+  +3.8 %, within the host-load noise band: the p6c leg waited through quietgate holds to load 10.6),
+  grind 21.97 / 1,170,048, deep-n21 58.42 / 1,152,904, pair-n7 80.00 / 1,816,620.
+- **CI binding-constraint margin measured directly on `p6c`**: `local/bad/perf/loop-unfolded-once-bad`
+  (reject pin, 30 s lane) -> **rc=1, 17.14 s, 736,480 kB** — same class as the head's 16.61 s CI-green
+  wall, and the runner-1.6x worst case (~27 s) still fits the lane.
+- Applied to the working copy (`p5d_apply.py` on `./bean/bean_backend.ml`); `jj diff` shows exactly one
+  code file changed. **Five-leg gate on the working copy is running** (sh_26a4b4465001). No jj divergence
+  this round (main = `fc116203` = remote; records land in its child), so the landing uses the plain
+  bookmark-advance + hash push — `land_on_remote.sh` will self-detect "no divergence".
+- In flight: the five-leg gate (quiet core 1). Landing only on five greens.
+
+### Part 338 — P-5d semantic equivalence proven combinatorially (300k random cases, 0 mismatches) (prep, 07:2xZ)
+
+- Independent of the 227 pinned verdicts: `/tmp/opencode/harness/_cmp_equiv.ml` re-implements BOTH the
+  old ref-loop `norm`/`cmp` and the new tail-recursive versions side by side and fuzzes them on
+  **300,000 random cases** (limb counts 0-81, 25 % zero limbs, forced equal-prefix and all-equal
+  pairs): **0 mismatches**. The old `cmp` keeps the FIRST non-zero limb-comparison while scanning
+  top-down; the new `cmp_go` returns at the first difference top-down — same value by construction,
+  now also tested. Ran on **core 3** (no contention with the gate); pure Stdlib, `ocaml` script.
+  Two OCaml-5.4 gotchas fixed on the way: `Random.make` is gone (use `Random.init`) and
+  **`Random.int 0` raises `Invalid_argument`** (guard zero-length cases).
 
 ### Part 312 — STOP-AND-ASK (RESOLVED PREEMPTIVELY by OWNER RULING 2026-12-11d; now a measurement-gated landing pipeline, no semantic question outstanding)
 
