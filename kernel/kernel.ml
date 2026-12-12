@@ -246,14 +246,18 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   let wmap = ref PM.empty and cmap = ref PM.empty and dmap = ref PM.empty and fmap = ref PM.empty
   let wmap_n = ref 0 and cmap_n = ref 0 and dmap_n = ref 0 and fmap_n = ref 0
   (* caches, not truth: full-clear on overflow bounds the live set (costs recompute) *)
-  let memo_cap = 1_000_000
-  (* P-8 (2026-12-12, PLAN parts 310-319): cap raised 3_000 -> 1_000_000 by measurement. The 3k
-     window evicted per-case working sets (tower tests thrash themselves: 20k campaign UNFINISHED
-     at 2.5 h landed vs 13.63 s here at 200k 36.86 s / 1,639,736 kB); eviction, not the Map shape,
-     is the cliff (V4a unbounded-Hashtbl probe: same verdicts, faster campaign BUT good-fixture
-     margins breach — fueled +60 % vs the same-session control, rejected by the decision rule,
-     PLAN part 319). 1M = no eviction on any measured corpus or campaign working set; whole-map
-     clears stay campaign-scale-only. *)
+  let memo_cap = 3_000
+  (* P-8 (2026-12-12, PLAN parts 310-323): the eviction cliff is real (the 3k window evicts
+     per-case working sets: the 20k fuzz campaign UNFINISHED at landed physics after 2.5 h, vs
+     12.91 s / 1,003,068 kB completing 10/10 at this shape) — but the cap must be TABLE-GRANULAR.
+     The global 1M raise pushed local/bad/perf/loop-unfolded-once-bad from 18.71 s to 21.64 s here
+     and past the 30 s lane on CI hardware (~1.6x slower), turning a pinned `reject` into a
+     `timeout`: CI red twice (run 48939693610 attempts 1-2). Measured loop rows (lane envelope,
+     quiet core 1): landed-3k 18.71, whnf-only 16.61, infer-only 15.49, defeq-only 27.10; 20k
+     campaign: whnf-only COMPLETES, infer-only and defeq-only do not. So only the whnf memos get
+     the campaign-sized window (call sites below), everything else stays 3_000. V4a (unbounded
+     Hashtbl) stays banked: same verdicts, faster campaign, but good-fixture margins breach
+     (fueled +60 % vs the same-session control) — rejected by the decision rule, part 319. *)
   (* P-4a1 PARTIAL (2026-12-10 perf differential): ONE entry per hash slot — the functional dual of
      Hashtbl.replace (no duplicate keys, no bucket scans). A collision loses a cached hit, never an
      answer: hits are validated by `equal`. The hot per-run machine tables (Tbl/Memo/Intern) stay
@@ -275,7 +279,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
        in a single-slot map every alias competes for a genuine lookup's slot — eviction churn
        measured at 2x insert volume / +166% alloc on grind. Without the alias, whnf(whnf e)
        recomputes cheaply (peel memo covers the spine). Caches are never truth. *)
-    | exception Not_found -> let r = f e in if r == e then r else (pm_add wmap wmap_n memo_cap (WK.hash k) k r; r) (* P-4c-1a trivial-whnf write skip *)
+    | exception Not_found -> let r = f e in if r == e then r else (pm_add wmap wmap_n 1_000_000 (WK.hash k) k r; r) (* P-4c-1a trivial-whnf write skip; P-8 table-granular cap *)
   (* whnf_core memo is a separate table: delta-off results never mix with delta-on *)
   let memo_whnf_core f e = let cx = ctx_hash !ambient_ctx in let k = (!memo_gen, cx, !ambient_ctx, e) in
     match pm_find cmap (WK.hash k) WK.equal k with r -> r

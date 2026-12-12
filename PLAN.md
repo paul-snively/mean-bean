@@ -483,19 +483,23 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-11 23:5xZ (parts 310-317), read this first.** Perf round is at the final decider: the
-low-reuse regression is fully localized (memo-layer eviction cliff; landed head proven UNFINISHED at
-2.5 h on the 20k fuzz campaign rc=124 — crowbar 10 M infeasible at it). Sweeps: **c_v4a rc=0 all 227
-verdicts match** but margins deviate (fueled 217 s/4.11 GB vs control 133/2.76); **c_v5 rc=0 all 227
-AT LANDED PARITY** (fueled 164.17/3.53, grind 22.45, deep-n21 57.52, pair-n7 79.21). 200k shootout:
-V4a 27.28 s/1.45 GB vs V5 36.86 s/1.64 GB (both complete, landed control UNFINISHED). Retention
-mechanism ordered the three shapes consistently (part 317 table). **Landed-control sweep running now**
-(sh_268908b44001); the part-317 decision matrix (V5-if-drift-excluded / V4a-if-drift-cleared /
-stop-and-record-if-both-fail) then lands ONE memo mitigation, then P6a (reconstructed at 142->136
-static; measured number governs), then P-5d (re-derived, 98->95 verified static), then the crowbar
-10 M at the final head,
-grh battery, Sutherland confirmation, upstream STOP-AND-ASK (drafts carry claims that the landing
-must refresh), final verification. Owner rulings in force: 11a (invariant auditability), 11b
+**AS OF 2026-12-12 02:5xZ (parts 310-324), read this first.** **P-8 went through a collision fix:**
+the global `memo_cap 3_000 -> 1_000_000` (landed as `650a6b3a0d91…`) is CI-RED — reproduced on
+rerun: the pinned `local/bad/perf/loop-unfolded-once-bad` (reject) timed out in the 30 s lane on CI
+hardware (~1.6x slower runners; 21.64 s local). **Fix-forward in gate now**: table-granular caps —
+`memo_cap = 3_000` restored, ONLY the whnf memos (wmap/cmap) raised to 1_000_000 at their call
+sites. Measured (quiet core 1): loop row 16.61 s (below the landed-3k 18.71), 20k fuzz campaign
+completes 10/10 in 12.91 s / 1,003,068 kB; infer-only and defeq-only variants fail the campaign leg
+(part 324). V4a (unbounded Hashtbl memos) stays rejected by the cadence-AND-margins rule and banked
+as 11d-pre-cleared fallback via STOP-AND-ASK only. P5 assets rebuilt and VERIFIED against the
+pre-wipe repros: grh exports + slices hash/byte-checked, cone_min.py rebuilt (verbatim emission,
+prefix-slice method) reproducing ext_cone = 1,797 and sub_cone = 114,981 records exactly; the
+cone ritual passed bean/mean/leanchecker 0/0/0 (leanchecker needs `--from-export`). Gap tags: zero.
+Chain: five-leg gate at the whnf-only head (running) -> describe/bookmark/push (HTTPS-token
+fallback)/CI green -> P6a quiet-window margin re-measure + landing (verdicts already green,
+227/227 both tiers) -> P-5d (deferred patch banked) -> 200k probe then crowbar 10 M at the final
+head -> grh battery -> Sutherland -> upstream STOP-AND-ASK (drafts on HOLD, claims need refresh at
+the final head) -> final verification. Owner rulings in force: 11a (invariant auditability), 11b
 (conversions land before DONE), 11c (order: perf -> P6a -> P-5d -> crowbar-at-final-head), 11d
 (constructors are not sins; invariants govern).
 Historical status (2026-12-11 11:4xZ, parts 283-309) follows. The purity-endgame STOP-AND-ASK is CLOSED
@@ -13671,6 +13675,137 @@ fuzz_campaign design as the head A/B reference (unchanged range 200000):
   tower tests scale ~linearly beyond cap => ~1-1.5 h + laws ~22 min => ~1.5-2 h overnight,
   RSS class 2.5-4 GB expected (corpus peak 3.53 GB upper-shape evidence). Crowbar leg proceeds at
   the final head; a RAM failure there re-opens the V4a question for the owner.
+
+### Part 320 — P-8 (V5) LANDING EXECUTED: five-leg gate green, pushed `2cb8b63 -> 650a6b3a`, SSH transport dead post-reboot -> HTTPS-token push fallback (CI watch in flight)
+
+- Gate (5.4, all green): build; runtest; corpora-check rc=0 all 227 (fueled **161.14 s /
+  3,618,028 kB**, grind 22.39, deep-n21 57.25, pair-n7 79.17 — two rows LEANER than the
+  same-session control); ocamlopt 3,481,512 B; locgate bean 524/760, kernel 922/1550,
+  k+b 1446/2000, k+m 1560/2000 (zero-delta V5 profile; raw 1263 kernel, reported-not-binding).
+- Landing: describe (full measured record incl. V4a rejection) -> bookmark main `650a6b3a0d91…`
+  -> push. **Transport incident**: the reboot killed the keyring ssh-agent (socket refused);
+  `id_rsa` has a passphrase (unknowable) so no fresh agent can load it. Fallback (no repo-config
+  change): one-off `git push https://x-access-token:$GITHUB_TOKEN@… <hash>:refs/heads/main` —
+  jj commits are git commits; push landed `2cb8b63..650a6b3`. gh CLI (GITHUB_TOKEN) unaffected.
+  CI watch: sh_268db8379001 in flight.
+- Post-landing chain started: p6a/p6ab re-staged from `650a6b3a` (V5 kernel verified; mean edits
+  re-applied; 227-trio ready); variant-A differential running (sh_268dc5b03001: build -> runtest
+  -> quiet-core mean-corpus-sweep + bean corpora safety net). lean436 toolchain re-download
+  started for the P5 round (sh_268dcd654001).
+
+### Part 321 — P5 ASSET REBUILD COMPLETE-ISH: grh corpora re-verified byte-for-byte, slices + cone tool rebuilt, battery plans banked (prep round, 01:3xZ)
+
+- **grh re-acquisition verified against pins**: compact export 5,172,274,528 B sha `ab7b42…115b`
+  OK; readable 4,485,867,644 B sha `baf221…6fc1` OK; challenge 354,827,875 B sha `20eb99…1694` OK
+  (all via streaming decompressed-export sha). Sutherland: first preflight aborted on a CRLF
+  Content-Length parse artifact (`7699933588\r` != pinned) — corrected parser, preflight passed,
+  7.7 GB download in flight with pinned .zst sha check.
+- **Slices rebuilt** from the compact export: 84,681-line prefix is **exactly 4,565,563 B** — the
+  recorded byte size of the `grh_prefix` (recorded byte-identical to the readable edition prefix):
+  strong identity confirmation the slices match the pre-wipe repros. 632,966 prefix 33,633,229 B;
+  904,402 prefix 48,091,906 B. Full compact + readable exports kept decompressed for the
+  full-export rows.
+- **cone_min.py rebuilt from the part-241 recorded spec** (closure over expr/name/level cones,
+  rec rules, inductive all/ctors/levelParams, quot levelParams, binder names; resolved-name-string
+  decl pull for delta; dense renumbering with 0 reserved; scanner-mirrored name resolution
+  `pre=0 -> s else pre ^ "." ^ s`). Generation of ext_cone (line 632,966) + sub_cone (904,402)
+  running (core 3); corroboration checks queued: record counts vs recorded 1,797 / 114,981, and
+  the MANDATORY validation ritual: nat-lit-add thm (line 473) cone must round-trip bean/mean/
+  leanchecker 0/0/0 before any cone verdict is trusted.
+- Battery plans rebuilt: `grh_battery.txt` (rows 1-7b, lanes, measure-no-predictions discipline)
+  and `suth_fixture.txt` (decompression ritual + size/sha re-verification + MemAvailable >= 8.6 GB
+  gate + 4 GB / 2400 s rows).
+- Chain status: CI watch on run 48939693610; p6a variant-A differential: build rc=0, runtest rc=0,
+  mean-corpus-sweep + bean corpora safety net on quiet core 1.
+
+### Part 322 — CI RED at the V5 head: the loop-bad pin crosses the 30 s lane on CI hardware -> table-granular cap variants staged; CI rerunning once to confirm class (01:5xZ)
+
+- Run 48939693610 conclusion: Gate step failed on ONE pin: `local/bad/perf/loop-unfolded-once-bad`
+  expected=reject got=timeout. Everything else green (fueled 266.08 s in-lane, all slow rows
+  honest). Runner physics consistent with history (~1.6x slower than quiet core 1). The rerun
+  (gh run rerun --failed) is in flight to confirm reproducible class vs noise; class is likely
+  real (P-4a1's identical CI failure mode, part 301).
+- Loop-row forensics (PRELIMINARY, core 3, lane envelope 2 GB/30 s): landed **18.71 s**, V5(1M)
+  **21.64 s**, V4a **17.23 s**. The landed head is already EDGE-CASE at CI speed (18.71 x 1.6 ~=
+  30.0 s); ANY global cap increase eats the margin. V5's +16 % => ~34 s CI => timeout. Cap-tuning
+  globally is NOT viable: campaign needs window >= ~100k-1M, loop needs landed-parity retention.
+- New candidates (table-granular caps, scratch `p8v6w/p8v6i/p8v6d` staged from `650a6b3a`, corpus
+  trios in place): exactly ONE memo class raised to 1_000_000, everything else back at 3_000 —
+  wmap/cmap (whnf memos; iota-tower suspect), infer_p (pipeline suspect), dmap/fmap (defeq memos).
+  peel already 200k-landed. Decision pipeline (pre-committed): for each variant measure (a) the
+  loop-bad row (must be ~landed 18.7 s) and (b) the 20k campaign (must COMPLETE, 10/10). A variant
+  passing BOTH goes through the full 227 sweep + five-leg gate + CI round. If NONE passes: V5 stays
+  unlandable -> revert the kernel change (part 301 precedent: records retained, kernel byte-back to
+  the V5-pinned parity blob shape), crowbar 10 M re-scoped per the PRE-AUTHORIZED alternative in
+  the standing decision rule ("the campaign file's own documented -r 200000 invocation", honestly
+  labeled; already measured UNFINISHED 2:08:56 at landed physics), grh battery + Sutherland proceed
+  (they do not depend on the memo mitigation).
+- Landing state: `main = 650a6b3a0d91` currently carries RED CI — procedure demands fix-forward
+  (a green variant) or revert BEFORE any further landing (P6a/P-5d applications are on hold).
+
+### Part 323 — CI failure REPRODUCED on rerun; P6a variant-A differential: verdicts GREEN, walls VOID (memory pressure); cone tool rebuilt + ritual smoke (02:2xZ)
+
+- CI rerun of 48939693610: same failure (loop-bad timeout) — reproducible runner-physics class,
+  not noise. V5 at 1M is confirmed unlandable as-is.
+- **variant_gate chain running** (sh_2691dd657001): p8v6w (wmap/cmap 1M), p8v6i (infer_p 1M),
+  p8v6d (dmap/fmap 1M) — each: loop-bad row (target ~landed 18.7 s) + 20k campaign (must complete).
+  A variant passing BOTH goes to full sweep + gate + CI. If none: revert kernel (part 301
+  precedent) + pre-authorized crowbar re-scope (-r 200000 documented invocation, honestly labeled).
+- **P6a variant-A differential (scratch, vs post-V5 head)**: build rc=0, runtest rc=0,
+  **mean-corpus-sweep rc=0 (all 227 mean pins match bean's expected.tsv)** and bean corpora
+  safety-net **rc=0 all 227 verdicts match** — the conversion is verdict-neutral end-to-end.
+  BUT the walls of that run are VOID as margins: it ran 01:37-02:0x under the memory pressure the
+  (now-killed) first cone_min version created (load 13-14): fueled 366.78 s vs 135.80 control —
+  pure host physics, bean code untouched. Quiet-window re-measure of the four slow rows (and the
+  mean sweep's walls) is required before any P6a landing; verdicts stand.
+- **cone_min.py rebuilt (mmap + lazy-parse, memory-lean)** after the v1 OOM lesson (11 GB hog ->
+  killed; lesson banked). Tool bugs found and fixed on the way (the ones the ORIGINAL tool also
+  hit, per part 241's five-bug record): inductive lines have NO top-level name (names live in the
+  group items — mirrors handle_ind); export line keys are ALPHABETICALLY sorted, so "ie" is not
+  always the first key (`{"app":…,"ie":N}`); thm/def "all" fields carry name ids (must be queued);
+  strict renum (unknown id = loud TOOL BUG, never a phantom). Smoke: nat-lit-add thm (line 473)
+  cone = 473 records (already self-contained). Full ext/sub cone generation queued after the
+  variant measurements (disk IO must not contend).
+
+### Part 324 — TABLE-GRANULAR CAP PICK: whnf-only 1M passes BOTH collision gates (loop 16.61 s, 20k campaign 10/10); fix applied, five-leg gate running; cones rebuilt to the recorded counts (02:4xZ)
+
+- **Variant gate results** (quiet core 1 after the quietgate hold, scratch `p8v6w/p8v6i/p8v6d`, each
+  ONE memo class at 1_000_000, everything else 3_000):
+
+  | shape | raised tables | loop-bad row (2 GB/30 s lane) | 20k fuzz campaign |
+  |---|---|---|---|
+  | landed 3k (2cb8b63) | none | 18.71 s / 733,648 kB rc=1 | UNFINISHED (rc=124, prior parts) |
+  | global 1M (`650a6b3a`, V5) | all | 21.64 s / 999,940 kB rc=1 | finished (parts 316-318) |
+  | **p8v6w** | wmap+cmap (whnf/whnf_core) | **16.61 s / 770,980 kB rc=1** | **12.91 s / 1,003,068 kB rc=0, 10/10 PASS** |
+  | p8v6i | infer_p | 15.49 s / 736,236 kB rc=1 | rc=124, 8/10 (unfinished) |
+  | p8v6d | dmap+fmap (defeq) | 27.10 s / 952,668 kB rc=1 | rc=124, 8/10 (unfinished) |
+
+  Honest note: the landed-3k and global-1M rows were measured on core 3 under the cone-v1 memory
+  pressure (contended); the three variant rows are quietgate core-1 uncontended, same session. The
+  ordering facts that decide (whnf-only BELOW landed; defeq-only above the lane; only whnf-only
+  completes the campaign) are the uncontended ones.
+- **Mechanical pick: whnf-only.** The campaign's eviction cliff lives in the whnf memos; raising
+  them globally is what broke the loop pin, and raising defeq breaks it on its own; infer-only does
+  not help the campaign. p8v6w passes both pre-committed gates, so per part 322's pipeline it goes
+  to the full sweep + five-leg gate + CI round (fix-forward; no revert needed).
+- **Applied to the working copy**: `kernel/kernel.ml` — `memo_cap = 3_000` restored as the default,
+  the two whnf call sites carry the literal `1_000_000` (matching the existing `peel_p … 200_000`
+  table-granular precedent); the P-8 comment rewritten to record the collision law. Five-leg gate
+  launched (carrier sh_2693c6667001, quietgate + `taskset -c 1`): build / runtest / corpora (227
+  pins + printed margins) / ocamlopt / loc. Push and CI only if green.
+- **Cone rebuild VERIFIED against the recorded repros**: `cone_min.py` v2 = mmap + lazy-parse +
+  **VERBATIM** line emission (renumbering dropped: the export's expr space uses id 0 as a REAL expr
+  — `{"ie":0,"sort":1}` — so "reserve 0" collided, and payload-vs-tag confusion had left references
+  un-rewritten while line ids shifted, producing bean's honest "undefined expr id 1" decline).
+  Structural fact that makes it cheap: an export line only references ids defined EARLIER (bean
+  streams top-down), so a cone of line L fits inside the L-line prefix — cones come from the slices,
+  not the 5.17 GB export, which has **94,888,225 lines** (the v1 dict-based pass OOM'd at 12 GB).
+  **ext_cone (line 632,966) = 1,797 records; sub_cone (line 904,402) = 114,981 records** — both
+  EXACTLY the pre-wipe recorded counts.
+- **Validation ritual PASSED**: nat-lit-add thm (line 473) cone = 473 records, byte-identical to the
+  fixture (`cmp` clean → closure complete) and **bean rc=0 / mean rc=0 / leanchecker rc=0**. Ritual
+  also re-taught the protocol erratum (part 1497): leanchecker WITHOUT `--from-export` aborts rc=134
+  even on a good fixture; the flag is mandatory.
 
 ### Part 312 — STOP-AND-ASK (RESOLVED PREEMPTIVELY by OWNER RULING 2026-12-11d; now a measurement-gated landing pipeline, no semantic question outstanding)
 
