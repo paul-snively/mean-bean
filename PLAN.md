@@ -483,25 +483,29 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-12 02:5xZ (parts 310-324), read this first.** **P-8 went through a collision fix:**
-the global `memo_cap 3_000 -> 1_000_000` (landed as `650a6b3a0d91…`) is CI-RED — reproduced on
-rerun: the pinned `local/bad/perf/loop-unfolded-once-bad` (reject) timed out in the 30 s lane on CI
-hardware (~1.6x slower runners; 21.64 s local). **Fix-forward in gate now**: table-granular caps —
-`memo_cap = 3_000` restored, ONLY the whnf memos (wmap/cmap) raised to 1_000_000 at their call
-sites. Measured (quiet core 1): loop row 16.61 s (below the landed-3k 18.71), 20k fuzz campaign
-completes 10/10 in 12.91 s / 1,003,068 kB; infer-only and defeq-only variants fail the campaign leg
-(part 324). V4a (unbounded Hashtbl memos) stays rejected by the cadence-AND-margins rule and banked
-as 11d-pre-cleared fallback via STOP-AND-ASK only. P5 assets rebuilt and VERIFIED against the
-pre-wipe repros: grh exports + slices hash/byte-checked, cone_min.py rebuilt (verbatim emission,
-prefix-slice method) reproducing ext_cone = 1,797 and sub_cone = 114,981 records exactly; the
-cone ritual passed bean/mean/leanchecker 0/0/0 (leanchecker needs `--from-export`). Gap tags: zero.
-Chain: five-leg gate at the whnf-only head (running) -> describe/bookmark/push (HTTPS-token
-fallback)/CI green -> P6a quiet-window margin re-measure + landing (verdicts already green,
-227/227 both tiers) -> P-5d (deferred patch banked) -> 200k probe then crowbar 10 M at the final
-head -> grh battery -> Sutherland -> upstream STOP-AND-ASK (drafts on HOLD, claims need refresh at
-the final head) -> final verification. Owner rulings in force: 11a (invariant auditability), 11b
-(conversions land before DONE), 11c (order: perf -> P6a -> P-5d -> crowbar-at-final-head), 11d
-(constructors are not sins; invariants govern).
+**AS OF 2026-12-12 04:0xZ (parts 310-328), read this first.** **P8b LANDED AND CI-GREEN:
+`main = 609413da47bb06ab36b62dbd6103c0e3afec6917` — table-granular memo caps (`memo_cap = 3_000`
+default, only the whnf memos at 1_000_000).** The global 1M head (`650a6b3a`, kept in history as
+`p8v5_archive`) is CI-red and stays so: it put the pinned `loop-unfolded-once-bad` reject past the
+30 s lane on runner hardware. Measured pick (quiet core 1): whnf-only loop row 16.61 s (below the
+landed-3k 18.71) and the 20k fuzz campaign completes 10/10 in 12.91 s / 1,003,068 kB, while infer-only
+and defeq-only fail that leg (part 324). Five-leg gate green (227/227; fueled 144.48 s / 2,762,320 kB;
+locgate 922/524/1,446/1,560) and CI green (run 48952679364). Pushed FAST-FORWARD
+(`650a6b3..609413d`) via the HTTPS-token fallback after importing the red commit and parenting on it
+(no force, no history rewrite — part 325). V4a (unbounded Hashtbl memos) stays rejected by the
+cadence-AND-margins rule and banked as 11d fallback via STOP-AND-ASK only. P5 assets rebuilt and
+VERIFIED against the pre-wipe repros (exports + slices hash/byte-checked; cone_min rebuilt — ext_cone
+1,797 records, sub_cone 114,981 records; cone ritual bean/mean/leanchecker 0/0/0; leanchecker needs
+`--from-export`). Gap tags: zero. **Measurement-integrity correction on file (part 326): the earlier
+"P6a differential" measured the unmodified head; P6a variants have since been rebuilt, compile green,
+and their differentials are running (mean ledger 142 -> A 140 / B 138).** Chain: P6a landing decision
+-> P-5d (patch banked) -> 200k probe -> crowbar 10 M at the final head -> grh battery -> Sutherland
+-> upstream STOP-AND-ASK (drafts on HOLD, claims need refresh at the final head) -> final
+verification. Environment note: `strata-host` was measured at 49.8 GB RSS / ~400 % CPU during the gate
+window — owner infrastructure, untouched, but it eats the headroom the heavy legs want (MemAvailable
+~11 GB). Owner rulings in force: 11a (invariant auditability), 11b (conversions land before DONE),
+11c (order: perf -> P6a -> P-5d -> crowbar-at-final-head), 11d (constructors are not sins; invariants
+govern).
 Historical status (2026-12-11 11:4xZ, parts 283-309) follows. The purity-endgame STOP-AND-ASK is CLOSED
 by the owner ruling of 2026-12-11: auditability by invariant, Classes A (validated caches) and C (confined
 construction) sanctioned; ledger = bounded audit, not a zero wall; Class B (5 dynamic-wind refs) stays queued
@@ -13806,6 +13810,210 @@ fuzz_campaign design as the head A/B reference (unchanged range 200000):
   fixture (`cmp` clean → closure complete) and **bean rc=0 / mean rc=0 / leanchecker rc=0**. Ritual
   also re-taught the protocol erratum (part 1497): leanchecker WITHOUT `--from-export` aborts rc=134
   even on a good fixture; the flag is mandatory.
+
+### Part 325 — **P8b LANDED: table-granular caps (whnf-only 1M). Five-leg gate green; pushed FAST-FORWARD `650a6b3..609413d` (no history rewrite); strata-host memory hazard measured (03:3xZ)**
+
+- **Five-leg gate at the whnf-only head (5.4.0, quietgate + core 1): all five legs rc=0.** build,
+  runtest, corpora (**all 227 pinned fixtures match**, loop-bad reject pin included), ocamlopt (bare,
+  binary 3,481,512 B), loc-check. In-lane margins: **fueled 144.48 s / 2,762,320 kB**, grind 21.63 /
+  1,157,084, deep-n21 69.36 / 1,159,180, pair-n7 79.09 / 1,816,648; deep-n36 600.09 / 1,934,900 and
+  pair-n21 600.10 / 3,012,296 honest lane timeouts. Vs the V5 gate (fueled 161.14 / 3,618,028) the
+  whnf-only shape is 10 % faster and 24 % leaner on the biggest margin row; vs the pre-V5 landed
+  control (135.80 / 2.79 GB) it is +6 % wall at the same RAM — cadence AND margins hold.
+- locgate green: kernel 922/1,550, bean tier 524/760, kernel+bean 1,446/2,000, kernel+mean
+  1,560/2,000 (code-only binding; raw 1,930/2,075 reported). Audited purity ledger unchanged:
+  kernel 32 / bean 98 / mean 142.
+- **Landing mechanics (lesson: no force-push was needed).** The V5 commit had been *rewritten*
+  locally (PLAN edits) after being pushed out-of-band, so main's local and remote lines had split
+  into divergent twins. Procedure that kept history honest: (1) `git fetch <https-token-url>
+  main:p8v5_archive` (SSH `jj git fetch` still dead) brought `650a6b3a` back into jj's view; (2)
+  `jj new p8v5_archive` + restoring the two edited files produced a **descendant** commit; (3) tree
+  identity PROVEN: `jj diff --from bd80e6a7 --to @` = 0 files changed — the gate-measured tree byte
+  for byte; (4) `jj abandon` of the divergent twin (its tree was identical, and 650a6b3a survived as
+  `p8v5_archive`), `jj bookmark set main -r @` then needed no `--allow-backwards`, and the push went
+  fast-forward: **`650a6b3..609413d`. main = `609413da47bb06ab36b62dbd6103c0e3afec6917`.**
+- **Environment hazard measured (owner infrastructure, untouched):** `strata-host` (Strata engine,
+  `strata --serv…-cuda-cuda13`) held **49.8 GB RSS at ~400 % CPU** across the gate window and is the
+  source of the load-11 figures quietgate held on (11 holds before the quiet window). It moved no
+  verdict (227/227 matched) but threatens the remaining heavy legs: crowbar 10 M wants MemAvailable
+  >= 7 GB and Sutherland >= 8.6 GB, against ~11 GB available now. Every heavy leg keeps its
+  MemAvailable preflight; restarting strata-host is the owner's call, not mine.
+- In flight: CI watch on the `609413da` run (sh_2696102e6001); P6a variant-A differential re-run at
+  the new head (sh_26964a190001).
+
+### Part 326 — MEASUREMENT-INTEGRITY CORRECTION: the "P6a variant-A differential" of part 323 measured the UNMODIFIED head — the conversion was never in those trees (03:4xZ)
+
+- While re-staging P6a at the new head, the differential died LOUDLY in `dune build` on a type error
+  in my reconstructed `mean_shared` conversion (`ds := NM.add d () !ds` used the String-keyed module
+  for the int-keyed closure table). Investigating produced the real finding: the `p6a` and `p6ab`
+  scratch trees behind part 323's "green" differential had mean-tier files **byte-identical to the
+  head** (`diff` empty). So part 323's claim "the conversion is verdict-neutral end-to-end" is
+  **VOID**: it validated the head against itself. Verdicts recorded from it are still valid *for the
+  head*; nothing was learned about P6a. The prepared `/tmp/p6a_shared_backup.ml` was an abandoned,
+  never-compiled attempt (hence the type error) and is retired from the pipeline.
+- **What P6a actually is** (audited against the head's source): a mean-SCANNER-tier conversion.
+  Variant A = the cold name-ordinality table `sc.name_ord` -> `Map.Make(String).t ref`; its 4 sites
+  (field type, creation, the `"Nat"` lookup, the declare-own-names iter) are the COMPLETE use set
+  (grep-verified). Variant B = A plus the per-declaration closure tables `seen`/`cts` ->
+  `Map.Make(Int)` / `Set.Make(String)`. `mean_shared.ml` is out of scope for P6a (its
+  `name_ord_g`/`dangling`/`ds` tables are a separate future increment; note mean code-only LOC would
+  creep with either variant, budget-free but recorded).
+- **Static ledgers measured at `609413da`** (purity_scan, comment-free code): head mean **142**
+  occurrences / 638 code-only; **variant A 140 (−2) / 639**; **variant B 138 (−4) / 641**. These
+  REPLACE the earlier static guesses (−6 / −8), which had assumed the retired shared-file conversion.
+  kernel 32/922 and bean 98/524 are untouched by both variants.
+- Carrier `p6a_restage.sh` now encodes the corrected variant definitions, refuses to run if the
+  swapped scanner comes out `IDENTICAL-BAD` (the exact failure mode that produced part 323's void
+  result), and prints the static ledger for every re-staged tree. Variant-A differential (real this
+  time) is running: build -> runtest -> mean-corpus-sweep 227 mean pins -> bean corpora 227.
+
+### Part 327 — P6a variants made REAL: three compile failures traced to never-compiled prepared files; both variants now build green at `609413da`, differentials running (03:5xZ)
+
+- Re-running the "prepared" P6a variants exposed three successive compile errors, all in files that
+  had **never been compiled**:
+  1. the `mean_shared` variant (retired): `ds := NM.add d () !ds` used the String-keyed module for the
+     int-keyed closure table — type error. That file was an abandoned attempt, not variant A.
+  2. `name_ord : (string, int) NM.t ref` — **`Map.Make(Ord)` produces `type 'a t`: one parameter, the
+     VALUE type.** House style is bean's: `string IM.t ref` / `int NM.t ref` (`bean_scanner.ml:125`).
+  3. `!sc.name_ord` parses as `(!sc).name_ord`; the correct form — again bean's house style
+     (`bean_scanner.ml:147`) — is `!(sc.name_ord)`.
+- Fixed prepared variants live in `/tmp/opencode/beanv6/p6a_prep/mean_scanner_variant{A,B}.ml`.
+  **Both compile: build rc=0** at head `609413da` (scratch `p6a2`, `p6ab2`). Pipeline rule added: a
+  scratch tree is not a "variant" until (a) `cmp` proves its swapped file differs from the head and
+  (b) `dune build` is rc=0 — the two checks whose absence produced part 326's void differential.
+- **Static ledgers re-measured with the compiling files** (purity_scan, comment-free code): mean head
+  142 occ / 638 code-only -> **variant A 140 (−2) / 639**, **variant B 138 (−4) / 641**; kernel 32/922
+  and bean 98/524 untouched. Mean code-only LOC rises (639/641 vs 638) — inside the mean footprint
+  budget (kernel+mean 1,560 -> 1,561/1,563 of 2,000), recorded rather than hidden.
+- Semantics watch recorded for the verdict legs: `Map.fold`/`Set.fold` iterate in KEY order rather
+  than insertion order, so variant B changes the traversal order of the ctor-closure worklist.
+  Verdicts must be proven unchanged by the 227 mean pins + the bean corpora safety net, not assumed.
+- In flight: CI watch on `609413da` (sh_2696102e6001); P6a differentials A then B (sh_2696890de001),
+  quiet core 1 uncontended.
+
+### Part 328 — **CI GREEN at `609413da` (run 48952679364, conclusion=success): the loop pin holds on CI hardware; P8b landing COMPLETE (04:0xZ)**
+
+- The gate step on the runner reports **`corpcheck: all 227 pinned fixtures match`** — including
+  `local/bad/perf/loop-unfolded-once-bad`, which timed out at the global-1M head in both attempts of
+  run 48939693610. The table-granular shape is confirmed on CI physics, not just locally.
+- The run's only annotation is the recurring benign one (`sudo … exit code 100` while re-synchronizing
+  apt indexes, then success) — same class as every green run before it.
+- **Landing status: P8b (whnf-only 1M) is landed, gate-green and CI-green at
+  `main = 609413da47bb06ab36b62dbd6103c0e3afec6917`.** The CI-red V5 commit remains in history as
+  `p8v5_archive` (`650a6b3a`). Gap tags remain zero; locgate and the purity ledger are as recorded in
+  part 325.
+- Next in the owner's 11c order: P6a landing decision (differentials in flight), then P-5d, then the
+  200k probe -> crowbar 10 M at the final head, then the grh battery, Sutherland, and the upstream
+  STOP-AND-ASK.
+
+### Part 329 — Prep round while the P6a differentials measure: P-5d made an asserted-unique scripted edit, grh battery made runnable and dry-validated (04:2xZ)
+
+- **P-5d is now mechanical**: `/tmp/opencode/harness/p5d_apply.py` applies the two rewrites
+  (`norm` -> tail-recursive `norm_go`; `cmp` -> first-difference `cmp_go` early exit) with each anchor
+  asserted to match **exactly once** and an idempotence guard that aborts on a second application
+  (verified: `ANCHOR 1 matched 0 times … aborting`). Anchors confirmed present in the head's
+  `bean/bean_backend.ml` (lines 32 and 47-49). Static ledger on a patched copy: **occurrences −3**
+  (the recorded 98 -> 95 expectation) and **+3 code lines** (bean tier 524 -> ~527 of 760). Semantics
+  unchanged: `cmp_go` returns the first differing limb exactly as the old top-down loop kept the first
+  non-zero, and both rewrites are proper tail calls, so deep limb counts do not grow the stack.
+- **grh battery is runnable**: `grh_battery.sh` (outer: quietgate + `taskset -c 1` over the whole
+  battery) + `grh_battery_inner.sh` (rows 1, 2, 3, 4, 5, 6, 7, 7b; bean at 2 GB/600 s, mean rows that
+  historically needed the 4 GB envelope run at 4 GB **labelled as such**, lean controls at the official
+  4 GB sweep envelope). Every row logs `rc / wall / peak-kB / ulimit / label / first-90-bytes-of-msg`
+  to `/tmp/opencode/p5/battery/rows.tsv` — exit codes only, no prediction baked in. Fixed before
+  running: the lean rows must carry **`--from-export`** (part 324's abort class), and the first draft's
+  self-recursive quietgate was split into outer/inner. Dry validation on the nat-lit cone: bean rc=0
+  peak 6,680 kB; lean rc=0 with the message "Lean default kernel accepts the solution" ✓ plumbing good.
+- Host inventory for the heavy legs: 215 GB free (Sutherland needs ~62 GB decompressed ✓);
+  MemAvailable ~11 GB against strata-host's 49.8 GB hold (crowbar preflight >= 7 GB, Sutherland
+  >= 8.6 GB stay mandatory).
+
+### Part 330 — Final-verification audit sheet + upstream YAML refresh list banked (prep, 04:4xZ)
+
+- `/tmp/opencode/harness/final_verification_checklist.md` now holds (A) the DONE-condition table with
+  each criterion's current measured evidence at `609413da` — gap tags 0; kernel 922/1,550; bean tier
+  524/760 (P-5d projects ~527); kernel+bean 1,446/2,000; kernel+mean 1,560/2,000 (P6a projects
+  1,561/1,563); 227/227 pins; runtest rc=0; bare ocamlopt 3,481,512 B; CI green (48952679364) — and
+  the two OPEN rows (P5 torture outcomes; upstream drafts awaiting the owner's decision); and (B) the
+  eight stale fields in `upstream-draft/checkers/{bean,mean}.yaml` that must be rewritten from
+  final-head measurements (head lineage, purity ledger, footprint as code-only-binding/raw-reported,
+  202 -> 227 pins, slow-lane walls, campaign claims, divergence disclosures, and the draft's own
+  "no un-labelled old-head numbers" rule). Both drafts parse as YAML today; nothing is published
+  without the owner's sign-off.
+
+### Part 331 — P6a differentials REAL and GREEN for BOTH variants (227/227 mean pins, 227/227 bean pins); same-session head control sweeping now (05:0xZ)
+
+- With the compile-fixed variants (`p6a2` = A, `p6ab2` = B), both legs pass end to end:
+  **build rc=0, runtest rc=0, `mean-sweep: 227 fixtures, 0 divergences from bean pins`,
+  corpcheck "all 227 pinned fixtures match" (corpora-rc=0)** — the P6a conversion is verdict-neutral
+  in both forms, now actually measured (unlike part 323's void run).
+- Mean-side walls/peaks (harness lanes: default 2 GB/30 s, slow-ok 6 GB/600 s — every row in-lane):
+
+  | slow-ok row | variant A | variant B |
+  |---|---|---|
+  | fueled-chain | 205.35 s / 2,886,160 kB | 201.09 s / 2,981,716 kB |
+  | grind-ring-5 | 30.59 s / 1,319,772 | 30.42 s / 1,378,680 |
+  | deep-n21 | 89.69 s / 1,183,464 | 90.61 s / 1,189,228 |
+  | pair-n7 | 114.40 s / 2,247,460 | 116.53 s / 2,222,604 |
+  | whole sweep sum | 1,704.82 s / 17,562,968 kB | 1,703.87 s / 17,701,776 kB |
+
+  A and B are within measurement noise of each other (< 2 % on every row).
+- **Judgment needs the control**: the same-session unmodified-head mean sweep is running now
+  (`p6actl`, tree re-archived from `609413da` with head mean files verified by `cmp`, carrier
+  sh_269d2e4c5001). Part 324's rule applies — cross-session deltas are not decision-grade. Pick
+  rule after the control: any variant whose margins breach the control's cadence or any lane stays
+  scratch; if both hold, land **variant A** (fewer moving parts, −2 occurrences vs −4, per ruling 11d).
+- Bean-side physics are untouched by P6a (kernel and bean tiers unchanged; the corpora leg is the
+  safety net and it is green for both).
+
+### Part 332 — Host memory pressure is a real trend: strata-host 49.8 -> **51.3 GB RSS**; heavy carriers now carry memory floors (05:1xZ)
+
+- `strata-host` grew from 49,812,952 kB (part 325) to **51,280,928 kB** at 266 % CPU, and
+  MemAvailable fell from ~11 GB to **7 GB** while the control mean sweep runs (`mean.exe` measured
+  2,888,204 kB at 99.9 % CPU). Owner infrastructure — I am not touching it — but the trend directly
+  eats the headroom the crowbar (>= 7 GB) and Sutherland (>= 8.6 GB) legs need.
+- Carriers now refuse to measure in a hostile envelope instead of producing contaminated walls:
+  `grh_battery_inner.sh` gained a `memfloor` guard sized to each row's own ulimit (`kb/1e6 + 1` GB),
+  waiting in 30 s steps with loud `memfloor: MemAvailable …` lines and giving up after 40 tries
+  (rows are then recorded `SKIPPED memfloor`, never silently measured under pressure);
+  `probe_200k.sh` gained a 6 GB floor with rc=3 hold; `crowbar_10m.sh` already held at >= 7 GB.
+- This is not a lane or budget change — the envelopes are untouched; the change is only that a leg
+  waits (or declines) rather than measuring into thrash. No stop condition is engaged.
+- In flight: the same-session P6a head control mean sweep (`p6actl`, sh_269d2e4c5001).
+
+### Part 333 — P6a DECIDED and applying: control shows parity for both variants; **variant A picked mechanically**; working-copy five-leg gate running (05:3xZ)
+
+- **Same-session control** (`p6actl`, tree re-archived from `609413da`, mean files `cmp`-identical to
+  the head; `mean-sweep: 227 fixtures, 0 divergences`, rc=0):
+
+  | mean row | control (head) | variant A | variant B |
+  |---|---|---|---|
+  | fueled-chain | 206.52 s / 2,887,828 kB | **205.35 / 2,886,160** | 201.09 / 2,981,716 |
+  | grind-ring-5 | 30.86 s / 1,380,948 | **30.59 / 1,319,772** | 30.42 / 1,378,680 |
+  | deep-n21 | 89.47 s / 1,185,792 | **89.69 / 1,183,464** | 90.61 / 1,189,228 |
+  | pair-n7 | 114.18 s / 2,224,044 | **114.40 / 2,247,460** | 116.53 / 2,222,604 |
+  | whole-sweep sum | 1,705.88 s / 17,618,536 kB | **1,704.82 / 17,562,968** | 1,703.87 / 17,701,776 |
+
+  Every variant row is inside ~1 % of the control except B's fueled pair (−2.6 % wall, +3.4 % peak).
+  **No cadence or margin breach, every row in-lane, 227/227 pins in both tiers for both variants.**
+- **Pick: variant A** by the pre-committed rule (both green -> prefer fewer moving parts; A is −2
+  purity occurrences vs B's −4, per ruling 11d), and A is also the closest to control parity of the
+  three sweeps. B stays recorded as a measured, viable alternative — the closure-table conversion is
+  proven verdict-neutral if a later increment wants it.
+- Applied to the working copy: `mean/mean_scanner.ml` = the compile-verified variant-A file
+  (`module NM = Map.Make (String)`, `name_ord : int NM.t ref`, `ref NM.empty`, two `!(sc.name_ord)`
+  use sites). Audited ledger at the working copy: kernel 32/922, bean 98/524, **mean 140/639** — the
+  same numbers the scratch tree measured.
+- **Five-leg gate on the working copy is running** (sh_269f15372001, quietgate + core 1). Landing
+  only on five greens.
+- **jj-lineage hazard spotted and pre-planned (no new risk taken):** pushing `609413da` and then
+  continuing to edit `@` rewrote the pushed commit again (local main is now `edec4ede`, a rewrite of
+  the pushed `609413da`), so a naive next push would be non-fast-forward again. Procedure, identical
+  to part 325 and to be executed only AFTER the gate finishes (jj file operations during the gate
+  would contaminate the measurement): fetch remote main into a bookmark, `jj new` on it, restore the
+  intended files, prove tree identity with `jj diff --from <rewritten> --to @ = 0 files`, abandon the
+  rewritten twin, move main, push by hash. Lesson to bank: after a push, start a NEW change instead of
+  leaving records in the pushed one.
 
 ### Part 312 — STOP-AND-ASK (RESOLVED PREEMPTIVELY by OWNER RULING 2026-12-11d; now a measurement-gated landing pipeline, no semantic question outstanding)
 

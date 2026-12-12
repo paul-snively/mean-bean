@@ -54,13 +54,17 @@ module Scan (B : Kernel.BACKEND) = struct
   (* per-fragment meta for the dep-closure walk (filled by add_expr) *)
   let consts_t = Hashtbl.create 8192 and refs_t = Hashtbl.create 8192
 
+  (* P6a (P-5b pattern): COLD name-ordinality tables as pure maps in refs — exact string keys,
+     first-wins semantics preserved. HOT id-keyed consts_t/refs_t stay Hashtbl (P-5c measured
+     hot-table allocation tax: mean ingest carries ~93M fragments). *)
+  module NM = Map.Make (String)
   type t = { names : Names.t; lvls : Lvls.t; exprs : Exprs.t; mutable env : K.Env.t;
              mutable ord : int; mutable watermark : int; mutable drained : int;
-             name_ord : (string, int) Hashtbl.t }
+             name_ord : int NM.t ref }
   let create () =
     let sc = { names = Names.create (); lvls = Lvls.create (); exprs = Exprs.create ();
                env = K.Env.empty; ord = 0; watermark = 0; drained = 0;
-               name_ord = Hashtbl.create 8192 } in
+               name_ord = ref NM.empty } in
     (* Lean name id 0 = anonymous binder: referenced, never emitted as `in` *)
     Names.set sc.names 0 "";
     (* level 0 is implicit Zero *)
@@ -221,7 +225,7 @@ module Scan (B : Kernel.BACKEND) = struct
       Exprs.get sc.exprs (jnum (fld k b)) "expr" in
     let binder mk b = mk (Names.get sc.names (jnum (fld "name" b)) "name") (eb b "type") (eb b "body") in
     let natlit v =
-      (match Hashtbl.find_opt sc.name_ord "Nat" with Some o -> help sc o | None -> ());
+      (match NM.find_opt "Nat" !(sc.name_ord) with Some o -> help sc o | None -> ());
       if not (nat_gate sc) then raise (Scan "Nat literal before genuine Nat is in the environment");
       (* mean claims every decimal literal: Zarith carries the value *)
       match B.mk_nat_lit (jstr v) with
@@ -263,7 +267,7 @@ module Scan (B : Kernel.BACKEND) = struct
   let try_num j k = (try jnum (fld k j) with Scan _ -> -1)
   let reg sc lnum kind jd own structural roots =
     sc.ord <- sc.ord + 1; let o = sc.ord in
-    List.iter (fun n -> if not (Hashtbl.mem sc.name_ord n) then Hashtbl.replace sc.name_ord n o) own;
+    List.iter (fun n -> if not (NM.mem n !(sc.name_ord)) then sc.name_ord := NM.add n o !(sc.name_ord)) own;
     ignore (Shared.register o lnum kind jd own (structural @ frag_closure roots))
   let reg_simple sc lnum kind v extra =
     let n = Names.get sc.names (jnum (fld "name" v)) "name" in
