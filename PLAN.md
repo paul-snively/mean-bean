@@ -483,31 +483,42 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-12 06:0xZ (parts 310-334), read this first.** **P6a LANDED: `main =
-fc11620378ff47c87702e0a3915fede10fcce3e9`** — mean cold `name_ord` as `int Map.Make(String).t ref`
-(four sites, first-wins preserved, hot tables deliberately untouched per P-5c); gate green all five
-legs (227/227 pins, 4 suites 21+21+7+15, bare ocamlopt 3,481,512 B, locgate 922/524/1,446/**1,561**
-code-only); pushed fast-forward `609413d..fc11620` through the reusable `land_on_remote.sh` identity-
-proven recovery (part 334); CI GREEN (run 48969837100, part 335: corpcheck 227/227 + locgate GREEN
-on-runner). Same-session control differential: variants A and B
-both `227 fixtures, 0 divergences` + bean 227/227, every row within ~1 % of control; A picked
-mechanically (−2 purity occurrences vs −4, closest control parity), B recorded as a proven verdict-
-neutral alternative (part 331/333). Audited ledger: kernel 32/922, bean 98/524, **mean 140/639**.
-Habit now enforced: after every push `jj new` so the pushed commit is never rewritten (the part-325/
-333 divergence recovery lives in `land_on_remote.sh`, banked in Strata). **P8b remains landed beneath
-this head** (`609413da`: table-granular memo caps — `memo_cap = 3_000` default, whnf memos at
-1_000_000; CI green run 48952679364). The global 1M head (`650a6b3a`, bookmark `p8v5_archive`) is
-CI-red and stays so: it put the pinned `loop-unfolded-once-bad` reject past the 30 s lane on runner
-hardware; whnf-only loop row 16.61 s, 20k fuzz campaign 10/10 in 12.91 s (part 324). V4a (unbounded
-Hashtbl memos) stays rejected by the cadence-AND-margins rule and banked as 11d fallback via
-STOP-AND-ASK only. P5 assets rebuilt and VERIFIED (exports + slices hash/byte-checked; cone_min —
-ext_cone 1,797 records, sub_cone 114,981 records; cone ritual 0/0/0; leanchecker needs
-`--from-export`). Gap tags: zero. Chain now: **P-5d differential at the new head (in flight, `p6c`)**
--> P-5d landing -> 200k probe -> crowbar 10 M at the final head -> grh battery (carriers built, with
-`memfloor` guards — part 332: `strata-host` grew to 51.3 GB RSS, MemAvailable ~7 GB) -> Sutherland ->
-upstream STOP-AND-ASK (drafts on HOLD, refresh list banked) -> final verification. Owner rulings in
-force: 11a (invariant auditability), 11b (conversions land before DONE), 11c (order: perf -> P6a ->
-P-5d -> crowbar-at-final-head), 11d (constructors are not sins; invariants govern).
+**AS OF 2026-12-12 12:0xZ (parts 340-347), read this first.** **OWNER RULING 2026-12-12a (part 347)
+now governs everything: neither bean nor mean may decline anything leanchecker accepts; the only allowed
+failure is a resource constraint; no built-in constant limits anywhere; bean may OOM; mean's only
+limitation is its memory and "give it more memory" must always be the answer; mean streams, uses the
+configured cores, relinquishes memory ASAP, ~2 GB target on the 17M-line export.** Part 347 holds the
+full inventory (12,000 recursion guard; Nat dec_cap/pow/shift feasibility guards; the N_unclaimed concept;
+indexed-inductive flat recursors; ofList claims; mean-side guards; the 904,402/sub_cone reject-vs-lean-accept
+divergence) and the drift post-mortem. Sutherland is measured at `ae27ea1` (parts 345-346: bean guard-decline
+at 2316.77 s OR timeout on rep [124] — the guard sits within 3.5 % of the wall, further evidence the guard
+is wrong; mean 134, rep-confirmed; leanchecker panic-OOM) — the measurements stand, the limits behind them
+are being retired. REMAINING SEQUENCE: **P9a (remove the guards; heap-based deep evaluation; zero-flip
+differential) -> P9b (flat recursors over indexed inductives + ofList + surrogate audit) -> P9c (cure the
+904,402 divergence) -> P9d (mean relinquishment + cores + verdict-ladder on Sutherland + 2 GB grh-compact)
+-> P9e (battery re-measure, drafts re-derived) -> publication STOP-AND-ASK (part 347 Q1-Q3 included) ->
+final verification -> DONE.** Nothing lands before the P9a differential proves zero pin flips. STOP-AND-ASK
+Q1-Q3 open. Ledger unchanged: kernel 32/922, bean 95/527, mean 140/639; gap tags zero; gate + CI green at
+`ae27ea1`; publication HOLD stands.
+
+**AS OF 2026-12-12 07:4xZ (parts 310-339).** **P-5d LANDED: `main =
+ae27ea119fe84526f621b074dd8607ad542dae49`** — bean Nat `norm` -> tail-recursive `norm_go`, `cmp` ->
+first-difference early-exit `cmp_go` (0 ref cells; 300k-case combinatorial equivalence proof, part
+338); bean purity occurrences 98 -> **95**, tier 524 -> **527**/760; gate five-greens (227/227 pins,
+kernel+bean 1,449, kernel+mean 1,561); plain fast-forward `fc11620..ae27ea1` (no divergence — the
+jj-new habit held), remote confirmed. Beneath it: **P6a** (`fc116203`: mean cold `name_ord` as
+`int Map.Make(String).t ref`; mean 140/639; CI green run 48969837100) and **P8b** (`609413da`:
+table-granular memo caps; CI green run 48952679364). The global 1M head (`650a6b3a`, bookmark
+`p8v5_archive`) stays CI-red (loop-reject pin past the 30 s lane on runners); V4a stays rejected via
+the cadence-AND-margins rule (11d fallback only via STOP-AND-ASK). Audited ledger at the head: kernel
+32/922, bean 95/527, mean 140/639. Gap tags: zero. **Final-head P5 sequence in flight: crowbar 200k
+probe (prerequisite) + CI watch** -> crowbar 10 M (4 h, >= 7 GB floor; non-completion -> STOP-AND-ASK)
+-> grh battery (rows 1-7b, memfloor-guarded carriers) -> Sutherland (`suth_run.sh`, size+sha asserts
+before any row; MemAvailable >= 9 GB) -> upstream STOP-AND-ASK (drafts on HOLD, refresh list banked)
+-> final verification. Host watch-item: `strata-host` ~50 GB RSS owner infrastructure, untouched; all
+heavy carriers now refuse to measure below their memory floors (part 332). Owner rulings in force: 11a
+(invariant auditability), 11b (conversions land before DONE), 11c (order: perf -> P6a -> P-5d ->
+crowbar-at-final-head), 11d (constructors are not sins; invariants govern).
 Historical status (2026-12-11 11:4xZ, parts 283-309) follows. The purity-endgame STOP-AND-ASK is CLOSED
 by the owner ruling of 2026-12-11: auditability by invariant, Classes A (validated caches) and C (confined
 construction) sanctioned; ledger = bounded audit, not a zero wall; Class B (5 dynamic-wind refs) stays queued
@@ -14111,6 +14122,535 @@ fuzz_campaign design as the head A/B reference (unchanged range 200000):
   now also tested. Ran on **core 3** (no contention with the gate); pure Stdlib, `ocaml` script.
   Two OCaml-5.4 gotchas fixed on the way: `Random.make` is gone (use `Random.init`) and
   **`Random.int 0` raises `Invalid_argument`** (guard zero-length cases).
+
+### Part 339 — **P-5d LANDED: `main = ae27ea119fe84526f621b074dd8607ad542dae49`** — gate five-greens, plain fast-forward; CI watch + crowbar 200k probe at the final head started (07:4xZ)
+
+- Working-copy five-leg gate (5.4.0, quietgate + core 1): **all rc=0.** runtest 4 suites (21+21+7+15);
+  corpora **all 227 pinned fixtures match**; bare ocamlopt 3,481,680 B; locgate **bean tier 527/760**
+  (+3 exactly as projected), kernel 922/1,550, kernel+bean **1,449**/2,000 (raw 1,935), kernel+mean
+  1,561/2,000. Bean walls in-lane: fueled 148.23 s / 2,821,992 kB (+1.2 % vs the P6a control gate —
+  noise), grind 21.99, deep-n21 58.58, pair-n7 79.76; deep-n36/pair-n21 stay honest 600 s timeouts.
+- Landing used the **plain path** (no divergence — main was the untouched pushed `fc116203` and the
+  work was its child): `jj describe --stdin` from the completed `describe_p5d.txt` -> bookmark advance
+  -> `git push` by hash: **`fc11620..ae27ea1` fast-forward**, confirmed by the API. `jj new` run
+  immediately after; the next habit held with zero recovery needed.
+- **Final-head P5 sequence now in flight:** CI watch on the `ae27ea1` run (sh_26a683493001) and the
+  **crowbar 200k prerequisite probe** (sh_26a683493002: memfloor 6 GB, quiet core 1, `-r 200000`,
+  1200 s wall, streaming out/time logs). If the probe COMPLETES with honest margins, the 10 M
+  campaign (4 h window, >= 7 GB floor) is authorized at this same head; if it declines, STOP-AND-ASK
+  before launching 10 M.
+- Purity ledger at the landed head: kernel 32/922, **bean 95/527**, mean 140/639. Gap tags: zero.
+  Chain left: crowbar 10 M -> grh battery -> Sutherland -> upstream STOP-AND-ASK -> final
+  verification.
+
+### Part 340 — Crowbar 200k prerequisite probe COMPLETES at the final head (10/10 PASS, 33.93 s, 1.47 GB); 10 M campaign launched (07:5xZ)
+
+- Same-session prerequisite (part 324 rule) at `ae27ea1` (working copy proven code-identical to main:
+  `jj diff --from main --to @` shows only PLAN.md): **rc=0, `passes=10`, FAIL=0** — including both
+  historically heavy tests `differential-iota-lit` and `pipeline-inductive-proj` — **33.93 s wall,
+  1,469,912 kB peak**, uncontended quiet core 1, well inside the 1200 s window. Completion gate met ->
+  the 10 M campaign is authorized at this head.
+- Carrier bug fixed on the way: `probe_200k.sh` redirected its build log before `mkdir` (cosmetic
+  rc=1 line; the campaign row itself measured cleanly); `crowbar_10m.sh` wasn't executable (relaunched
+  via `zsh`). Freshness proven: the 10 M carrier rebuilt `fuzz_campaign.exe` (rc=0, 07:51:28, newer
+  than the P-5d source at 07:47 — a `jj` mtime touch made dune rebuild; content unchanged).
+- **10 M campaign in flight** (sh_26a6e98ce001): MemAvailable floor 7 GB held (11 GB at launch),
+  quietgate + core 1, `timeout 14400`, streaming `> crowbar_10m.out 2> crowbar_10m.err`, never through
+  a pipe. Expect ~22 min if laws families dominate at 10 M the way they scale from 200k; rc=124 at 4 h
+  would be an honest non-completion outcome to report (not a wrong verdict).
+- In flight: CI watch on `ae27ea1` (sh_26a683493001) — remote, does not contend with core 1.
+- Prep (core 3, no contention): grh `challenge.ndjson` decompressed early (354,827,875 B, sha256
+  `20eb99a0…` == the refetch.log export pin) — battery row 6 now runs straight to measurement.
+
+### Part 341 — **Crowbar 10 M at the final head: rc=0, 10/10 PASS, 150.16 s, 4,460,824 kB peak** (08:2xZ); grh battery launched next
+
+- The owner-ruling-11c crowbar leg (once, at `ae27ea1`, after P8b+P6a+P-5d): quiet-gated 7 load-holds
+  then uncontended on core 1, `timeout 14400` window used 150 s of it. **Every law/differential/pipeline
+  family passed 1,000,000 runs each** — `passes=10, FAIL=0`, exit 0, signals 0, swaps 0.
+- Peak RSS 4.46 GB (vs 1.47 GB at the 200k probe): the campaign runs in the host envelope by design
+  (no ulimit on this family), and the 11 GB MemAvailable launch floor covered it. No ulimit-crash class
+  (134) appeared. This is the campaign evidence for DONE row 10, part 1.
+- **grh battery launching now** (rows 1-7b per `grh_battery_inner.sh`, 2 GB/600 s bean rows, 4 GB
+  envelope where the records demand it, lean controls with `--from-export`, all behind memfloors).
+
+### Part 342 — **CI GREEN at `ae27ea1` (run 48978920272, ci-watch-rc=0): P-5d landing fully closed (08:3xZ)**
+
+- On-runner evidence: suites "Test Successful" (21+21+…), **`corpcheck: all 227 pinned fixtures match`**
+  and **`locgate: GREEN`** — the bean-side Nat rewrite (P-5d) holds every pin and every wall on CI
+  hardware. Only annotation remains the recurring benign apt-index retry.
+- With P8b + P6a + P-5d all CI-green, the final head is stable: the crowbar 10 M (part 341) and the
+  battery rows are measuring against it and nothing further is planned that changes code before the
+  P5 legs complete.
+- In flight: grh battery (sh_26a766543001, core 1).
+
+### Part 343 — grh battery measured at the final head `ae27ea1` (rows 1-7b + reps + diagnostics): P8's memo memory moves bean's grh-slice class — disclosed honestly (09:0xZ)
+
+- All rows quiet-gated uncontended on core 1, exit-code-only pins in `/tmp/opencode/p5/battery/rows.tsv`.
+  **Agreements with the historical labels**: R1 slice84681 bean 0 / mean 0 / lean 0 (1.53 s / 188 MB);
+  R3 slice904402 crash-class at both envelopes (bean 2GB 134; bean 4GB 134 at 174.44 s / 3.74 GB;
+  mean 4GB 134 at 456.31 s); R4 ext_cone bean 0 / mean 0 / lean 0; **R5 sub_cone the disclosed
+  divergence stands**: bean 1, mean 1, leanchecker 0 (accept) — bean/mean reject, lean accepts.
+- **Contradictions vs the pre-P8 labels — reps confirm they are real (protocol: same-session rep
+  before recording)**:
+  - R2 slice632966: bean **134 at 2 GB** (55.09 s, peak 1,735,304 kB) where the pre-P8 record said
+    "accept-TIGHT". Rep: identical (134, 56.78 s, 1,735,184 kB). Diagnostic: bean **accepts at 4 GB in
+    123.25 s / peak 3,241,124 kB** — a MEMORY-CEILING decline, not a time or soundness failure: P8's
+    1M whnf memos make bean need ~3.2 GB on this slice where it once fit in 2. mean accepts at 4 GB
+    (339.08 s / 3,302,364 kB); lean 2.78 s.
+  - R7/R7b full compact + readable: bean 134 at 2 GB in ~55 s (rep 57.25 s) — class moved from the old
+    "124 timeout @600 s" to the faster ulimit-ceiling 134; same honest direction (cannot verify in the
+    2 GB envelope), now witnessed by memory rather than the wall. mean 134 at 2 GB (~48 s) likewise.
+  - R6 challenge: bean 134 @2GB (55.10 s); mean 134 @2GB AND **134 @4GB** (549.36 s, peak 3,634,916 kB
+    — mean's challenge leg exceeds the 4 GB envelope); leanchecker accepts in 37.70 s / 576,920 kB.
+- **Interpretation (disclosure, not a gate change)**: no pinned-corpus verdict moved — all 227 pins
+  hold at this head (gate + CI). What moved is bean's *torture-envelope headroom* on the grh slices:
+  the whnf memos that fixed the CI loop pin spend ~1.5 GB more resident on 900k+-line files. This is
+  exactly the kind of trade-off the upstream disclosures must state, and it is a candidate for an
+  owner conversation if grh-slice headroom matters more than loop-pin CI margin (ruling 11c chose the
+  CI pin; recorded as-is, nothing renegotiated).
+- P5 torture evidence banked so far: crowbar 10 M 10/10 (part 341) + this battery. Sutherland leg
+  next (MemAvailable 12 GB and 214 GB free at 09:0xZ — prereqs currently met).
+
+### Part 344 — upstream drafts refreshed at the final head (DRAFT ONLY, publication still HOLD) (09:3xZ)
+
+- `refresh_drafts.py` (asserted unique markers throughout; both YAMLs re-parse; backups in
+  `/tmp/opencode/*.bak`) rewrites the stale fields listed in the final-verification checklist: header
+  lineage now P8b `609413da` -> P6a `fc116203` -> P-5d `ae27ea1` with each CI id and the CI-red
+  `650a6b3a`/`p8v5_archive` provenance stated; purity ledger 32/95/140; footprints 922+527=1,449 and
+  1,561 code-only (raw 1,267/668/2,079 reported); bean.yaml `rev:` and mean.yaml `rev:` both pinned to
+  `ae27ea119fe84526f621b074dd8607ad542dae49`; gate walls re-quoted at this head; the crowbar 10 M
+  campaign (part 341) added to both; the grh battery rows (part 343) added as RE-MEASURED paragraphs
+  inside the disclosed-limitations items, **including the honest P8b trade**: bean's 2 GB headroom on
+  the 632,966 slice moved accept->134 while 4 GB still accepts (123.25 s / 3.24 GB), the compact/readable
+  failure class moved from 600 s wall to ~50 s memory ceiling, and the attribution of mean's 632,966
+  wall drift is disclosed as mixed (memo memory + host load), not asserted; sub_cone divergence numbers
+  re-measured (bean 1 / mean 1 / lean 0).
+- README refresh block re-dated to the same chain; the submission HOLD language stands unchanged:
+  publishing happens only with explicit owner sign-off. Nothing was pushed anywhere — these are working-
+  copy drafts awaiting the STOP-AND-ASK.
+- In flight: Sutherland leg (sh_26aa1c7d4001: decompress on core 3, size+sha asserts, then S2/S3/S4 on
+  core 1 at 4 GB / 2400 s).
+
+### Part 345 — **Sutherland full-export rows measured at the final head `ae27ea1`** (S1 verified; S2 decline / S3 memory-abort / S4 reference panic; same-session reps in flight) (10:1xZ)
+
+Asset re-acquired and **verified before any measurement row**: S1 decompress rc=0 (9:01.05, 1,053,316 kB)
+-> size **61,570,595,788 B** and decompressed sha256 **`5ea74b912147c5c93cc2b6d70cc727cf908df2f62ac6a20480a3fa02f6be244e`**
+both exact against the recorded pins. Rows under quietgate on core 1, 4 GB / 2400 s envelope, exit codes
+only (`/tmp/opencode/p5/suth/rows.tsv`):
+
+- **S2 bean: rc=2 DECLINE** (2316.77 s / 3,032,540 kB), reason captured from the run: "bean: declined:
+  recursion depth exceeded (bean limit) (open) (at line 585136)" — the SAME guard, reason and export line
+  as the `8278fb85`-head label (71.33 s / 2,057,084 kB; rep2 111.89 s). The wall/peak drift is the same
+  P8b memo-residency + host-load pattern measured across the part-343 battery; bean rep in flight to
+  confirm stability. Decline, not a wrong verdict, not a crash.
+- **S3 mean: rc=134** (SIGABRT, 759.33 s / 3,609,992 kB) with "Fatal error: allocation failure during
+  minor GC" — **contradicts the historical label** (at `8278fb85` mean DECLINED this export at the shared
+  kernel's same recursion guard, rc=2, at line 585136). At this head mean reaches the 4 GB memory ceiling
+  BEFORE reaching the guard line: the decline moved class (memory ceiling before guard), verdict class
+  unchanged (no verdict either way). Contradiction => same-session rep required before recording; mean rep
+  runs first (carrier sh_26afc0877001, memfloor-9 + quietgate, same envelope).
+- **S4 leanchecker 4.36.0: rc=1 with "INTERNAL PANIC: out of memory"** (20.04 s / 1,626,280 kB) — matches
+  the historical crash class exactly (v3 19.87 s @ 1,661,104 kB; stretch4 44.23 s @ 1,658,696 kB at 4 GB,
+  179.16 s @ 5,623,044 kB even at 8 GB). rc=1 is a verdict code but a panic is a crash class: VOID as a
+  verdict, consistent with the historical treatment. The reference has no verdict on this export inside 8 GB.
+- Why the deeper reach is EXPECTED: mean's historical fast reject at line 84,207 no longer happens because
+  the K29/grh-divergence cure (parts 68-73, landed) made that `hints:"abbrev"` family accept — `suth_84207`
+  is a PINNED accept in the 227-row gate, measured in-lane at `ae27ea1` (local five-leg + CI 48978920272).
+  The full export therefore proceeds to line 585,136 where the recursion ceiling lives. A documented cure,
+  not drift.
+- **Honest whole-export statement at `ae27ea1`** (4 GB / 2400 s): bean declines at its sanctioned recursion
+  ceiling (rc=2, line 585136); mean aborts at the 4 GB ceiling (rc=134) before reaching the guard;
+  leanchecker 4.36.0 panics out of memory (needs >8 GB resident). No checker on this machine produces a
+  verdict on the full 61.57 GB export; every outcome is a decline/crash class — acceptable per the hard
+  rule (a decline is acceptable, a wrong verdict is not).
+- Reps in flight (`suth_rep.sh`, same carrier discipline). After they land: fold Sutherland paragraphs into
+  both YAMLs (`refresh_drafts_suth.py`, anchors verified unique) and post the publication STOP-AND-ASK
+  (question text prepared at `/tmp/opencode/harness/stop_and_ask_draft.md`).
+
+### Part 346 — Sutherland reps CLOSED; bean's guard decline isn't even a stable outcome (11:5xZ)
+
+- **S3 mean rep: rc=134, 728.31 s / 3,598,920 kB**, same abort message — confirms the first row (134,
+  759.33 s / 3,609,992 kB; stable within ~4 % wall, ~0.3 % peak). The memory-ceiling-before-guard class
+  move is real behavior at `ae27ea1`, not noise.
+- **S2 bean rep: rc=124** — hit the 2400 s wall WITHOUT reproducing the first run's guard decline (which
+  fired at 2316.77 s, just 83 s inside the wall). `/usr/bin/time` stats are unreported on timeout-kill;
+  honest record is the exit code only. Conclusion at this head: bean on the full 61.57 GB export straddles
+  the guard-decline/timeout boundary depending on load — the 12,000-decline is not even a robust outcome,
+  and it sits within 3.5 % of the lane wall on the quiet run. Part 345's whole-export statement (no
+  verdict from any checker; every failure resource- or guard-shaped) stands.
+- Sutherland fold into the drafts is HELD (fold script staged, mean rep finalized): under the new owner
+  ruling (part 347) the drafts must not describe a soon-to-be-retired built-in limit as design.
+
+### Part 347 — **OWNER RULING 2026-12-12a: "neither bean nor mean are allowed to decline anything leanchecker accepts" — no built-in constant limits; only resource-constraint failure is allowed.** Inventory, drift post-mortem, remediation queue P9a-e, STOP-AND-ASK Q1-Q3 (12:0xZ)
+
+Owner's words (this is the latest word and it beats the loop prompt; quoted in substance):
+
+1. "It's OK for bean to OOM; it's not OK for it to have some built-in constant limit on anything. It's not OK for mean to decline *anything* a priori. mean's *only* limitation should be how much memory it has: give it enough, and it should verify literally any valid Lean proof."
+2. "bean is expected to try to read the whole export, then verify it, without extraordinary performance work — only what's needed for the logic to even be valid. mean is expected to stream the export, use as many cores as configured, and relinquish memory as soon as it can. As I recall, we expected it to handle the 17M line Riemann export in ~2G of RAM. I'm very confused as to how we lost sight of these requirements."
+3. "tl;dr neither bean or mean are allowed to decline anything leanchecker accepts. They are only allowed to fail for resource constraint reasons (and bean is fully expected to suffer resource constraints much more rapidly than mean, which should ~never, and even when it does, 'give it more memory' should always be the answer)."
+
+**Drift post-mortem (mine to own).** The ~2 GB mean expectation and the no-principled-declines rule never
+left PLAN — they left the *measurement loop*:
+- The 12,000 guard was imported early as an imitation of Lean's own scope-recursion limit (kernel.ml:272
+  comment "Lean scope_rec_depth: a depth cap turns stack exhaustion into Declined"). Nothing in the pinned
+  corpus ever came near 12,000 deep, so it never surfaced as a pin problem.
+- The Nat guards (dec_cap 10,000-digit ingest; pow_ok/shift_left_ok 10,000,000-exponent bounds;
+  "DECLINED, never approximated") were added in the 2026-11 magma-era arith work so gate lanes couldn't
+  grind on hostile literals. They were "measured verdict-neutral across all pins + fuzz" — true, but the
+  pinned corpus contains no case where leanchecker accepts what those guards decline. The grh/Sutherland
+  class does contain such cases.
+- mean's ~2 GB streaming budget was demonstrated on exports it REJECTED early — 126 MB at line 84,207/
+  84,681, pre-K29-cure. Once the cure made those exports whole, mean had to retain the full arena and
+  retention scaled with export size (the 632,966-prefix needed 2.17 GB). The memory numbers that produced
+  were logged as "disclosed limitations"; the loop rule "a decline/timeout is acceptable" gave the drift a
+  permanent resting place. My drafts wrote "sanctioned recursion ceiling" as if the limit were the design.
+  Requirement failure got filed as disclosure. Corrected now.
+
+**Inventory at `ae27ea1` — every a-priori refusal site (all disallowed by 12a):**
+1. kernel.ml:272-275 — `rec_depth > 12000 -> Declined` (the Sutherland decliner).
+2. kernel.ml:610-611 — `N_unclaimed -> Declined "literal application ... outside bean's verified claims"`.
+   The N_unclaimed concept itself dies under 12a: a fold either computes or grinds into an OOM. bean.ml's
+   exit-3 OOM class (OOM never reported as a verdict) stays — it is exactly 12a's resource-failure channel.
+3. kernel.ml:1063 — flat recursor over an indexed inductive: "bean cannot yet certify (open)" — a
+   feature-coverage DECLINE; Lean certifies these, so it is now a gap to close, not a disclosure.
+4. bean_backend.ml:30,38 — `Nat.dec_cap = 10_000` decimal-literal ingest cap.
+5. bean_backend.ml:252-257 — `pow_ok` / `shift_left_ok` feasibility guards (k <= 10_000_000, result <=
+   dec_cap): decline-instead-of-grinding.
+6. bean_backend.ml:276,281-282 — the fold arms that route unbounded pow/shiftLeft to N_unclaimed.
+7. bean_backend.ml:296 — Nat.ofList claims-based None ("continuations and truncated tails"): must become
+   exact Lean semantics.
+8. bean_scanner.ml:51 — lone-surrogate decline: audit against leanchecker's verdict on the same bytes;
+   if the reference accepts them, bean must match.
+9. mean_backend.ml:175-180,205-216 — mean-side dec_cap/10_000_000 guards: same removals.
+10. The OPEN divergence `904,402`/sub_cone — bean exit 1 AND mean exit 1 where leanchecker 4.36.0 exits 0:
+    under 12a this is a defect to cure, not a divergence to disclose.
+11. NOT disallowed: `arena_cap` 1M intern reset, memo caps (3k default / 1M whnf) — pure caching,
+    verdict-neutral, they decline nothing; sanctioned by ruling 11c for CI margin. Confirmation sought in
+    Q3.
+
+Pin blast radius: `expected.tsv` has 131 accept / 94 reject / 2 timeout and **zero decline pins**, so
+guard removal must flip no pinned verdict — every P9 landing must prove zero flips via scratch differential
++ the 227-row sweep (deep-n36/pair-n21 stay resource-shaped: 124/134 class, owner ruling (b) untouched).
+
+**Remediation queue (in order; blocks publication):**
+- **P9a (kernel+bean):** remove inventory items 1, 2, 4, 5, 6. Deep evaluation must stay BOUNDED ON THE C
+  STACK: explicit heap-allocated continuation stacks so recursion depth consumes heap — "give it more
+  memory" is the answer, never a SIGSEGV, never a constant. Zero-flip differential + full gate + CI.
+- **P9b (kernel):** item 3 — certify flat recursors over indexed inductives; item 7 — exact ofList
+  semantics; item 8 — surrogate audit vs leanchecker.
+- **P9c (kernel):** item 10 — cure the 904,402/sub_cone divergence (leanchecker accepts; bean/mean must
+  accept or genuinely reject with lean-side corroboration).
+- **P9d (mean):** relinquish memory ASAP — bounded-live-set streaming (two-pass last-use release is
+  soundness-checkable given lean4export's earlier-id-only references); cores per the configured
+  `threads`/`-K` path; prove 12a's scaling claim on the 17M-line Sutherland export (rc=0 ladder 4 GB ->
+  8 GB -> 16 GB -> uncapped) and hold the ~2 GB target on the 93M-fragment grh-compact export.
+- **P9e:** re-measure the torture battery at the FINAL head (crowbar, grh battery, Sutherland incl. bean/
+  mean to a verdict or honest OOM), re-pin only what measures changed, re-derive the upstream drafts'
+  claims, then the publication STOP-AND-ASK.
+- Queued host-gated measurement: leanchecker 4.36.0 at 8 GB / 16 GB / uncapped on pair-n21 and deep-n36
+  (ruling (b)'s beyond-harness finding was measured at 4 GB; 12a asks whether the reference accepts them
+  with more memory — needed before anything about those fixtures' envelope can be called honest).
+
+**STOP-AND-ASK (no action taken on these until the owner answers):**
+- **Q1:** the indexed-inductive flat recursor (kernel.ml:1063) — the only site needing a new semantic
+  FEATURE rather than a limit removal. Confirm it's in the P9b scope?
+- **Q2:** if leanchecker accepts pair-n21/deep-n36 uncapped (queued measurement), should bean/mean be
+  expected to accept them at enlarged envelopes too? (Fixture/beyond-harness status stays owner-only.)
+- **Q3:** confirm memo/intern caps (1M whnf memos, 3k default, arena resets) remain compliant caching
+  under 12a — they decline nothing and 11c chose them for the CI loop-pin margin.
+
+Sequence locked: P9a -> P9b -> P9c -> P9d -> P9e -> publication ask -> final verification -> DONE.
+
+### Part 348 — P9a opened: static diagnosis complete, scratch staged, depth probe + 227-pin neutrality sweep running (12:4xZ)
+
+Static findings at `ae27ea1` (kernel.ml read-through):
+- `enter()` (the guard) is called at exactly TWO sites: `infer` (kernel.ml:664) and `is_def_eq`
+  (kernel.ml:751). Both are ALREADY worklist machines (`step instrs vals` for infer, a `loop pending`
+  worklist + `lazy_delta` for defeq) — width is handled; the 12,000 depth comes from NESTED enter()s:
+  `infer_proj -> infer`, defeq sub-checks via `decompose`/`proof_irrel`, defeq calls made inside
+  `whnf_core` from `lazy_delta`, and `try loop (...) with NotDefEq` handlers (non-tail calls that pin
+  frames). That nesting is what must become heap-bounded — the conversion surface is smaller than a
+  full evaluator rewrite.
+- Memo-cap table (the 32x Sutherland wall-drift suspect, 71 s at `8278fb85` -> 2316.77 s at
+  `ae27ea1` on the same export line): `wmap` got 1,000,000 under P8b, but `cmap` (whnf_reasoning),
+  `dmap`/`fmap` (defeq success/failure) and **`infer_p` (the deep path's own memo)** stay at
+  `memo_cap = 3_000`; `peel_p` is 200,000. Iterated deep structures re-compute against a 3k window —
+  consistent with the observed class. Fix candidates for P9a (caching only, verdict-neutral, 12a-compliant
+  since no verdict is declined): table-granular 1M caps at those call sites (P8b pattern), and the
+  deeper question of whether memo caps belong in a 12a world at all (Q3 pending with the owner).
+- Scratch tree `/tmp/opencode/scratch/p9a` staged from `main` (tracked code byte-identical verified;
+  installed arena fixtures copied; untracked-file caveat re-confirmed: `tests/corpora/arena` is not in
+  git). Probe edits (scratch-only, never land): guard replaced by a 200,000 diagnostic cap + max-depth
+  telemetry (`PROBE max_depth / max_at_infer / max_at_defeq` at exit) + `Stack_overflow -> exit 3`
+  (that catch IS a landing candidate: stack exhaustion joins the OOM resource class, never a verdict).
+  Scratch build green.
+- Assets: `suth_600k.ndjson` prefix 31,794,417 B (size-guarded) — the first 600k export lines are only
+  ~32 MB, so Sutherland line sizes are skewed and the 2316 s at line 585,136 was work, not I/O.
+- Carrier sh_26b4a5570001 running on core 1 (quietgate + memfloor): Leg 1 scratch 227-pin corpora sweep
+  (zero-flip neutrality of the probe edits + wall re-measure); Leg 2 scratch bean.exe on `suth_600k`
+  with `ulimit -v 6000000` + `ulimit -s 1048576` (1 GB stack) and the 200k diagnostic cap — measures the
+  TRUE depth class (>12k? >200k?), the dominant path (infer vs defeq), and whether a raised stack turns
+  the deep declaration from guard-decline into completed work. If depth fits under the cap and the work
+  COMPLETES, bean may reach an honest verdict or an OOM-class exit on this prefix — either is 12a-legal;
+  a guard-decline at a diagnostic cap is probe-only evidence.
+- Ladder carrier staged (`p9a_ladder.sh`, NOT started — contended rows run only after the probe):
+  leanchecker 4.36.0 at 8 GB then 16 GB on pair-n21 and deep-n36 to test ruling 12a's "more memory"
+  claim against the reference itself (the 4 GB OOM finding behind ruling (b)).
+- STOP-AND-ASK Q1-Q3 (part 347) remain open; nothing lands on them.
+- Landing-critical static addenda: (a) `guarded` at kernel.ml:722 is a catch-all `-> false` that
+  re-raises `Out_of_memory` but would SWALLOW `Stack_overflow` into a `false` (a resource condition
+  masquerading as a non-unification) — the P9a landing must add `Stack_overflow` to its re-raise list;
+  (b) `oflist_canonical` (kernel.ml:624) is pure shape inspection — no nesting contribution, not a 12a
+  item; (c) PURE_CONTRACT.md's policy line (line 61, "a decline or timeout is an acceptable outcome")
+  must be restated per ruling 12a at the landing: resource-constraint failure only; no a-priori declines.
+
+### Part 349 — P9a land-candidate tree staged and compiling: guards out, N_unclaimed concept deleted, grind arms, test contract rewritten (13:2xZ)
+
+`/tmp/opencode/scratch/p9a_land` (staged from `main`, arena fixtures copied; `dune build` GREEN,
+tests compile) holds the full candidate edit set — applied to the working copy only after the
+contended differential proves zero pin flips:
+- **kernel.ml**: depth guard retired (`enter () = incr rec_depth`, diagnostics only; Stack_overflow
+  propagates); BACKEND `nat_out` loses `N_unclaimed` (fold computes or falls to ordinary delta);
+  the whnf N_unclaimed->Declined arm deleted; `guarded` now re-raises `Stack_overflow` (a resource
+  condition must never be swallowed into a `false` — part 348 finding).
+- **bean_backend.ml**: `Nat.dec_cap` deleted (unbounded decimal ingest); `pow_ok`/`shift_left_ok`
+  deleted; `Nat.pow` computes via `pow_small` for int-range counts and `pow_big` (lazy square-and-
+  multiply over the exponent via audited `div_mod 2`) beyond, OOMing in O(log) squarings;
+  `Nat.shiftLeft` shifts directly for int-range counts, `grind_shift` doubling loop beyond; zero
+  and one bases are exact fast paths in EVERY arm (found the trap: `pow_small 0 k` with huge k loops
+  forever — the old guard hid it; fast path restored before any battery runs it).
+- **mean_backend.ml**: mirrors over Z — `Z.pow`/`Z.shift_left` for int-range counts (GMP allocates
+  or aborts honestly — the gf3 class), `pow_big`/`grind_shift` grinds only for exponents beyond int
+  range. `dec_cap`/`ndigits`/`pow_ok`/`shift_left_ok` deleted.
+- **bean.ml / mean.ml**: `Stack_overflow -> exit 3` (resource class, never a verdict), matching the
+  existing Out_of_memory channel.
+- **PURE_CONTRACT.md**: policy line restated per ruling 12a.
+- **tests/nat_props.ml rewritten**: the old contract ("either checker may refuse at its claimed
+  envelope") is gone; the fold must now match the Zarith oracle EXACTLY on every battery case.
+  Quick battery keeps every old spot plus the former guard boundaries as COMPUTED cases
+  (2^100001 etc.), a `Slow` battery adds up-to-10^6-bit results (bean schoolbook cost ~limbs^2:
+  2^10,000,001 is hours for bean, instant for mean — battery sized per checker, never a refusal
+  excuse), and the random 400-case/op differential now demands exact agreement.
+- **Grind/resource class deliberately NOT unit-tested**: bean's pow_big on 2^(10^18) transiently
+  allocates gigabytes (CI-cruel) and mean's GMP abort is uncatchable in-process — the class is
+  witnessed at the P9 torture legs instead (deep-n36/pair-n21 OOM rows, gf3 paired run). No
+  abstention path exists structurally (constructor removed at compile time).
+- Pin-safety pre-check: `gf3-matrix-product` is NOT a pinned row (part 11321: "cannot be pinned
+  honestly today") — guard removal changes no pinned verdict; expected.tsv has zero decline pins.
+  The full scratch differential (runtest + 227 sweep, uncontended) is the landing gate and runs
+  after the part-348 probe carrier finishes.
+- Open design memo for the landing description: whether bean's RUNTIME stack allowance needs
+  `ulimit -s` raised in runner commands (bean.yaml `run:` field) — pinned corpus max depth will be
+  reported by the probe telemetry; with default 8 MB stacks bean deep-export crashes become SIGSEGV
+  resource-class (139) unless allowance is raised. Not decided; measurement first.
+
+### Part 350 — Part-348 probe carrier RESULTS (preserved), owner re-affirmation 12b, `/tmp` wipe #2 and full re-staging (17:1xZ)
+
+**Probe carrier results (measured at the part-348 scratch, preserved from carrier output before the
+wipe):**
+- Leg 1 — scratch 227-pin corpora sweep on the probe tree (guard → 200k diagnostic cap +
+  Stack_overflow→exit 3): **rc=0, all 227 pinned fixtures match. Zero verdict flips.** The guard-out
+  edit class is verdict-neutral on the whole pinned corpus — the landing gate's central question is
+  answered YES at probe fidelity.
+- Leg 2 — Sutherland 600k prefix, scratch bean.exe, `ulimit -v 6000000` + `ulimit -s 1048576`
+  (1 GB stack), 4200 s wall: **rc=2 at the PROBE's own 200k cap**, wall **47:27.96**, peak
+  **3,267,644 kB**, telemetry **max_depth=200001, max_at_infer=200000, max_at_defeq=199999**
+  (tripped at line 585136, same declaration as the historical guard-decline). Findings:
+  - **True recursion depth at 585136 exceeds 200,000 frames** — the 12,000 guard was a cliff at least
+    16× under the real requirement; bean's `infer` worklist nests enters ~1:1 with depth (infer
+    dominates; defeq depth tracks it).
+  - **1 GB stack survived 200k frames** — no Stack_overflow/SIGSEGV at that depth; OCaml native
+    frames are small, so depth is a *memory* problem before a *stack* problem. Landing-shape
+    decision: guard-out alone (part 349 edit set) stands; no nesting→heap conversion required by
+    12a; bean.yaml stack allowance question stays open for Sutherland-class rows only.
+  - Peak 3.27 GB under the 6 GB ulimit: memory, not stack, is the binding resource — exactly the
+    class 12a says bean "is expected to suffer far sooner than mean."
+
+**OWNER RE-AFFIRMATION 2026-12-12b** (owner tl;dr, this session): restates 12a verbatim in spirit and
+sharpens one point — **"bean is fully expected to suffer resource constraints much more rapidly than
+mean, which should ~never, and even when it does, 'give it more memory' should always be the answer."**
+No new constraint beyond 12a; it pre-frames bean resource-class outcomes (exit 3 / 124 / 139) on
+Sutherland-class exports as EXPECTED, and directs mean envelopes upward whenever mean constrains.
+Recorded in PURE_CONTRACT.md policy text in the land tree.
+
+**Event #2: OpenCode server restart (~17:06Z) wiped `/tmp/opencode`** (second occurrence; playbook at
+parts 11165+, 13536+). Lost: scratch trees (probe + p9a_land), harness scripts, p9a rows, suth assets,
+lean436 install. All measurements were already captured in PLAN/conversation; nothing measured is lost.
+Re-staged this tick:
+- `git archive main` + arena copy → `/tmp/opencode/scratch/p9a_land`; the full part-349 edit set
+  re-applied file-for-file; `dune build` GREEN; binaries **byte-size-identical** to the pre-wipe
+  builds (bean 3,569,936 / mean 5,042,096) — faithful reconstruction.
+- Harness recreated: `quietgate` (hold-until-quiet gate, same interface), `p9a_landcheck.sh`
+  (five-leg rehearsal incl. the 227 zero-flip proof), `p9a_probe2.sh` (uncapped-depth Sutherland-class
+  probe on the land binary + leanchecker 8/16 GB ladder for Q2).
+- Assets re-fetched per playbook: lean-4.36.0-linux tar.zst (607,649,028 B, size-asserted, unpacked,
+  `bin/leanchecker` verified) and `math.mit.edu/~drew/grh/solution.ndjson.zst`
+  (7,699,933,588 B expected — download in flight); fixtures pair-n21 (595,800 B) / deep-n36
+  (1,226,251 B) verified against recorded sizes. `suth_600k.ndjson` (31,794,417 B) regeneration is
+  probe2 L1, size-asserted.
+
+**Next (chained):** landcheck rehearsal (launching) → green ⇒ apply the 7-file edit set to the working
+copy → full five-leg gate → describe/bookmark/push/CI-watch → P9a PLAN entry + Strata memory.
+probe2 runs after landcheck (same core, serial). The 47:28 grind to depth 200k re-raises the memo-cap
+thrash hypothesis (part 348: infer_p/dmap/fmap/cmap at 3_000) — probe2's uncapped run will show
+whether bean completes the 600k prefix at 8 GB; that informs P9c/P9d sizing, not the P9a landing.
+
+### Part 351 — P9a landing-shape analysis vs the part-347 queue wording; STOP-AND-ASK Q4 (heap-continuation design) (17:4xZ)
+
+**The tension (owner-facing).** Part 347's P9a queue line says: "Deep evaluation must stay BOUNDED ON
+THE C STACK: explicit heap-allocated continuation stacks so recursion depth consumes heap — 'give it
+more memory' is the answer, never a SIGSEGV, never a constant." Read strictly, that makes heap
+continuation stacks part of P9a's scope. The part-350 measurements, which postdate that wording, add
+facts: (1) 200,000 frames survived a 1 GB `ulimit -s` allowance at 3.27 GB peak — OCaml native frames
+are small and **heap binds before stack** on the Sutherland-class declaration; (2) with the guard gone,
+stack exhaustion surfaces as OCaml's guard-page `Stack_overflow`, which P9a already routes to exit 3
+(resource class, never a verdict), or (if rlimit binds before the guard page) signal-class 139 — both
+legal resource-constraint outcomes under 12a; (3) 12b says bean is EXPECTED to hit resource constraints
+far sooner than mean. So the guard-out-only landing is fully 12a/12b-compliant as measured, while the
+queue's design sentence envisions more.
+
+**Resolution adopted for the owner-absent stretch:** land the COMPLIANT CORE now (call it P9a-1: the
+part-349 7-file edit set — guards out, N_unclaimed deleted, grind arms, Stack_overflow→exit 3). It is
+the mandated ruling content, is proven zero-flip (part 350 Leg 1 + the running landcheck rehearsal),
+touches no stop condition (no budget, no fixture, no semantic weakening), and is the intersection of
+every possible answer to Q4 below. The heap-continuation design question is then held for the owner.
+Precedent: the part-2321/2348 LAND-SPLIT (increment 13' landed the #4 Level rewrite alone, c1 deferred).
+
+**STOP-AND-ASK Q4 (new, part 351; blocks nothing already landed):** for the "recursion depth consumes
+heap" directive, which shape does the owner want after P9a-1?
+- **(a1) Full defunctionalization** — explicit heap continuation stacks at all 23 nested `enter`-wrapped
+  infer/is_def_eq call sites (kernel.ml:664/751 machines + arms at ~705/723/725/743/748/785/824/833-834/
+  862). Honest cost: +100–200 kernel LOC (walls: kernel <=1,550 has 628 headroom at 922; k+b 551
+  headroom), high re-verification burden (whole 227 sweep + grh family + lanes), and it rewrites the
+  heart of the audited kernel — auditability cost is real.
+- **(a2) Targeted head-chain conversion** — measured evidence says the 200k+ depth lives on the infer
+  HEAD-position chain (infer_proj/delta arms re-entering infer on bases; max_at_infer hit the telemetry
+  cap, defeq depth merely tracks it). Making those arms push `V(base, ctx)` onto infer's existing worklist
+  instead of recursively entering moves the dominant depth onto the machine's heap queue; nested defeq
+  sub-checks (structurally shallow on every measured corpus) stay as-is. Estimated +20–40 LOC, medium
+  risk (eval-order change touches memo cadence — the part-312 margins rule applies). probe2's uncapped
+  run will sharpen this.
+- **(b) Runner-side stack allowance** — raise `ulimit -s` in bean.yaml runners for Sutherland-class rows
+  (0 kernel LOC; default-lane pins are <=12k deep and unaffected), disclosure states stack is
+  ulimit-governed, Stack_overflow/139 are the honest resource classes. Weakest reading of the queue
+  wording ("never a SIGSEGV" — 139 would still be possible if rlimit binds before the guard page).
+Recommended first option if the owner wants literal compliance cheaply: (a2), gated by probe2 numbers.
+
+**Apply preparation (no action until landcheck green):** `p9a_apply.sh` (staged below in harness) copies
+exactly the 7 land-tree files (kernel/kernel.ml, bean/bean_backend.ml, mean/mean_backend.ml,
+bean/bean.ml, mean/mean.ml, PURE_CONTRACT.md, tests/nat_props.ml) into the working copy and asserts the
+jj diff lists exactly those paths; then the normal five-leg gate + describe/bookmark/hash-push/CI-watch
++ PLAN landing entry + Strata memory.
+
+### Part 352 — landcheck pass 1: runtest 124 — the `differential` suite's retired-contract claim-gap test found and rewritten (18:1xZ)
+
+Landcheck pass-1 rows: `build rc=0`; `runtest rc=124 suites=2/4` — kernel (21 OK) and kernel2 (21 OK,
+incl. **spine-iota-200k and delta-chain-50k running guard-free on the C stack — first confirmation the
+retired guard was never needed at pinned-corpus depths**) completed; the hang was the third suite.
+Root cause: `tests/differential.ml` (the P1 whitebox gate) carried the pre-12a **"claim gap" assert** —
+bean whnf of `2^100000000` expected to raise `Kernel.Declined`. With the guards retired bean *tries to
+compute* it: schoolbook squaring toward 3.3e7 limbs ≈ 1e15 limb-ops — a hang, not a bug: the test
+asserted behavior ruling 12a forbids. Fix (test-contract retirement, not a semantic change): the assert
+is replaced by a feasible-pow cross-check (`2^100001` computed identically in bean's kernel, mean's
+kernel, and Zarith outside); unbounded exponents become resource-class outcomes, never unit-tested
+(same doctrine as nat_props `grind_note`; witnessed at P9 torture legs). The land-tree change set is
+now **8 files** (add `tests/differential.ml`); apply script updated. `fuzz_campaign` generates no pow/
+shift literals (grep-verified) — no grind exposure there.
+The carrier continued into the 227-sweep leg (corpcheck.exe lanes as designed: 2 GB/30 s default,
+6 GB/600 s slow-ok — bean.exe observed live on deep-n36) — the zero-flip proof proceeds untouched.
+Pass 2 (build+runtest, fixed differential) chains after pass 1 completes.
+
+### Part 353 — landcheck pass 2: `nat_props` catches a real semantic deviation — bean `0^0 = 0` vs Lean/GMP `1` — root-caused to zero's EMPTY limb array and fixed (18:4xZ)
+
+Pass 2 rows: differential fixed and green (7 tests, arith-anchor cross-check live). nat_props FAILED
+with `FAIL Nat.pow 0 0: bean=0 mean=1 oracle=1`. Analysis:
+- **Ground truth:** Lean's reduce_nat for literal `Nat.pow` is native GMP — `0^0 = 1`. mean (Zarith)
+  agrees; bean returned 0. A wrong-value in the fold — exactly the class ruling 12a exposes (the old
+  contract had bean *abstain* (`N_unclaimed`) on `0^0`, because bean's `small_count` only recognizes
+  single-limb arrays and **zero is the EMPTY array** — abstention made the deviation invisible to the
+  old battery, which tolerated `Refused`; the rewritten battery demanding exact agreement caught it
+  on first run. This is the test-net working as designed.)
+- My first fix attempt (routing k=0 through `pow_small`) was inert precisely because `small_count [||]
+  = None` sent the case to the None arm. The real fix: `small_count` now maps the empty array to
+  `Some 0` (aligning with `int_count`, which already had `| 0 -> Some 0`). bean's pow arm order:
+  base-1 fast path, zero-base for k>0, else `pow_small` (which returns 1 for `0^0`, and 0 for `0^k`).
+- Verified directly: nat_props 16/16 green in 17.5 s (incl. Slow battery) on the land tree.
+- Semantics sweep of the same trap: `0 <<< k` (fast path, k=0 → shift by 0 → unchanged ✓);
+  `x <<< 0` (Some 0 → shift_left 0 → unchanged ✓); `x^0` (Some 0 → pow_small → 1 ✓ matches Lean);
+  huge-count arms only reachable when count > 10_000_000 (never 0) ✓. mean-side `small_count` already
+  covered zero (`Z.sign 0 >= 0`) ✓. bean `shift_right` short-circuits huge counts via window quotient
+  — no allocation hazard ✓.
+- Since bean_backend changed, the pass-1 corpora proof predates the fix: **full landcheck pass 4**
+  (all five legs against the final land tree) is running; apply waits for it. The landing gate will
+  re-prove everything on the working copy regardless.
+
+### Part 354 — P9b prep: read of the flat-recursor certification path; what the honest indexed-inductive replacement must do (design groundwork only; Q1 still open) (18:5xZ)
+
+Landcheck pass 4 running; meanwhile, static groundwork for inventory item 3 (kernel.ml `derive_flat`:
+`n_indices > 0 -> raise (Declined "flat recursor over an indexed inductive (bean cannot yet certify)
+(open)")` — forbidden under 12a once it can fire on a lean-accepted file).
+- **When it fires:** only for export-borne recursors with `r.n_motives > 1` (multi-motive matchers;
+  Lean gives those extra motives precisely to indexed inductives' matchers — motive per index).
+  Single-motive recursors go through `synth_recursor` (kernel rebuilds the type; `iota_rec` at kernel.ml:484
+  ALREADY handles `n_indices > 0` reduction-side — the gap is certification-side only).
+- **Blast radius (measured-adjacent):** zero decline-pins in expected.tsv ⇒ the raise has never fired
+  on the 227-corpus today; removing it without the implementation would push those shapes into the
+  telescope-count machinery and produce TypeError false-rejects on lean-accepted exports — a WRONG
+  verdict class, forbidden. Implementation first, deletion second.
+- **What Lean 4.36 `check_recursors` does for the indexed shape** (the target semantics): the matcher's
+  minor premise for ctor `c` takes, for each index argument, an index-motive function applied to that
+  argument; the computation rule check runs `matchExpr` delta+iota reduction on the recursor applied to
+  `c` and `is_defEq`s the reduct against the rule RHS — with index motives instantiated at the ctor's
+  index arguments. bean's current flat certification builds `lhs` from telescope-opened args + ctor applied
+  to `vargs @ fields` and `reduct` from the export RHS applied to `args @ fields` — the lhs/reduct
+  structure is right for params-only; for indices the extra motive slots in `args` must be instantiated
+  against the index arguments on both sides before the `is_def_eq (infer reduct) (infer lhs)` comparison.
+- **Design sketch (for the P9b increment, pending Q1):** extend `derive_flat`'s `open_go` to classify
+  motive slots (main + index motives by the inductive's `n_indices`), extend the per-rule loop to peel
+  each rule's index-motive applications and feed `lhs`/`reduct` the instantiated motives, keeping the
+  type-preserving `is_def_eq` as the sole arbiter (same "strictly stronger than Lean" posture bean already
+  claims for the params-only case). Rough size: +30–60 kernel LOC against the 628-line kernel headroom —
+  estimate to be hardened in a written M2-style note before any edit, per the increment-13 discipline.
+- **Test plan (no corpus changes — owner-only):** synthetic unit fixtures in tests/: indexed inductive
+  (e.g., `Fin`-style or a two-index toy) + its export-borne multi-motive matcher, positive (certifies)
+  and negative (malformed rule => TypeError) cases; plus a differential row (bean vs mean instances)
+  mirroring the nat_props doctrine.
+No code touched. Q1 (part 347: "implement flat recursors over indexed inductives in P9b?") remains the
+owner's call; groundwork is ready either way.
+
+### Part 355 — P9d groundwork: bounded-live-set design axes for mean's relinquish-ASAP mandate (design notes only; implementation waits its turn) (19:0xZ)
+
+Ruling 12a/12b obligations for P9d: mean streams, uses configured cores, relinquishes memory ASAP,
+~2 GB target on the 17M-line Sutherland export, "give it more memory" always the answer. Read of the
+current mean (68-line driver + 286-line backend + Mean_scanner/Mean_shared): streaming NDJSON per-line
+drain over `Kernel.Make`, K=1 today (K<=4 workers pre-instantiated, `-K` opt-in), and the binding gap:
+`Env` inside the kernel instance holds EVERY declaration reached, for the whole run — memory scales
+with decl count (measured: bean-class ~linear GB/900k decls; mean 134-class at 2 GB on full grh-compact
+while lean4lean needed 332 GB on readable — Lean's own discipline is the model to copy).
+- **Sound release, single-instance (K=1):** lean4export lines reference ONLY earlier ids (measured
+  invariant, part 347). Two-pass: pass 1 = cheap scan building `last_use : id -> lineno`; pass 2 =
+  verify, and after finishing line L, `release` every id with `last_use = L`. Requires a tiny kernel
+  API (drop-one-decl from Env, ~5-10 LOC, bean never calls it — kernel is shared; purity occurrence
+  impact must be measured before landing).
+- **The GC subtlety (must state honestly in the design):** dropping an Env entry does NOT free expr
+  subgraphs reachable from memo tables (whnf/delta memos hold nodes referencing Const(id)) or from
+  younger decls' bodies. Remedies: (a) full memo flush at release cadence — pure caching, verdict-neutral
+  per ruling 11c, but costs delta-chain time; (b) keep a "retained-until" horizon: release only when
+  memo age > watermark; (c) accept memo-bounded retention (~the 1M whnf cap) and measure the live set.
+  The honest 2 GB target is a live-DECLARATION goal; memo-capped retention is disclosed, not hidden.
+- **K>1 tension:** workers interleave lines; safe release point = min(worker watermarks) (Mean_shared
+  already tracks them). Release manager gates on `min_watermark > last_use[id]`. `-K` ladder (1/2/4) is
+  part of the P9d verdict-ladder measurement on Sutherland together with 4/8/16 GB envelopes.
+- **Scan cost honesty:** pass 1 costs one decompress+line-parse sweep (~1.5x wall on a streaming run)
+  and an id->lineno table (~17M entries; interned ids keep it hundreds of MB — must measure, and it
+  competes with the 2 GB target; alternative one-pass design with conservative horizons is UNSOUND and
+  rejected up front). If the table pushes the envelope, "give it more memory" applies — but the table,
+  unlike today's Env, is flat and small; it is the intended trade.
+- **Measurement plan (carriers staged later, uncontended):** Sutherland verdict ladder rc 4->8->16 GB->
+  uncapped (lean side already at 1,626,280 kB panic-OOM >8 GB historically — bean/mean parity target
+  is lean-shaped, not lean-beating); grh-compact full-run peak <= ~2 GB with rc recorded from exit
+  codes; two-pass wall overhead row; release-event count + live-set telemetry row.
+No code touched; P9d starts after P9a lands and the queue order (P9b/P9c) is cleared or owner-reordered.
 
 ### Part 312 — STOP-AND-ASK (RESOLVED PREEMPTIVELY by OWNER RULING 2026-12-11d; now a measurement-gated landing pipeline, no semantic question outstanding)
 

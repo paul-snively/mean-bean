@@ -20,14 +20,14 @@ module Bean_backend : Kernel.BACKEND = struct
   let level_eq  (* only canonical levels stored (kernel smart constructors) *) (a : level) (b : level) = a = b
   let level_hash l = Hashtbl.hash l
 
-  (* numerals: decimal limbs base 10^9, little-endian, empty = 0; dec_cap at ingest.
+  (* numerals: decimal limbs base 10^9, little-endian, empty = 0; decimal ingest is unbounded —
+     memory is the only limit (ruling 2026-12-12a, PLAN 347).
      Purity contract (PURE_CONTRACT.md): every Nat function is a pure function of its args; the
      carry/borrow/loop refs inside the ops are scratch declared in their own `let .. in` and never
      escape — the textbook bignum loop. cmp/norm are already pure tail recursion. *)
   module Nat = struct
     type t = int array
     let base = 1_000_000_000
-    let dec_cap = 10_000
 
     let rec norm_go k a = if k > 0 && a.(k - 1) = 0 then norm_go (k - 1) a else
       if k = Array.length a then a else Array.sub a 0 k
@@ -35,7 +35,7 @@ module Bean_backend : Kernel.BACKEND = struct
 
     let of_dec s =
       let n = String.length s in
-      if n = 0 || n > dec_cap || not (String.for_all (fun c -> c >= '0' && c <= '9') s) then None
+      if n = 0 || not (String.for_all (fun c -> c >= '0' && c <= '9') s) then None
       else begin
         let st = ref 0 in while !st < n - 1 && s.[!st] = '0' do incr st done;
         let a = Array.init ((n - !st + 8) / 9) (fun _ -> 0) and pos = ref n in for i = 0 to Array.length a - 1 do
@@ -229,7 +229,7 @@ module Bean_backend : Kernel.BACKEND = struct
   let expand_other _ = None
 
   (* hook result tags (structurally match BACKEND) *)
-  type nat_out = N_val of expr | N_not_lit | N_unclaimed
+  type nat_out = N_val of expr | N_not_lit   (* no N_unclaimed: backends never abstain (ruling 12a) *)
   type offset = O_zero | O_pred of expr | O_none
 
   (* Lean's reduce_nat name list gates the whnf seam; bean VERIFIES all
@@ -243,18 +243,28 @@ module Bean_backend : Kernel.BACKEND = struct
     | "Nat.beq" | "Nat.ble" | "Nat.land" | "Nat.lor" | "Nat.xor"
     | "Nat.shiftLeft" | "Nat.shiftRight" -> Some 2
     | _ -> None
-  let small_count v = if Array.length v = 1 && v.(0) <= 10_000_000 then Some v.(0) else None
+  (* zero is the EMPTY limb array: small_count must recognize it (the pre-12a code abstained on an
+     empty exponent, which the old contract tolerated; 12a demands Lean's exact value — e.g. 0^0 = 1,
+     GMP reduce_nat convention). int_count already handled | 0 -> Some 0; align. *)
+  let small_count v = if Array.length v = 0 then Some 0
+                      else if Array.length v = 1 && v.(0) <= 10_000_000 then Some v.(0) else None
   (* tc436:643/696: shiftRight unguarded; k beyond any limb array: exact 0 *)
   let int_count v = match Array.length v with
     | 0 -> Some 0
     | 1 -> Some v.(0) | 2 -> Some (v.(1) * Nat.base + v.(0))  (* < 10^18 < max_int *)
     | _ -> None                             (* k >= 10^18 > bits of any a *)
-  (* feasibility: fold results must fit dec_cap digits (same bound as literal
-     ingest); conservative estimates, so bean DECLINES instead of grinding *)
-  let ndigits a = (Array.length a - 1) * 9 + String.length (string_of_int a.(Array.length a - 1)) let pow_ok a k =
-    Nat.is_zero a || Nat.cmp a [| 1 |] = 0
-    || (k <= 10_000_000 && k * ndigits a <= Nat.dec_cap) let shift_left_ok a k =
-    Nat.is_zero a || (k <= 10_000_000 && 10 * ndigits a + 3 * k <= 10 * Nat.dec_cap)
+  (* Ruling 2026-12-12a (PLAN 347): no feasibility DECLINE on unbounded fold results — an unbounded
+     pow/shift either computes exactly or grinds into a resource failure (OOM exit 3 / wall 124).
+     pow_big: square-and-multiply over the exponent's binary expansion (via audited div_mod by 2);
+     squarings double the digit count, so any unrepresentable result OOMs in O(log) steps.
+     grind_shift: doubling loop with a Nat counter — digit count grows linearly, so the class is
+     timeout or OOM, never a declined verdict. Bases 0/1 are exact fast paths (see arms below). *)
+  let pow_big a b =
+    let rec go base acc v = if Nat.is_zero v then acc else
+      let q, r = Nat.div_mod v [| 2 |] in
+      go (Nat.mul base base) (if Nat.is_zero r then acc else Nat.mul acc base) q in
+    go a [| 1 |] b
+  let rec grind_shift r c b = if Nat.cmp c b >= 0 then r else grind_shift (Nat.add r r) (Nat.add c [| 1 |]) b
   let lit_of v = hc (Nat.to_dec v) nl_t (Other (NatLit v))
 
   let as_nat e = match e.view with
@@ -273,13 +283,24 @@ module Bean_backend : Kernel.BACKEND = struct
          | "Nat.mod" -> N_val (lit_of (snd (Nat.div_mod a b))) | "Nat.land" -> N_val (lit_of (Nat.logand a b))
          | "Nat.lor" -> N_val (lit_of (Nat.logor a b)) | "Nat.xor" -> N_val (lit_of (Nat.logxor a b))
          | "Nat.pow" -> (match small_count b with
-             | Some k when pow_ok a k -> N_val (lit_of (Nat.pow_small a k)) | _ -> N_unclaimed)
+             | Some k -> if Nat.cmp a [| 1 |] = 0 then N_val (lit_of [| 1 |])
+                         else if Nat.is_zero a && k > 0 then N_val (lit_of [||])
+                         else N_val (lit_of (Nat.pow_small a k))
+                         (* 0^0 = 1 (Lean's GMP reduce_nat convention — mean/Zarith agrees; a blanket
+                            zero-base fast path would be a bean-only deviation, caught by the
+                            nat_props spot battery at landcheck pass 2). pow_small 0 k terminates in
+                            O(log k) and yields 0 for k>0, so 0^0 just falls through to it. *)
+             (* ruling 12a (PLAN 347): unrepresentable-count pow grinds via square-and-multiply —
+                the OOM is the honest outcome; bases 0/1 are exact fast paths. None => k > 10_000_000 > 0. *)
+             | None -> if Nat.is_zero a then N_val (lit_of [||]) else if Nat.cmp a [| 1 |] = 0
+                       then N_val (lit_of [| 1 |]) else N_val (lit_of (pow_big a b)))
          | "Nat.shiftLeft" -> (match small_count b with
-             | Some k when shift_left_ok a k -> N_val (lit_of (Nat.shift_left a k))
+             | Some k -> N_val (lit_of (Nat.shift_left a k))
              (* tc436 measured: the file carries `rfl : 0 <<< 2^64 = 0`. 0 <<< k = 0 for EVERY k,
-                so a base of zero needs no count bound; a nonzero base with an unbounded count is
-                still declined (its result has ~0.3k digits). *)
-             | _ when Nat.is_zero a -> N_val (lit_of [||]) | _ -> N_unclaimed)
+                so a base of zero needs no count bound; a nonzero base with an unrepresentable
+                count grinds (result ~0.3k digits — timeout/OOM, never a decline; ruling 12a). *)
+             | None -> if Nat.is_zero a then N_val (lit_of [||])
+                       else N_val (lit_of (grind_shift a [| 1 |] b)))
          | "Nat.shiftRight" -> (match int_count b with
              | Some k -> N_val (lit_of (Nat.shift_right a k)) | None -> N_val (lit_of [||])) | _ -> N_not_lit)
     | _ -> N_not_lit

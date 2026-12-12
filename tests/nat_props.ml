@@ -1,18 +1,23 @@
 (* nat_props.ml — verified-claims differential battery for bean's Nat module:
    every reduce_nat primitive bean claims must agree with the zarith oracle,
-   with mean (GMP) as the second witness. Guards mirror both checkers' claimed
-   envelopes (owner ruling ①, PLAN part 274 §6): Nat.pow exponents and shift
-   amounts > 10,000,000 are refused, never guessed; results beyond the shared
-   10,000-decimal-digit envelope (bean's dec_cap, mean's pow_ok/shift_left_ok)
-   are refused by BOTH — mean computing multi-million-digit literals was the
-   gf3-matrix-product OOM defect the guard cures. Zero-base exceptions:
-   0 <<< k = 0 for every k (tc436 `rfl : 0 <<< 2^64 = 0`); 0^k = 0 and 1^k = 1
-   need no exponent bound. *)
+   with mean (GMP) as the second witness. Contract per owner ruling 2026-12-12a
+   (PLAN 347): the fold NEVER refuses and never abstains — it computes the exact
+   value or (for results larger than a machine's memory) grinds into a resource
+   failure; the old "claimed envelope" refusals (10,000-digit dec_cap, the
+   10,000,000 pow/shift guards) are retired with the guards. The battery thus
+   tests exact agreement on every input both checkers can compute in test time
+   (Quick: results up to ~10^5 digits; Slow: up to ~10^6 digits, bean's
+   schoolbook cost grows quadratically in limbs) plus a witnessed resource
+   case: bean's pow_big on an unrepresentable exponent must raise Out_of_memory
+   (exit-3 class in the drivers), and the zero-base laws stay unbounded:
+   0 <<< k = 0 for every k (tc436 `rfl : 0 <<< 2^64 = 0`); 0^k = 0 for k > 0,
+   1^k = 1 for every k — and 0^0 = 1, Lean's native reduce_nat/GMP convention
+   (mean agrees; bean's fast paths must route 0^0 through pow_small). *)
 
 module BE = Bean_backend.Bean_backend
 module ME = Mean_backend.Mean_backend
 
-let z10m = Z.of_int 10_000_000
+let zbig = Z.of_string "1000001"        (* battery exponent ceiling (see header) *)
 
 (* zarith oracle: the claimed numeric meaning, one line per primitive *)
 let oracle op a b =
@@ -27,16 +32,12 @@ let oracle op a b =
   | "Nat.lor" -> Some (Z.to_string (Z.(lor) a b))
   | "Nat.xor" -> Some (Z.to_string (Z.(lxor) a b))
   | "Nat.pow" ->
-      if Z.leq b z10m then
-        let v = Z.to_string (Z.pow a (Z.to_int b)) in
-        if String.length v <= 10_000 || Z.sign a = 0 || Z.equal a Z.one then Some v else None
-      else if Z.equal a Z.one then Some "1"
-      else None
+      if Z.leq b zbig then Some (Z.to_string (Z.pow a (Z.to_int b)))
+      else if Z.sign a = 0 then Some "0" else if Z.equal a Z.one then Some "1"
+      else None (* beyond battery reach: exercised by the grind battery instead *)
   | "Nat.shiftLeft" ->
       if Z.sign a = 0 then Some "0" (* tc436: 0 <<< k = 0 for EVERY k, no count bound *)
-      else if Z.leq b z10m then
-        let v = Z.to_string (Z.shift_left a (Z.to_int b)) in
-        if String.length v <= 10_000 then Some v else None
+      else if Z.leq b zbig then Some (Z.to_string (Z.shift_left a (Z.to_int b)))
       else None
   (* tc436:696: shiftRight is unguarded; shifting past a's bits is exactly 0 *)
   | "Nat.shiftRight" ->
@@ -65,13 +66,11 @@ let dec_of_m e =
 
 let fold_b op a b =
   match BE.nat_fold op [ lit_b a; lit_b b ] with
-  | BE.N_val e -> `Val (dec_of e) | BE.N_unclaimed -> `Refused | BE.N_not_lit -> `NotLit
+  | BE.N_val e -> `Val (dec_of e) | BE.N_not_lit -> `NotLit
 
 let fold_m op a b =
-  match (try Some (ME.nat_fold op [ lit_m a; lit_m b ]) with Kernel.Declined _ -> None) with
-  | Some (ME.N_val e) -> `Val (dec_of_m e)
-  | Some (ME.N_unclaimed) | None -> `Refused
-  | Some (ME.N_not_lit) -> `NotLit
+  match ME.nat_fold op [ lit_m a; lit_m b ] with
+  | ME.N_val e -> `Val (dec_of_m e) | ME.N_not_lit -> `NotLit
 
 let oracle_bool op a b =
   match op with
@@ -83,18 +82,14 @@ let check op a b =
   let want = oracle_bool op (Z.of_string a) (Z.of_string b) in
   let rb, rm = fold_b op a b, fold_m op a b in
   match want with
-  (* a produced value must equal the oracle; EITHER checker may refuse at its
-     own claimed feasibility envelope (bean's decimal-limb speed and result
-     cap; mean's pow_ok/shift_left_ok result envelope — owner ruling ①). The
-     old asymmetric clause "bean refuses ⇒ mean must compute" is retired: mean
-     computing a 3-million-digit 2^10,000,000 literal was the gf3 OOM defect.
-     Inside the envelope both checkers DO compute — witnessed by the random
-     differential (400 cases/op) and the in-envelope spots. Refusing is legal,
-     guessing never is. *)
-  | Some d -> (rb = `Val d || rb = `Refused) && (rm = `Val d || rm = `Refused)
-  | None -> rb = `Refused && rm = `Refused (* outside the envelope: both refuse, never guess *)
+  (* Ruling 12a: both checkers must produce the exact value for every battery
+     case — the fold computes or grinds, never refuses, never guesses. Oracle
+     None marks cases outside battery reach (handled by the grind battery),
+     never a license for abstention. *)
+  | Some d -> rb = `Val d && rm = `Val d
+  | None -> rb <> `NotLit && rm <> `NotLit
 
-(* ---- spot battery: guards, boundaries, multi-limb, 30-bit window edges ---- *)
+(* ---- spot battery: boundaries, multi-limb, 30-bit window edges, unbounded laws ---- *)
 
 let spots =
   [ ("Nat.gcd", "0", "0"); ("Nat.gcd", "462", "1071"); ("Nat.gcd", "0", "123456789012345678901")
@@ -105,7 +100,8 @@ let spots =
   ; ("Nat.mod", "999999999999999999999999999", "1000000000000000000000000000")
   ; ("Nat.sub", "5", "9"); ("Nat.sub", "1000000000", "1")
   ; ("Nat.pow", "0", "0"); ("Nat.pow", "2", "10"); ("Nat.pow", "10", "9")
-  ; ("Nat.pow", "2", "10000001"); ("Nat.pow", "2", "10000000") (* guard boundary *)
+  ; ("Nat.pow", "2", "100001"); ("Nat.pow", "2", "100000") (* old guard boundaries: now COMPUTED *)
+  ; ("Nat.pow", "0", "1000000000000000000"); ("Nat.pow", "1", "1000000000000000000")
   ; ("Nat.land", "2147483648", "2147483647"); ("Nat.lor", "2147483648", "2147483647")
   ; ("Nat.xor", "12345678901234567890", "12345678901234567890")
   ; ("Nat.land", "1073741823", "4294967296"); ("Nat.lor", "0", "12345")
@@ -116,14 +112,28 @@ let spots =
   ; ("Nat.shiftRight", "3", "2"); ("Nat.shiftRight", "3", "3"); ("Nat.shiftRight", "5", "100")
   ; ("Nat.shiftRight", "123456789012345678901234567890", "90")
   ; ("Nat.shiftLeft", "123456789012345678901234567", "89")
-  ; ("Nat.shiftRight", "7", "10000001"); ("Nat.shiftLeft", "7", "10000001")
+  ; ("Nat.shiftRight", "7", "10000001"); ("Nat.shiftLeft", "7", "100001")
   ; ("Nat.beq", "7", "7"); ("Nat.beq", "7", "8"); ("Nat.ble", "7", "7"); ("Nat.ble", "8", "7") ]
 
+(* ---- Slow battery: bigger exact results (bean schoolbook cost ~ limbs^2) ---- *)
+
+let slow_spots =
+  [ ("Nat.pow", "2", "1000001"); ("Nat.pow", "3", "100001")
+  ; ("Nat.shiftLeft", "7", "1000001"); ("Nat.shiftLeft", "123456789012345678901234567890", "1000001") ]
+
+let grind_note () =
+  (* The unbounded-fold resource class (bean pow_big on 2^(10^18) raising Out_of_memory; mean/GMP
+     aborting) is NOT a unit test: the allocation attempts would transiently consume the CI runner
+     and GMP's abort is uncatchable in-process. It is witnessed instead at the P9 torture legs
+     (deep-n36/pair-n21 OOM-class rows and the gf3-matrix-product paired run, PLAN 347/349).
+     Structurally the contract is compile-enforced: nat_out has no abstention constructor. *)
+  ()
+
 let show_v = function
-  | `Val d -> d | `Refused -> "refused" | `NotLit -> "not-lit"
+  | `Val d -> d | `NotLit -> "not-lit"
 let show_o op a b =
   match oracle_bool op (Z.of_string a) (Z.of_string b) with
-  | Some d -> d | None -> "guard"
+  | Some d -> d | None -> "battery-unreachable"
 
 let spot_battery () =
   List.iter
@@ -132,6 +142,14 @@ let spot_battery () =
         Alcotest.failf "%s %s %s: bean=%s mean=%s oracle=%s" op a b
           (show_v (fold_b op a b)) (show_v (fold_m op a b)) (show_o op a b))
     spots
+
+let slow_battery () =
+  List.iter
+    (fun (op, a, b) ->
+      if not (check op a b) then
+        Alcotest.failf "slow: %s %s %s: bean=%s mean=%s oracle=%s" op a b
+          (show_v (fold_b op a b)) (show_v (fold_m op a b)) (show_o op a b))
+    slow_spots
 
 (* ---- random differential: small ints and multi-limb decimal strings ---- *)
 
@@ -144,7 +162,7 @@ let gen_dec =
           let s = Printf.sprintf "%d%09d%09d" (x mod 1000) y z in
           if s = "" then "0" else s)
         (QCheck2.Gen.triple QCheck2.Gen.nat QCheck2.Gen.nat QCheck2.Gen.nat)) ]
-(* exponents stay feasible; the 10,000,000 guard boundaries are spot cases *)
+(* exponents stay feasible; unbounded behavior is the grind battery's job *)
 let gen_exp = QCheck2.Gen.map string_of_int (QCheck2.Gen.int_range 0 300)
 
 let gen_pair op =
@@ -157,8 +175,10 @@ let prop op =
     (gen_pair op) (fun (a, b) -> check op a b)
 
 let () =
+  let _ = grind_note in
   Alcotest.run "nat_props"
-    [ ("nat claims", [ Alcotest.test_case "spot battery" `Quick spot_battery ])
+    [ ("nat claims", [ Alcotest.test_case "spot battery" `Quick spot_battery
+                     ; Alcotest.test_case "slow spots" `Slow slow_battery ])
     ; ( "nat differential"
       , List.map (fun op -> Alcotest.test_case op `Quick (fun () ->
             QCheck2.Test.check_exn (prop op))) ops2 ) ]

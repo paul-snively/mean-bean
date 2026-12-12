@@ -176,9 +176,10 @@ module type BACKEND = sig include LEVEL_OPS type expr
   (* transparency hook: whnf unfolds a hidden node when the backend can show it kernel-visibly. None = stuck (Lean whnf: `case Lit: return e`) *)
   val expand_other : opaque -> expr option
   (* Lean's literal machinery (type_checker.cpp reduce_nat / is_def_eq_offset, inductive.h nat_lit_to_constructor): the kernel supplies the POSITION
-     (fold before delta in whnf; offset rule in defeq; literal-to-ctor at iota), the backend supplies the MEANING. N_unclaimed = backend refuses
-     the primitive: the kernel then DECLINES the file, never unfolds, never accepts. *)
-  type nat_out = N_val of expr | N_not_lit | N_unclaimed
+     (fold before delta in whnf; offset rule in defeq; literal-to-ctor at iota), the backend supplies the MEANING.
+     Backends never abstain (ruling 2026-12-12a): nat_fold either computes (N_val) or the name is not a
+     literal fold (N_not_lit -> ordinary delta); an unbounded computation grinds into a resource failure. *)
+  type nat_out = N_val of expr | N_not_lit
   val nat_arity : Name.t -> int option
   val nat_fold : Name.t -> expr list -> nat_out
   type offset = O_zero | O_pred of expr | O_none
@@ -269,10 +270,11 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     tbl := PM.add h (k, v) !tbl
   let pm_find tbl h equal k = match PM.find h !tbl with
     | (k', v) -> if equal k k' then v else raise Not_found
-  (* Lean scope_rec_depth: a depth cap turns stack exhaustion into Declined. *)
+  (* Ruling 2026-12-12a (PLAN 347): the depth cap is RETIRED — a built-in constant must not turn a
+     file into Declined. rec_depth remains as diagnostics only; real stack exhaustion propagates as
+     Stack_overflow, which the drivers report as exit 3 (resource class, never a verdict). *)
   let rec_depth = ref 0
-  let enter () = incr rec_depth;
-    if !rec_depth > 12000 then (decr rec_depth; raise (Declined "recursion depth exceeded (bean limit) (open)"))
+  let enter () = incr rec_depth
   let memo_whnf f e = let cx = ctx_hash !ambient_ctx in let k = (!memo_gen, cx, !ambient_ctx, e) in
     match pm_find wmap (WK.hash k) WK.equal k with r -> r
     (* X2: alias write-through DROPPED. In the Hashtbl era it was harmless (buckets hold both);
@@ -607,8 +609,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         match B.nat_arity n with
         | Some k when k = List.length elims && all_args elims -> begin
             match B.nat_fold n (List.map (fun e -> whnf env (unarg e)) elims) with
-            | B.N_val e -> step_head env e [] | B.N_unclaimed ->
-                raise (Declined ("literal application of " ^ n ^ " is outside bean's verified claims"))
+            | B.N_val e -> step_head env e []
             | B.N_not_lit -> const_head env n ls head elims
           end
         | _ -> begin if B.str_oflist n && List.length elims = 1 && all_args elims && oflist_canonical env n
@@ -719,7 +720,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
               let ctx_exp = List.filter (fun e -> B.node_frag e >= 0) ctx in
               let m = List.length ctx_exp in let k = n - m in
               if k > 0 && m >= 2 then begin
-                let guarded f = (try f () with Out_of_memory -> raise Out_of_memory | _ -> false) in
+                let guarded f = (try f () with Out_of_memory -> raise Out_of_memory
+                  | Stack_overflow -> raise Stack_overflow | _ -> false) in
                 let lifted () = guarded (fun () -> in_ctx ctx (fun () -> is_def_eq env ta (shift_bvars dom k))) in
                 let rederived () = guarded (fun () -> in_ctx ctx (fun () ->
                   is_def_eq env (shift_bvars (infer env ctx_exp a) k) dom)) in

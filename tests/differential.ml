@@ -360,8 +360,8 @@ let deep_literal () =
   assert (not (KB.is_def_eq LB.env (Option.get (BE.mk_nat_lit (string_of_int n))) (nat_unroll (n + 1))))
 
 (* whnf-fold of literal arithmetic: bean's decimal limbs vs mean's Zarith vs
-   the expected value computed OUTSIDE the kernels; plus the documented
-   claim-gap: bean declines literal pow/div/mod, mean computes them *)
+   the expected value computed OUTSIDE the kernels; per ruling 2026-12-12a every
+   feasible fold AGREES in both kernels (the pre-12a "claim gap" declines are retired) *)
 let arith_spot () =
   let cases =
     [ ( "Nat.add", "999999999", "1", `Nat "1000000000" )
@@ -404,11 +404,20 @@ let arith_spot () =
           assert (KB.is_def_eq LB.env wb (BE.mk_const (if b then "Bool.true" else "Bool.false") []));
           assert (KM.is_def_eq LM.env wm (ME.mk_const (if b then "Bool.true" else "Bool.false") [])))
     cases;
-  let declined f = try f (); false with Kernel.Declined _ -> true in
-  assert
-    (declined (fun () ->
-        ignore (KB.whnf LB.env (List.fold_left BE.mk_app (BE.mk_const "Nat.pow" [])
-          [ Option.get (BE.mk_nat_lit "2"); Option.get (BE.mk_nat_lit "100000000") ]))));
+  (* Ruling 2026-12-12a (PLAN 347): the "claim gap" is RETIRED — bean never declines pow. A feasible
+     exponent must now COMPUTE in both kernels and agree with the external value; exponents whose
+     result exceeds a machine are resource-class outcomes (bean's schoolbook grind), never asserted
+     in a unit test (see tests/nat_props.ml grind_note; witnessed at the P9 torture legs instead). *)
+  let p2b =
+    KB.whnf LB.env (List.fold_left BE.mk_app (BE.mk_const "Nat.pow" [])
+      [ Option.get (BE.mk_nat_lit "2"); Option.get (BE.mk_nat_lit "100001") ])
+  in
+  assert (KB.is_def_eq LB.env p2b (Option.get (BE.mk_nat_lit (Z.to_string (Z.pow (Z.of_int 2) 100001)))));
+  let p2m =
+    KM.whnf LM.env (List.fold_left ME.mk_app (ME.mk_const "Nat.pow" [])
+      [ Option.get (ME.mk_nat_lit "2"); Option.get (ME.mk_nat_lit "100001") ])
+  in
+  assert (KM.is_def_eq LM.env p2m (Option.get (ME.mk_nat_lit (Z.to_string (Z.pow (Z.of_int 2) 100001)))));
   (* bean now verifies Nat.div with its own long division: agree, not decline *)
   let a = Z.of_string "100000000000000000000" and b = Z.of_string "1000000007" in
   let pb =

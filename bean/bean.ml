@@ -25,4 +25,5 @@ let () =
    | Bean_scanner.Bad m -> Printf.eprintf "bean: rejected: %s (at line %d)\n" m !lineno; exit 1
    | Kernel.TypeError m -> Printf.eprintf "bean: rejected: %s (at line %d)\n" m !lineno; exit 1
    | Kernel.Declined m -> Printf.eprintf "bean: declined: %s (at line %d)\n" m !lineno; exit 2
-   | Out_of_memory -> Printf.eprintf "bean: out of memory (crash class, not a verdict)\n"; exit 3)
+   | Out_of_memory -> Printf.eprintf "bean: out of memory (crash class, not a verdict)\n"; exit 3
+   | Stack_overflow -> Printf.eprintf "bean: stack exhausted (crash class, not a verdict)\n"; exit 3)

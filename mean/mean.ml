@@ -58,7 +58,8 @@ let () =
     | 0 -> W0.run open_ic 0 | 1 -> W1.run open_ic (1 lsl 24)
     | 2 -> W2.run open_ic (2 lsl 24) | _ -> W3.run open_ic (3 lsl 24))) in
   (try Array.iter (fun h -> Domain.join h) hs with
-   | Out_of_memory -> Printf.eprintf "mean: out of memory (crash class, not a verdict)\n"; exit 3);
+   | Out_of_memory -> Printf.eprintf "mean: out of memory (crash class, not a verdict)\n"; exit 3
+   | Stack_overflow -> Printf.eprintf "mean: stack exhausted (crash class, not a verdict)\n"; exit 3);
   match Shared.pick () with
   | Some (line, cls, msg) ->
       (match cls with

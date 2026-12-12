@@ -58,7 +58,11 @@ ordinary interpreter; queued for explicit value-threading (gated on kernel LOC h
   nets: 227 exit-code-pinned fixtures with bean↔mean differential; the crowbar fuzz campaign
   re-run at every kernel change; and `with_delta`/`delta_on`, which turns the biggest machine
   family off entirely so verdicts re-derive uncached.
-- Policy: a decline or timeout is an acceptable outcome; a wrong verdict is not.
+- Policy (owner ruling 2026-12-12a/b, PLAN 347): the only acceptable failures are resource constraints
+  (memory or time) — OOM and stack exhaustion are resource classes, reported as exit 3, never verdicts;
+  no built-in constant may decline a file; nothing that leanchecker accepts may be declined or abstained
+  on. bean is expected to hit resource constraints far sooner than mean; mean should ~never, and "give
+  it more memory" is always the answer. A wrong verdict never is.
 
 ## Where to slow down while reading
 

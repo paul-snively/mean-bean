@@ -150,7 +150,7 @@ module Make (C : sig end) = struct
   let expand_other _ = None
 
   (* hook result tags (structurally match BACKEND) *)
-  type nat_out = N_val of expr | N_not_lit | N_unclaimed
+  type nat_out = N_val of expr | N_not_lit   (* no N_unclaimed: backends never abstain (ruling 12a) *)
   type offset = O_zero | O_pred of expr | O_none
 
   (* Lean reduce_nat's name list; mean claims every primitive with Z *)
@@ -168,16 +168,16 @@ module Make (C : sig end) = struct
     | _ -> None
   let small_count z =
     if Z.sign z >= 0 && Z.leq z (Z.of_int 10_000_000) then Some (Z.to_int z) else None
-  (* bean bounds the RESULT of pow/shiftLeft before computing it (bean/bean_backend.ml:27,242-245,
-     Nat.dec_cap = 10_000); mean guarded only the exponent, so a big base with a "small" exponent let
-     GMP allocate until the OCaml heap died (`good/perf/gf3-matrix-product`: mean SIGABRT at
-     1,644,648 kB where bean declines at 33,392 kB and Lean itself has no verdict). Same shape, over Z. *)
-  let dec_cap = 10_000
-  let ndigits a = String.length (Z.to_string a)
-  let pow_ok a k =
-    Z.sign a = 0 || Z.equal a Z.one || (k <= 10_000_000 && k * ndigits a <= dec_cap)
-  let shift_left_ok a k =
-    Z.sign a = 0 || (k <= 10_000_000 && 10 * ndigits a + 3 * k <= 10 * dec_cap)
+  (* Ruling 2026-12-12a (PLAN 347): no result guards. pow/shiftLeft either compute exactly (Zarith
+     handles counts up to int range in one shot) or grind into a resource failure — the honest
+     analogue of Lean/GMP dying on a result larger than memory (the `gf3-matrix-product` class:
+     GMP allocated until the OCaml heap died; so does mean now, exit 3, and Lean has no verdict
+     there). Owner ruling 2026-12-12b: mean should ~never hit constraints — "give it more memory". *)
+  let pow_big a b =
+    let rec go base acc v = if Z.sign v = 0 then acc else
+      go (Z.mul base base) (if Z.testbit v 0 then Z.mul acc base else acc) (Z.fdiv v (Z.of_int 2)) in
+    go a Z.one b
+  let rec grind_shift r c b = if Z.leq b c then r else grind_shift (Z.add r r) (Z.add c Z.one) b
   let mk_bool b = mk_const (if b then "Bool.true" else "Bool.false") []
   let nat_fold name args =
     match name, List.map as_nat args with
@@ -201,19 +201,26 @@ module Make (C : sig end) = struct
          | "Nat.ble" -> N_val (mk_bool (Z.leq a b))
          | "Nat.pow" ->
              (match small_count b with
-              | Some k when pow_ok a k -> N_val (mk_nat (Z.pow a k))
-              (* N_unclaimed, not a local Declined: bean's gate reports through the scanner ("literal
-                 application of Nat.pow is outside bean's verified claims"), so the two checkers' reasons
-                 line up in the differential ledger. Both paths are exit 2. *)
-              | _ -> N_unclaimed)
+              | Some k -> N_val (mk_nat (Z.pow a k))
+              (* ruling 12a: counts beyond the plumbing bound still compute — GMP pow for int-range
+                 exponents, square-and-multiply grind beyond; an unrepresentable result OOMs (exit 3),
+                 exactly like Lean/GMP has no verdict on those numbers. *)
+              | None -> if Z.sign a = 0 then N_val (mk_nat Z.zero)
+                        else if Z.equal a Z.one then N_val (mk_nat Z.one)
+                        else if Z.leq b (Z.of_int max_int) then N_val (mk_nat (Z.pow a (Z.to_int b)))
+                        else N_val (mk_nat (pow_big a b)))
          | "Nat.shiftLeft" ->
              (match small_count b with
-              | Some k when shift_left_ok a k -> N_val (mk_nat (Z.shift_left a k))
-              (* bean/bean_backend.ml:265-270, measured from tc436's `rfl : 0 <<< 2^64 = 0`: 0 <<< k = 0
-                 for every k, so a zero base needs no count bound. mean lacked this and abstained on
-                 `good/bugs/nat-shift-huge`, which bean and leanchecker both accept. *)
-              | _ when Z.sign a = 0 -> N_val (mk_nat Z.zero)
-              | _ -> N_unclaimed)
+              | Some k -> N_val (mk_nat (Z.shift_left a k))
+              (* bean/bean_backend.ml measured from tc436's `rfl : 0 <<< 2^64 = 0`: 0 <<< k = 0 for
+                 every k, so a zero base needs no count bound — kept as a fast path (mean once
+                 abstained on `good/bugs/nat-shift-huge`, which bean and leanchecker both accept —
+                 ruling 12a forbids abstention; the fast path is now a law, not a favor). Nonzero
+                 base: shift directly when the count fits int (Zarith allocates or fails on memory
+                 exactly where GMP would), grind (doubling) only for unrepresentable counts. *)
+              | None when Z.sign a = 0 -> N_val (mk_nat Z.zero)
+              | None -> if Z.leq b (Z.of_int max_int) then N_val (mk_nat (Z.shift_left a (Z.to_int b)))
+                        else N_val (mk_nat (grind_shift a Z.one b)))
          (* tc436:696 shifts unguarded; a shift by >= a's bit-length is 0 *)
          | "Nat.shiftRight" -> if Z.leq (Z.of_int (Z.numbits a)) b then N_val (mk_nat Z.zero)
               else N_val (mk_nat (Z.shift_right a (Z.to_int b)))

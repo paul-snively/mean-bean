@@ -1,26 +1,20 @@
 # DRAFT — upstream submission candidate for checkers/mean.yaml (lean-kernel-arena).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md); owner gate 2026-12-10 holds
 # submission until the purity conversions land (PLAN part 291).
-# Refreshed 2026-12-11 at `main`'s landed head 2cb8b63923f7 (P-5b scanner-purity increment, PLAN part 305; CI
-# 48747587665 GREEN 30m36s) — mean-side footprint/purity unchanged by P-5a/P-5b (mean tier 804 raw / 638
-# code-only; purity occurrences mean 142 incl. the 7 `Array.make` -> `Array.init` retirements in mean_scanner/
-# mean_shared, PLAN part 304); kernel now 1,252 raw / 922 code-only since the P-4a1 memo re-land (part 302).
-# Prior refresh 2026-12-10 at 96d7cf5a8ed6 (P-1..P-3 purity increment, PLAN part 298; CI
-# 48639405085 GREEN 32m52s), atop beec5332360a (locgate retirement, PLAN part
-# 293, CI 48588824749 GREEN 28m12s), atop 2f0087dbee0c (divergence-#8 cure, PLAN part 287, CI 48501788894 GREEN 32m35s), atop
-# 1b4860919a71 (the MEAN NAT-GUARD LANDING, owner ruling ①, PLAN parts 274 §6 / 282, CI
-# 48470661516) atop 9ba2de1d871b (install landing: 30 live-corpus fixtures — 25 newly committed under
-# tests/corpora/local with sha256 provenance in INSTALL-LIVE.tsv + 5 byte-identical controls — pin table 227
-# rows, CI 48452630443 GREEN 32m52s): footprint at THIS rev is **1,237 kernel + 804 mean tier = 2,041 raw / 922 +
-# 638 = 1,560 code-only** audited (owner ruling 2026-12-10: the walls 1,550/760/2,000/2,000 are enforced on code-only
-# text by the audited `locgate` binary, raw reported secondary; the shared kernel moved 1,190 -> 1,237 raw
-# (900 -> 922 code-only) with the P-1..P-3 purity increment — value-threading rewrite, purity hits 78 -> 23; it was
-# 1,183 -> 1,190 with the divergence-#8 cure — the recursor-mismatch abstention became a
-# typed rejection; mean tier 785 -> 804 at the guard = 279 backend + 314 scanner + 146 shared scheduler + 65
-# driver). gate rc=0 against the walls. Rev blocks to be re-pinned to this rev+CI at
-# submission. Wall/peak numbers quoted below
-# that were measured at earlier heads (`5cf18d76`, `8278fb85`, `1222f7088d59`) are labelled with those heads;
-# the numbers re-measured at THIS head are the gate legs and the bean<->mean differential quoted in "Measured".
+# Refreshed 2026-12-12 at `main`'s landed head ae27ea119fe8 (P-5d bean tail-purity — mean-side code untouched;
+# PLAN part 339; CI 48978920272 GREEN) atop fc11620378ff (P6a mean scanner purity: mean purity occurrences 142 ->
+# 140 and mean tier 638 -> 639 code-only, the cold name-ordinality table converted to a pure map in a ref; PLAN
+# part 334; CI 48969837100 GREEN) atop 609413da47bb (P8b table-granular memo caps — kernel-side, so mean's whnf
+# memos share the 1M cap; PLAN parts 324/328; CI 48952679364 GREEN; fix-forward child of the CI-red global-1M
+# attempt 650a6b3a, kept as bookmark p8v5_archive). Footprint at THIS rev: 1,267 kernel raw / 922 code-only + 812
+# mean-tier raw / 639 code-only = 2,079 raw / 1,561 code-only; locgate GREEN against 1,550/760/2,000/2,000 on the
+# code-only metric (raw reported; owner ruling 2026-12-10). Purity at this head: mean tier 140 occurrences
+# (validated caches under invariants, owner ruling 11a), `Obj.magic` ZERO in mean, `Obj.obj` 1. Prior refreshes:
+# 2026-12-11 at 2cb8b63923f7 (P-5b, part 305, CI 48747587665 GREEN 30m36s); 2026-12-10 at 96d7cf5a8ed6 (P-1..P-3,
+# part 298, CI 48639405085 GREEN 32m52s) atop beec5332360a (part 293) atop 2f0087dbee0c (part 287) atop
+# 1b4860919a71 (mean Nat guard) atop 9ba2de1d871b (install; pin table 227 rows). Rev blocks re-pinned below.
+# Wall/peak numbers quoted below that were measured at earlier heads (`5cf18d76`, `8278fb85`, `1222f7088d59`) are
+# labelled with those heads; the fresh numbers added 2026-12-12 are labelled `ae27ea119fe8` or `fc11620`.
 # `timeout`/`threads` added 2026-12-08 after re-fetching schemas/checker.json from master.
 # Owner ruling 2026-12-08 (PLAN part 242): mean IS submitted, as a second entrant alongside bean. That makes the
 # TCB disclosure below a submission requirement, not a caveat: mean's 804-line tier calls Zarith, hc, yojson and
@@ -43,11 +37,11 @@
 # surfaces as crash class 3, never a verdict).
 description: |
   **mean** — the industrial-scale sibling of `bean`: the *same* audited
-  1,237-line shared kernel functor (`Kernel.Make`, the identical code bean
-  audits) over an 804-line tier: a 279-line Zarith-based hash-consing backend,
-  a dense id-indexed streaming scanner sized for the 93M-fragment grh-compact export (314),
-  a 146-line shared DAG scheduler, and a 65-line streaming driver: 2,041 audited
-  lines total (1,560 on the code-only gate metric). What the audited code actually calls, in full: **Zarith** for Nat
+  1,267-line shared kernel functor (`Kernel.Make`, the identical code bean
+  audits) over an 812-line tier: a Zarith-based hash-consing backend,
+  an id-indexed streaming scanner sized for the 93M-fragment grh-compact export
+  (pure-map cold tables since P6a), a shared DAG scheduler, and a streaming
+  driver: 2,079 audited lines total (1,561 on the code-only gate metric). What the audited code actually calls, in full: **Zarith** for Nat
   bignums (`Z.add/Z.mul/Z.of_string`, decimal literals), **hc** for hash-consing
   (one canonical node per distinct structure — a Lean export is an arena DAG and a
   plain ADT re-expands it), and **yojson** as the NDJSON ingest layer (bean's
@@ -93,8 +87,8 @@ description: |
   measured 202 fixtures / 404 rows with 0 movements, 0 mismatches, 0 crashes (PLAN.md part 274). The bean-side
   gate batch is rc=0 end to end at every landed head — `corpora-check` "all 227 pinned fixtures match", four
   test suites (64 tests), the bare-`ocamlopt` leg, the LOC leg — and **CI is green** at this draft's rev (run
-  48501788894, 32m35s; at the install head `9ba2de1d`: run 48452630443, 32m52s, 2026-12-10; at `733a3f5e`:
-  run 48379507583). bean's 202 arena-pinned verdicts agree fixture-by-fixture with the
+  48978920272; historically also 48501788894, and 48452630443 at the install head `9ba2de1d`, and
+  48379507583 at `733a3f5e`). bean's 202 arena-pinned verdicts agree fixture-by-fixture with the
   arena's own reference, leanchecker 4.36.0 at the official 4 GB / 600 s envelope
   (123 accept / 77 reject / 2 no-verdict; PLAN.md part 274 §4); the 25 installed live fixtures' pins were set from
   that same reference column's measurements (parts 277-280), and mean equals bean on all 227, so mean's do too. The previous head `504efa03f85c` was red on one bean-side fixture (`grind-ring-5`, in the 30 s default
@@ -133,8 +127,19 @@ description: |
   cone where it previously exited 1. Disclosed rather than glossed: because the scan no longer stops there,
   mean produces **no verdict inside the 4 GB / 600 s lane on the full compact export** — `timeout` at
   600.17 s / 2,842,328 kB (bean: 600.45 s / 3,472,184 kB). A wall is not a claim about the export.
+  RE-MEASURED 2026-12-12 at `ae27ea119fe8` (grh battery, PLAN part 343; exit codes only): the 84,681 prefix
+  accepts in 2.11 s / 178,888 kB at 2 GB; the 632,966 prefix still ACCEPTS at the 4 GB envelope — 339.08 s /
+  3,302,364 kB (the `f81452e9`-era wall was 42.77 s; part of the drift is P8b's kernel-side memo memory, part is
+  this box's current host load — pinned-corpus mean walls at this head are unchanged within a few percent, so
+  attribution is disclosed as mixed rather than asserted) — and aborts at 2 GB (exit 134, ~48-55 s class); the
+  904,402 prefix aborts at 4 GB (134, 456.31 s / 3,620,608 kB); the challenge export aborts at 2 GB (47.41 s) and
+  at 4 GB (549.36 s / 3,634,916 kB); the full compact and readable exports abort at the 2 GB ceiling in ~48 s
+  (134; peaks 1.60-1.62 GB) instead of riding the 600 s wall — class moved from wall to memory, verdict direction
+  unchanged. Peak RSS remains the comparable metric.
   (b) the divergence at declaration 904,402 (`thm Fintype.subsingleton`) is **still open**: mean exits 1 in
-  2.74 s / 246,004 kB on its minimized 114,981-record / 6.71 MB cone while our leanchecker 4.36.0 exits 0.
+  2.74 s / 246,004 kB on its minimized 114,981-record / 6.71 MB cone while our leanchecker 4.36.0 exits 0 —
+  re-measured 2026-12-12 at `ae27ea119fe8`: mean exit 1 in 3.51 s / 270,324 kB, bean exit 1 in 2.76 s /
+  288,792 kB, leanchecker exit 0 in 0.36 s; divergence unchanged.
   (c) The 84,681/84,207 `hints:"abbrev"` family and record 1,299,897 remain fixed (increments 12 and 13'),
   re-confirmed by this landing. Universe-level ordering follows Lean 4.36's `level.cpp` faithfully, including
   its deliberate incompleteness on raw `imax` nodes.
@@ -173,14 +178,11 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 2cb8b63923f7398ccfaae835e6366988af9d88a0
-  # Re-pinned 2026-12-11 to the P-5b head 2cb8b63923f7 (CI 48747587665 GREEN 30m36s; five-leg gate green:
-  # runtest 64/64, corpora all 227 at landed parity on quiet core 1, bare ocamlopt (ocamloptcheck leg), locgate
-  # 922/1560 code-only for the kernel/kernel+mean footprints). Re-pin again to `main`'s head + its CI id at
-  # submission time. Earlier pin history: 96d7cf5a8ed6 (P-1..P-3 purity landing, PLAN part 298): five-leg gate green on
-  # this head incl. all 227 pins and locgate 922/1560 code-only for the kernel/kernel+mean footprints; the mean
-  # tier itself is untouched by the increment (bean/mean divergence: zero). CI 48639405085 GREEN 32m52s. Earlier
-  # pin history follows.
+rev: ae27ea119fe84526f621b074dd8607ad542dae49
+  # Re-pinned 2026-12-12 to the P-5d head ae27ea119fe8 — CI-CONFIRMED (CI 48978920272 GREEN; five-leg gate green
+  # incl. all 227 pins; locgate kernel 922 / kernel+mean 1,561 code-only). Chain beneath: fc11620378ff (P6a mean
+  # scanner purity, mean tier 812 raw / 639 code-only, CI 48969837100 GREEN) and 609413da47bb (P8b memo caps, CI
+  # 48952679364 GREEN). Earlier pin history follows.
   # Originally re-pinned 2026-12-10 to `main`'s landed install head 9ba2de1d871b — 25 live-corpus fixtures committed under
   # tests/corpora/local with sha256 provenance (INSTALL-LIVE.tsv), 227-row pin table, CI 48452630443 GREEN 32m52s —
   # plus the mean Nat-guard landing committed on top of it in the same change as this draft (owner ruling ①, PLAN
@@ -203,6 +205,10 @@ run: 'if [ ! -f "$IN" ]; then echo "mean: fixture not found: $IN" >&2; exit 3; f
 # 174, /tmp/opencode/stacktest.log; wall clocks on that box swing up to 2.7x on one binary and one input, so
 # peak RSS is the comparable column): deep-n21 97.6 s / 130.1 s at 1,060,908 / 1,048,192 kB; fueled-chain
 # 150.7 s at 2,932,192 kB; pair-n7 82.1 s at 2,351,160 kB; deep-n36 rc=124 timeout at 600.1 s / 2,262,492 kB.
+# Re-measured 2026-12-12 on the mean tier byte-identical to ae27ea119fe8 (scratch differential `p6c` staged at
+# fc11620, PLAN part 337; mean-corpus sweep 227 fixtures / 0 divergences, rc=0; harness lane 6 GB / 600 s for
+# slow-ok): fueled-chain 205.43 s / 3,007,524 kB; grind-ring-5 30.43 s / 1,331,504 kB; deep-n21 90.02 s /
+# 1,184,016 kB; pair-n7 114.94 s / 2,243,696 kB.
 # `timeout: 600` mirrors that lane. `threads: 1` because mean's default is a single worker (multi-worker
 # dispatch is opt-in and is not what these measurements were taken with).
 # --- Arena wall budgets, measured 2026-12-07 from the arena's own live sources (master + published
