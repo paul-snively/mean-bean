@@ -45,10 +45,13 @@ let parse_json s =
          | 'n' -> Buffer.add_char b '\n' | 'r' -> Buffer.add_char b '\r'
          | 't' -> Buffer.add_char b '\t' | 'b' -> Buffer.add_char b '\b'
          | 'f' -> Buffer.add_char b '\012'
-         | 'u' -> (* JSON \uXXXX, owner ruling Q12 (PLAN part 242): decode fully, emitting the same UTF-8
-                     bytes the exporter writes when it does not escape, so an escaped name and a raw name
-                     are the same name inside bean. A high surrogate must be followed by \uDCxx; a lone
-                     surrogate is declined rather than guessed. *)
+         | 'u' -> (* JSON \uXXXX, owner ruling Q12 (PLAN part 242), amended by the 12a pre-ruling audit
+                     (surro3 battery, PLAN part 395, lean 4.36.0 measured): decode fully, emitting the same
+                     UTF-8 bytes the exporter writes when it does not escape, so an escaped name and a raw
+                     name are the same name inside bean. Lone surrogates — high unpaired, low unpaired, or
+                     pair-invalid — normalize to the same WTF-8 bytes the raw CESU-8 path already passes
+                     through (the reference accepts every form: lone \uD800, lone \uDC00, raw ED A0 80 all
+                     exit 0). Declining them was bean-only over-strictness; bean now matches. *)
              let get4 () =
                if !pos + 4 > n then raise Exit;
                let v = ((hex s.[!pos] * 16 + hex s.[!pos + 1]) * 16 + hex s.[!pos + 2]) * 16
@@ -66,13 +69,15 @@ let parse_json s =
              let v = get4 () in
              if v >= 0xd800 && v <= 0xdbff then begin
                if !pos + 6 > n || s.[!pos] <> '\\' || s.[!pos + 1] <> 'u'
-               then raise (Scan "lone \\u surrogate");
-               pos := !pos + 2;
-               let lo = get4 () in
-               if lo < 0xdc00 || lo > 0xdfff then raise (Scan "lone \\u surrogate")
-               else emit (0x10000 + ((v - 0xd800) lsl 10) + (lo - 0xdc00))
+               then emit v
+               else begin
+                 pos := !pos + 2;
+                 let lo = get4 () in
+                 if lo < 0xdc00 || lo > 0xdfff then (emit v; emit lo)
+                 else emit (0x10000 + ((v - 0xd800) lsl 10) + (lo - 0xdc00))
+               end
              end
-             else if v >= 0xdc00 && v <= 0xdfff then raise (Scan "lone \\u surrogate")
+             else if v >= 0xdc00 && v <= 0xdfff then emit v
              else emit v
          | _ -> raise Exit)
       end

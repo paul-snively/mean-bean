@@ -1059,11 +1059,13 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   (* Lean check_recursors (kernel/inductive.cpp @ v4.36, post add_inductive_fn): (1) the recursor type is well typed; (2) EVERY computation rule is
      type-preserving — reducing the recursor applied to a constructor yields a reduct whose type is defeq to that of the unreduced application. bean
      replicates both checks using the export's rule RHS as the reduct, so bean's
-     re-verification is strictly stronger than what Lean performs. A flat shape over an indexed main inductive stays declined (open). *)
+     re-verification is strictly stronger than what Lean performs. A flat shape over an indexed main inductive is
+     inconsistent with Lean's own recursor construction (measured unproducible: 0/274 environment recursors,
+     0 in grh 904,402; PLAN part 387) and is rejected as a malformed declaration (owner ruling, part 388). *)
   let derive_flat env n (r : Decl.rec_) (i : Decl.ind) =
     if r.n_params <> i.n_params then raise (TypeError "recursor arity mismatch")
-    else if i.n_indices > 0 then raise (Declined
-      "flat recursor over an indexed inductive (bean cannot yet certify) (open)")
+    else if i.n_indices > 0 then raise (TypeError
+      "flat recursor over an indexed inductive (inconsistent with Lean's own recursor construction)")
     else if Array.length r.flat_rules = 0 then raise (TypeError "flat recursor without computation rules") else begin
       let _, ps, _, _, result = ind_telescope env i in let rec_lvls = match eliminator env i result with
         | `Zero -> i.levels | `Param -> let nm = elim_param_name i.levels in nm :: i.levels in

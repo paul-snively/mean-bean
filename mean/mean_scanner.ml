@@ -272,9 +272,49 @@ module Scan (B : Kernel.BACKEND) = struct
   let reg_simple sc lnum kind v extra =
     let n = Names.get sc.names (jnum (fld "name" v)) "name" in
     reg sc lnum kind v [n] extra [try_num v "type"; try_num v "value"]
+  (* Surrogate repair for Yojson's strict lexer (the surro3 audit, PLAN part 395; owner 12a pre-ruling
+     "match the reference"): lean 4.36.0 accepts lone surrogate escapes AND raw CESU-8 bytes alike
+     (every form exit 0), while Yojson rejects an unpaired \uD8xx escape at lexing. Rewrite
+     lone-surrogate escapes to the same WTF-8 bytes the raw path passes through — bean's decoder emits
+     identical bytes — then parse. Valid pairs and all other text pass through untouched. *)
+  let repair_surrogates (txt : string) =
+    let n = String.length txt in
+    if not (String.contains txt '\\') then txt else
+    let hex_d c = let d = Char.code c in
+      if d >= 48 && d <= 57 then d - 48 else if d >= 97 && d <= 102 then d - 87
+      else if d >= 65 && d <= 70 then d - 55 else -1 in
+    let hex4 i =
+      if i + 3 < n then
+        let a = hex_d txt.[i] and b = hex_d txt.[i + 1] and c = hex_d txt.[i + 2]
+          and d = hex_d txt.[i + 3] in
+        if a >= 0 && b >= 0 && c >= 0 && d >= 0 then (a * 16 + b) * 256 + c * 16 + d else -1
+      else -1 in
+    let put3 buf v =
+      Buffer.add_char buf (Char.chr (0xE0 + (v lsr 12)));
+      Buffer.add_char buf (Char.chr (0x80 + ((v lsr 6) land 0x3f)));
+      Buffer.add_char buf (Char.chr (0x80 + (v land 0x3f))) in
+    let buf = Buffer.create (n + 8) in
+    let rec go i =
+      if i >= n then Buffer.contents buf
+      else if txt.[i] <> '\\' then (Buffer.add_char buf txt.[i]; go (i + 1))
+      else if i + 1 >= n then (Buffer.add_char buf txt.[i]; go (i + 1))
+      else if txt.[i + 1] <> 'u' then
+        (Buffer.add_char buf txt.[i]; Buffer.add_char buf txt.[i + 1]; go (i + 2))
+      else match hex4 (i + 2) with
+        | -1 -> (Buffer.add_char buf txt.[i]; Buffer.add_char buf txt.[i + 1]; go (i + 2))
+        | v ->
+          if v >= 0xdc00 && v <= 0xdfff then (put3 buf v; go (i + 6))
+          else if v >= 0xd800 && v <= 0xdbff then begin
+            match hex4 (i + 8) with
+            | lo when lo >= 0xdc00 && lo <= 0xdfff ->
+              Buffer.add_string buf (String.sub txt i 12); go (i + 12)
+            | _ -> (put3 buf v; go (i + 6))
+          end
+          else (Buffer.add_string buf (String.sub txt i 6); go (i + 6))
+    in go 0
   let process sc lnum txt = B.set_scan_stamp 1;
     (* export materialization window; add_decl/add_block clear around checks *)
-    let o = try parse_json txt with
+    let o = try parse_json (repair_surrogates txt) with
       | Yojson.Json_error _ -> raise (Scan "malformed NDJSON line")
       | (Failure _ | Invalid_argument _) -> raise (Scan "malformed number") in
     match o with

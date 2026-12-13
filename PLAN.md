@@ -483,7 +483,7 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-13 09:0xZ (parts 373–385), read this first.** **OWNER RULINGS 2026-12-13 (part 385):
+**AS OF 2026-12-13 18:1xZ (parts 373–397), read this first.** **OWNER RULINGS 2026-12-13 (part 385):
 Q1 = IMPLEMENT P9b now (indexed-inductive flat recursors); Q4 = heap-continuation shape a2; Q5 =
 AUTHORIZE the C2 lazy-open infer redesign NOW (fix divergence #3 before anything ships); Q2 =
 RE-SCOPE `magma-list-pair-n21`/`magma-list-deep-n36` into an 8 GB slow lane (re-pin at next corpus
@@ -496,21 +496,25 @@ signal deaths); leanchecker ground truth for the readable grh slices is **15 s /
 the indexed-flat shape is measured nowhere producible, part 387); deep-n21 bean-arith MANDATORY AFTER
 the P9 sequence; 8 GB lane = 900 s wall; M4b bar = SLICE-BASED (≤2 GB alive on 904402); `strata-host`
 throttled during measurement windows.**
-Bake-off candidate **M3d** (`Gc.set {space_overhead = 25}` in the mean driver, 1 line; k+m 1,565):
-arbiter `sweep_e2` on the fixture-restored scratch was **green (227/227 at load 5–10)**, but the FIRST
-full gate on main went **red on one corpcheck fixture** (`loop-unfolded-once-bad` reject→timeout at load
-~12) — diagnosed by direct probes as knob wall-clock variance (knob halves mean peak 677→323 MB, costs
-~22 % wall; lane margin 12 s→7.6 s), **not** a verdict flip; `corp2` arbiter re-run in flight decides
-landing (part 393). P9b reshaped: guard reclassification staged in scratch `p9b_a`, item 7 closed
-vacuous by measurement, corrected surrogate battery (control-void law) queued. C2 telemetry first read:
+Bake-off candidate **M3d** (`Gc.set {space_overhead = 25}` in the mean driver, 1 line): **LANDED
+(part 395): main = `18cd8f87`, CI 49138687582, k+m 1,565** — arbiter `corp2` uncontended **227/227**
+(margin probes 20.8–21.6 s in-lane; slices 1.69 / 2.47 GB; loop-fixture mean peak 677→323 MB); the
+first-attempt single-fixture timeout stands recorded as knob wall-clock variance (+22 % wall at heavy
+load), part 393. **Surrogate audit returns a divergence (part 395): leanchecker 4.36.0 accepts lone
+`\uD800`/`\uDC00` escapes AND raw CESU-8 (all exit 0); bean's Q12 decline is bean-only over-strictness,
+mean's Yojson lexer rejects lone-HIGH — bean and mean disagreed with each other. Unified WTF-8 cure
+staged in scratch `p9b_a` (bean `emit v` + mean `repair_surrogates` pre-parse); scratch full gate +
+tree-relative 227 sweep queued (`p9b_gate`), ConLeche attempt 3 (`LEAN_NUM_THREADS=1`) running as third
+verdict on #3, crowbar re-queued behind the gate. **CI attempt 1 at `18cd8f87` went red on exactly one bean-leg timing-variance fixture (`loop-unfolded-once-bad`, part 396); rerun attempt 2 **completed success** — M3d fully landed, CI green (part 398). All five background carriers died silently mid-poll ~18:1x–19:3xZ (cause undetermined, no stale locks); hardened generation-2 carriers relaunched 19:3xZ (part 398). The #3 spine is now statically decoded to the `match_1` ABBREV + motive shape (part 397) and the instrumented bean probe on `sub_cone` is queued (`p9c_probe`).** C2 telemetry first read:
 at #3's site `ta`/`dom` are not Pis — stuck class-application vs `outParam`-wrapped Sort; site is
 `Fintype.subsingleton`'s own value spine (part 393). ConLeche (leanprover/con-leche) identified — the
 model pole of the same no-spec problem; **OWNER FRAMING 2026-12-13c (part 394): bean+mean definitive at
 the de Bruijn pole; two poles; Lean grounds out at least two ways — drafted into SEMANTICS.md §6**.
-ConLeche rebuild (thread-pool diagnosis) queued as third verdict on #3. REMAINING SEQUENCE: **corp2
-arbiter verdict (M3d landing if fully green) -> P9b reshaped -> P9c (C2 cure of divergence #3) -> P9d
-(M3d landed + M4b at the slice bar) -> P9e (claims inventory re-derivation, 8 GB/900 s lane re-pinning)
--> publication STOP-AND-ASK (bean + mean drafts) -> final verification -> deep-n21 bean-arith -> DONE.**
+REMAINING SEQUENCE: **P9b scratch-gate verdict (in flight: build/runtest/battery/227-sweep/ocamlopt/loc
+on `p9b_a`) -> P9b landing (guard reclassification + WTF-8 surrogate alignment) -> P9c (C2 cure of
+divergence #3; target zone pinned, part 393) -> P9d (M4b at the slice bar) -> P9e (claims inventory
+re-derivation, 8 GB/900 s lane re-pinning) -> publication STOP-AND-ASK (bean + mean drafts +
+SEMANTICS.md) -> final verification -> deep-n21 bean-arith -> DONE.**
 Prior status follows for history.
 
 **AS OF 2026-12-13 01:2xZ (parts 348-357), read this first.** **P9a-1 LANDED: `main =
@@ -15719,12 +15723,225 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
    outParam-index slot** (recursor over the indexed class `Fintype`) receiving an argument whose
    inferred `ta` is the stuck `Fintype α` application: exactly the eager-close/cross-era pattern of
    parts 361/364, now pinned to a concrete export spine — the C2 increment-1 target zone.
+
+### Part 395 — **M3d LANDED** (main = `18cd8f87`): corp2 arbiter green; then the surrogate audit returns REAL data — the reference accepts lone surrogates, bean and mean don't (and disagree with each other); unified WTF-8 cure staged in scratch, full scratch gate queued (17:1x-17:2xZ)
+
+* **M3d landing (the P9d phase-1 memory-path increment).** Arbiter `corp2_loop.sh` green: load window
+  5.88; margin probes 20.8–21.6 s / 321–326 MB all rc=1 in-lane; **full corpcheck rc=0, "all 227 pinned
+  fixtures match"** (load 7.66 annotated at tail). With `land_m3d_gate`'s earlier green legs on the same
+  code state (build/runtest/ocamlopt/loc rc=0), the five-leg gate stands green. `jj describe` →
+  **main = `18cd8f87`**, `jj git push`: `main@origin` matches; `git ls-remote` confirms
+  `18cd8f870f82…refs/heads/main`. CI run **49138687582** watched (record: the remote is
+  `git@github.com:paul-snively/mean-bean.git` — the `psnively` spelling in older notes is wrong; gh
+  auto-detects from the repo). k+m now **1,565** at the landed head.
+* **Surrogate battery v3 VALID, and it found a divergence.** Carrier bugs fixed first: battery-1 lacked
+  the record's outer `}`, battery-2 dropped the closing quote of `"in"` (both VOID: the control itself
+  rejected). Control green (bean/mean/lean all 0), so the matrix counts:
+  `v1 lone \uD800`: **lean 0, bean 2, mean 2**; `v2 lone \uDC00`: **lean 0, mean 0, bean 2**;
+  `v3 pair`, `v4 raw CESU-8 (ED A0 80)`, `v5 raw emoji`: **all 0 everywhere**. Findings: (1) the
+  reference accepts every form — escaped lone surrogates AND raw CESU-8 bytes; (2) bean's Q12
+  "declined rather than guessed" policy (three raise sites in `bean_scanner.ml`) is bean-only
+  over-strictness; (3) mean is internally inconsistent: its **Yojson** lexer accepts lone-LOW but
+  rejects lone-HIGH ("malformed NDJSON line") — bean and mean disagreed with each other on v1/v2.
+* **Unified cure staged in scratch `p9b_a` (owner 12a pre-ruling executed: "if the reference accepts,
+  match"):** bean — lone/pair-invalid surrogates `emit v` (WTF-8 3-byte), identical to the raw CESU-8
+  bytes bean already passes through, so escaped and raw forms are the same name inside bean; mean —
+  `repair_surrogates` rewrites lone-surrogate escapes to those same WTF-8 bytes **before** Yojson sees
+  them (valid pairs and all other text untouched), making mean byte-identical to bean. ~+30 mean LOC
+  (budget 1,565→~1,595 ≪ 2,000; bean net ~0; kernel net 0). Scratch tree re-synced from the LANDED main
+  (227 fixtures verified) + the three staged files (`kernel.ml` guard reclassification part 388;
+  `bean_scanner.ml`; `mean_scanner.ml`). `p9b_gate.sh` queued behind `conleche3`: scratch build,
+  runtest, battery vs scratch binaries (control-void law), **tree-relative 227-pin sweep** (zero-flip
+  law), ocamlopt, loc — before any landing conversation.
+* **ConLeche attempts 2–3:** attempt 2 died on a carrier bug (`lake 5.0` has no `-j`). Attempt 3 uses
+  the real lever `LEAN_NUM_THREADS=1` (the Lean runtime preallocates the pool that failed attempt 1) +
+  window gate `MemAvailable ≥ 8 GB`; running against `sub_cone / ext_cone / slice84681 / k-rec-conv`
+  for the third independent verdict on #3. Crowbar re-queued behind `P9B_GATE_DONE` (its 3.0-load gate,
+  3 retries). CI watch in flight.
+
 * **ConLeche attempt 1:** clone rc=0; `lake build` rc=134 — build log names the cause exactly:
   `lean::exception: failed to create thread: Resource temporarily unavailable` — **thread-pool alloc
   failure inside the 8 GB ulimit while strata-host held 54/62 GB system-wide** (Lean preallocates a
   worker pool per core; a 62 GB box with 7 GB available is the true wall). Retry `conleche2.sh` queued
   behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
   12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
+
+### Part 401 — C2 census: 40 frames, 3 distinct shapes; value spine re-decodes to an Eq application (`Eq.{u26} (Fintype a) inst✝…`), and bean's post-application Pi is NOT the substituted `Fintype a -> Fintype a -> Prop` — the defect localizes to bean's binder substitution/reconstruction, not to inferType alone (analysis-only tick; landing sweep still running) (21:1xZ)
+
+* **Frame census (`/tmp/opencode/p9c_probe/sub_cone.err`):** 40 recorded frames in 3 distinct shapes:
+  dominant `ctx=8 m=5 k=3 frag=[-1,-1,-1,1,1,1,1,1] C1=true loose=[5]` (frames 0… many, identical
+  ta/dom/tf); `ctx=7 m=5 k=2 C1=false`; `ctx=5 m=5 k=0 frag=[1,1,1,1,1] loose=[0…]`. `KARG-FAIL
+  total=295` counts failures inside the guarded speculative re-derivations too (the `lifted ()`/
+  `rederived ()` pair at kernel.ml:725–728 runs nested KArg checks whose raises are caught) — only the
+  final raise kills the run.
+* **Code reading (kernel.ml:702–733):** ok0 = `is_def_eq ta dom` head-to-head; deep-context recovery
+  lifts `dom` by k or re-derives `infer ctx_exp a` at the export home and lifts by k. In frame#0
+  (m=5, k=3) both fail — consistent with a mis-reconstructed `tf`, not merely a missing universe rule.
+* **Spine decode (static, sub_cone export):** the failing thm's value: `823810 = fun {a}` (implicit,
+  type Sort 11) … `823817 = Fintype.{u25} bvar3`; `823818 = (const 41340) @ 823817` where **41340 =
+  `Eq.{u26}`** (name 1 = Eq); `823819 = Eq (Fintype a) @ bvar0`; `823820 = … @ bvar1`; inside
+  `823821 = fun inst✝24 : Fintype.{u25} bvar2 =>` whose body is 823820. So the proof literally applies
+  `Eq.{26}` to the TYPE argument `(Fintype a)` then to the two instance locals — `inst✝1 = inst✝2`.
+* **Localization:** after bean partially applies `Eq.{26} (Fintype a)`, the remaining function should be
+  `Fintype a -> Fintype a -> Prop` (2 binders). The instrumented frame instead shows a 5-binder `tf`
+  starting `outParam(Sort(S u3)) ; Sort(S u3) ; (Membership<u3,u3> #1) #0 ; #1 ; #3` — i.e. bean's
+  `subst_bvar0 cod a` / `as_pi` chain has reconstructed something Eq-shaped-with-outParam instead of
+  the substituted Pi. C2 increment-1 targets exactly this reconstruction path. Next probe (queued):
+  extend `v5b_dump` to also print the export telescope of the failure-site declaration and the tf's
+  const head + level args, to pin which bean step introduces the extra binders.
+* **Queue:** landing sweep still running uncontended (corpcheck.exe live ~30 min, load 2.7);
+  `crowbar_q2` behind `P9B_LAND_DONE`; `conleche4` relaunched with the window-exhaustion hard abort
+  (24 GB VA cap must never run outside its ≥18 GB window).
+
+### Part 400 — C2 telemetry CATCH: instrumented bean dumps 40 telescope frames at the #3 site (KARG-FAIL total=295); P9b LAND launched on the green scratch gate (build/runtest already 0); carrier-law addition: `timeout` cannot wrap the `exec` builtin (part 399 probe rc=127 was my carrier bug, not a measurement) (20:4xZ)
+
+* **p9c_probe v2 succeeded:** instrumented bean on `sub_cone` = `rc=1` (reject, divergence #3
+  reproduces on the instrumented tree) with **40 recorded V5B frames** (35,864 B of telescope data in
+  `/tmp/opencode/p9c_probe/sub_cone.err`). Failure header: `argument type mismatch (at line 114981)` =
+  the pinned `Fintype.subsingleton` site. Frame#0 (= frame#1..40 identical shape): `ctx=8 m=5 k=3`,
+  `a = #5` (ctx slot 5, map `3->0,4->1,5->2,6->3,7->4` — export-born argument at export slot 2),
+  `ta = whnf = (Fintype<u_3> #7)` stuck; `dom = (outParam<S(S(u_3))> Sort(S(S(u_3))))`;
+  `tf` = 5 binders: `outParam(Sort(S(S u_3)))`, `Sort(S(u_3))`, `(Membership<u_3,u_3> #1) #0`, `#1`,
+  `#3` → `Sort 0`. `KARG-FAIL total=295` (recorder caps frames at 40).
+* **C2 design fact from frame#0:** when `dom` is a Sort and `ta` is a stuck type-valued application
+  (`Fintype α`), bean compares `ta` against `dom` head-to-head instead of checking that `ta`
+  inhabits a universe `≤ dom`'s (inferType of the stuck class application → `Type(S u_3)`, which
+  matches `Sort(S(S u_3))` exactly — the true Lean check passes). The C2 lazy-open increment must
+  give the KArg path a universe-inference fallback for stuck type heads (Stdlib-only, verdict-neutral
+  elsewhere), informed by the 40-frame census.
+* **P9b landing chain launched 20:3xZ** on the fully-green scratch gate (part 399): `p9b_land.sh`
+  transplanted the three staged files (cmp-verified), `build rc=0`, `runtest rc=0`; corpcheck-227
+  waits for a verifiers-free load<6 window, then ocamlopt, loc, jj describe/bookmark/push, CI poll to
+  completion (rows `p9bland ...`, `CI_LAND ...`, `P9B_LAND_DONE`). `crowbar_q2` re-queued behind the
+  landing; `conleche4` rewritten per the VA diagnosis: ulimit 24 GB, window `avail≥18` (RSS ≪ VA),
+  verifiers-WAIT (not give-up) up to 80 min, marker all paths.
+* **Carrier law added:** `timeout` cannot exec shell builtins — `timeout 600 exec prog` → rc=127
+  (the 127 is the carrier, not the program). Fix applied in `p9c_probe.sh`.
+
+### Part 399 — P9b scratch gate green so far (build/runtest/surrogate battery all aligned 0/0/0; 227-sweep running uncontended); ConLeche attempt 3 died again with 134 — root-caused: `LEAN_NUM_THREADS` does not exist in the 4.36 runtime (folklore lever), the wall is the VA cap vs dynamic thread-stack mmaps; attempt 4 queued with 24 GB ulimit + 28 GB window (20:0xZ)
+
+* **p9b_gate (scratch `p9b_a`) so far:** `build rc=0`, `runtest rc=0`, control accepted, then the five
+  surrogate variants **all `bean=0 mean=0 lean=0`** — lone-HIGH, lone-LOW, valid pair, raw CESU-8,
+  raw non-BMP: the WTF-8 cure makes bean and mean agree with leanchecker 4.36.0 exactly. (Control
+  passed first, so rows count.) The tree-relative 227-pin corpcheck sweep is running in a load-2.7
+  window; ocamlopt + loc legs follow. LOC foretaste already green (part 398: k 921 / b 537 / k+b
+  1,458 / k+m 1,600).
+* **ConLeche attempt 3 build failure, root-caused (static, zero contention):** every failing lean job
+  died `lean::exception: failed to create thread: Resource temporarily unavailable` (exit 134) — same
+  signature as attempt 1 despite `LEAN_NUM_THREADS=1` and a 10 GB cap. New facts: (1) **no `LEAN_*`
+  env-var strings exist in the 4.36 `lean` binary** — the part-395 thread lever was folklore;
+  (2) nproc/threads ruled out: `RLIMIT_NPROC` 235,271, `threads-max` 470,543 vs ~1,500 actual system
+  threads; (3) `lean --version` and a trivial compile pass cleanly under the identical 10 GB cap;
+  (4) deaths occur 12–98 s INTO heavy module compiles (MixHash, NatHash, Error, …) — Lean spawns
+  threads dynamically, and glibc turns a stack-mmap `ENOMEM` under `RLIMIT_AS` into `pthread_create`
+  EAGAIN. **The ulimit itself is the killer.**
+* **Attempt 4 (`conleche4.sh`, queued 20:0xZ):** ulimit WIDENED to 24 GB so stack mmaps always fit;
+  safety moved to the window gate (`MemAvailable ≥ 28 GB` + `load1 < 6`), 5,400 s build cap, battery
+  unchanged at the honest 4 GB / 600 s envelope. Heartbeats + all-path markers per the generation-2
+  law. It self-serializes behind the gate chain on `lock.mean`; realistically fires in a quiet
+  late-night window. If it still resource-dies, ConLeche's third verdict is recorded as a resource
+  class (per owner ruling, the C2 mandate stands either way).
+
+### Part 398 — CI rerun attempt 2 SUCCESS: M3d fully landed and CI-green; silent carrier-death incident (all five background carriers killed mid-poll 18:1x–19:3xZ, cause undetermined) answered with hardened generation-2 carriers; ciwatch2 lesson: this gh has no `attempt` JSON field (19:3xZ)
+
+* **CI closed:** run 49138687582 attempt 2 = `completed / success` (manual `gh run view --json
+  status,conclusion` poll; the `ciwatch2.sh` carrier had a latent bug — **this gh version has no
+  `attempt` JSON field**, so its `--jq` silently produced empty output and it polled uselessly). The
+  part-396 variance branch is resolved: `loop-unfolded-once-bad` passed on the rerun with the same
+  bean binary; M3d head `18cd8f87` stands landed, CI green. No STOP-AND-ASK (deterministic-red branch
+  not triggered).
+* **Silent carrier death:** all five in-flight background carriers (conleche3 #2, p9b_gate #1,
+  crowbar_q #1, p9c_probe #1, ciwatch2) were gone by 19:32Z **with zero terminal rows**: rows.tsv
+  mtime 17:42Z, no `build3.log` (lake never started — they died inside their wait loops), no stale
+  `lock.mean`, no reboot (box up since Dec 12 15:36), no OOM lines reachable (journalctl not readable
+  unprivileged). Cause undetermined — owner-side cleanup is plausible (the owner returned at ~19:3xZ);
+  I do not assume sabotage and I do not assign blame. LAW: carriers must heartbeat (row every 20
+  polls) so a silent death is timestampable, and terminal markers must fire on EVERY exit path.
+* **Hardened generation 2 relaunched 19:3xZ:** conleche3 (window gate avail≥7 + load1<8, heartbeat,
+  `CONLECHE3_DONE` on all paths), p9b_gate (2 h marker poll, all-path markers), p9c_probe (2 h poll,
+  all-path markers), crowbar_q (2 h poll, `CROWBAR_Q_DONE`). Chain unchanged: conleche3 → p9b_gate
+  (227-scratch sweep zero-flip law) → p9c_probe (telescope frames on sub_cone) and crowbar (load
+  3.0 gate, 3 retries). CI_WATCH2 row recorded manually.
+* **State check:** gap tags zero; main = `18cd8f87` (CI green); publication HOLD unchanged; deep-n21
+  bean-arith stays queued after the P9 sequence per owner ruling.
+* **Pre-gate LOC foretaste (non-contending, exact metric):** ran the audited `locgate.exe` (main
+  build's, metric is build-independent — it counts the tree's current text) against scratch `p9b_a`:
+  **GREEN** — kernel 921 / bean tier 537 / **k+b 1,458** / **k+m 1,600** (budgets 1,550/760/2,000/2,000).
+  The staged delta is ~+35 mean code-only, ~0 bean, ~0 kernel. Stale note retired: **kernel+bean
+  headroom is 542 code-only lines**, not 0 — the P9a-era diet already paid it; "headroom 0" in old
+  prompts refers to the pre-diet head. Staged diffs verified: kernel 8 changed lines, bean_scanner 25,
+  mean_scanner 42.
+
+### Part 397 — ConLeche carrier fixed (in-loop awk had no input file — the window gate could never pass); CI attempt 2 under poll-watch; match_1 fully decoded statically as an ABBREV with motive + Finset-field destructuring at the #3 spine; instrumented P9c probe queued (18:1xZ)
+
+* **ConLeche attempt 3 carrier fix:** the relaunched script carried a latent bug — the in-loop awk
+  call had **no input file** (`awk '/^MemAvailable:/{...}'` with no `/proc/meminfo`), producing empty
+  `avail`, so the window gate could never pass and attempt 3 polled silently with zero rows. Killed,
+  fixed (both gate reads now read `/proc/meminfo`), ulimit 12 GB → 10 GB, relaunched 18:0xZ with
+  `avail ≥ 7 GB` + `load1 < 8`. The gate then proved itself live: box at 6 GB avail / load1 11.3
+  (owner strata-host busy) — the carrier waits, contends with nothing.
+* **Carrier flaw recorded (running instance untouched per carrier law):** `conleche3.sh` writes
+  `CONLECHE3_DONE` only on the full-success path; on give-up or build-fail downstream waiters
+  (`p9b_gate`, `crowbar_q`) rely on their poll caps (~80 min) instead. LAW for the next carrier edit:
+  terminal markers on ALL exit paths.
+* **CI attempt 2 under poll-watch:** `gh run watch` has no usable `--attempt` here; new carrier
+  `ciwatch2.sh` polls `gh run view --json status,conclusion,attempt` until completion, writing
+  `CI_WATCH2 row=...` + `CI_WATCH2_DONE`.
+* **Static decode of the #3 spine complete (C2 design material, zero contention):** names resolved —
+  68306/68307/68308 = `Fintype`/`subsingleton`/`match_1`; 16729 = `Subsingleton`, 44400 = `Fintype`,
+  43192 = `Finset`. **`Fintype.subsingleton.match_1` is exported as a safe ABBREV def**
+  (`hints:"abbrev"`, levelParams 2, type expr 823628); its telescope decodes to
+  `forall (a : Sort u11). forall (motive : Fintype.{u1} a -> Sort 0). forall (inst : Fintype.{u1} a).
+  forall (cont : forall (elems : Finset.{u1} a) (y : ...), ...). ...` with the innermost body
+  `motive inst` (expr 367 = bvar2 bvar1): the `Subsingleton (Fintype a)` proof proceeds via an
+  equation-compiler match auxiliary (abbrev) destructuring the Fintype instance's `elems : Finset`
+  field, then applying the motive to the instance; the `Subsingleton.intro.{u26} (Fintype a)` chain
+  (exprs 823813/823814) lives inside the motive body — consistent with the instrumented frame
+  (`dom = outParam(Sort)`, intro's implicit class-parameter binder, outParam transparent, whnf →
+  Sort; `ta` stuck at `Fintype<u_3> #7`).
+* **P9c instrumented probe queued (`p9c_probe.sh`):** waits for `P9B_GATE_DONE` + verifiers-free +
+  `load1 < 6`, then the mean lock; rebuilds scratch `p9c_t` (carries M3d; instrument delta: `KArg`
+  carries `tf`, `v5b_dump` captures up to 40 failure frames with ta/dom/tf telescopes) and runs
+  `bean.exe` on `sub_cone` at 4 GB / 600 s; rows `p9cprobe sub_cone rc= frames= first=` +
+  `P9C_PROBE_DONE`. It self-serializes with the crowbar campaign via crowbar's verifier-refusal law
+  (crowbar_night refuses while `bean.exe` is live; retries at 600 s spacing). Measurement only —
+  no gate claim.
+* **Queue snapshot 18:1xZ:** `conleche3` (window-polling; gate holding as designed at 6 GB/11.3) ->
+  `p9b_gate` (marker-polling) -> `crowbar_q` (3.0-load gate, 3 retries) and `p9c_probe` (behind the
+  gate) -> `ciwatch2` (CI attempt 2 poll). No contended measurement is in flight.
+
+### Part 396 — CI RED at the M3d head, forensically identified: the corpcheck gate leg is **bean-only** (my part-393 "mean leg" attribution was wrong); the failing fixture is runner-timing-variance class; rerun launched; sub_cone spine fully decoded, outParam proven transparent in the export (17:4xZ)
+
+* **CI run 49138687582 (head `18cd8f87`): failure at exactly one step** — "Gate — pinned Arena corpus
+  verdicts (bean ⇄ expected.tsv)": `local/bad/perf/loop-unfolded-once-bad expected=reject got=timeout`.
+  Build, unit/property/differential tests, deps, tcb-pin all green; the apt "re-synchronizing" line was
+  a retried annotation, not the failure.
+* **Correction (recorded honestly):** reading `corpcheck/corpcheck.ml` (the audited gate binary): it
+  runs ONLY `_build/default/bean/bean.exe` per fixture (lanes: 2,000,000 kB / 30 s default; 6,000,000 kB
+  / 600 s slow-ok; wall kill = SIGKILL; any non-{0,1,2} = timeout). So the part-393 local flip was the
+  **bean leg**, not the mean leg — and since the landed change is `mean/mean.ml` only, **the bean binary
+  at `18cd8f87` is identical to the CI-green head `9fdc5d3d`**. The knob characterizations in part 393
+  (mean 18→22 s, peak 677→323 MB) stand — but they do not explain a bean-leg timeout. Bean locally runs
+  this fixture in 16.7–16.8 s / 737 MB under load ~11; CI runners are slower/noisier: the fixture sits
+  near the 30 s lane on CI hardware and flipped there as timing variance. P9a-1 CI was green with the
+  same bean + same fixture.
+* **Action per landing law (fix CI before anything else):** `gh run rerun 49138687582 --failed`
+  launched (attempt 2 in queue). If green → variance recorded with both rows, M3d stays landed. If the
+  same fixture is red deterministically → bean is CI-lane-marginal on it, and the routes are all
+  owner-only decisions (slow-ok retag, or bean perf on an unsanctioned fixture) → STOP-AND-ASK.
+* **sub_cone forensics, complete decode (C2 design material):** the reject-site thm is
+  `Fintype.subsingleton : ∀ (α : Sort u₂₆). Subsingleton (Fintype α)` — type `Subsingleton @ (Fintype
+  bvar0)`; value `fun α => Subsingleton.intro.{u₂₆} (Fintype α) (fun inst✝14 : Fintype α => fun
+  _hyg✝15 : Fintype α => proof)`; the proof chain `823977 = (…) @ (const 68308 us[25] @ bvar2 …)`.
+  Format facts banked: expr/name/level ids are **separate tables** (small ints in `arg`/`fn` are
+  expression-table ids: 1=bvar0, 2=bvar1, 13=bvar2). **`outParam` is exported as a transparent safe
+  `def` (hints regular:1)** — bean's whnf already sees through it (instrument: whnf(dom) = Sort ✓), so
+  divergence #3 is NOT an outParam-transparency gap: the failing `tf` carries 5 binders
+  (`outParam(Sort)` → `Sort` → `Membership…` → `#1` → `#3`) while the export-born argument (`#5` →
+  export slot 2) has inferred type stuck at `Fintype<u_3> #7` — a **slot-alignment mismatch across a
+  classed declaration chain**, the concrete target of the C2 lazy-open increment. Next probe: resolve
+  const 68308's name and the 823815–823823 chain; extend the instrument to dump the function's export
+  telescope at the failure frame.
 
 ### Part 394 — OWNER FRAMING 2026-12-13c (to be recorded, and it is now): bean+mean are *spec-forming* and intended as DEFINITIVE at the de Bruijn pole; ConLeche and bean+mean are the two poles of verified Lean; Lean "grounds out" in at least two ways (10:3xZ)
 
