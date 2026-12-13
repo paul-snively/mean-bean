@@ -483,7 +483,61 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-12 12:0xZ (parts 340-347), read this first.** **OWNER RULING 2026-12-12a (part 347)
+**AS OF 2026-12-13 09:0xZ (parts 373–385), read this first.** **OWNER RULINGS 2026-12-13 (part 385):
+Q1 = IMPLEMENT P9b now (indexed-inductive flat recursors); Q4 = heap-continuation shape a2; Q5 =
+AUTHORIZE the C2 lazy-open infer redesign NOW (fix divergence #3 before anything ships); Q2 =
+RE-SCOPE `magma-list-pair-n21`/`magma-list-deep-n36` into an 8 GB slow lane (re-pin at next corpus
+touch); M4b = AUTHORIZED as P9d phase-2 (last-use `Exprs`+`env` paired blanking toward ~1–2 GB grh);
+publication scope = bean + mean.** Physics since the last status: the 904402 class is decomposed into
+a memory-surge region (lines ~198k–298k) controlled by `space_overhead` and a slow-compute region past
+~632,966 (the divergence-#3-class wall gap); the zero-DIAG mystery closed (OCaml buffered stderr +
+signal deaths); leanchecker ground truth for the readable grh slices is **15 s / 143–167 MB**. **OWNER RULINGS
+2026-12-13b (part 388): P9b RECLASSIFIED+RESHAPED (guard reclassification + ofList + surrogate audit —
+the indexed-flat shape is measured nowhere producible, part 387); deep-n21 bean-arith MANDATORY AFTER
+the P9 sequence; 8 GB lane = 900 s wall; M4b bar = SLICE-BASED (≤2 GB alive on 904402); `strata-host`
+throttled during measurement windows.**
+Bake-off candidate **M3d** (`Gc.set {space_overhead = 25}` in the mean driver, 1 line; k+m 1,565):
+arbiter `sweep_e2` on the fixture-restored scratch was **green (227/227 at load 5–10)**, but the FIRST
+full gate on main went **red on one corpcheck fixture** (`loop-unfolded-once-bad` reject→timeout at load
+~12) — diagnosed by direct probes as knob wall-clock variance (knob halves mean peak 677→323 MB, costs
+~22 % wall; lane margin 12 s→7.6 s), **not** a verdict flip; `corp2` arbiter re-run in flight decides
+landing (part 393). P9b reshaped: guard reclassification staged in scratch `p9b_a`, item 7 closed
+vacuous by measurement, corrected surrogate battery (control-void law) queued. C2 telemetry first read:
+at #3's site `ta`/`dom` are not Pis — stuck class-application vs `outParam`-wrapped Sort; site is
+`Fintype.subsingleton`'s own value spine (part 393). ConLeche (leanprover/con-leche) identified — the
+model pole of the same no-spec problem; **OWNER FRAMING 2026-12-13c (part 394): bean+mean definitive at
+the de Bruijn pole; two poles; Lean grounds out at least two ways — drafted into SEMANTICS.md §6**.
+ConLeche rebuild (thread-pool diagnosis) queued as third verdict on #3. REMAINING SEQUENCE: **corp2
+arbiter verdict (M3d landing if fully green) -> P9b reshaped -> P9c (C2 cure of divergence #3) -> P9d
+(M3d landed + M4b at the slice bar) -> P9e (claims inventory re-derivation, 8 GB/900 s lane re-pinning)
+-> publication STOP-AND-ASK (bean + mean drafts) -> final verification -> deep-n21 bean-arith -> DONE.**
+Prior status follows for history.
+
+**AS OF 2026-12-13 01:2xZ (parts 348-357), read this first.** **P9a-1 LANDED: `main =
+9fdc5d3d6629ed5f9a63ec00eb7ab93dbecb58de`, CI green (49048939331)** — depth guard, Nat feasibility
+guards and the N_unclaimed abstention concept are GONE from the shipped kernel; the only failure class
+is resource constraint (exit 3 OOM/Stack_overflow, 124 wall, signal classes); `0^0 = 1` exact-fold
+proven; 227/227 zero-flip differential + full gate + CI (parts 350-356). Measured since: leanchecker
+ACCEPTS pair-n21 at 8 GB (peak 3.76 GB) and deep-n36 at 16 GB (peak 6.61 GB) — 12a's "more memory"
+claim holds for the reference (part 357; Q2 evidence in hand). P9c baseline at the new head: **divergence
+#3 (`sub_cone`) is a live wrong-reject in BOTH binaries (bean 1 / mean 1 at line 114,981) while
+leanchecker accepts in 0.76 s / 109 MB; #2 (`ext_cone`) stays cured (0/0/0)** — grh exports, slices and
+`cone_min.py` are rebuilt to the recorded repro counts (parts 361-362), and the C1 (slot-map re-derivation)
+vs C2 (lazy-open infer redesign) cure decision is gated on the v5-instrument read of the fatal frame. REMAINING SEQUENCE: **P9b (indexed
+flat recursors + ofList + surrogate audit — Q1 open) -> P9c (cure 904,402/sub_cone) -> P9d (mean
+relinquishment + cores + Sutherland verdict ladder + 2 GB grh-compact; mean must accept pair-n21/
+deep-n36 at sufficient memory) -> probe3 re-queue (bean/mean suth_600k@8 GB; host memfloor) -> P9e
+(battery re-measure at final head, drafts re-derived, re-pin only what measures changed) -> publication
+STOP-AND-ASK (Q1-Q3 + Q4) -> final verification -> DONE.** STOP-AND-ASK Q1-Q4 open (parts 347/351) and
+**Q5 added (part 364): cure divergence #3 by the C2 lazy-open infer redesign, or ship it measured-and
+disclosed — a scope call; C1 (slot-map re-derivation) was built and measured INERT, not landed**. Nothing
+lands on them. P9c is parked at Q5; **P9d M3 (last-use eviction) is scratch-built and first-measured**
+(part 366: 82% names released on the 84k slice, verdicts identical, k+m 1,708 scratch; rehearsal queue +
+M4 fragment-table scope recorded). Ledger at the new head: gate k+b 1,456 / k+m 1,564 code-only; gap tags zero;
+publication HOLD stands. Owner rulings in force: 12a (no a-priori declines), 12b (bean hits resource
+constraints sooner by design; mean: more memory always).
+
+**AS OF 2026-12-12 12:0xZ (parts 340-347).** **OWNER RULING 2026-12-12a (part 347)
 now governs everything: neither bean nor mean may decline anything leanchecker accepts; the only allowed
 failure is a resource constraint; no built-in constant limits anywhere; bean may OOM; mean's only
 limitation is its memory and "give it more memory" must always be the answer; mean streams, uses the
@@ -14651,6 +14705,1049 @@ while lean4lean needed 332 GB on readable — Lean's own discipline is the model
   is lean-shaped, not lean-beating); grh-compact full-run peak <= ~2 GB with rc recorded from exit
   codes; two-pass wall overhead row; release-event count + live-set telemetry row.
 No code touched; P9d starts after P9a lands and the queue order (P9b/P9c) is cleared or owner-reordered.
+
+### Part 356 — **P9a-1 LANDED: `main = 9fdc5d3d6629ed5f9a63ec00eb7ab93dbecb58de`, CI green (run 49048939331) — every a-priori decline retired; resource-constraint failure is now the only failure class** (20:0xZ)
+
+The ruling-12a compliant core (part 351's split) landed as a clean fast-forward over `ae27ea1` (no jj
+divergence; the wedged SSH push was killed after 20 min, HTTPS-token hash push `ae27ea1..9fdc5d3`).
+- **What landed** (8 code/test files + records 344-355): depth guard RETIRED (rec_depth diagnostics-only;
+  Stack_overflow propagates); `N_unclaimed` deleted kernel-wide (backends never abstain); bean `dec_cap`
+  ingest cap + `pow_ok`/`shift_left_ok` deleted, `small_count` now recognizes the empty (zero) exponent;
+  unbounded pow via `pow_big` (lazy square-and-multiply over the exponent, O(log) squarings to OOM) and
+  unbounded shift via `grind_shift` doubling; mean's Z mirror; exact-fold contract incl. **`0^0 = 1`**
+  (part 353's GMP-convention cure); `Stack_overflow -> exit 3` in bean.ml and mean.ml; `guarded` re-raises
+  Stack_overflow (part 348's swallow fix); PURE_CONTRACT.md policy restated per 12a/12b; test contracts
+  rewritten (nat_props exact-agreement + `differential` claim-gap retired).
+- **Measured gate chain (all uncontended, exit-code-only):** scratch landcheck pass 4 five-legs green
+  (build 0; runtest 0 4/4; corpora 0 — **227/227 pins, zero flips**; loc 0; ocamlopt 0; crowbar 200k
+  10/10 in 34.71 s / 1,467,936 kB). Working-copy landing gate: build 0, runtest 4/4, corpora 227/227,
+  ocamlopt bare (3,482,240 B), loc GREEN — **kernel+bean 1,456/2,000, kernel+mean 1,564/2,000**
+  code-only (+7/+3 vs `ae27ea1`; bean tier and kernel walls hold). CI: run **49048939331 completed
+  success** (build-and-test 5.4.0 in 33m12s; the run's apt-retry annotation is runner noise, not a
+  gate signal). Purity ledger after landing: to be re-audited at next gate run (occurrences unchanged
+  by construction — no new refs outside the grind arms' scratch locals; grind arms are pure functions).
+- **Zero decline-pins law proven:** expected.tsv's 131/94/2 (accept/reject/timeout) all hold at the new
+  head in both local gate and CI — the guard removal changed NO verdict anywhere in the pinned corpus.
+
+### Part 357 — probe2: the **leanchecker envelope ladder is MEASURED — 12a's "more memory" claim holds for the reference**: pair-n21 ACCEPTS at 8 GB, deep-n36 ACCEPTS at 16 GB (20:1xZ)
+
+Probe2 rows (`/tmp/opencode/p9a/probe2/rows.tsv`, quiet-gated core 1, ulimit'd, exit-code-only):
+- L1: Sutherland prefix asset regenerated from the restored `.zst`, size-asserted 31,794,417 B.
+- **L3 — lean 4.36 ladder on the beyond-harness fixtures (the Q2 evidence):**
+  - `magma-list-pair-n21`: **8 GB: rc=0 (ACCEPT), 12.98 s, peak 3,756,748 kB**; 16 GB: rc=0, 12.74 s,
+    peak 3,758,980 kB. The 2026-11-30 "beyond-harness" label rested on the 4 GB bad_alloc (rc=134) —
+    **falsified at bigger envelopes: the reference decides this fixture in < 13 s with a < 3.8 GB peak.**
+  - `magma-list-deep-n36`: 8 GB: **rc=1 (lean's internal-OOM panic class — no verdict), peak 5,646,792 kB**;
+    **16 GB: rc=0 (ACCEPT), 20.88 s, peak 6,608,800 kB.**
+  - Implication for Q2 (owner): per 12a ("nothing leanchecker accepts may be declined") + 12b ("give it
+    more memory is always the answer"), these fixtures' honest home is now envelope-shaped, not
+    beyond-harness: mean MUST accept them at sufficient memory (measurable next: mean@8/16 GB ladder);
+    bean MAY fail by resource class (12b explicitly expects bean to), but may never abstain. Current
+    pins stay (timeout-shaped) — re-pinning anything is P9e/owner territory, nothing renegotiated here.
+- **L2 SKIPPED at memfloor**: the uncapped-bean Sutherland-600k depth probe (the Q4/a2 number) needs a
+  9 GB floor; the host never freed it in the 20-min window (strata-host ~52 GB RSS holds, MemAvailable
+  stuck at 7-9 GB). Carrier re-queued (probe3: bean+mean on suth_600k at 8 GB, mean pair-n21/deep-n36
+  ladder at 8/16 GB) — self-gating, will fire when the host opens headroom.
+Q2 now has its measurement half; the decision half remains the owner's.
+
+### Part 358 — P9d design refinement: the rehydrating live-set (soundness net for last-use release) + plumbing facts from a code read (20:3xZ)
+
+Code read of the mean path + kernel Env for the relinquish-ASAP increment:
+- **Plumbing facts:** `Env` is a functional map and `Env.add` is the only env mutation (kernel.ml:231,323:
+  `add env n d = incr memo_gen; M.add n d env`); the scanner threads `sc.env` per line (mean_scanner.ml:102-106).
+  So a drop-one-decl API is a plain `M.remove` + signature export (~1-3 kernel LOC) — no mutation surgery.
+  **Bonus soundness lever found:** memo tables are keyed on `memo_gen`, which bumps on EVERY Env.add —
+  a released-then-re-added decl automatically invalidates all whnf/defeq caches. No stale-memo hazard.
+- **The risk to design around:** last-use computed by a pass-1 reference scan is only as good as the scan;
+  a missed reference turns a release into an "unknown identifier" TypeError — a WRONG VERDICT on a
+  lean-accepted export, absolutely forbidden.
+- **Refined design (P9d-1 candidate): rehydrating live-set.** Index every declaration id to its export
+  FILE OFFSET (one int per decl; ~17M ids on Sutherland ≈ ~150 MB, kept in a flat array) + a live-set
+  watermark. On an Env.lookup MISS for a known-evicted id: fseek to the offset, re-parse, re-run
+  `add_checked`, retry the lookup — deterministic (bean/mean are pure), memo_gen invalidation is
+  automatic, verdict identical by construction. Eviction then need NOT be exact: evict-oldest-last_use
+  is a performance heuristic under a correctness net, not a soundness-critical computation. The pass-1
+  last-use table (part 355) becomes an eviction-quality optimization, not a load-bearing invariant —
+  and it can be dropped entirely if the memory target is met by a fixed live-window (measure first).
+- **Envelope economics:** index table O(17M) flat ints vs today's unbounded env O(all decls); rehydration
+  pays I/O+reparse only on misses — expect hot temporal locality (lean4export forward-refs are close).
+  `-K` interplay unchanged: rehydration is per-instance (each worker owns its env + reader).
+- Groundwork only — no edits in any tree; P9d-1 implementation follows the queue and gets the usual
+  zero-flip differential (227 + grh slices) before any landing. probe3 re-queued (bean/mean suth_600k
+  @8 GB + mean pair-n21/deep-n36 @8/16 GB ladder — the mean-side Q2 rows).
+
+### Part 359 — P9d-1 M2 design note (written BEFORE implementation, per the increment-13 protocol): two-pass exact last-use as primary, rehydration as fallback; Env plumbing verified in scratch (20:5xZ)
+
+Scratch `/tmp/opencode/scratch/p9d` staged from `9fdc5d3`, baseline `dune build` rc=0. Plumbing read:
+`Env` is a 3-line functional module (kernel.ml:322-324: `M = Map.Make(Name)`, `add env n d = incr memo_gen;
+M.add n d env`, `lookup = M.find_opt`) — so `Env.remove env n = incr memo_gen; M.remove n env` is a 1-line
+export, and the memo_gen bump on removal is conservative-safe (whnf memos keyed on generation; expressions
+naming a legally-removed decl are themselves dead). `add_checked` for inductives adds mid-derivation (env1)
+— releases must happen only at scanner line boundaries, never inside a derivation.
+**Design options, settled:**
+- **(1) PRIMARY — two-pass exact last-use, no recovery hook.** Pass 1: a collect-only scanner mode
+  (parse the full stream, skip verification) recording for each declaration X its embedded-name closure
+  deps(X) — exact, because the scanner already materializes every parsed value and the kernel only ever
+  resolves names embedded in values or appearing in line expressions (inductives/ctors/recursors embed
+  their dependency VALUES; names inside those values are walked at collect time). last-use table built by
+  reverse-line propagation: process declarations in descending last-occurrence, propagate `eff[X] =
+  max(last_seen[X], acc[X])` into `acc[n]` for every `n in deps(X)` — one reverse pass over the deps lists;
+  core names (`Nat`, `Nat.zero`, `Nat.succ`, reserved Quot names) inherit extensions transitively through
+  the deps of every decl that embeds them (the nat_gate lookups are exactly the embedded-name case; the
+  closure makes them live until their last embedder dies). Pass 2: today's verified streaming run; after
+  each fully-drained line L, `Env.remove` every name with `last_use = L`. Kernel delta: +1-3 LOC (remove);
+  scanner delta: ~60-80 LOC (collect mode + table + release point); mean driver: ~10. Wall cost: pass-1
+  parse (~1.3-1.8x per part-355 estimate) — MEASURE as a carrier row before adopting.
+- **(2) FALLBACK — single-pass idle eviction + reparse-and-reverify recovery** (kernel lookup hook +
+  scanner rehydration, ~90 LOC, recovery-cascade wall risk) — hold in reserve if the two-pass wall overhead
+  fails the torture envelopes.
+- **(3) REJECTED: Marshal-snapshot eviction** — keeps serialized bytes for everything; does not achieve
+  the live-set goal.
+**Risk register (must all pass before any P9d-1 landing):** zero-flip 227 differential; grh family +
+slices unchanged (R1-R7 class); corpus sweep in-lane; a release-telemetry row proving releases > 0 on
+900k+-decl files (otherwise the machinery is inert and gains nothing); pass-1 wall-overhead row; and the
+correctness argument restated in PURE_CONTRACT (removal only at exact last-use, boundary-only).
+`-K` interplay: each worker owns its env + reader; release gated on min(worker watermarks) per part 355.
+Implementation (M3) proceeds scratch-first with the rehearsal carriers; landing only via the full gate.
+
+### Part 360 — P9d-1 M2 addendum from the Mean_shared read: the log-retention trap + the concrete eviction accounting design (21:0xZ)
+
+Read of mean_shared.ml (148 lines) sharpens (or corrects) part 359's option-1 design:
+- **The hidden unbounded store:** `publish` appends `(o, items)` to `Shared.log` and NEVER trims — every
+  published declaration VALUE stays boxed (`Obj.t`) for process lifetime, and `drain` replays the log into
+  each instance's env. `Env.remove` alone frees NOTHING: the log pins every graph. (Publish already trims
+  the decl JSON (`recs.(o)` blanked at mean_shared.ml:128) — values are the retention.) P9d-1 must trim
+  log items at the same boundary as eviction; at K=1 the log is pure overhead, at K>1 drain already
+  respects `sc.drained` watermarks, so trimming below min(worker drain watermark) is safe.
+- **Cheap structures found (no new edge storage needed):** `register` already carries per-ordinal direct
+  refs (`refs` = the frag_closure one-name-hop deps); `name_ord_g` maps name -> declaring ordinal; ordinal-
+  indexed int arrays are the compact tables (17M ordinals x 4 B = 68 MB): `last_occ[ord]` (last line a name
+  textually occurred — updated at every registration) and pass-2 `embed_count[n]` = count of LIVE decls
+  whose values embed Const(n), bumped when a decl is verified (its own frag_closure refs) and decremented
+  when an embedder is evicted (direct deps recomputed by walking the evicted Decl's value — exact, same
+  order as parsing, no stored edges).
+- **Eviction rule at a fully-drained line boundary L (sound without closure-edge storage):** evict name X iff
+  `last_occ[X] < L` (no future textual refs — pass-1 guarantee) AND `embed_count[X] = 0` (no live value
+  embeds it — pass-2 runtime accounting) AND X not currently claimed/in-flight. The two independent
+  accounting channels replace the reverse-propagation closure of part 359: textual refs are pass-1's job,
+  value-embedding refs are pass-2's live count. Core names (`Nat`, `Nat.zero/succ`, reserved Quot names)
+  are simply never evicted while any decl embedding them is live (embed_count handles it; nat_gate lookups
+  are textual-implicit — they belong on the never-evict-while-live list, which the rule already covers).
+- **Two-pass shape confirmed:** pass 1 = registration-only sweep (process/register, ordinals resolve
+  dep-ordered with dry Done marks, no verification) building `last_occ`; cheap. Pass 2 = today's verified
+  stream + eviction. FILE-mode only; `-` (stdin) requires spool-to-disk (honest, disk is cheap: 61 GB
+  streamed export fits 234 GB free) — recorded as a disclosed cost, not a decline.
+- **LOC estimate (M2 duty):** kernel `Env.remove` +1; mean_scanner ~50-70 (collect bookkeeping + eviction
+  boundary + value walker); mean_shared ~25-40 (log trim + ordinal tables + counters); mean.ml ~10 (two-pass
+  driver + telemetry). k+m headroom: 2,000 - 1,564 = 436 ✓ ample. bean untouched.
+Next: M3 implementation scratch-only in /tmp/opencode/scratch/p9d, then rehearsal (runtest + 227 sweep +
+grh-slice rows + release-telemetry row) before any landing conversation.
+
+### Part 361 — P9c M2 design note (written before implementation): divergence #3 cure candidates, C1 slot-map vs C2 lazy-open; grh asset re-acquisition in flight; two vacuous-guard bugs found (21:3xZ)
+
+P9c = 12a inventory item 10: `sub_cone` (`thm Fintype.subsingleton`, grh line 904,402) — bean **1** and mean **1**
+where leanchecker 4.36.0 exits **0** (0.38 s / 109 MB on the 114,981-record cone). Under 12a this is a defect to
+cure, not a divergence to disclose. Grounding reads: the landed KArg arm (`kernel.ml:702-733`) and the whole
+part-261/262/266/269 forensic chain.
+
+**What measurement has already ruled out** (all on `sub_cone`, uncontended, exit-code-only):
+- NOT a reduction failure: bean δ-unfolds `outParam` fine — `whnf(dom) = Sort(S(u_3))` while raw `dom =
+  outParam<S(S(u_3))> Sort(S(u_3))`. The mismatch survives whnf on both sides.
+- NOT the kernel-born-slot artifact: `DUP-SLOT` count 0 (no kernel-born slot equals an export slot), and 5 of 20
+  KArg-fail frames have `frag=[1,1,1,1,1]` — zero kernel-born slots, so `k = 0` and the cure guard
+  `k > 0 && m >= 2` never engages there.
+- NOT caused or cured by the landed anchoring arm: `base` / `nocure` / `lifted` / `rederived` all reject at
+  2.43-2.46 s / ~260 MB — identical. #3 lives **below** the KArg anchoring layer.
+- The fatal frame (#79 of 79 swallowed failures): expected `A x<(Fintype<u_3> #6)>. Eq …` against supplied
+  `Eq … (Fintype<u_3> #6) …` — a **binder-arity gap** (the inferred lambda's telescope differs from the expected
+  Pi by a binder), and the `a` in play is a context variable whose index was re-anchored (`ta = Fintype<u_3> #7`
+  where the slot records `Fintype<u_3> #1`).
+- Why the landed arms provably miss it: `lifted` shifts a `dom` that contains **no BVars** (no-op); `rederived`
+  re-infers `a` **unshifted** in a `ctx_exp` of `m` slots while `a = #5` needs index `#(5−k)` — out of range, and
+  `guarded` converts the failure to `false`.
+
+**Cure candidates, sized against the landed walls (kernel 921/1,550, k+b 1,456/2,000, k+m 1,564/2,000):**
+- **C1 — surgical slot-map re-derivation arm (~15-25 kernel LOC).** Replace the crude `shift_bvars … k` in the
+  re-derivation arm with an explicit **frame-index → export-index remap** built from the frame's `node_frag`
+  pattern (export-born slots in order ARE the export telescope; kernel-born slots have no image). `Subst.transform`
+  (`kernel.ml:341-363`, a visitor over `(view, binder-depth)`) implements arbitrary remaps in ~6-8 LOC:
+  `f (B.BVar k, d) ->` look up `k - d`; **fail fast if any loose index maps to a kernel-born slot** (the arm then
+  simply does not apply — asymmetric F→T preserved, no silent re-anchoring). Arm shape: re-derive
+  `infer env ctx_exp (remap_down a)` and lift the result back by `k`. Part 266 named exactly this candidate and
+  named its price: it exists to flip a verdict, so it may only land after the full safety battery.
+- **C2 — the deep Design-A cure** (requirements pinned in the increment-11 design read): FVar identity across
+  folds + final uniform closing (Lean `closingShift`), `(term, ctx)` closures for cross-era products, RECSYNTH
+  validation kept as open-vs-open FVar-id comparison, no era-leaf freezing in `kcodW` chains — i.e. the lazy-open
+  infer discipline. ~150-300 kernel LOC: fits the walls on paper, but it is an infer-discipline rewrite with
+  battery risk across every divergence class and all 227 pins.
+- **REJECTED:** further check-site search of the A/B/C/D/E family — parts 82/83 measured stages D and E inert on
+  #3 because the failing application **exists only inside bean's unfolding descent** (no export-home counterpart
+  to re-derive), and stage-D search was already measured to diverge (278+ new events).
+
+**Pre-committed decision pipeline (measurement first, no patch ahead of evidence):**
+1. Rebuild the **v5 instrument** (`prep_f1v5` spec: KArg carries `tf`; print raw+whnf binder telescopes, count all
+   failures, keep the LAST) and run it on the rebuilt `sub_cone` (2 GB / 120 s, uncontended). The question it
+   answers is the C1/C2 fork: **does the fatal frame's `a` have an export-born counterpart in the export
+   telescope?** (part 262's stage-E finding says the descent-internal application may have none — then C1 is
+   refuted by the same evidence that refuted E.)
+2. If yes → prototype C1 **scratch-only** (`/tmp/opencode/scratch/p9c`), then the full safety battery before any
+   landing conversation: 227-pin differential (**94 reject pins must not move** — part 266's stated hazard is a
+   re-anchoring that makes a currently-rejecting `bad/` fixture accept, which the rules never allow), 4 suites,
+   grh family rows (`ext_cone` must stay 0, `slice84681` 0, `slice632966` 0), a **flip census** row (how many
+   frames the arm flips on sub_cone/ext_cone/slices, and at which lines), and a bare-ocamlopt + loc row.
+3. If no → C1 is refuted by measurement and **C2 is the only route**; its size makes it a scope question, so a new
+   STOP-AND-ASK (**Q5**: authorize the lazy-open rewrite in P9c vs. ship P9 with #3 documented as an open
+   over-strict reject) is written then, not now.
+
+**Asset re-acquisition (in flight, `grh_fetch.sh`):** Content-Length preflight matched the pins (readable
+`573,753,074` B; compact `664,051,500` B), downloads + decompression + streaming sha256 against the published
+export hashes (`baf221…6fc1`, `ab7b42…115b`), slices rebuilt at 84,681 / 632,966 / 904,402 lines with byte asserts
+against the recorded `4,565,563` / `33,633,229` / `48,091,906` B, and the cross-edition 84,681-prefix identity
+re-checked. `cone_min.py` must be rebuilt from the part-241 spec to regenerate `ext_cone` (1,797 records) and
+`sub_cone` (114,981 records) — the record counts are the asserts.
+
+**Instrument-hygiene findings (recorded, both fixed in the harness):** (1) the Content-Length preflight parser
+returned EMPTY because the header field name includes a colon (`$1` is `Content-Length:`, so an exact `==` test
+never matched) — the guard "fired" as `MISMATCH cl=` and skipped both downloads; a guard that reads empty is a
+decoration. (2) The cross-edition `cmp -s` over two zero-byte slices printed **IDENTICAL** — a vacuous pass.
+Sixth and seventh members of the self-deception family (after `pgrep -f` self-match, `pkill -f` self-kill,
+`gh run watch` read-failure-as-red, the `ONLY=` coverage bug): **every gate must assert its own inputs are
+non-empty before it reports agreement.**
+
+### Part 362 — P9c baseline measured at the landed head: divergence #3 REPRODUCED (`sub_cone` bean 1 / mean 1 / lean 0), #2 still cured; grh assets + cone tool rebuilt to the recorded repros; three more vacuous-guard bugs (22:0xZ)
+
+**Assets re-acquired and pin-verified** (`/tmp/opencode/grh/`, `fetch_rows.tsv`): readable export zst
+Content-Length preflight `573,753,074` = the pin, local size matched, decompressed `4,485,867,644` B sha
+`baf221…6fc1` **match**; compact zst `664,051,500` B, decompressed `5,172,274,528` B sha `ab7b42…115b` **match**.
+Six line-slices rebuilt (both editions): 84,681 = **4,565,563 B**, 632,966 = **33,633,229 B**, 904,402 =
+**48,091,906 B** — every one byte-equal to the recorded pins, and the cross-edition 84,681-prefix identity
+re-established non-vacuously.
+
+**`cone_min.py` rebuilt from the recorded spec, validated against the recorded counts.** Six bugs found, each
+caught by a measurement against a known answer (the recorded `1,797` / `114,981` record counts and the
+nat-lit-add byte-identity ritual): (1) the target line itself was not seeded (472 ≠ 473 on the ritual);
+(2) `levelParams` entries are **name ids**, not level ids (part 323's bug list, re-confirmed); (3) `il` payload
+keys sit at the TOP level of the line (`{"il":N,"param":M}`), `"il"` is only the id; (4) ids 0 are pre-loaded
+(`names[0] = ""`, `lvls[0] = Level.zero`, bean_scanner.ml:131) — the strict "unknown id = loud TOOL BUG" rule
+must exempt 0; (5) `thm`/`def`/`opaque` carry an `all` list of name ids that bean's scanner ignores but the cone
+must queue; (6) a `quot` record declares **exactly one** of the four primitive names, chosen by its `kind` —
+mapping all four onto every quot line let `setdefault` resolve `Quot.lift` to the `Quot` line, and bean then
+honestly declined the cone with `unknown constant Quot.lift`. Final: **`ext_cone` = 1,797 records and
+`sub_cone` = 114,981 records in BOTH editions — exactly the pre-wipe counts**; the nat-lit-add thm cone is
+byte-identical to the fixture (closure-completeness ritual).
+
+**Divergence #3 baseline at `9fdc5d3` (`cone_validate.tsv`, 2 GB lane bean/mean, official 4 GB leanchecker,
+exit codes only, load-annotated because `strata-host` held the box at load1 8.6-11.0):**
+
+| cone | bean | mean | leanchecker 4.36.0 |
+|---|---|---|---|
+| `sub_cone` (114,981 recs) | **rc=1** `rejected: argument type mismatch (at line 114981)` 6.43 s / 288,656 kB | **rc=1** same line 8.55 s / 276,120 kB | **rc=0 accepts** 0.76 s / 109,404 kB |
+| `ext_cone` (1,797 recs) | **rc=0** 0.03 s / 8,732 kB | **rc=0** 0.12 s / 24,808 kB | **rc=0 accepts** 0.06 s / 94,904 kB |
+
+So at the post-P9a head: **#2 (ext_cone) stays cured in both binaries; #3 (sub_cone) is a live wrong-reject in
+both binaries while the reference accepts in 0.76 s / 109 MB** — the 12a defect, with a repro in hand. Walls are
+load-inflated (uncontended history: 2.43 s / 260 MB); the verdict class is memory-safe and load-independent.
+
+**Harness-hygiene harvest (three vacuous instruments in one session, all fixed in the scripts):** (1) the
+Content-Length preflight awk used an exact `== "content-length"` test, but `$1` is `Content-Length:` — it read
+EMPTY and "failed" the download guard on a perfectly good asset; (2) `cmp -s` over two zero-byte slices printed
+IDENTICAL; (3) zsh does not word-split unquoted parameters, so `exec "$@"` inside a `bash -c` string collapsed to
+`exec "exe arg"` — bean/mean rows came back as fake `rc=1` with 3.6 MB peaks, and the first VOID floor (20 MB)
+then mis-flagged a legitimate 8.7 MB `ext_cone` bean run. Standing rule adopted: **carriers must prove the
+instrument ran (VOID below a 5 MB peak at zero wall) and every agreement check must assert its inputs are
+non-empty.**
+
+### Part 363 — P9c instrument staged (scratch-only): v5-lineage KArg telescope probe rebuilt against the landed kernel; run gated behind the in-flight probe3 bean row (22:2xZ)
+
+`/tmp/opencode/scratch/p9c` staged from `main` (`git archive`, corpus trio copied). `prep_f1v5b.py` patches
+the kernel with five exactly-one-match edits (it aborts if any anchor does not match exactly once — an
+instrument that silently matches nothing measures nothing): a `karg_fail_hook` ref declared before the infer
+instruction type; `KArg` extended to carry **`tf`** (the function's inferred type, available where `as_pi`
+extracts `dom`) in both the type and the arm, on one line so indentation cannot change meaning; the failure
+site records before raising; and the real body (bounded term/level printers over `B.view`/`B.level_view`, a
+Pi-telescope walker, loose-BVar collector, and a **frame-index → export-telescope slot map**) installed after
+the mutually-recursive infer/defeq group ends (`is_closed`). Instrument adds 73 raw lines (1,269 → 1,342),
+scratch only, never lands.
+
+What the run answers (the C1-vs-C2 fork from part 361): at the **last** recorded frame — the one that actually
+escapes — (i) is `a` a context variable whose loose indices are ALL export-born (a slot-map re-derivation has
+an export-home counterpart to re-infer → C1 live); or (ii) does the failing application exist only inside the
+descent (no export-born read exists → C1 refuted, as stage E was refuted in part 83, and C2 becomes the route,
+which is a scope question → STOP-AND-ASK Q5).
+
+`f1v5b_run.sh` refuses to run while `bean.exe` / `mean.exe` / `bean_diag` / `leanchecker` is alive
+(`pgrep -x` per name, each ≤ 15 characters — the part-261 self-match trap), then `dune build` + a 2 GB / 600 s
+instrumented run on `sub_cone` on core 1, saving the fatal block to `/tmp/opencode/grh/f1v5b_fatal.txt`.
+probe3's bean Sutherland-600k leg is running (1 h 05 m, RSS 4.62 GB under the 8 GB ulimit, 4,200 s wall), so
+the instrument waits for that row — no contention with a live verifier.
+
+### Part 364 — P9c decision measured: the fatal frame HAS an export-home counterpart, and the slot-map cure (C1) is **measured inert** — C2 is the only route (**STOP-AND-ASK Q5**); probe3's bean Sutherland row lands as a wall class (00:0x-00:4xZ)
+
+**Instrument (part 363, wired and proven):** after four build-level defects (an unmatched `(` in the
+`at_exit` body; `KArg of … * B.expr list * B.expr` arity — the context argument is a LIST and sits FOURTH,
+so `tf` must follow it; warning 27 unused-var treated fatal; and the decisive one — the hook was defined but
+**never assigned**, so the instrument compiled, reproduced the wrong verdict and printed `total=0`), the v5
+probe runs: **`V5B KARG-FAIL total=295`** at the landed head (the part-266 era counted 79 — the guard-out
+kernel attempts more checks), last frame kept:
+
+```
+V5B frame#39 ctx=8 m=5 k=3 frag=[-1,-1,-1,1,1,1,1,1] C1=true loose=[5]
+  slots: 0:App 1:#5 2:#4 3:all x 4:App 5:App 6:App 7:Sort      map: [0->-1,1->-1,2->-1,3->0,4->1,5->2,6->3,7->4]
+  a = #5    ta = (Fintype<u_3> #7)    dom = (outParam<S(S(u_3))> Sort(S(u_3)))   whnf(dom) = Sort(S(u_3))
+  tf = (all x<(outParam<S(S(u_3))> Sort(S(u_3)))>. (all x<Sort(S(u_3))>. (all x<((Membership<u_3,u_3> #1) #0)>. …))
+  tf-telescope = App ; Sort ; App ; #1 ; #3
+```
+
+The fork part 361 posed is answered on the FIRST branch: the argument's only loose index (`#5`) has an
+export image (`5 -> 2`), so an export-home re-derivation is *mechanically available*.
+
+**C1 built and measured** (`/tmp/opencode/scratch/p9c_c1`, `prep_c1.py`, kernel +21 raw lines, build rc=0):
+the re-derivation arm now maps indices in BOTH directions (`down[frame_idx]=export_idx`, `up[export_idx]=
+frame_idx`, aborting if any free index lands on a kernel-born slot) instead of passing `a` unshifted into a
+shorter telescope and lifting the result by a uniform `k` (correct only for a contiguous kernel-born prefix).
+
+| cone | control (`9fdc5d3`) | **C1** | verdict |
+|---|---|---|---|
+| `sub_cone` (114,981) | bean **rc=1** 288,656 kB | **rc=1** `argument type mismatch (at line 114981)` 2.88 s / 288,308 kB | **not cured** |
+| `ext_cone` (1,797) | bean rc=0 | rc=0 | no regression |
+
+So the correct index anchoring changes **no verdict**: the re-derived export-home comparison also fails. That
+is the same wall part 83 hit with stage E ("the failing application exists only inside bean's unfolding
+descent"), now confirmed against an arm that can no longer be blamed for out-of-range indices. **C1 is not
+landed** — 21 kernel lines for a measured no-op is exactly the kind of growth the owner's don't-grow-bean
+guidance refuses. The conclusion part 361 pre-committed to now holds: **C2 (the lazy-open / FVar-identity,
+era-consistent descent redesign, ~150-300 kernel LOC, battery-wide risk) is the only cure for #3.**
+
+**STOP-AND-ASK Q5 — P9c scope [OWNER ONLY; nothing done]:** under 12a, `sub_cone` is a defect (bean 1 /
+mean 1 vs lean 0). Curing it requires the infer-discipline redesign (C2), which is a semantic rewrite of the
+shared kernel's descent, not a limit removal. (a) Authorize C2 in P9c (a real rewrite with a full
+re-derivation battery; kernel headroom exists: 921/1,550). (b) Or ship P9 with #3 measured and disclosed as
+an open over-strict reject (the pre-12a posture, which 12a explicitly reclassified as a defect). No patch,
+no landing, no pin touched while this waits.
+
+**probe3 rows (all exit-code-only, self-gated):** `L2b bean suth600k rc=124` at the 4,200 s wall — bean on the
+600k-line Sutherland prefix at `ulimit -v 8000000` / `-s 1048576` did not reach a verdict (live-observed RSS
+4.62 GB at 65 min, CPU-bound: memory was not the binding constraint at that envelope). The row lost its
+wall/peak because `/usr/bin/time` wraps `timeout` and never prints when killed — fixed in probe4, which samples
+`/proc/<pid>/status` VmRSS so a 124/134/137 outcome still carries its high-water mark, and re-shaped the
+memfloors: a 9 GB floor was systematically unsatisfiable while `strata-host` holds ~51 GB (MemAvailable sat at
+7-8 GB; `mean-suth` SKIPPED and the pair-n21 ladder is still waiting). **probe4 (`p9a_probe4.sh`) is written
+and queued**: mean on `suth_600k` @8 GB plus mean on `magma-list-pair-n21` / `magma-list-deep-n36` @8/16 GB —
+the mean-side 12a compliance ladder.
+
+### Part 365 — P9e prep (no CPU, no code): the exact claims inventory the two upstream drafts must re-derive after P9 — measured values on hand vs stale text in the drafts (00:5xZ)
+
+The drafts (`upstream-draft/checkers/bean.yaml` 322 lines, `mean.yaml` 252 lines) still describe the
+**pre-P9a guard era**. Publication stays HOLD; this is the work list for P9e, claim by claim, with the measured
+replacement where one exists.
+
+| # | claim in the drafts (verbatim anchors) | status at `9fdc5d3` | replacement evidence |
+|---|---|---|---|
+| 1 | `rev: ae27ea119fe84526f621b074dd8607ad542dae49` | stale | pin to the FINAL P9 head (currently `9fdc5d3d6629…`); CI id `49048939331` replaces the "guard head `1b486091` / install head `9ba2de1d`" run list |
+| 2 | footprint block: `1,267 kernel raw / 922 code-only; bean tier 668 / 527; k+b 1,935 / 1,449; k+m 2,079 / 1,561` | stale (P9a-1 moved the walls) | measured this tick by `loc-check.sh`: **kernel 1,269 raw / 921 code; bean tier 690 / 535; k+b 1,959 / 1,456; k+m 2,089 / 1,564** |
+| 3 | purity occurrence counts `kernel 32 / bean 95 / mean 140`, `Obj.magic kernel 3 hashing-only` | needs re-audit at the final head | `scripts/purity-check.sh` row, run last, before any `rev:` pin |
+| 4 | "bean … **declines (exit 2)** instead of guessing: Nat … **recursion past its 12,000-frame depth cap**" | **RETIRED by ruling 12a** | no a-priori declines exist; failure classes are resource-class only: exit 3 (OOM / `Stack_overflow`), 124 wall, 134/139 signal classes. Exit 2 survives ONLY for export defects the format contract rejects (unsafe declarations, malformed recursor blocks, reserved `Quot` names, malformed NDJSON) — must be described as input rejection, never as a capability cap |
+| 5 | `declines:` field declaring `magma-list-pair-n21` / `magma-list-deep-n36` declined "per ruling Q4" | **must be deleted or restated** | part 357: the reference ACCEPTS pair-n21 at 8 GB (12.98 s / 3,756,748 kB) and deep-n36 at 16 GB (20.88 s / 6,608,800 kB); bean's rows stay timeout/resource-shaped at its own envelope; mean's compliance rows are probe4's job |
+| 6 | silence on `0^0`, `pow_big`, `grind_shift` | new behavior to state | exact-fold contract incl. `0^0 = 1` (GMP `reduce_nat` convention), unbounded pow via lazy square-and-multiply, unbounded shift via doubling: both grind to a resource failure instead of abstaining |
+| 7 | sweep numbers "24 m 55 s corpora-check (grind 19.3 s / 1.05 GB, fueled 131 s / 2.72 GB, deep-n21 52 s / 1.0 GB, pair-n7 75 s / 1.67 GB)" | stale era | re-measure at the final head (P9e battery), uncontended, exit-code-only |
+| 8 | divergence disclosures: "#1/#4 fixed, #2/#3 open over-strict rejects with lazy-open-cure plan" | **#2 is cured and re-measured at the new head**; #3 open | ext_cone bean 0 / mean 0 / lean 0; sub_cone bean 1 / mean 1 vs **lean 0 in 0.76 s / 109,404 kB**; C1 (index-anchoring fix) measured inert; C2 pending **Q5** |
+| 9 | scale/memory paragraphs | stale | new rows available: bean on `suth_600k` @8 GB `rc=124` at 4,200 s (CPU-bound, RSS 4.62 GB observed live); leanchecker panics OOM on the full Sutherland export; mean streaming rows pending probe4; grh-compact ~2 GB target is P9d work |
+| 10 | `mean.yaml`: `mean 140` occurrences, mean tier footprint, mean-side "guards" wording, sweep rows "193/193 at 2026-12-02 era" | stale + guard-era wording | same footprint/purity re-audit; mean tier counts re-measured; state that mean runs the same guard-free kernel and its limitation is memory (12b: "give it more memory") |
+
+No draft was edited this tick (publication HOLD). The drafts are re-derived only after the final P9 head
+exists, and every number in them must carry a measured row behind it.
+
+### Part 366 — P9d M3 built and first rows: last-use eviction runs (82% names released on the 84k slice), the once-scan candidate queue measured INERT and replaced by a release-time heap; probe4's mean Sutherland row lands as a wall class (01:4xZ)
+
+**M3 implemented in `/tmp/opencode/scratch/p9d`** via `prep_p9d.py` (12 exactly-one-match edits; kernel +1 line
+`Env.remove` with the memo_gen bump). Design as run (refining part 360):
+- **Pass 1 (collect mode, FILE + K=1 only)**: registration-only sweep — names table + fragment *edges only*
+  (no expr/level/literal construction, total walker that can never fail) building `last_occ[ordinal]` and the
+  name→ordinal map; any anomaly (or stdin) silently disables eviction — pass 2 then IS the pre-P9d pipeline.
+- **Pass 2**: publish walk (`names_of_decl`: Const heads, Proj structure names, ctor types, `ind` fields,
+  recursor RHS — iterative, arbitrarily deep) bumps `embed_cnt` of every name the published record embeds,
+  **skipping own-block self-refs**; eviction reverses the identical walk before `Env.remove`. Re-declarations
+  extend the FIRST declaring ordinal's `last_occ` (protects the duplicate-declaration check from outracing
+  eviction). Never-evict gate list: `Nat`/`Nat.zero`/`Nat.succ`/`Eq`/Quot-4 (literal transparency re-forms
+  Nat.succ towers; the quot gate inspects Eq). `Shared.log_trim` blanks consumed (K=1) log entries so
+  published values are not process-lifetime pins.
+- **Soundness argument (K=1, recorded for PURE_CONTRACT)**: at a drained boundary every earlier line is
+  Done, Failed, or stuck behind a Failed dep (which pins the verdict and halts the stream at its line); a
+  live value's direct names always have `embed_cnt > 0`, so unfolding can only reach protected names.
+
+**Measured defect of the first build:** age-ordered candidate queue evaluated each ordinal once, at its
+publish line, where `last_occ == line` → skipped → never revisited → **evictions=0 on every leg** (the exact
+risk-register trap "the machinery is inert"). Cure: candidates enter a **release-time min-heap keyed by
+`last_occ+1`** — a stable key since the census is complete before streaming; embed-blocked evaluations park
+and re-enter only when a cascade decrement actually reaches zero. Rebuild: evictions flow.
+
+Smoke rows (scratch vs `9fdc5d3` controls; exit codes only; load ~6 with probe4's leg on core 1, walls
+inflated accordingly):
+
+| leg | rc | wall | peak | note |
+|---|---|---|---|---|
+| mean `sub_cone` | **1** @line 114981 | 3.85 s | 267 MB | matches control — no flip |
+| mean `ext_cone` | 0 | 0.07 s | 27 MB | matches control |
+| bean `sub_cone` (kernel +1 line) | **1** @114981 | 2.82 s | 289 MB | bean verdict unchanged |
+| mean slice84681 **P9d** | 0 | 2.33 s | 189 MB | **evictions=1456, on=true** (1,782 decls → 82% names released) |
+| mean slice84681 control | 0 | 2.14 s | 187 MB | RSS ~equal: 73,686 FRAGMENT rows dominate at that scale |
+| mean slice632966 **P9d** | 0 | 5:40 | 3.30 GB | evictions=8999 (8,210 decls); 12a-relevant but contended |
+| mean slice904402 **P9d** | **134** | 7:20 | 3.59 GB | OOM-class at 4 GB; **control row queued** before any conclusion |
+
+`dune runtest` green in scratch; locgate green there: kernel 922, bean 535, k+b 1,457, **k+m 1,708** (+144,
+budget 2,000 ✓). **Nothing landed.**
+
+**probe4 rows (mean-side 12a ladder at `9fdc5d3`, RSS sampled so kills keep their high-water mark):**
+`mean_suth600k rc=143` (wall-killed at the 4,200 s budget) **peak 4,710,700 kB** under `ulimit -v 8000000`
+— CPU-bound wall class, mirroring bean's `rc=124`; mean pair-n21 8 GB leg in flight.
+
+**M4 scope identified (the real retention target):** env eviction frees Decl records and log pins, but the
+**fragment tables (`Exprs` flat array + `consts_t`/`refs_t` Hashtbls) retain every parsed value graph** — on
+slice84681 that's 73,686 fragment rows vs 1,782 decls, and grh-compact carries ~93M fragments. M4 candidate
+(design-only, to be measured after M3's differential): flat id-indexed frag-edge arrays replacing the two
+Hashtbls, plus fragment `last_use` propagation and `Exprs` slot blanking at boundaries.
+
+**Rehearsal queue for M3 (all uncontended, carriers written):** mean control rows on slice632966/904402 at
+4 GB; scratch P9d on `suth_600k` @8 GB / 4,200 s vs the just-measured 4.71 GB / 4,206 s control; then the
+full 227-corpus zero-flip sweep + grh family rows on scratch. Landing only after all of them plus the full
+gate — and no stop-condition is touched by M3 as scoped (memory-only change; verdicts must stay identical).
+
+**Targeted soundness probe (the corpus has NO duplicate-declaration fixture, so the census extension was
+untested):** mutated `032_peano3.ndjson` by appending a verbatim copy of its `def PN` record at line 99.
+main-head mean **rc=1 `duplicate declaration PN (at line 99)`**; scratch P9d **rc=1 at the same line** (the
+re-declaration's own-name census keeps `PN` protected — eviction did not outrace the check); bean rc=1
+identical. The duplicate-check hazard is closed with evidence.
+
+### Part 367 — P9d rehearsal queued with a memory-profile diagnostic; fragment-retention sizing facts measured (zero contended CPU) + probe4 pair-n21 wall row (02:0xZ)
+
+Sizing facts from the grh slices (`grep`/`awk` counts only):
+
+| slice | `ie` frags | `in` names | decls | file | mean P9d @4 GB |
+|---|---|---|---|---|---|
+| 84,681 | 73,686 | 9,142 | 1,786 | 4.6 MB | rc=0, 189 MB |
+| 632,966 | 575,322 | 49,273 | 8,214 | 34 MB | rc=0, 3.30 GB |
+| 904,402 | 823,982 | 68,400 | 11,718 | 46 MB | **rc=134**, peak 3.59 GB |
+
+~4.3 kB retained per fragment at the cliff — but the biggest JSON line in the file is **1,810 bytes** and
+there are **no large Nat literals**: the blow-up is internal (frag tables + node objects + GC slack), not
+input-shaped. The rehearsal carrier now includes a zero-LOC diagnostic: rerun 904,402 @4 GB with
+`OCAMLRUNPARAM=v=0x400` (heap-expand log pinpoints where the virtual footprint grows), then honest 16 GB
+ladder legs for both binaries (memfloor 17 GB so the owner's `strata-host` is never thrashed; skippable),
+then the 227-corpus zero-flip sweep last. **probe4 row**: `mean magma-list-pair-n21 @8 GB rc=143` at the
+1,200 s wall, sampled peak 3,901,632 kB — wall class (leanchecker accepts it in 12.98 s / 3.76 GB, part
+357); deep-n36 legs follow. Crowbar campaign carrier (`crowbar_night.sh`, 4 h window, refuses while any
+verifier lives) queued for after the rehearsal. No code changes this tick; nothing landed.
+
+**Verified automation id (for the final DONE report):** the loop automation is
+`aut_24bfc072e001UGlrQ7iYMyIOiN` (name "bean loop (30 min, full scope, owner-absent amended 2026-12-06)",
+every 30 min, status active, 308 runs) — earlier notes carried a truncated id; the verified one governs.
+
+### Part 368 — probe4 complete: the full mean-side 12a ladder at `9fdc5d3` — every mean leg is CPU-bound, none is memory-bound (02:4xZ)
+
+probe4 (RSS sampled from `/proc`, so wall-killed legs keep their high-water marks), mean at the landed
+head, all rows exit-code-only:
+
+| fixture | @8 GB | @16 GB | reference |
+|---|---|---|---|
+| `suth_600k` (600k lines) | **143** @4206 s / **4,710,700 kB** | — | leanchecker OOM-panics on full Sutherland; bean `124` @4200 s (probe3) |
+| `magma-list-pair-n21` | **143** @1202 s / 3,901,632 kB | **143** @1203 s / 3,874,212 kB | leanchecker **accepts** 12.98 s / 3,756,748 kB @8 GB (part 357) |
+| `magma-list-deep-n36` | **143** @1203 s / 2,315,988 kB | **143** @1203 s / 2,263,604 kB | leanchecker **accepts** 20.88 s / 6,608,800 kB @16 GB (part 357) |
+
+The 8→16 GB peaks are FLAT (pair-n21 3.90→3.87 GB; deep-n36 2.32→2.26 GB): doubling the memory budget
+changes nothing — mean on these fixtures is compute-bound, and 12b's "give it more memory" is *not* the
+lever here; these are wall-class rows for mean, exactly as for bean. Q2 decision evidence (part 347) is
+now complete on both sides: the reference accepts both at reachable envelopes; bean pins stay timeout
+class; mean is CPU-bound at 8/16 GB. **Nothing landed; pins untouched.** The p9d rehearsal carrier fired
+immediately after (controls → suth P9d @8 GB vs the 4.71 GB control → 904402 heap-diagnostic → 16 GB
+ladder → 227-pin scratch sweep).
+
+### Part 369 — M4 hypothesis inversion from composition counts: the Hashtbl flattening is a ~3% win, not the target; rehearsal's first control row confirms it (03:0xZ)
+
+Composition of the 4 GB-cliff file (`readable_slice904402`, 823,982 `ie` fragments, pure grep counts):
+`app` **640,589** (78%), `lam` 87,818, `forallE` 70,300, `letE` 1,131, `proj` 1,269 — but `const` only
+**22,602** and `natVal` 53. Total stored edges ≈ 1.6M → the `consts_t`/`refs_t` Hashtbls carry roughly
+100 MB against the 3.6 GB peak: **flattening them to arrays saves ~3%. M4-flattening deprioritized.**
+The remaining ~3.5 GB belongs to expr nodes × DAG shape × kernel memo generation behavior × OCaml GC slack
+(default `space_overhead=80` allows the heap to float ~2× live). Two zero-code candidates now have a
+measured mandate: the `OCAMLRUNPARAM=v=0x400` heap-expand log (running in the rehearsal) to name the
+holder, and — if GC slack dominates — a GC-tuning row for mean (e.g. `o=30`, compaction policy): a config
+lever, not a budget renegotiation, since the lanes stay exactly as measured.
+
+First rehearsal row: `ctl_slice632966 @mainhead rc=0 wall=340 s peak 3,263,180 kB` — vs the earlier
+(contended) P9d row 340 s / 3,297 MB: M3 eviction saves ~nothing at that scale, consistent with the
+composition: at 575k-fragment files the retained **values** are mostly live-reachable and the tables are
+small. M3's value is the Decl/log pin removal (visible on bigger decl-heavy files) plus the soundness
+machinery — the sweep decides landing.
+
+### Part 370 — Kernel memo-read: the memo layer is BOUNDED by the P-8 design, so the 3.6 GB suspect list narrows to node graph + GC slack; zero-code GC-tuning probe queued (03:2xZ)
+
+Code read of `kernel/kernel.ml:228-297`: the global memo layer is four pure-Maps (`wmap/cmap/dmap/fmap`)
+with generation-tagged keys and **table-granular full-clear caps** (P-8, parts 310-323): whnf memo clears
+at 1,000,000 entries, `whnf_core`/`defeq`/`failed` at 3,000. Bound: ~1M entries × (Map node + key tuple +
+retained ctx conses) ≈ O(200-300 MB) worst case on a big file — **not the 3.6 GB holder**. The per-call
+machine tables (`Subst.Tbl`, whnf `Memo`/`Intern`, infer memo) are created per call and die with it.
+Remaining suspects for the slice904402 cliff: (a) the live expr DAG (824k fragment nodes + check-time
+allocations, shared via the `Exprs` table), (b) **OCaml heap slack** — default `space_overhead=80` lets
+the heap float toward 2× live data, and freed check working-sets leave fragmented segments.
+
+`gc_probe.sh` queued (refuses while any verifier lives; main-head binary, zero code): 904402@4 GB with
+`OCAMLRUNPARAM=o=25,s=2` and `o=10,s=1`, plus 632966 control-config leg. If compaction tuning collapses
+the peak, the cheapest P9d increment is a 2-line `Gc.set` in the mean driver (verdict-neutral,
+config-class like the old `OCAMLRUNPARAM` rows — lanes unchanged). The rehearsal's `v=0x400`
+heap-expand leg supplies the growth trajectory to pair with it. No changes this tick beyond records;
+rehearsal continues (suth leg honestly waiting its 9 GB memfloor behind the owner's `strata-host`).
+
+### Part 371 — Rehearsal core rows: M3 is memory-neutral and +16% wall on the 632966 class; 904402 aborts IDENTICALLY in both binaries inside the minor heap; M3b (Gc physics) staged (03:4xZ)
+
+Rehearsal rows (uncontended, exit codes + `/proc`-sampled peaks):
+
+| leg | rc | wall | peak | note |
+|---|---|---|---|---|
+| `ctl_slice632966` (main head) | 0 | 340 s | 3,263,180 kB | control |
+| `p9d_slice632966` (scratch M3) | 0 | **395 s** | **3,336,332 kB** | evictions=8999 — **+16% wall, +73 MB peak** |
+| `ctl_slice904402` (main head) | **134** | 535 s | 3,619,512 kB | `Fatal error: allocation failure during minor GC` |
+| `p9d_slice904402` (scratch M3) | **134** | 426 s | 3,620,236 kB | **identical failure mode and peak** |
+| `p9d_904402_gcdiag` (v=0x400) | 134 | 481 s | 3,612,688 kB | **vacuous instrument**: OCaml 5.4 emits no `v=` heap-expand output — the abort message itself is the diagnostic |
+| `p9d_suth600k` | — | — | — | **honestly SKIPPED**: 9 GB floor never freeable while `strata-host` holds ~51 GB |
+
+What the rows now prove: the binding constraint on the grh-cliff class is **OCaml heap physics under
+`ulimit -v`** (the minor heap cannot extend at ~98% arena consumption), and M3's eviction neither frees
+meaningful RSS nor speeds anything at these scales — retention is the fragment/value graph, exactly as the
+composition counts predicted. The memo layer is capped (part 370), so the lever is heap FLOAT:
+`space_overhead=80` default. `gc_probe.sh` (config-class `OCAMLRUNPARAM` legs) remains the discriminator.
+
+**Decision posture recorded:** M3 as-is is **not landable on measurement alone** — it costs wall and buys
+no RSS at every scale measured so far; the 227-sweep (running next in the carrier) decides whether it at
+least holds verdict-neutrality, but a landing must also show a benefit. **M3b staged** (separate tree
+`/tmp/opencode/scratch/p9d_b`, M3 + 2-line `Gc.set` in `mean/mean.ml`: `space_overhead 25`,
+`Compact_by_slice`, slice cap 1000 — deliberately **not built** during the sweep to avoid invalidating it;
+build + legs queued after it). Combinations to be measured after the sweep: (M3b alone), (M3+M3b), and a
+re-cut of M3's eviction with the walk cost trimmed if it survives at all. Nothing landed.
+
+Addendum (same tick): a **real** live-heap probe staged (not built, build would contend with the sweep):
+`/tmp/opencode/scratch/p9d_diag` = main-head pipeline + 4 scratch-only LOC printing `Gc.quick_stat`'s
+`heap_words`/`top_heap_words` every 5,000 lines under `P9D_TELEMETRY` — a streamed trajectory the 134
+abort cannot destroy (the `v=0x400` route emitted nothing on 5.4). Carrier `p9d_diag_run.sh` refuses while
+`bean.exe`/`mean.exe`/`leanchecker`/`corpcheck.exe` lives. This names the holder (major-heap trajectory)
+in one uncontended leg; `gc_probe.sh` (config legs) then decides whether the fix is config or code.
+
+### Part 372 — P9d rehearsal complete: the 227-pin zero-flip sweep PASSES on the M3 scratch build; probes for the memory-physics decision chained next (04:1xZ)
+
+Sweep on the scratch tree (`corpcheck` from scratch `_build`, real M3 binaries): **`all 227 pinned
+fixtures match`, sweep-rc=0** — accept pins in-lane (fueled 178.08 s, grind 31.24 s, deep-n21 83.53 s,
+pair-n7 80.26 s) and the timeout pins exact-class (`pair-n21 600.14 s`, `deep-n36 600.10 s` at their
+600 s lanes). Combined with part 366's cone rows and the duplicate-declaration probe, **M3 is proven
+verdict-neutral everywhere it was tested.**
+
+But the landing bar is more than neutrality, and M3 alone does not clear it: measured memory benefit is
+zero and the wall cost is real (+16% at 632966). So M3 stands as *machinery proven safe*, parked for a
+P9d form that needs it (or not) — the form will be chosen by the two probes now chained on the idle
+machine: (1) the streamed `Gc.quick_stat` trajectory on 904402 (does `heap_words` track the 3.6 GB RSS,
+or plateau far below it?); (2) `OCAMLRUNPARAM` config legs (`o=25,s=2`, `o=10,s=1`). Then the decision
+matrix: config-only fix (M3 not landed), config+M3b code fix, or present the measured matrix to the
+owner. Nothing landed; pins untouched; crowbar campaign queued behind the probes.
+
+### Part 373 — Sanity leg decodes the memory physics: live set grows ~262 words/line with NO releases; two carrier bugs found and fixed; instrumented physics chain launched (05:4xZ)
+
+The streamed-telemetry sanity run (diag tree binary, `slice84681`, rc=0, ulimit 4 GB): 16 DIAG lines,
+`heap_words` 1,242,561 @5k → 2,572,797 @10k → 3,862,703 @15k → 20,970,168 @80k — **strictly linear
+~262 words/line (~2.1 kB per export line retained live), and `heap_words ≈ top_heap_words` throughout:
+the live set monotonically grows and is never released.** Extrapolated: ~1.33 GB live at 632,966 (vs
+3.26 GB RSS = ~2.4×) and ~1.9 GB live at 904,402 (vs 3.62 GB abort = ~1.9×) — RSS/float ratio consistent
+with default `space_overhead=80` plus minor-arena/code. This also *explains M3's null result*: what is
+retained is the value graph, not name records.
+
+Instrument audit (two bugs, both carriers fixed, VOID discipline held):
+1. `gc_probe.sh` legs were **rc=127 VOID**: `bash -c "… env $envkv exec BIN …"` handed `exec` to
+   `/usr/bin/env` as the command → not found. Fixed to `exec env $envkv BIN` (the diag carrier's form,
+   which demonstrably works — the sanity leg ran through it).
+2. `p9d_diag_run.sh` first leg recorded no wall/RSS and its zero-DIAG `rc=134` row is **instrumentally
+   suspect**: the same binary prints DIAG×16 on 84681, and the slices are proven strict prefixes
+   (`cmp`: 84,681 ⊂ 632,966 ⊂ 904,402), so the 904402 run necessarily passed line 630,000 — 126+ prints
+   should exist. The row was marked SUSPECT in the ledger, not believed.
+
+Instrumented chain launched (serialized, guarded, pinned): `diag4g` (reproduce 134 at 4 GB with wall +
+`/proc` RSS sampling + DIAG stream → names the abort line and heap trajectory) → `diag6g` (survive probe
+at 6 GB, 12b's sanctioned "give it more memory", measurement-only, pins untouched) → `gc_probe` config
+legs (`o=25,s=2`, `o=10,s=1` — if `space_overhead=25` pulls RSS to ~live×1.25 ≈ 2.4 GB at 904402, the
+134 class flips to 0 with **zero code**) → `bean_grh_rows.sh` (bean's own legs on the two slices, to
+separate mean-only retention from export-inherent cost). The P9d form decision follows these rows.
+Nothing landed.
+
+Addendum (same tick, code read of `mean/mean_scanner.ml`): the retention holder is **named**. The
+scanner's long-lived structures are the `Dyn` flat arrays — `Names`, `Lvls`, and crucially **`Exprs`**
+(id-indexed fragment table, 823,982 slots on 904402, each slot a kernel `B.expr` rooting its fragment
+graph) — plus `sc.env` (name→Decl pure Map, the only thing M3 evicts) and the small `consts_t`/`refs_t`.
+Because **every fragment slot stays written until EOF**, the value graph is reachable regardless of name
+eviction — exactly why M3's 8,999 evictions moved RSS by +73 MB (noise) on 632,966. The linear ~262
+words/line is the per-line fragment + checked-Decl graph retained through these roots. Lever ranking,
+honest: (1) **heap-float config** (`space_overhead`, M3b `Gc.set` or `OCAMLRUNPARAM`) — attacks the
+1.9–2.4× RSS/live factor, pending gc_probe rows; (2) **M4 fragment blanking** (`Exprs` slots cleared
+after proven last use — pass-1 census already knows last references; frees only provably-dead fragments,
+which a transitive proof corpus mostly isn't); (3) **M3 name eviction** — measured cosmetic at these
+scales. The ~1.9 GB extrapolated LIVE at 904,402 vs the owner's ~1–2 GB grh target means config alone
+gets 904,402 *inside* 4 GB (≈2.4 GB projected) but the target itself requires M4-class dead-graph
+recovery or accepting that dense exports are live by semantics. Chain rows decide.
+
+### Part 374 — Instrumented reproduce confirms the zero-DIAG anomaly on 904402 (it is real, not a logging gap); decisive start/line-1/1k instrument staged; gc config leg in flight (05:4xZ)
+
+`diag4g` (full instruments: wall + `/proc` RSS sampling + DIAG stream): **rc=134, wall=455 s, peak
+3,628,172 kB, ndiag=0** — and `diag4g.err` is 48 bytes containing only the OCaml fatal error (the run
+self-aborted; not wall-killed). The zero-DIAG outcome is **reproducible on 904402** while the exact same
+binary prints 16 DIAG rows on 84,681 (sanity, rc=0) — and the slices are proven strict prefixes with a
+deterministic K=1 pipeline, which makes "died before line 5,000" formally impossible unless a premise
+about the instrument is wrong. The physics side is now consistent: 455 s at ~1,400–1,900 lines/s lands
+the abort near line 640k–860k, i.e. in the segment 632,967..904,402, at ~1.9 GB extrapolated live ×
+~1.9 float — a genuine arena-limit death, exactly as predicted.
+
+Decisive discriminator staged (`prep_p9d_diag2.py` applied to the scratch tree; `diag2_run.sh` queued
+behind the running chain via `wait_then_diag2.sh`): a **STARTUP print** (with `minor_wosize`) + prints
+at **line 1** and every 1,000 lines. If the carrier's own 84681 leg shows prints → carrier form is
+sound, and 904402's abort line gets named to ±1,000. If even the carrier's 84681 leg shows zero → the
+carrier/env-gate is broken and the 134 physics rows remain valid but the telemetry rows die with the
+suspect label. `strings`-gate on the rebuilt binary guards against stale builds. `gc_probe` fixed legs
+(`o=25,s=2`, `o=10,s=1` on the main-head binary, 904402@4 GB) are in flight now — these test the
+heap-float lever directly. Nothing landed.
+
+### Part 375 — CONFIG LEVER CONFIRMED: `OCAMLRUNPARAM` heap physics collapses the 904402 peak from 3.63 GB to 626–749 MB — the retention was float+fragmentation, not live semantics (06:0xZ)
+
+Fixed-carrier gc legs (main-head `mean.exe`, zero code, exit codes + `/proc`-sampled peaks):
+
+| leg | rc | wall | peak |
+|---|---|---|---|
+| `gc904402_o25s2` (`o=25,s=2`) | **143** (wall-killed at 900 s) | 902 s | **748,816 kB** |
+| `gc904402_o10s1` (`o=10,s=1`) | **143** (wall-killed at 900 s) | 903 s | **626,032 kB** |
+| control (part 371/374) | 134 | 455–535 s | 3,619,512–3,628,172 kB |
+
+The same 904,402-line export that ABORTS at 3.63 GB under default GC now lives in **≤750 MB** — a 4.8–5.8×
+reduction — i.e. the earlier "linear ~262 words/line live growth" was largely `heap_words` **page
+float + fragmentation** (quick_stat's `heap_words` counts heap pages, not live bytes; fragmented pages
+pin whole pages under the sweep policy), not semantically live data. The compact-by-slice policy plus a
+25–10% overhead lets the heap ride at the true live set. Both legs were wall-killed before completing
+(900 s cap) — completion wall and verdict at these settings are the next rows (`gc2` carrier queued:
+`o=25,s=2` at 1,800 s wall for the rc=0 question, `o=25`-only ablation, and 632966 at `o=25,s=2` vs the
+340 s control for the wall tax). `diag2` (zero-DIAG mystery) queued ahead of/alongside via the new
+mutual-exclusion lock (`lock.mean`) so carriers cannot race; queue-waits now require the chain's
+terminal marker `BEAN_GRH_DONE` (a race here would have made `bean_grh` self-refuse — fixed).
+
+Consequences for P9d: the landing candidate is now the **2-line `Gc.set` in the mean driver** (staged M3b
+form: `space_overhead=25`, `Compact_by_slice`, slice cap 1,000 — internalizes what `OCAMLRUNPARAM`
+proves, no env dependence), NOT M3 name-eviction (measured null). Landing bar unchanged: 227-pin sweep
+zero-flip on the M3b build + lane re-verification (compaction costs CPU; 30 s lanes must survive) +
+full gate. M3 machinery stays parked/unlanded. If `gc2` shows completion within 4 GB, the P5 torture
+goal ("mean on grh within ~1–2 GB") is met at the fragment level by config physics alone.
+Nothing landed; pins untouched.
+
+### Part 376 — Bean hits the same 904402 cliff (export-inherent + OCaml physics, not mean-specific); the config lever's wall tax is REAL (632966 not finished in 900 s vs 340 s control) — adaptive-policy variant staged (06:2xZ)
+
+Bean comparison legs (main head, 4 GB / 600 s walls, `/usr/bin/time -v` peaks):
+
+| bean leg | rc | wall | peak |
+|---|---|---|---|
+| `bean_slice632966` | **0 (accept)** | **1:58.22** | 3,117,812 kB |
+| `bean_slice904402` | **134** | 2:38.19 | 3,722,100 kB |
+
+Findings: (1) bean verifies the 632,966-line export ACCEPT in 118 s — faster than mean's 340 s, similar
+RSS; (2) bean aborts at 904,402 too, at the same 3.7 GB arena ceiling — the cliff is **export-inherent
+plus OCaml heap physics**, not mean-only retention (consistent with ruling 12b, bean hitting resource
+limits sooner at scale). The config lever also landed a **632966 wall-tax row**: `gc632966_o25s2 rc=143`
+at the 900 s cap (never completed) vs **340 s control** — aggressive `Compact_by_slice` costs ≥2.6× wall,
+which would RED the 30 s corpus lanes if internalized naively. The landing form must therefore be
+**fragility-aware**: staged variant `prep_p9d_c2.py` (`Gc.policy = Gc.Adaptive`, `space_overhead = 25` —
+the runtime switches to compaction only when observed fragmentation warrants it; small fixtures pay
+zero, big exports get the RSS collapse). Measurement order: queued `gc2` completion/ablation rows on
+904402 decide whether ANY internalized form is needed; then a p9d_c (strict) vs p9d_d (adaptive) scratch
+comparison on 632966 (wall tax) + 904402 (completion) + the 227-pin sweep + full gate decides the landing
+form — or whether `OCAMLRUNPARAM` remains purely a documented run-time option with **no code landed at
+all**. Nothing landed; pins untouched.
+
+### Part 377 — Bake-off staged: strict (p9d_c) vs adaptive (p9d_d) scratch trees + knob-ablation carrier gc3 queued behind the gc2 wave (06:4xZ)
+
+Preparations (zero contended CPU): (1) `/tmp/opencode/scratch/p9d_d` = main head + **M3c** (`prep_p9d_c2.py`:
+`Gc.Adaptive` + `space_overhead 25`) — the fragility-aware landing-form candidate, staged not built;
+p9d_c (strict `Compact_by_slice`) staged last tick; (2) `gc3_ablate.sh` queued (waits for `GC2_DONE` +
+verifier-free machine + lock): eight `/proc`-sampled legs isolating the knobs — 84681 fast legs for
+default control / `o=25` / `s=2` / `o=25,s=2` / `s=3` / `o=25,s=3` and 632966 legs for `o=25` and `s=2`
+at 600 s. These answer the mechanism question precisely: does the RSS collapse come from `space_overhead`
+(float), from the policy (fragmentation), or both — and which knob causes the ≥2.6× wall tax seen at
+632966. If `s=3` (Adaptive) shows near-control wall with collapsed RSS, M3c becomes the landing form and
+p9d_d proceeds to the 227-pin sweep + gate; if ablation shows `OCAMLRUNPARAM` alone suffices everywhere,
+the honest outcome is **documented run-time guidance, zero LOC landed**. Queued behind gc2/diag2 as
+always. Nothing landed; pins untouched.
+
+### Part 378 — gc2 long-wall row splits the physics: compaction bounds FLOAT, not LIVE growth — 904402 under `o=25,s=2` lives to 1,800 s but reaches 2.0 GB and never finishes (07:0xZ)
+
+`gc2_904402_o25s2_long rc=143 wall=1803 s peak=2,004,296 kB` (4 GB envelope): the config lever turned
+the early **abort** (134 at 455 s / 3.63 GB) into **survival**, but the run (a) still had not completed
+the export at 1,800 s — a wall tax of roughly 4–5× the default-scale extrapolation (~490 s) — and (b)
+its peak GREW with runtime: 749 MB @902 s → 2.0 GB @1803 s. So `space_overhead`+compaction rides the heap
+at live+25% — and the TRUE live set of a 904k-line dense export is ~1.6 GB and monotonically grows.
+The part-375 reinterpretation stands (default GC's 3.63 GB was float+fragmentation), but the part-373
+live-growth signal was not fake: both effects are real and additive.
+
+Consequences, recorded honestly: (1) **config-only cannot meet the owner's ~1–2 GB grh target at the
+full-export scale** — the slices ride under 4 GB, but a ~17M-line grh-compact run would extrapolate far
+past any envelope at ~live-per-line physics; and the wall tax makes even the slice class painful (an
+in-lane completion of 904402 at 300 s is out of reach — it was never a lane fixture, but the tax matters
+if internalized). (2) The adaptive form (M3c/p9d_d) is precisely what this split demands — lanes keep
+default speed; only grh-scale runs pay the tax, and only for the survival they need. (3) The only lever
+that shrinks the LIVE set itself is **M4-class last-use blanking**: pair M3's proven census (pass-1
+edges, `embed_cnt`, `last_occ` — already sweep-proven safe) with clearing `Exprs` slots after their
+final wire reference and evicting the owning `env` entry at the same boundary — the two roots release
+together or nothing frees (M3 alone was null because `Exprs` retained the graph; `Exprs` blanking alone
+would be null for the mirror reason). M4b (M3+M4 pairing) is the design to build scratch-first if the
+gc3 ablation confirms the wall tax is policy-side. Queued measurement order stands: gc2 ablation legs →
+diag2 mystery → gc3 knob ablation. Nothing landed; pins untouched.
+
+Addendum (to Part 378, same tick, zero-contended heuristic census on `slice84681`, analysis-only):
+reference locality is **high** — measured per line, after stripping JSON strings and treating integer
+tokens as id references: at line L, **84–91% of all declared ids had not been referenced in the
+preceding 5,000 lines** (33% @10k rising to 91% @80k). If last-use blanking (M4b: clear `Exprs` slot +
+evict the owning `env` entry once an id's final wire reference passes, using M3's already-sweep-proven
+pass-1 census), the steady-state LIVE set of a dense export could drop toward the small recent-window
+instead of the whole file — a potential order-of-magnitude cut the config lever cannot give. Caveats
+recorded: token heuristic (not the exact wire grammar; ids embedded inside retained kernel values would
+survive — M3's `embed_cnt` exists exactly for that), and confirmation on 632966/904402 deferred to an
+idle machine to keep the in-flight gc wall rows uncontended. M4b stays design-only until the bake-off
+rows land.
+
+### Part 379 — gc2 ablation: `o=25` ALONE already dissolves the 134 abort; honest variance row on the 632966 config pair; gc3's fast ablation shows NO wall tax at 84681 scale (11 s / 98 MB); diag2's second loss was a build bug (`Gc.minor_wosize` is not a record field — fixed); leanchecker reference carrier staged (07:3xZ)
+
+| leg | rc | wall | peak |
+|---|---|---|---|
+| `gc2_904402_o25only` (`o=25`) | **143** (alive at cap) | 1804 s | **2,468,244 kB** |
+| `gc2_904402_o25s2_long` (`o=25,s=2`) | 143 | 1803 s | 2,004,296 kB |
+| `gc2_632966_o25s2` (`o=25,s=2`) | **143** | 603 s | **1,489,680 kB** |
+| earlier `gc632966_o25s2` (same config, quieter host) | 143 | 903 s | **761,948 kB** |
+| `g3_84681_o25s2` (`o=25,s=2`) | **0** | **11 s** | **98,504 kB** |
+| `g3_84681_s3` (`s=3`) | 0 | 10 s | 209,876 kB |
+| `g3_84681_o25s3` (`o=25,s=3`) | 0 | 10 s | 101,840 kB |
+
+Findings: (1) **`space_overhead=25` alone prevents the 904402 arena abort** — no 134 in 1,804 s;
+compaction policy only trades peak down further (2.47 → 2.0 GB). Mechanism: `o` controls FLOAT, `s`
+controls FRAGMENTATION — independent, additive. (2) The two same-config 632966 rows disagree ~2× on
+peak under very different host memory pressure — recorded as a **variance row**: wall-class config legs
+are load-sensitive (these are torture probes, not lane pins). (3) At 84681 scale the "wall tax" **does
+not exist** — config legs finish in 10–11 s (rc=0) with 98–210 MB peaks; the ≥2.6× tax appears only at
+mid/grh scale, where per-cycle full-heap compaction over a multi-GB live set dominates. This *sharpens*
+the landing calculus: an internalized adaptive form costs essentially nothing on lane-scale inputs.
+(4) diag2's queue burned a second time on a real instrument bug — `(Gc.get ()).Gc.minor_wosize` is not
+a record field on OCaml 5.4 (`Gc.control` exposes `minor_heap_size`; `quick_stat` has no minor size);
+patcher and scratch tree fixed, queue re-launched. (5) `lean_grh.sh` staged: leanchecker's own verdicts
+on 632966/904402 @4 GB — the ground-truth reference those mean/bean rows lack (is 904402 accepted by
+4.36.0, at what footprint?). Nothing landed; pins untouched.
+
+### Part 380 — gc3 complete: `o=25`-ONLY is the landing-relevant knob (632966 **completes** rc=0 at 470 s / 1.71 GB); a pathological nonlinearity beyond 632,966 is confirmed; honest VOID pair recorded with mystery open (07:5xZ)
+
+Valid gc3 rows:
+
+| leg | rc | wall | peak |
+|---|---|---|---|
+| `g3_632966_o25` (`o=25`, default policy) | **0 (accept)** | **470 s** | **1,713,144 kB** |
+| `g3_632966_s2` (`s=2`, default overhead) | 143 | 603 s | 3,003,184 kB |
+| `g3_84681_s2` / `o25s2` / `s3` / `o25s3` | 0 | 10–11 s | 98–210 MB |
+
+VOID pair: `g3_84681_ctl` and `g3_84681_o25` — rc=0, 5 s, peak 456/164 kB: the exec'd process exited
+cleanly in seconds with zero output at bash-pre-exec RSS levels. The **VOID detector (peak < 5 MB)
+worked exactly as designed** — these are recorded as voids, not controls. The same binary + file +
+envelope produced valid legs later in the same carrier, so the failure was run-time-specific; a
+re-diagnosis carrier (instrumented ctl + telemetry-binary variant to name the stop line) is queued.
+
+The real finding: **`space_overhead=25` with the DEFAULT policy is the landing-relevant knob** — 632966
+completes (rc=0) at only +38% wall (470 s vs 340 s control) with 43% RSS cut. `s=2`-only is bad (slower
+*and* 3.0 GB at 632966); policy changes only pay off combined with low overhead. The bake-off form is
+thus refined: **`Gc.set { space_overhead = 25 }` only** (1 semantic line, staged `prep_p9d_b2.py`,
+tree p9d_e) vs the adaptive combo — with the 227-pin sweep + lanes as arbiter. (2) A **pathological
+nonlinearity beyond line 632,966** is confirmed across instruments: o=25 completes 632966 in 470 s, yet
+904402 survives >1,800 s without completing (both configs), and bean dies at 158 s there — the
+segment 632,967..904,402 contains a slow-divergent region (candidate: the divergence-#3-class infer
+path — Q5 territory) where mean burns CPU while leanchecker (part 357 pattern) verifies quickly.
+`lean_grh.sh` now launched to measure exactly that reference. Nothing landed; pins untouched.
+
+### Part 381 — diag2 resolves the instrument questions and INVERTS two earlier conclusions: mean verifies 84,681 in ~5 s; the sleep-5 RSS sampler misses short runs; VOID verdicts were partly wrong (08:1xZ)
+
+Carrier-proven rows (`diag2` scratch binary with start + line-1 + per-1000-line telemetry):
+
+* `diag2_84681 rc=0 wall=5 s ndiag=86 first=[DIAG start heap_words=155086 minor_heap_size=262144] last=[DIAG line=84000 heap_words=22249174 top_heap_words=22272110]` — the **carrier env form is sound**; every print fired; the run is genuinely **~5 s** (~17k lines/s at the export's light head). The `peak=3208kB` figure is a **sampler artifact**: the poll loop slept 5 s and the run ended before the second sample. 
+* Consequence: the part-380 "VOID" pair was **not never-run** — `g3_84681_ctl` (5 s rc=0) and `g3_84681_o25` (5 s rc=0) really ran; their "peaks" were startup-only samples. Corrected 84681 table: **ctl 5 s; `o=25` 5 s; `s=2` 10 s/208 MB; `o=25,s=2` 11 s/98 MB; `s=3` 10 s/210 MB; `o=25,s=3` 10 s/102 MB**. The wall tax is knob-specific, not universal: `o=25` alone is FREE at small scale (5 s vs 5 s), +38% at mid scale, while **policy switches (`s=2`/`s=3`) cost ~2× even at small scale**. M3d (`space_overhead=25`, default policy) stands as the landing form; adaptive (M3c) needs re-justification since `s=3` is not free.
+* **The 904402 zero-DIAG mystery is now absolute**: `diag2_904402 rc=134 wall=546 s peak=3,608,196 kB ndiag=0` — RSS sampled fine (long run), yet the print set contains **not even the startup print**, seconds after the same binary+form printed 86 rows. Given `first=[]`, either the telemetry gate was false in that leg (same literal form…) or the worker loop never executed while the process did 546 s of real verifying. A micro-experiment carrier (`diag3_micro.sh`) will run the exact 904402 leg with **1 s sampling** and `timeout 30`: if `DIAG start` appears, the carrier leg was a fluke and the full leg is re-run for a named abort line; if it does not, the mystery is in the binary-file interaction and the instrument moves to the main body. New carrier law recorded: **RSS sampling interval must undercut expected run lengths; VOID requires peak<5 MB AND absence of progress evidence.**
+* Also visible in `diag2_84681`'s trajectory: `heap_words ≈ top_heap_words` again at page granularity — retention continues linearly (~265 words/line). Nothing landed; pins untouched.
+
+### Part 382 — lean_grh first wave VOID on a path bug (the lean-4.36.0-linux path is the TOOLCHAIN DIRECTORY; the checker is `bin/leanchecker`, libs in `lib/`); fixed and relaunched; diag3 micro-experiment running (08:3xZ)
+
+`lean_632966/904402 rc=126 VOID`: `bash: Is a directory` — the carrier exec'd the toolchain root instead
+of the binary. Correct invocation: `/tmp/opencode/lean436/lean-4.36.0-linux/bin/leanchecker` with
+`LD_LIBRARY_PATH=/tmp/opencode/lean436/lean-4.36.0-linux/lib` (the earlier sweeps reached it via PATH
+addition — carriers must name the full binary). Fixed; relaunched behind the lock. `diag3_micro.sh`
+now running: exact carrier form on 904402 with 1 s sampling — `DIAG start` present → carrier fluke,
+full leg re-run to name the abort line; absent → binary-file mystery, instrument escalates to the
+main body. Queued after: the corrected lean_grh legs — the ground-truth leanchecker verdicts/walls/
+footprints on 632966 and 904402. Nothing landed; pins untouched.
+
+### Part 383 — GROUND TRUTH: leanchecker verifies 632966 AND 904402 in ~15 s at 143–167 MB; the zero-DIAG mystery is SOLVED (OCaml 5.4 buffered stderr destroyed by signal deaths); flushed-telemetry rerun launched (08:5xZ)
+
+Reference legs (`bin/leanchecker --from-export`, 4 GB envelope, exit codes + sampled peaks):
+
+| reference | rc | wall | peak |
+|---|---|---|---|
+| `lean_632966` | **0** | **15 s** | **143,020 kB** |
+| `lean_904402` | **0** | **15 s** | **166,740 kB** |
+
+Consequences, recorded in full honesty: (1) **904402 is a GOOD file** — Lean's own kernel accepts it;
+our mean/bean rows there (134/143) are resource-class failures on a good input, exactly the class ruling
+12a says we must not convert into wrong verdicts, and completion must eventually reach rc=0. (2) The
+"nonlinearity beyond 632,966" is **our kernel's slowness, not the export's**: lean does the whole
+904,402-line export in 15 s at 167 MB — 20–30× less wall and ~20× less memory than mean's default.
+The semantic live set is SMALL (the part-381 census + lean's footprint agree: last-use locality is the
+whole story); our retention (Env + `Exprs` roots + memo pages) and the slow region are product-side.
+This reframes the P5 target "mean on grh within ~1–2 GB" as a **kernel capability gap with a named
+reference**, and makes M4b-class last-use blanking the principled path — with the wall side belonging
+to the P9c/divergence-class workstream (Q5 territory). (3) The zero-DIAG mystery: **OCaml 5.4 stderr,
+redirected to a file, is buffered; SIGABRT (134) and SIGTERM (143) deaths destroy every print — only
+normal exits flush** (the 48-byte fatal-error line survives because the runtime's fatal path writes the
+fd directly). Every historical zero-DIAG row is explained: 84681 legs exited 0 (flushed, printed); every
+904402 leg died 134/143 (prints lost). Instrument fixed (`flush stderr` after each print, scratch-only)
+and `diag4_flushed.sh` re-running: 30 s micro (prints must survive a kill) then the full 900 s leg to
+NAME THE ABORT LINE of the 904402 class. Carrier law banked: **telemetry must self-flush or write an
+explicit file; buffered stderr + signal death = silent loss.** Nothing landed; pins untouched.
+
+### Part 384 — Mystery CLOSED: flushed telemetry streams 774 rows through the abort; the 904402 class decomposes into TWO distinct pathologies (09:1xZ)
+
+`d4_micro904402` (30 s kill): rc=143, **ndiag=220 survived the kill** — `DIAG start` through
+`DIAG line=218000` — prints survive signal deaths once flushed. Mystery fully resolved.
+
+`d4_full904402` (default GC, 4 GB): rc=134 at 391 s, peak 3.62 GB, **774 prints, abort at line
+~772,000–773,000**. Trajectory (`heap_words` pages): 155k @line1 → 25.3M @98k → 65.5M @198k →
+**357.6M @298k** → 388.8M @398k → 392.7M @498k → 433.1M @772k → abort. Decomposition:
+
+1. **Memory surge region, lines ~198,000–298,000**: +292M words (+2.34 GB) in 100k lines ≈ 23 kB/line —
+   **10× the 2.1 kB/line norm** — a specific dense-declaration region drives the arena to ~2.9 GB of
+   pages. This is what o=25/compaction controls (and why those runs survive: pages ride at live+25%).
+2. **Slow-compute region past ~632,966**: with memory controlled (o=25 legs), 904402 still had not
+   completed at 1,800 s — a WALL pathology in the segment leanchecker traverses in ~15 s total. Distinct
+   from (1); belongs to the divergence-#3/P9c-class capability workstream (Q5), not to memory work.
+
+Next measured step (bake-off carrier `bake_e.sh` on the M3d scratch tree `p9d_e` = main head +
+`Gc.set {space_overhead=25}`): dune build + runtest + **227-pin sweep** (lane neutrality for the config)
++ loc-gate + grh legs — 632966 (expect ~470 s / 1.7 GB) and **904402 at 2,400 s wall**: if that leg
+completes **rc=0 it is the first mean acceptance of 904402** — the 12a compliance answer for the whole
+class; if 143, the wall pathology's size is measured. Nothing landed; pins untouched.
+
+### Part 385 — OWNER RULINGS 2026-12-13 (owner back at the loop): C2 authorized now; P9b implemented (shape a2); pair-n21/deep-n36 re-scoped to an 8 GB slow lane; M4b authorized; publication scope bean + mean
+
+The owner answered all open STOP-AND-ASKs:
+
+1. **Q5 RESOLVED — authorize C2 now**: the divergence-#3 wrong-reject (bean 1 / mean 1 on `sub_cone`
+   at line 114,981 where leanchecker accepts) must be fixed **before publication** via the lazy-open
+   infer redesign (~150–300 kernel LOC; kernel headroom 921/1550; arbiters unchanged: 227-pin sweep,
+   grh cone rows, full gate, CI). C1 stays measured-inert (recorded, part 364).
+2. **Q1 RESOLVED — implement P9b now**: indexed-inductive flat recursors (with ofList + surrogate
+   audit) proceed; P9b had been blocked on this question since part 347.
+3. **Q4 RESOLVED — heap-continuation shape a2** (the recommended measured form).
+4. **Q2 RESOLVED — re-scope `magma-list-pair-n21` and `magma-list-deep-n36` into an 8 GB slow lane**
+   (owner-authorized lane/retag change): the corpus gate gains the 8 GB envelope class for exactly these
+   two fixtures at the next corpus touch (P9e); expected.tsv entries move from beyond-harness to
+   slow-8GB pins at measured exit-code class (bean timeouts measured; mean CPU-bound 143-class measured
+   at 8/16 GB — re-pin honestly at whatever the lane produces). The 2026-11-30 "beyond-harness" ruling
+   for these two fixtures is superseded; the pair-n7/deep-n21 rulings are untouched.
+5. **M4b AUTHORIZED** as P9d phase-2: census-driven paired release (`Exprs` slot + `env` entry at the
+   proven last-use boundary; M3 machinery already 227-sweep-proven) to pursue the owner's ~1–2 GB grh
+   target, with leanchecker's 15 s / 143–167 MB slice footprints as the feasibility proof.
+6. **Publication scope = bean + mean** — both checkers go into the upstream drafts; the final
+   STOP-AND-ASK presents the re-derived claim sets (part 365 inventory) with disclosure of any
+   unresolved divergence (intended: none, after C2).
+
+Sequencing consequence recorded: bake-e (M3d) decision first (in flight), then P9b (a2), then P9c (C2),
+then P9d (M3d + M4b), then P9e (claims + 8 GB lane re-pinning), then the publication ask, final
+verification, DONE. Nothing landed this tick; automation id on file: `aut_24bfc072e001UGlrQ7iYMyIOiN`.
+
+### Part 386 — bake-e final rows; the sweep arbiter was BROKEN by a tree bug (git archive drops the 190 untracked local fixtures) and is being re-run; P9b empirical spec probe: exports contain NO indexed-flat recursors at any depth, and the only multi-motive recursors Lean itself emits are the `Lean.Syntax.rec` triple (09:2xZ)
+
+**bake-e final (M3d = `Gc.set {space_overhead=25}`, default policy, scratch `p9d_e`):** build/runtest/loc all green (k+m 1,565). Legs: `bake_e_632966 rc=0 320 s / 1,689,196 kB` (control-class wall, RSS halved); `bake_e_904402 rc=143 wall=2405 s peak=2,466,520 kB` — **alive at the wall-kill**: the knob controls memory completely (4 GB envelope, 2.47 GB peak, vs default-GC 134@391 s) but the **slow-compute pathology beyond ~632,966 is the limiter**; mean still does not complete 904,402 within 2,400 s where leanchecker needs 15 s. M3d is a memory win, not a wall win; the wall belongs to P9c (C2).
+
+**Sweep arbiter was invalid — carrier/tree bug found:** `bake_e sweep-rc=1 ... corpcheck: 195 failure(s)` with telltale `only-in-table / only-on-disk` pairs. Cause: `git ls-files tests/corpora` tracks **37** fixture files but the working corpus is **227** — the 190 `tests/corpora/local/` fixtures are UNTRACKED working-tree files, and the scratch tree was built with `git archive main`, which cannot carry them (`find` count: 34 fixtures in scratch vs 227 in main). A `git archive`-built scratch tree can never run the 227-pin sweep. Fixed: fixtures rsynced into `p9d_e` (now 227 on disk, M3d patch intact), valid sweep re-running via `sweep_e2.sh` (lock-guarded). **Carrier law banked: scratch trees must be built by copying the WORKING TREE (fixtures included), never `git archive`.** Landing decision for M3d waits on the valid sweep row.
+
+**Crowbar campaign refused at its load gate** (load 11.16): the machine's chronic load source is now identified as the owner-side `strata-host` process at **377 % CPU / 53 GB RSS** (up 10 h+). Untouched (owner-side); crowbar re-queues when a gate-clean window exists.
+
+**P9b empirical spec probe (new toolchain capability + decisive inventory).** Toolchain law: `leanexport` takes a MODULE name (`leanexport mod`, LEAN_PATH must contain `mod.olean` produced by `lean -o mod.olean file.lean`; `-o file` args are parsed as module names and PANIC). Probe: toy indexed family `Vec` (1 index) + two match-defined functions, exported (`/tmp/opencode/p9b_probe/`, lean rc=0, export rc=0, 611 rec records across the transitive Init/Std/Lean-4.36 closure):
+* `Vec.rec` — indexed family's recursor — exports with **`numMotives=1`** (numIndices=1, rules present): handled by the SYNTH path today (as all such recs in `init-prelude`, incl. 2-index `Nat.le.below.rec`, are certified today).
+* `match_` constants appear thousands of times in the name table but **never as `rec` records**.
+* Exactly **3 multi-motive recs** in the whole closure: the `Lean.Syntax.rec / rec_1 / rec_2` triple (`numMotives=3`, `numMinors=7`, `numIndices=0`) — the SAME triple that grh (4.35) carries at its head and that `init-prelude` already certifies as a pinned-good fixture (note: these three carry rules referencing foreign ctors, e.g. `List.nil/cons` — already verified today; identity question open, blocks nothing).
+* Same scan on the grh slices: 473 single-motive + 3 flat at 84,681; 473+3 at 632,966; **473+3 at 904,402 — zero flat recursors with indices at any depth**.
+
+**Consequences (recorded honestly):** (1) the `Declined "flat recursor over an indexed inductive"` at `kernel.ml:1065` has never fired and **cannot fire on any lean-produced export measured** (grh 904k lines, full 4.36 closure) — P9b is totality capability work, orthogonal to divergence #3 and to the 904402 wall; the zero-flip sweep CANNOT exercise the new path. (2) The P9b arbiter is therefore: **forged fixture exports** (the corpus already forges mutants) checked against **leanchecker ground truth** — a forged indexed-flat export can be leancheck-verified (rc=0/1) to establish kernel-legality before bean certification is graded against it; plus the `init-prelude` pinned-good regression that `Syntax.rec*` stay certified; plus synthetic unit tests per the part-354 plan. (3) The part-354 design sketch's "extra motive slots per index" theory is not confirmed by any real export; the written M2-style design note must be based on Lean's `FlatRecursorInfo` semantics (leanexport 3.1.0's `rules` + motive telescopes) and on a FORGED indexed-flat fixture whose leanness is established by leanchecker itself. No code touched in main; nothing landed.
+
+### Part 387 — P9b spec investigation complete: the indexed-flat recursor shape exists NOWHERE Lean itself can produce it (274-row full-environment scan, zero intersection); the forged-lie experiment measures the reference's tolerance — STOP-AND-ASK Q6: what should P9b implement? (09:4xZ)
+
+Decisive measurements (exit codes; toolchain ground truth):
+
+1. **Full-environment scan** (`lean --run` over the entire imported Lean 4.36 environment, all `recInfo` constants with `numMotives > 1` OR `numIndices > 0` — 274 rows): every multi-motive recursor (`Lean.IR.IRType.rec` motives 3; the 21-motive `Lean.Meta.Grind.Arith.Cutsat.*` family; the structural compiler's `rec_N` auxiliary recursors, incl. the already-mysterious foreign-ctor `HandlerTrie.rec_2`/`Syntax.rec_2` class — now explained as structural-compilation auxiliary recursors living inside ordinary blocks) has **`indices:0`**; every indexed recursor (`Acc.rec`, `List.Mem.rec`, `Nat.le.below.rec`, …) has **`motives:1`**. **Intersection: 0 of 274.** And **zero `brecOn` recursor constants exist in the kernel at all** — 4.36's brecOn is elaborator-side (a Definition). Combined with part 386's export scans (grh 904,402 lines: 473 single-motive + the 3 zero-index `Syntax.rec*`; zero indexed-flat), the conclusion is measured, not inferred: **the `kernel.ml:1065` declined shape cannot occur in any lean-produced export.**
+2. **The forged-lie experiment** (`/tmp/opencode/p9b_probe/vec_forge_motive2.ndjson` = the real `leanexport`ed Vec fixture with `Vec.rec`'s declared `numMotives` changed 1->2, type untouched): `leanchecker rc=0` — **the reference importer tolerates the lie** (its kernel trusts the declared type; `numMotives` is never cross-checked); `bean rc=1 "rejected: body type mismatch (at line 257266)"` and `mean rc=1` (same message) — bean/mean's re-derivation exposes the inconsistency at the recursor's use site. bean/mean are STRICTER than lean here, principled via re-derivation, consistent with the existing "strictly stronger than Lean" posture.
+3. Consequence for the owner's 2026-12-13 Q1 ruling ("implement P9b now"): the ruling's premise was that lean-accepted files need flat certification over indexed inductives. **Measured evidence now shows no such file exists or can be produced by Lean 4.35/4.36** (source pipeline: 4.36 full env; 4.35 grh 904k; 4.36 leanexport full closure). The only exports that can ever carry the shape are FORGERIES, and bean/mean already refuse every internally-inconsistent forgery variant measured (rc=1 via type re-derivation); a fully self-consistent forged indexed-flat recursor (if one can even be written) currently lands on the `Declined` abstention (bean 2), which the corpus has no pin for and which cannot mis-verdict any real file.
+
+### Part 388 — OWNER RULINGS 2026-12-13b (owner at the loop, answering Q6 + four follow-throughs): P9b reclassify-and-reshape; deep-n21 mandatory AFTER P9; 8 GB lane carries a 900 s wall; M4b acceptance is slice-based; `strata-host` will be throttled during measurement windows (09:4xZ)
+
+1. **Q6 RESOLVED — P9b = reclassify-and-reshape.** The indexed-flat certification is NOT implemented (measured nowhere producible, part 387). The `kernel.ml:1065` guard is reclassified to a principled certification refusal — the shape contradicts Lean's own recursor construction (measured: 0 of 274 environment recursors, 0 across grh 904k, 0 in a fresh 4.36 `leanexport` closure) — a 1–3 LOC wording/classification change, sweep-zero-risk (no fixture can reach it). The P9b slot becomes inventory **items 7–8: exact ofList semantics + the surrogate audit vs leanchecker**, then straight to C2.
+2. **deep-n21 bean-arith stays MANDATORY, slotted AFTER the P9 sequence completes** (after final verification; DONE waits on it). Ruling (c)'s 4 GB / 300 s lane bar is unchanged.
+3. **The new 8 GB slow lane (pair-n21 + deep-n36, per 2026-12-13 Q2) carries a 900 s wall budget**; pins land at whatever honest exit class the lane measures (lean reference: 3.76 GB / 6.61 GB peaks at 13–21 s).
+4. **M4b acceptance target is SLICE-BASED**: ≤2 GB while alive on `readable_slice904402` (measured today: 2.47 GB alive at 2,405 s under `o=25`); full-93M-export footprint claims are deferred until C2 makes long-export completion measurable. The P5 "~1–2 GB grh" claim in the upstream drafts may only state slice-measured footprints until then.
+5. **`strata-host` (owner-side) will be throttled during measurement windows.** Until the owner acts, heavy rows keep their load annotations; crowbar re-queues on a clean window.
+
+Sequencing consequence: **bake-e sweep verdict (in flight) -> M3d landing if green -> P9b reshaped (guard reclassification + ofList + surrogate audit) -> P9c C2 -> P9d M4b (slice bar) -> P9e (claims + 8 GB / 900 s lane re-pinning) -> publication ask -> final verification -> deep-n21 bean-arith -> DONE.** Nothing landed; pins untouched; automation id on file: `aut_24bfc072e001UGlrQ7iYMyIOiN`.
+
+### Part 389 — C2 recon: the landed infer machine mapped end-to-end for the lazy-open redesign (static read; no code; sweep still in flight) (09:5xZ)
+
+Architecture map (`kernel/kernel.ml`, the C2 target):
+
+* **`infer env ctx0 e0`** (665–751): a CPS instruction machine — `V / VRaw / KStore / KFun / KArg / KLam1–2 / KPi0–1 / KLet1–3 / KProj` — over a value stack; per-call `Memo` (256) of `(e, ctx) -> type`, `Intern` (64) merging `(dom, ctx) -> ctx'` for binder pushes (`push ctx dom`, 671–673); outer `infer_p` memo keyed `(memo_gen, ctx_hash ctx0, ctx0, e0)`.
+* **The era mechanism** (`B.node_frag`, 168–172): the scanner stamps export-materialized nodes `>= 0`; every kernel-built product (whnf/delta/let/zeta binder pushes) carries `-1`. `KArg`'s anchor arm (702–733) splits `ctx` at check time: `ctx_exp` = export-born slots (in order, the export telescope), `k = n - m` synthetic binders above them, and flips a failed check only through `lifted` (`shift_bvars dom k`) or `rederived` (`shift_bvars (infer env ctx_exp a) k`), each `guarded` (swallows everything but OOM/Stack_overflow). `ambient_ctx` (227) + `ctx_bvar` (453) + `zeta_marker` (445) serve BVar indexing and let-zeta.
+* **Why the landed arms structurally cannot cure #3** (measured inert, parts 362/364): frame #39 shows `dom` CLOSED (`outParam Sort` — lift is a no-op), `a = #5` export-born (frame 5 -> export 2), `ta` an inferred type whose **telescope differs from `dom` by a binder** — the arity gap is created *inside the descent*: `as_pi env tf` in `KFun` (701) whnf-deltas a function type in the FRAME era, and the resulting cod is `subst_bvar0`-CLOSED as the descent continues (733). Every intermediate product is eagerly closed at its own era, then compared cross-era. `rederived` recomputes at the export era but reproduces the same eager-closing pattern, so C1's exact index remap lands on the identical wall (part 364).
+* **C2 requirements (increment-11 design read, restated against this map)**: (i) descent products stay **open** — `(term, ctx)` closures, never eagerly `subst`-closed; (ii) FVar identity survives folds, final closing **uniform** (Lean `closingShift`) only at comparison points; (iii) `KArg` comparisons become open-vs-open in ONE explicit merged era, not a shift-guess; (iv) `Memo`/`Intern` keys must carry the era component explicitly (pointer keys are sound today but era-blind for the open representation); (v) RECSYNTH validation stays open-vs-open FVar-id comparison; no era-leaf freezing in `kcodW` chains. Size estimate unchanged 150–300 kernel LOC; headroom 921/1,550.
+* **Attack order for the scratch increment** (`/tmp/opencode/scratch/p9c_c2`, after the sweep/landing wave frees the lock): first a **telemetry-only scratch** (zero semantics): for every `KArg` failure on `sub_cone`, print the open telescopes of `ta` and `dom` binder-by-binder to locate the FIRST descent step that creates the arity gap (the v5 instrument of part 363 is the proven probe base); then convert exactly that product to the open-closure form behind the telemetry flag; then the flip census + the part-361 battery (227 pins frozen, `ext_cone` 0, slices 0, 94 reject pins frozen) before any landing conversation.
+
+No code touched in main. In flight: `sweep_e2` (M3d arbiter).
+
+**P9b prep staged (post-part-389, same tick):** scratch tree `/tmp/opencode/scratch/p9b_a` built by the new **working-tree rsync law** (227 fixtures present, unlike the git-archive mistake) with the part-388 reclassification applied to `kernel/kernel.ml:1065–1066` (`Declined` → `TypeError "flat recursor over an indexed inductive (inconsistent with Lean's own recursor construction)"`) plus the block comment rewritten. Verified: this is the kernel's ONLY `Declined` raise site today (the depth-cap abstention was already retired by ruling 12a); `Declined` remains defined with its bean/mean handlers intact (exit-2 path stays harmless). Build + gate deliberately deferred until `sweep_e2` finishes — no contention with the arbiter sweep.
+
+### Part 390 — M3d landing gate running on main (arbiter sweep was green); P9b reshaped-scope recon: item 7 is MEASURED-VACUOUS, item 8 (surrogates) gets a decisive audit battery (10:0xZ)
+
+**M3d landing unlocked**: `sweep_e2` on the fixture-restored `p9d_e` tree returned **`sweep-rc=0`, "all 227 pinned fixtures match"** (load 5.16/9.84/10.44 annotated; the two timeout pins stay timeout-class, `pair-n7` accept 112.89 s / 1.82 GB in-lane). The bake-off verdict: **land M3d** (`Gc.set {space_overhead = 25}` in the mean driver). `land_m3d_gate.sh` running now: patch via `prep_p9d_b2.py` (anchor-unique guard) + the full five-leg gate on main; push only after green rows are read.
+
+**P9b reshaped-scope recon (parts 388 item list = inventory items 7–8 + guard reclassification):**
+* **Guard reclassification: staged** in scratch `p9b_a` (working-tree rsync; `Declined` → `TypeError "…(inconsistent with Lean's own recursor construction)"` + rewritten block comment). Measured: kernel.ml:1065 is the ONLY `Declined` raise site left (12a already retired the depth-cap abstention, kernel.ml:273–275); `Declined` stays defined with bean (`bean.ml:27` exit 2) and mean (`mean.ml:33`) handlers harmless. Build/gate wait for the lock.
+* **Item 7 (`Nat.ofList` exact semantics) is MEASURED-VACUOUS**: `Nat.ofList` **does not exist in Lean 4.36** (grep over the bundled `src/lean/` finds only `String.ofList` and `repr`/`toString` theorems; the old `Init/Data/OfList.lean` is gone) and occurs **zero times** in the grh exports (0 at 84,681; 0 at 904,402). The claims-based abstention it targeted was removed wholesale by P9a-1 (no `N_unclaimed` concept; `bean_backend.ml:241–244` folds no `Nat.ofList` arm — an export mentioning it hits the honest `unknown constant` TypeError class). Recorded as closed-by-measurement; no code needed. (Inventory item honored: the claim was checked against the reference, not assumed.)
+* **Item 8 (lone surrogates) audit staged**: `bean_scanner.ml:66–74` implements the Q12 `\uXXXX` policy — a high surrogate must be followed by `\uDCxx`, and **any lone surrogate raises `Scan` → bean exit 2 (declined)** (`bean.ml:24`). The 12a inventory pre-ruled the policy: "audit against leanchecker's verdict on the same bytes; if the reference accepts them, bean must match." Battery (`mutate_surrogates.py` + `audit_surrogates.sh`, queued behind the gate): six variants of the real pinned-good `sparse-name-index.ndjson` — `v1` lone-high escape, `v2` lone-low escape, `v3` valid pair escape, `v4` **raw CESU-8 bytes** (`ED A0 80`, invalid UTF-8 in the raw text), `v5` valid raw non-BMP emoji control, `v0` control — each run through leanchecker + bean + mean, exit codes only. The name table is id-referenced, so mutations can't break internal references: the three verdicts isolate each importer's decoding policy. Outcome arbitration per the pre-ruling: lean-accepts + bean-declines ⇒ bean must match (implement the reference's byte semantics); lean-rejects ⇒ bean's decline is honest (record, keep). Nothing landed; pins untouched.
+
+### Part 391 — M3d gate half-green (patch/build/runtest rc=0, corpcheck leg running); the "Lean has no spec" conversation turned into a drafted trust-model section; C2 gap-locator wired and queued (10:1xZ)
+
+* **Gate status (main tree, `land_m3d_gate.sh`):** `land_m3d patch rc=0` (anchor-unique M3d edit applied to `mean/mean.ml`), `build rc=0`, `runtest rc=0`; the 227-pin corpcheck leg is the live leg. ocamlopt + LOC legs follow. **Push only after all five legs read green.**
+* **Owner conversation (no-spec problem) → `upstream-draft/SEMANTICS.md` DRAFTED** (clearly marked NOT PUBLISHED; the publication HOLD stands). It states, for the P9e package: (1) there is no written normative Lean spec — conformance is defined **operationally against the pinned reference** (leanchecker 4.36.0, lean4export 3.1.0), with *good := leanchecker rc=0* labeled as a stipulated definition; (2) the absolute never-accept invariant vs the disclosed, graded over-strictness; (3) the divergence ledger (#1, #2 cured; **#3 open**) as disclosure, not buried caveat; (4) the measured strictness divergence (forged motive arity: reference tolerates, bean+mean reject) as sound-direction-safe; (5) bean/mean as **specification artifacts** — the verit-vs-Coq analogy, the arena's own purpose. All numbers cited are corpus-derivable, none from documentation. Awaiting owner word before it joins the README/YAMLs.
+* **C2 attack step 1 staged and queued:** `prep_c2tele.py` (v5b derivative) wired into scratch `/tmp/opencode/scratch/p9c_t` (kernel.ml lines 963–964: binder-by-binder **open `ta`-vs-`dom` telescopes** at every KArg failure); runner `c2tele_run.sh` queued behind `SURRO_DONE` + lock, envelope copied from the proven `f1v5b_run.sh` (taskset, `ulimit -v 2000000`, INSTRUMENT-VOID self-proof). Target: `/tmp/opencode/grh/sub_cone.ndjson` (6,093,472 B). Queue of uncontended carriers: gate → surrogate audit → c2tele.
+* Owner-side open clarification (non-blocking): the "Conleche" name in the owner's message is unrecognized; asked.
+
+### Part 392 — ConLeche identified (owner: leanprover/con-leche): the ecosystem's other answer to the no-spec problem — read in full, folded into the trust-model draft, and staged as a THIRD independent verdict on divergence #3 (10:2xZ)
+
+Owner clarified the name. Read the repo (README + PERF.md). Facts:
+
+* **What it is.** `leanprover/con-leche` — "CONsistent LEan CHEcker" (J. Breitner, Lean FRO; largely
+  AI-implemented under heavy supervision; 222 stars, 8,831 commits). An external checker **written in
+  Lean** with a **model-based consistency proof**: accepted declarations denote sets in an assumed
+  set theory (ZF minus infinity/choice + ω Grothendieck universes, Tarski form; bridges to Carneiro's
+  lean4lean-model ZFSet), stated as `main_no_False` / `main_json_model`. Its term representation is
+  its own — locally nameless, open variables as **de Bruijn level + type** (nanoda-inspired),
+  explicitly bypassing `Lean.Expr` and the unverified C++ routines.
+* **Toolchain: `leanprover/lean4:v4.36.0` — exactly our pinned reference version.** It reads the same
+  lean4export NDJSON ("read unchanged by both"), and its PERF.md benchmarks on the **lean-kernel-arena**
+  streams — `init-prelude`, `grind-ring-5`, `mathlib-full` — i.e., the same venue (`arena.lean-lang.org`,
+  checkers registered as `checkers/<name>` YAMLs, cf. its `formalization.yaml`) our `upstream-draft/`
+  targets. Measured there: faster than official v4.33.0 (0.42–0.75× instructions; full Mathlib 7.4 min /
+  4.29 GB vs 32.6 min / 11.41 GB at `--jobs=1`).
+* **It is NOT a conformance oracle for leanchecker** — a deliberate alternative semantics with openly
+  disclosed concessions: uniform positivity-based inductives (no nested→mutual reduction the official
+  kernel performs); opaque theorem bodies with an `And` k-rule hack; proof-irrelevance/propext baked
+  into the model with a syntax-directed Pi interpretation (empty-domain functions become propositions —
+  the source of its "certification tax": extra `infer`/`defeq` calls its proof needs, measurable via
+  `--trusted`); axiom policy (3 standard axioms; `sorryAx` declarations silently ignored unless *used*;
+  `trustCompiler`/`ofReduceNat`/`ofReduceBool` replaced by definitions); Nat-literal acceleration sound
+  only because declared `Nat.add` etc. are checked defeq-to build-time-embedded expected definitions
+  (multi-toolchain versions embedded); `.olean` parser: ships a naive parser **as a specification** and
+  proves the fast parsers correct *with respect to that one*, admitting "we cannot prove it matches how
+  Lean interprets its data structures, only test."
+* **Why this matters here (four ways):**
+  1. **It validates the no-spec framing end-to-end** — a FRO project answering the same fault line,
+     and its own honesty (parser-as-own-spec + tested-not-proven against the binary) is exactly the
+     SEMANTICS.md §1 stance. Folded into `upstream-draft/SEMANTICS.md` as a new §5: two trust
+     strategies — model certification (con-leche, lean4lean) vs behavioral conformance (bean/mean) —
+     complements, not rivals; our divergence #3 published with its reproduction cone so any third
+     checker can adjudicate independently.
+  2. **Third independent verdict on divergence #3 is now cheap and staged**: `conleche_run.sh` queued
+     (behind `C2TELE_DONE` + lock + load gate) to clone, `lake build` with OUR 4.36.0 toolchain, and run
+     `--jobs=1` on `sub_cone` (#3 repro), `ext_cone`, `readable_slice84681`, and pinned reject fixture
+     `bad/bugs/k-rec-conv`. If con-leche — an independently built, model-certified re-derivation —
+     *rejects* `sub_cone` too, that is strong evidence #3 is reference-tolerance, not a hole in CIC;
+     if it accepts (like leanchecker), bean/mean remain the outliers and C2's mandate stands unchanged.
+     Either row is evidence for the C2 landing conversation and the drafts; nothing about the ruling
+     (owner: cure #3, align with observed reference behavior) changes either way.
+  3. **C2 design corroboration**: con-leche's locally-nameless **typed-FVar-at-a-level** representation
+     is the open-term discipline our C2 redesign targets — proof at arena scale (707k decls) that
+     levels+types eliminate the shift-guessing our `lifted`/`rederived` arms suffer. Recorded as a
+     reference point for the C2 implementation (bean stays its own Stdlib-only code; no borrowing).
+  4. **Publication context**: the arena already hosts alternative-semantics checkers with disclosed
+     rules; con-leche's presence strengthens the case that bean/mean — conformance-class, exit-code-led
+     checkers — fill a genuinely different slot in the same venue. Input for the P9e publication ask.
+* **Queue state:** `land_m3d_gate` (corpcheck leg running; patch/build/runtest rc=0) → `audit_surrogates`
+  → `c2tele_run` → `conleche_run`. Main tree: M3d patch applied, unpushed pending the five green legs.
+
+### Part 393 — M3d first gate: RED on one fixture, diagnosed as knob-wall-clock variance (not a verdict flip); arbiter re-run in flight; surrogate battery found VOID (carrier bug) and rebuilt; c2tele first read lands; ConLeche build attempt died on thread pool, not memory (10:3xZ)
+
+* **Gate verdict:** four legs green (`patch/build/runtest/ocamlopt/loc` — LOC: kernel 921, bean 535,
+  k+b 1,456, k+m 1,565 — the M3d line lands inside budget), but corpcheck 1 failure:
+  `local/bad/perf/loop-unfolded-once-bad` expected=**reject** got=**timeout** at gate load ~12.
+  **Not landed** — the gate is the arbiter.
+* **Direct diagnosis (3 runs per leg, main binary vs pre-M3d scratch `p9a_land`):** bean 16.7–16.8 s /
+  737 MB rc=1; **mean with `o=25`: 21.9–22.4 s / 323 MB rc=1; mean without the knob: 17.9–18.0 s /
+  677 MB rc=1.** The knob **halves mean peak memory even on this reject-path fixture** but costs ~22 %
+  wall, thinning the 30 s default-lane margin from ~12 s to ~7.6 s; at load ~12 the margin evaporated.
+  Verdict class unchanged (reject→reject at rest); the flip is resource-class variance under contention
+  — the same patched tree swept 227/227 in `sweep_e2` at load 5–10. Law kept: variance recorded, not hidden.
+* **Arbiter re-run:** `corp2_loop.sh` running — margin probes ×3, then the full 227-pin corpcheck,
+  uncontended (verifier-free + lock + load preference < 8 with load annotated). Green → land; red at
+  rest → the knob's wall cost is real at default lane and landing stops for an owner word (budget
+  renegotiation is owner-only).
+* **Surrogate battery VOID (carrier bug):** the part-390 splice dropped the JSON record's outer closing
+  brace, so ALL six variants — including the control — were rejected as malformed by leanchecker, bean,
+  and mean (`Invalid JSON` / `malformed NDJSON line`): three identical reject rows measuring nothing.
+  Corrected (`mutate_surrogates.py` braces fixed) and rebuilt as `surro2.sh` with a **CONTROL-VOID
+  self-proving gate**: v0 (pinned-good fixture + a name-table `z` insertion) must return bean=0/lean=0
+  before any variant row is trusted. Queued behind `CORP2_DONE`.
+* **c2tele first read (C2 telemetry, `sub_cone`, instrumented scratch `p9c_t`):** rc=1 at line 114,981,
+  `KARG-FAIL total=295`, 40 frames recorded — census uniform: frames `ctx=8 m=5 k=3`,
+  `frag=[-1,-1,-1,1,1,1,1,1]`, `a=#5` (map→export slot 2), `ta = (Fintype<u_3> #7)` **stuck even after
+  whnf**, `dom = outParam<Sort(S(u_3))>` (closed; whnf(dom)=Sort). The open-telescope probe prints
+  empty for ta/dom — **neither side is a Pi at check time**: the arity-gap picture is superseded at this
+  site by a *structural* cross-era mismatch (stuck class-application vs outParam-wrapped Sort).
+  Export forensics: line 114,981 is the `thm` record **`Fintype.subsingleton`** (name 68387 "subsingleton",
+  prefix 44400), type head `forallE(_, type 11350)`, value `lam → app(fn 823814 = app(arg 517532,
+  fn 823813))` — the failure sits inside re-derivation of `subsingleton`'s own value spine, with the
+  outParam wrapper entering from motive/recursor territory. C2 design read continues from here (next:
+  resolve exprs 11350 / 517532 / 823813 and the 3 kernel-born slots above the export telescope).
+   **Same-tick decode (complete, static):** `11350 = Sort(u₂₆)` (the `α : Sort u` binder),
+   `517532 = Fintype α` (`const Fintype us[25] @ BVar1` — the instance binder's domain),
+   `823813 = Subsingleton.intro @ us[26]` (names 16730/16729), `823814 = Subsingleton.intro (Fintype α)`,
+   value = `fun α ↦ (Subsingleton.intro (Fintype α)) (fun inst✝14 ↦ …)`, type body
+   `823811 = 689845 (Fintype α)`. The KArg failure's `dom = outParam(Sort(S(u)))` is a **motive
+   outParam-index slot** (recursor over the indexed class `Fintype`) receiving an argument whose
+   inferred `ta` is the stuck `Fintype α` application: exactly the eager-close/cross-era pattern of
+   parts 361/364, now pinned to a concrete export spine — the C2 increment-1 target zone.
+* **ConLeche attempt 1:** clone rc=0; `lake build` rc=134 — build log names the cause exactly:
+  `lean::exception: failed to create thread: Resource temporarily unavailable` — **thread-pool alloc
+  failure inside the 8 GB ulimit while strata-host held 54/62 GB system-wide** (Lean preallocates a
+  worker pool per core; a 62 GB box with 7 GB available is the true wall). Retry `conleche2.sh` queued
+  behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
+  12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
+
+### Part 394 — OWNER FRAMING 2026-12-13c (to be recorded, and it is now): bean+mean are *spec-forming* and intended as DEFINITIVE at the de Bruijn pole; ConLeche and bean+mean are the two poles of verified Lean; Lean "grounds out" in at least two ways (10:3xZ)
+
+Owner ruling recorded near-verbatim: the bean+mean spec-forming point stands, and with it the stronger
+claim — **bean+mean are intended to be definitive: auditable by the de Bruijn criterion** (a checker
+small and transparent enough that every decision is human-auditable, independent of the machine that
+produced the proof; the LOC walls — kernel ≤1,550, bean tier ≤760, footprints ≤2,000 — Stdlib-only bare
+ocamlopt, the purity ledger, and exit-code-only discipline are the *auditability budget*, not
+housekeeping). ConLeche and bean+mean then represent **two poles of verified Lean**: ConLeche by
+*consistency relative to ZF + inaccessible cardinals* (the model pole), bean+mean by *de Bruijn*
+(the auditability pole). Consequently, to reject a Lean proof is to reject all of: 20th-century
+mathematical logic and beyond (the model pole certifies against it), the Calculus of Inductive
+Constructions, and Lean's logic insofar as it is formalized by ConLeche and implemented by bean+mean —
+**Lean grounds out in at least two ways.** Drafted into `upstream-draft/SEMANTICS.md` §6 (publication
+HOLD unchanged; this is the P9e thesis statement). No code consequence; framing + publication posture.
+
+### STOP-AND-ASK Q6 — P9b's target changed by measurement: which deliverable does the owner want? [RESOLVED by OWNER RULING 2026-12-13b, part 388: option (a) — reclassify-and-reshape]
+
+(a) **Reclassify-and-keep (recommended)**: keep the guard but make it a principled certification refusal justified by the measured theorem-surface (`Declined` today; possibly reclassified as `TypeError` "flat recursor over an indexed inductive is inconsistent with Lean's own recursor construction" — 1–3 LOC, sweep-zero-risk) and re-scope the P9b slot to the surrogate audit + ofList item 7, preserving the P9b->P9c order.
+(b) **Implement full certification anyway**: +30–60 kernel LOC defining bean's OWN indexed-flat semantics with no reference counterpart to match (Lean never produces or checks the shape; the forged self-consistent fixture would be graded against bean itself), justified purely as totality insurance.
+(c) **Park P9b**: leave `kernel.ml:1065` exactly as is (measured never-firing on lean-produced exports), spend the slot on P9c (C2) first, revisit if the upstream arena ever demands the shape.
+
+No code was touched in main; the `Declined` stays exactly as pinned. This entry takes no action on P9b code per the stop-condition rules; bake-e's valid sweep re-run is in flight (`sweep_e2.sh`); the M3d landing decision awaits its row. Nothing landed; pins untouched.
 
 ### Part 312 — STOP-AND-ASK (RESOLVED PREEMPTIVELY by OWNER RULING 2026-12-11d; now a measurement-gated landing pipeline, no semantic question outstanding)
 

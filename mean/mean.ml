@@ -45,7 +45,11 @@ end
 
 module W0 = Worker (B0) module W1 = Worker (B1)
 module W2 = Worker (B2) module W3 = Worker (B3)
+(* P9d physics (part 380): space_overhead 25 with the DEFAULT policy is the measured sweet spot —
+   632966 completes rc=0 at 470 s / 1.71 GB (vs 340 s / 3.26 GB); policy switches pay only combined
+   with low overhead and tax mid-size files alone. Config-class only: no semantics, no lane change. *)
 let () =
+  Gc.set { (Gc.get ()) with Gc.space_overhead = 25 };
   if Array.length Sys.argv <> 2 then
     (Printf.eprintf "usage: mean FILE|-   (exit 0 accept, 1 reject, 2 declined)\n"; exit 2);
   let file = Sys.argv.(1) in
