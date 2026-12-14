@@ -369,6 +369,35 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   let subst_bvar0 body replacement = Subst.transform ~skip_closed:true (function
         | (B.BVar k, d) -> if k = d then `Repl (shift_bvars replacement d)
             else if k > d then `Repl (B.mk_bvar (k - 1)) else `Keep | _ -> `Keep) body
+  (* C2 world-alignment law (PLAN part 418): in frames polluted with kernel-made slots (whnf
+     delta/iota products pushed above the export-born doms — measured k>0 after excluding zeta
+     markers), the replacement at a whnf beta arrives k-slots skewed relative to the body world:
+     subst_bvar0's own re-anchor then miscounts its outer refs (divergence #3: bean rejects
+     `Fintype.subsingleton`, Lean accepts; the 493-failure failure-ring class lives here).
+     Pre-lift the replacement by 2 at the substitution depth in an independent pass (its own
+     internal binders never move), but ONLY if the lifted substitution stays inside the frame:
+     an already-aligned replacement lifted by 2 mints BVars beyond the frame — the measured
+     collateral signature (dom #5 in an n=5 ctx) — and those redexes keep the shipped law.
+     Frame-size cap n <= 8: the skew is minted only by MAIN hybrid pushes measured at ctx 6-8;
+     frames >= 9 sit above the export telescope, whose own re-derivation (P9a/P9b recovery legs)
+     already aligns them — realigning there double-shifts and poisons grind-ring-5 (measured). *)
+  let is_zeta e = match B.view e with
+    | B.App (f, _) -> (match B.view f with
+        | B.App (g, _) -> (match B.view g with B.Const ("#zeta", _) -> true | _ -> false)
+        | _ -> false) | _ -> false
+  let subst_bvar0_align body replacement ctx =
+    let n = List.length ctx in
+    let m = List.fold_left (fun c e -> if B.node_frag e >= 0 || is_zeta e then c + 1 else c) 0 ctx in
+    if not (n - m > 0 && m >= 2 && n <= 8) then subst_bvar0 body replacement
+    else
+      let repl = shift_bvars replacement 2 in
+      let r = Subst.transform ~skip_closed:true (function
+        | (B.BVar k, d) -> if k = d then `Repl (shift_bvars repl d)
+            else if k > d then `Repl (B.mk_bvar (k - 1)) else `Keep | _ -> `Keep) body in
+      let loose = try ignore (Subst.transform ~skip_closed:true
+        (function (B.BVar kk, d) when kk >= d + n -> raise Exit | _ -> `Keep) r); false
+        with Exit -> true in
+      if loose then subst_bvar0 body replacement else r
 
   (* close the outermost binder: FVar id occurrences (at depth d) -> BVar d *)
   let abstract_fvar body id =
@@ -601,8 +630,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   and step_head env e elims = let h, es = peel e in loop env h (es @ elims)
   and loop env head elims = match B.view head with
     | B.Lam (_, _, body) -> begin match elims with
-        | SArg a :: rest -> step_head env (subst_bvar0 body a) rest | _ -> rebuild head elims
-      end | B.Let (_, _, v, body) -> step_head env (subst_bvar0 body v) elims
+        | SArg a :: rest -> step_head env (subst_bvar0_align body a !ambient_ctx) rest | _ -> rebuild head elims
+      end | B.Let (_, _, v, body) -> step_head env (subst_bvar0_align body v !ambient_ctx) elims
     | B.Proj (n, i, base) -> step_head env base (SProj (n, i) :: elims) | B.Const (n, ls) -> begin
         (* Lean whnf: whnf_core, then reduce_nat, then unfold_definition — the literal fold must precede delta, else `Nat.add (lit a) (lit b)`
            walks literal-many unfold/iota steps (10^9 for 1111111110 + 1) *)
