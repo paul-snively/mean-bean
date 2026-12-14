@@ -1,6 +1,6 @@
 # Upstream submission drafts — NOT PUBLISHED (owner gate 2026-12-10: purity conversions land first)
 
-> **Refresh 2026-12-12**: both checker YAMLs re-dated and re-pinned to the final landed chain — P8b
+> **Refresh 2026-12-14**: both checker YAMLs re-pinned to the landed head `5b2751cdd6ff` (P9c: > divergence #3 cured, PLAN part 419; CI 49274098373 GREEN; locgate 537/938/1475/1617 code-only; > purity ledger kernel 40 / bean 97 / mean 141; bare-ocamlopt bean binary 3,483,128 B). bean.yaml's > known-limitations item (b) now reads CLOSED for `Fintype.subsingleton` (decl 904,402) with the > lean-adjudicated cone flips and the zero-regression 227-pin sweep quoted. Crowbar re-campaign at > this head queued. Prior refresh: 2026-12-12 — both checker YAMLs re-dated and re-pinned to the landed chain — P8b
 > table-granular memo caps `609413da47bb` (CI 48952679364 GREEN) → P6a mean scanner purity `fc11620378ff`
 > (CI 48969837100 GREEN) → P-5d bean Nat tail-purity `ae27ea119fe8` (CI 48978920272 GREEN; corpcheck 227/227 +
 > locgate GREEN on-runner). bean.yaml and mean.yaml `rev:` both pinned to `ae27ea119fe8`; purity ledger at this

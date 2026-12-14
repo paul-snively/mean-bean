@@ -439,6 +439,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           | B.App (f, a) -> go f (SArg a :: acc) | B.Proj (n, i, b) -> go b (SProj (n, i) :: acc)
           | _ -> (e, acc) in let r = go e [] in pm_add peel_p peel_n 200_000 hh e r; r let rebuild head elims = List.fold_left (fun h k ->
         match k with SArg a -> B.mk_app h a | SProj (n, i) -> B.mk_proj n i h) head elims
+  (* candidate D2: stuck-with-no-foreign-elims returns the source expr (no re-interning) *)
+  let stuck src carried head elims = if carried = [] then src else rebuild head elims
   (* take k leading SArg eliminations; None if the shape does not match *)
   let take_args k elims = let rec go k acc es = if k = 0 then Some (List.rev acc, es) else match es with
         | SArg a :: rest -> go (k - 1) (a :: acc) rest | _ -> None in go k [] elims
@@ -507,7 +509,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   (* Lean inductive_reduce_rec: `rec ps motive minors ix major` reduces to minor_j fields (rec ps motive minors ix_j (field_j xs))… — K-targets first
      collapse a stuck major to the nullary ctor, structures eta-expand. *)
   let rec whnf' env e =
-    let head, elims = peel e in loop env head elims
+    let head, elims = peel e in loop env e [] head elims
   and iota_rec env name levels ind _n_params rec_fields elims =
     match Env.lookup env ind with
     | Some (Decl.Inductive { n_params = np; n_indices = ni; ctors; is_k_target; _ }) -> begin
@@ -627,10 +629,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                 else Some (mk_apps rhs' (front @ drop_n (List.length margs - nf) margs), rest) end | _ -> None
       end | _ -> None
   (* every reduction's result must be re-peeled: its head may be an App/Proj node *)
-  and step_head env e elims = let h, es = peel e in loop env h (es @ elims)
-  and loop env head elims = match B.view head with
+  and step_head env e elims = let h, es = peel e in loop env e elims h (es @ elims)
+  and loop env src carried head elims = match B.view head with
     | B.Lam (_, _, body) -> begin match elims with
-        | SArg a :: rest -> step_head env (subst_bvar0_align body a !ambient_ctx) rest | _ -> rebuild head elims
+        | SArg a :: rest -> step_head env (subst_bvar0_align body a !ambient_ctx) rest | _ -> stuck src carried head elims
       end | B.Let (_, _, v, body) -> step_head env (subst_bvar0_align body v !ambient_ctx) elims
     | B.Proj (n, i, base) -> step_head env base (SProj (n, i) :: elims) | B.Const (n, ls) -> begin
         (* Lean whnf: whnf_core, then reduce_nat, then unfold_definition — the literal fold must precede delta, else `Nat.add (lit a) (lit b)`
@@ -639,15 +641,15 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         | Some k when k = List.length elims && all_args elims -> begin
             match B.nat_fold n (List.map (fun e -> whnf env (unarg e)) elims) with
             | B.N_val e -> step_head env e []
-            | B.N_not_lit -> const_head env n ls head elims
+            | B.N_not_lit -> const_head env src carried n ls head elims
           end
         | _ -> begin if B.str_oflist n && List.length elims = 1 && all_args elims && oflist_canonical env n
             then (match B.str_fold n [whnf env (unarg (List.hd elims))] with
-              | Some e -> step_head env e [] | None -> const_head env n ls head elims)
-            else const_head env n ls head elims end
-      end | B.Other o -> (match B.expand_other o with Some e' -> step_head env e' elims | None -> rebuild head elims)
-      | B.BVar k -> (match zeta_bvar !ambient_ctx k with Some v -> step_head env v elims | None -> rebuild head elims)
-      | _ -> rebuild head elims
+              | Some e -> step_head env e [] | None -> const_head env src carried n ls head elims)
+            else const_head env src carried n ls head elims end
+      end | B.Other o -> (match B.expand_other o with Some e' -> step_head env e' elims | None -> stuck src carried head elims)
+      | B.BVar k -> (match zeta_bvar !ambient_ctx k with Some v -> step_head env v elims | None -> stuck src carried head elims)
+      | _ -> stuck src carried head elims
   (* A name-keyed fold is sound only if the export's own declaration is canonical: streams CAN
      shadow core names (measured 2026-12-07: the reference beta-reduces a forged `String.ofList :=
      fun _ => lit`; delta must unfold that shadow). canonical = lams, then String.ofByteArray over a spine whose List.utf8Encode head takes the innermost bound var first (wf rejects arity/dangling). *)
@@ -664,21 +666,21 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                 | SProj _ -> false) args
           | _ -> false end | _ -> false
   (* the lookup-driven Const step: delta-unfold, ctor-proj iota, recursor iota, or stuck *)
-  and const_head env n ls head elims = match Env.lookup env n with
+  and const_head env src carried n ls head elims = match Env.lookup env n with
     (* def/opaque/THEOREM bodies unfold (Lean 4.36 has_value includes theorems;
        betaReduction/defEqLambda pin this); !delta_on keeps whnf_core whnfCore-faithful *)
     | Some (Decl.Definition { levels; body; _ } | Decl.Opaque { levels; body; _ }
         | Decl.Theorem { levels; body; _ }) when !delta_on -> begin
         match instantiate_levels body levels ls with
         | Some body' -> step_head env body' elims
-        | None -> rebuild head elims (* arity mismatch: stuck *)
+        | None -> stuck src carried head elims (* arity mismatch: stuck *)
       end | Some (Decl.Constructor _) -> (match iota_ctor env n elims with Some (h', e') -> step_head env h' e'
-        | None -> rebuild head elims) | Some (Decl.Recursor r) -> begin
+        | None -> stuck src carried head elims) | Some (Decl.Recursor r) -> begin
         let red = if r.n_motives > 1 then flat_iota env n ls r elims
           else iota_rec env n ls r.ind r.n_params r.rec_fields elims in match red with
-        | Some (h', e') -> step_head env h' e' | None -> rebuild head elims
+        | Some (h', e') -> step_head env h' e' | None -> stuck src carried head elims
       end | Some (Decl.Quot _) -> (match quot_reduce env n elims with Some (h', e') -> step_head env h' e'
-        | None -> rebuild head elims) | Some _ | None -> rebuild head elims
+        | None -> stuck src carried head elims) | Some _ | None -> stuck src carried head elims
 
   (* memo only for closed terms: an open term's whnf is ctx-dependent *)
   and whnf env e = with_delta true (fun () -> memo_whnf (whnf' env) e)

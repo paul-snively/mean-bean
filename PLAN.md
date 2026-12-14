@@ -483,7 +483,29 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
-**AS OF 2026-12-13 18:1xZ (parts 373–397), read this first.** **OWNER RULINGS 2026-12-13 (part 385):
+**AS OF 2026-12-14 11:3xZ (parts 418–421), read this first.** Part 420 is a **STOP-AND-ASK** (P9d M4b
+mechanism forks A/B/C — the census program shows the ≤ 2 GB slice bar is unreachable by any sound
+mechanism in the eager-assembly architecture; NO action taken on any fork). Upstream drafts
+(bean.yaml/mean.yaml/README) **refreshed to `5b2751cdd6ff`**: footprints, purity ledger 40/97/141, fresh
+lane pins, divergence-#3 closure item (b), rev blocks re-pinned, YAML-validated; kept LOCAL at @ —
+publication HOLD stands (part 291). deep-n21 closed by measurement (accept 56.59 s / 1.15 GB slow-ok);
+slow-lane pins re-measured at this head. P5: crowbar sanity pass RAN at this head (5k repeats, 10/10
+PASS, findings 0, carrier -r flaw fixed); canonical 10 M/family campaign RAN (crowbar_q4 09:23-09:45:
+rc=1, 9/10 PASS + one family counterexample — see P9f). Gap tags 0; walls green (kernel 938 / bean 537 / k+b
+1475 / k+m 1617 code-only). **P9f open:** the honest 10 M/family crowbar campaign found a deterministic
+`whnf-idempotent` counterexample (intern-arena cap clear × whnf stuck-spine rebuild — mechanism pinned,
+verdict-safe today; see part 421 addendum) — **part 421 STOP-AND-ASK** (cure paths A′/B/C/D2; naive D **built
+and refuted** by the gate — suite FAIL + a good fixture flipped accept→reject; **D2 gate-green** — five legs
+rc=0, 10/10 crowbar families at 10 M/family, kernel +1 line — and its apparent grind-family tax is **retracted**:
+a serialized pristine-baseline re-measurement shows no grind or deep-n21 cost, only a variance-prone
+fueled-chain delta; D3 (memo self-entries) is refuted outright, failing the fuzz law); **A′ (cap 10 M) is
+verdict-neutral on the full gate** (227 pins match, walls unchanged) but costs peak memory — in the slow-ok sweep
+envelope pair-n21 peaks **5.72 GB** and deep-n36 **5.74 GB** against the 6 GB cap; cure-path choice is the
+owner's call, decision sheet in `upstream-draft/REQUEST.md` Q1a); publication Q1 gated on its conclusion.
+
+**AS OF 2026-12-14 05:0xZ (parts 418–419), read this first.** Divergence #3 (C2) CURED by the frame-size cap: whnf-beta world alignment (pre-lift 2) fires only in hybrid frames k = n − m > 0, m ≥ 2 (zeta-counted), n ≤ 8 — the MAIN hybrid-push frames measured at ctx 6–8; frames ≥ 9 are export-telescope frames already aligned by the P9a/P9b recovery legs (realigning there double-shifts: the grind-ring-5 poison, measured at n = 11–16). Clean candidate /tmp/opencode/scratch/p9c_c2land (kernel 1,300 raw / 938 code-only): sub_cone rc=0, grind-ring-5 rc=0, ext_cone rc=0, loop-bad rc=1 (honest, incl. the default lane). Validated through the 227-pin zero-flip sweep (zero flips), the grh-class differentials (cures lean-adjudicated) and the full five-leg gate + CI. LANDED: main = 5b2751cd (CI run 49274098373 GREEN; five-leg gate green; sweep v2 zero flips; grh diffs clean with lean-adjudicated cures).
+
+**AS OF 2026-12-13 21:3xZ (parts 373–402), read this first.** **OWNER RULINGS 2026-12-13 (part 385):
 Q1 = IMPLEMENT P9b now (indexed-inductive flat recursors); Q4 = heap-continuation shape a2; Q5 =
 AUTHORIZE the C2 lazy-open infer redesign NOW (fix divergence #3 before anything ships); Q2 =
 RE-SCOPE `magma-list-pair-n21`/`magma-list-deep-n36` into an 8 GB slow lane (re-pin at next corpus
@@ -505,7 +527,7 @@ load), part 393. **Surrogate audit returns a divergence (part 395): leanchecker 
 mean's Yojson lexer rejects lone-HIGH — bean and mean disagreed with each other. Unified WTF-8 cure
 staged in scratch `p9b_a` (bean `emit v` + mean `repair_surrogates` pre-parse); scratch full gate +
 tree-relative 227 sweep queued (`p9b_gate`), ConLeche attempt 3 (`LEAN_NUM_THREADS=1`) running as third
-verdict on #3, crowbar re-queued behind the gate. **CI attempt 1 at `18cd8f87` went red on exactly one bean-leg timing-variance fixture (`loop-unfolded-once-bad`, part 396); rerun attempt 2 **completed success** — M3d fully landed, CI green (part 398). All five background carriers died silently mid-poll ~18:1x–19:3xZ (cause undetermined, no stale locks); hardened generation-2 carriers relaunched 19:3xZ (part 398). The #3 spine is now statically decoded to the `match_1` ABBREV + motive shape (part 397) and the instrumented bean probe on `sub_cone` is queued (`p9c_probe`).** C2 telemetry first read:
+verdict on #3, crowbar re-queued behind the gate. **CI attempt 1 at `18cd8f87` went red on exactly one bean-leg timing-variance fixture (`loop-unfolded-once-bad`, part 396); rerun attempt 2 **completed success** — M3d fully landed, CI green (part 398). **P9b LANDED (part 402): main = `7b8b286a2073` — guard reclassification + WTF-8 surrogate alignment; five legs green, CI attempt-2 success — landing CLOSED (part 405). **P9c census measured: the uniform-lift candidate is REFUTED at the fatal site (part 406); candidate uniform-lift law MEASURED AND RETIRED (part 410); the first divergence site is the `Membership`/`SetLike` class telescope with an `outParam`-marked carrier binder, and the fatal site is the `match_1`/`Fintype.mk` chain substitution downstream of it.** **PI telemetry (part 411): proof irrelevance is attempted at the site and declines Lean-faithfully; the pairs that kill the check are `(∀ x, True)` vs `True` and a membership proposition paired against `α` — #3 is an inference-side (result-type) defect, not a defeq-fallback gap; the `inferType`-without-arg-validation candidate (BEAN_PI_TYPEOF) halves the fails but does not cure it.** **Part 414 (post-mortem interrogation): the k-lift/export-home re-derivation family is measured dead at the fatal frame (`ta` vs its home re-derivation = defeq in 2 pops; `ta` vs `dom` fails after 37k pairs), and the leaf is caught: the `unbound de Bruijn index` reading of part 414 was a **probe artifact** (open subterms must be probed with their binders *opened*, not stripped); measured soundly (part 415) bean's own `infer` rejects the third `Fintype.mk` argument of the `ta` it constructed — `argument type mismatch` — while the same slot on the expected side is a hypothesis bean types as a Prop. So #3 is a **result-type-construction defect one step earlier than the defeq check**: the `KArg`/motive step that put the `Eq.ndrec` transport chain into the `Fintype.mk` `complete` slot.** All five background carriers died silently mid-poll ~18:1x–19:3xZ (cause undetermined, no stale locks); hardened generation-2 carriers relaunched 19:3xZ (part 398). The #3 spine is now statically decoded to the `match_1` ABBREV + motive shape (part 397) and the instrumented bean probe on `sub_cone` is queued (`p9c_probe`).** C2 telemetry first read: **Part 415 (probe correction): part 414’s “unbound de Bruijn index” was a probe artifact — with binders opened as FVars (not stripped) bean’s own `infer` accepts `Eq (Fintype α)` and its 2-arg prefix but raises `argument type mismatch` on the full third `Fintype.mk` argument; the dom-side same slot is a hypothesis bean types as a Prop (is_prop=true, PI-eligible).** **Part 416 (48-entry failure ring): all 48 first failures are inside `Fintype.subsingleton`’s own check; every failing App node is bean-made (frag=-1); no uniform j∈[0,8] aligns either end; bean’s `Membership.mem` telescope matches the export def binder-for-binder; the captured root spine `Quot.lift (List #4) / Multiset.Mem._proof_1 #4 / Finset.val #4` treats `#4` as α — coherent only at export-home depth, uniformly 3 short of the frame (k=3): a δ-unfolded home-indexed fragment spliced into a frame with 3 kernel slots; `ctx_bvar`’s k+1 lift assumes home-pushed entries; `match_1` corrected: declared abbrev def at export line 114575 with a `Fintype.casesOn` value; mini-cone at `Multiset.Mem` (line 99315) passes lean AND bean (rc=0).** **Part 417 (construction-site provenance): the hybrid home-indexed nodes are minted at the whnf `step_head` beta redex (V5SB census); all three kernel-made ring-frame slots are MAIN-pushed (V5PU log) and the recovery-leg infer only consumes MAIN-cached types (V5MS site-tagged memo) — the desync is MAIN-internal; a hybrid dom mixes telescope-home, export-outer, and frame refs at once, which structurally explains the dead uniform-j sweeps; increment-1 candidate recorded: world-align `subst_bvar0` inputs at the minting site (Lean shifts declared types when entering binders; bean must match).**
 at #3's site `ta`/`dom` are not Pis — stuck class-application vs `outParam`-wrapped Sort; site is
 `Fintype.subsingleton`'s own value spine (part 393). ConLeche (leanprover/con-leche) identified — the
 model pole of the same no-spec problem; **OWNER FRAMING 2026-12-13c (part 394): bean+mean definitive at
@@ -15765,6 +15787,783 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   worker pool per core; a 62 GB box with 7 GB available is the true wall). Retry `conleche2.sh` queued
   behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
   12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
+
+### Part 421 — **STOP-AND-ASK (P9f)**: the honest crowbar 10 M/family campaign found a deterministic `whnf-idempotent` counterexample — ancient Nat-seam representation churn, verdict-safe today; cure-path decision requested
+
+**The finding (exit codes + outputs).** The canonical 10 M/family crowbar campaign at landed head
+`5b2751cdd6ff` (2026-12-14 09:23, `-r 10000000`) returned rc=1: `whnf-idempotent` **FAIL** — term
+`let x := 0 in <lit 2>` renders `(let Nat.zero/0 (Nat.succ/0 Nat.succ/0))`; the two whnf passes produce
+succ-towers that are **render-identical but physically unequal** (`expr_eq w1 w2 = false`) while the
+kernel's own semantics agrees they are equal (`is_def_eq w1 w2 = **true**`). The other 9 families PASS at
+10 M. The counterexample is deterministic (fixed PRNG; identical reruns).
+
+**Attribution (all measured).** Identical failure at 10 M on pre-cure `7b8b286a` (the C2 cure is
+exonerated) AND on campaign-green head `ae27ea119fe8` — part 341's "10 M" was **1,000,000 per family**
+across 10 families; this case sits beyond 1 M in family 1, so it has NEVER been exercised anywhere.
+`tests/fuzz_campaign.ml` is unchanged since `ae27ea119fe8` (no generator drift). The churn mechanism (the
+intern-table cap clear, `388f7cc`, and the 1 M memo caps, `650a6b3` — both **ancestors of `ae27ea119fe8`**,
+see the corollary below) predates every head in the ladder; only the campaign DEPTH is new. Carrier flaws fixed along the way:
+`crowbar_night.sh` had lost `-r` (post-ae27 "campaigns" actually ran at the 5,000 default), and its
+`findings=` grep missed crowbar's FAIL format.
+
+**Severity honestly stated.** No verdict effect observed anywhere: all 10 M defeq families pass, the
+227-pin corpus, grh cones, CI and all gates are green. The broken thing is an internal invariant —
+whnf is not a physical fixpoint (Lean keeps a stuck spine as it is; bean re-interns it, and the re-intern
+lands on a different node once an intern table has been recycled). Latent risk: any invariant that
+assumes node identity across a long-lived process. **Q1 publication stays gated on this conclusion**
+(REQUEST.md).
+
+**Question to the owner (cure path).** (A) kernel-side canonicalization: make whnf's Nat output
+physically stable (lit stays lit where Lean keeps literals; expansion only where Lean expands) —
+LOC-paid kernel change, five-leg gate + 227 pins + 10 M crowbar re-run; (B) tests-side redefinition:
+state `whnf-idempotent` as a defeq-based (semantic) property and maintain physical stability as a
+non-invariant — honest only if paired with disclosure; (C) accept and document as disclosed
+representation churn in the drafts' limitations. No action taken on any path; scratch trees
+(`p9f_repro` instrumented, `p9f_precure`, `p9f_ae27`) + evidence at `/tmp/opencode/p9f/` staged for any
+answer. Diagnostics law banked: OCaml allocation-free hot loops can ignore SIGTERM; carriers must use
+`timeout -k`.
+
+### Part 421 addendum — **COROLLARY (measured, 12:2x–12:5xZ, same head)**: the mechanism is the bean
+**intern-arena cap clear × kernel stuck-spine rebuild**, not a Nat-seam defect; candidate (D) built and
+**refuted** by the gate, sound variant (D2) staged with a queued measurement
+
+- **Node-id evidence** (instrumented 10 M rerun at `5b2751cd`): `w1=1036`, `w2=1846031`, arena
+  `stamp=1846032`; `expr_eq (whnf e) w2 = false` (the memo still holds the pre-clear node), `expr_eq (whnf
+  w2) w2 = true` (post-clear it is stable again), `defeq w1 w2 = true`. `w1` was born **before** an
+  intern-table clear; `w2` is the post-clear re-intern of the same structure.
+- **Source anatomy.** bean interns every constructed node in `hc`, which **clears a table at
+  `arena_cap = 1_000_000` entries** (`bean/bean_backend.ml`:177, 207); bean's `expr_eq` is **node-id
+  identity** (`bean_backend.ml`:219). Kernel whnf's stuck paths end in `rebuild head elims` — re-interning
+  the spine with `B.mk_app` (`kernel/kernel.ml`:440, and the 9 stuck sites in `loop`/`const_head`). After a
+  clear the re-interned spine is a NEW node, so `whnf` is not a physical fixpoint. Nothing is
+  Nat-specific: `Nat.succ (Nat.succ …)` is simply the smallest structure that survives >1 M interned nodes
+  and gets re-looked-up across a clear.
+- **Clean-tree proof (pristine `5b2751cd`, zero instrumentation)** — `tests/p9f_cap.ml`, fill = number of
+  distinct App nodes interned before re-probing: fill 0 and 200 → every row **true**: `eq a b`, `eq (whnf a)
+  a`, re-whnf of an already-normalised `iota` tower, and the exact fuzz shape `let x := 0 in (succ succ)`.
+  Heavy fills (1 M, 1.1 M, 2.1 M) queued uncontended; the hypothesis predicts `eq a c = false` exactly once
+  a clear has happened.
+- **Why verdicts stay safe**: the kernel's memos validate by **content** — `WK.equal` (kernel:239) checks
+  generation + context (`==` or `ctx_equal`) + structural `same`, and the `peel` memo (kernel:438) validates
+  with physical `==` on immutable cells; bean exprs are immutable values, so returning a stale pre-clear
+  node denotes the same expression. The churn costs physical identity, not truth (measured: `defeq` true on
+  the counterexample). **Measured scope of the broken invariant**: the kernel never calls `B.expr_eq` at all —
+  across bean/mean/kernel the only occurrences are the signature (`kernel:166`) and the two definitions
+  (`bean:219` id-based, `mean:133` physical `==`); its consumers are tests. So the invariant the fuzz family
+  asserts exists *for the test*, and no verdict path depends on it.
+- **Candidate (D) — "return the source expr at the stuck sites" — BUILT AND REFUTED by measurement**
+  (`/tmp/opencode/scratch/p9f_fixD`): at 10 M/family crowbar rc≠0 with **two** family FAILs
+  (`whnf-idempotent` **and** `defeq-whnf-invariance`, which PASSES at the landed head), the landed suite
+  `dune runtest` rc=1 (`reduction_laws 4 defeq-cong-app` fails on `(let x = Nat.zero in ((Nat.id Nat.id) Nat))`),
+  and the corpora leg rc=1 with a **verdict flip on a good fixture** (`local/good/perf/proj-app-lazy-delta`:
+  expected accept, got reject). Reason, read from source: `step_head env e elims` carries **foreign**
+  eliminations (e.g. the arguments that were applied to a definition name before it unfolded), so at a stuck
+  site `rebuild head elims` is *not* the source expr — returning `src` silently drops those eliminations. The
+  landed rebuild is load-bearing for correctness; the arena churn is not a sloppiness that can be patched away
+  at that seam. (Diagnostic legs on a scratch tree: `dune runtest` + targeted corpora legs are the sound nets;
+  note `git archive` trees carry only the 37 git-tracked fixtures of 227, so their corpora leg reports a
+  fixture-tree mismatch — use a full working-tree copy for corpora legs.)
+- **Candidate (D2) — FULLY MEASURED, GATE-GREEN (14:1xZ, full 227-fixture copy)**: `dune runtest` rc=0;
+  **corpora rc=0, "all 227 pinned fixtures match"** (contrast naive D, which flipped `proj-app-lazy-delta`);
+  bare-ocamlopt rc=0; `loc-check` rc=0 with kernel **939** (+1 line vs landed 938), k+b **1476**, k+m **1618**;
+  **crowbar 10 M/family rc=0, 10/10 families PASS** — including `whnf-idempotent` (the family that fails at the
+  landed head) and `defeq-whnf-invariance` (which naive D broke). Its arena probe at `fill = 1,100,000` shows
+  the intended split: `eq a c = false` (the intern churn is still real elsewhere) while **`eq (whnf a) a = true`**
+  and `FUZZ eq w1 w2 = true` — whnf's physical idempotence is restored, node identity in general is not.
+  What D2 does: thread `(src, carried)` through `loop`/`const_head`; a stuck spine is returned as `src` **only
+  when nothing foreign is carried** (`let stuck src carried head elims = if carried = [] then src else rebuild
+  head elims`); otherwise the landed rebuild runs unchanged. Patch: `/tmp/opencode/scratch/p9f_fixD2c`
+  (`mk_fixD2.py` reproduces it from the landed head). **NOT landed** — a kernel change is the owner's call.
+- **Revised cure menu** for the owner's answer: **(A′) bean-side arena policy** — raise or remove
+  `arena_cap` (priced by probe: ~0.3–0.4 kB per interned node, 1.48 GB at 4.1 M nodes; whether any real leg
+  needs it is the ARENA-probe question) so node identity survives long runs;
+  **(B) tests-side** — restate `whnf-idempotent` as a defeq-based (semantic) property, disclosed as
+  "physical node identity is not maintained past 1 M interned nodes"; **(C) accept and disclose** as
+  representation churn in the drafts' limitations; **(D) kernel-side no-rebuild-when-stuck** — the naive form is
+  **refuted** (it drops carried eliminations: landed suite fails `defeq-cong-app`, a good fixture flips
+  accept→reject, two crowbar families fail at 10 M). Its sound variant **(D2)** is **measured gate-green**
+  (five legs rc=0 + 10/10 crowbar families at 10 M, kernel +1 line) and is the only option that makes the fuzz
+  invariant true again *without* changing the bean memory policy; it still does **not** make intern identity
+  generally stable (the probe's `eq a c` still churns after a clear).
+- **Measured option economics (13:2xZ, exit codes + `/usr/bin/time` rows).** *(a) The boundary is exactly the
+  cap:* pristine probe at `fill = 1,000,000` flips from all-stable PRE rows to `eq a c = false`,
+  `eq b c = false`, **`eq (whnf a) a = false`** POST rows (nodes born after the clear stay stable,
+  `defeq a c = true` throughout); fills 1.1 M/2.1 M reproduce it (369,420 / 401,420 / 649,844 kB, all exit 0).
+  *(b) (B) works as a test law:* the defeq-based restatement **PASSES 10/10 families at 10 M/family, rc=0** —
+  and its clean run proves candidate D's extra `defeq-whnf-invariance` failure was D's own defect, not the
+  churn. *(c) (A′) works and is priced:* with `arena_cap = 10,000,000` identity is preserved at every fill;
+  footprint 1.1 M → 433,256 kB, 2.1 M → 850,976 kB, **4.1 M → 1,483,812 kB in 16.17 s** (≈ 0.3–0.4 kB per
+  interned node), so raising the cap is affordable but not free. *(d) Real legs DO cross the cap* (ARENA counter
+  at the landed head, full 227-fixture copy): app-lam 46,333 nodes / 0 recycles, init-prelude 581,852/0,
+  loop-unfolded-once 777,057/0, **grind-ring-5 4,612,532/3**, **magma-list-deep-n21 5,248,329/4**,
+  proj-app-lazy-delta 12,112/0 (exit 0 = accept — the control proving naive D's flip was D's own defect): the
+  churn is live in today's heaviest legs and all 227 verdicts are still right. *(e) (A′) on exactly those legs*
+  (`arena_cap = 10,000,000`, 4 GB/300 s): grind-ring-5 26.64 s / 1,426,752 kB, deep-n21 66.24 s / 1,428,776 kB,
+  fueled-chain 164.05 s / **3,345,168 kB** — all accept, all in lane, fueled-chain headroom 1.23 GB → **0.65 GB**.
+  *(f) D2's price is time, not verdicts*: the same three slow-lane legs at 164.54 / **42.95** / 59.06 s vs the
+  part 418/419 pins 156.00 / **24.26** / 56.59 s. **Those first rows were contention artifacts and are
+  retracted.** The serialized, interleaved, core-pinned re-measurement (one process at a time, fresh pristine
+  baseline `p9f_basefull`, which reproduced the pins at 26.04 / 158.44 / 61.05 s) gives: **grind-ring-5**
+  pristine 26.04 s vs D2 25.63 s vs D3 26.44 s vs A′ 28.02 s; **deep-n21** 61.05 vs 60.48 (rep; 72.35 was
+  noise) vs 59.62 vs 69.15; **fueled-chain** 159.01 vs D2 187.55 (224.07 in the first clean pass) vs D3 173.40
+  vs A′ 171.20 — and at the sweep's 6 GB cap instead of 4 GB, fueled-chain is 154.80 pristine vs **161.97 for
+  D2 (+4.6 %)**. So D2 has no grind tax and no deep-n21 tax; its price is a modest, cap-sensitive
+  fueled-chain delta (+5 % at 6 GB, +18-41 % under a tight 4 GB cap, variance-prone) at unchanged RSS.
+  D3 (`p9f_fixD3`: D2 plus whnf memo self-entries — allow `pm_add` even when `r == e`) was built to *recover* the
+  supposed grind tax; in the clean table there was none to recover, and D3 buys nothing: grind-ring-5 26.44 s /
+  1,247,604 kB, deep-n21 59.62 s / 1,144,112 kB, fueled-chain **173.40 s / 3,491,572 kB** against pristine 159.01 /
+  2,824,788 — the memo self-entries cost ~0.67 GB *and* time on the memory-heavy leg. So the "tax is the
+  memo-skip" mechanism story is withdrawn together with the rows it explained: the surviving D2-vs-pristine
+  difference is fueled-chain only, and D3's measured effect is pure cost. *(g) (A′) also satisfies the fuzz law:*
+  the cap-raised tree at 10 M/family crowbar is **rc=0, 10/10 PASS** (`whnf-idempotent` included) — raising the
+  cap removes the counterexample outright at this depth. Honest caveat: (A′) moves the boundary rather than
+  removing it; this campaign's peak intern fill stayed under 10 M, and a deeper campaign could still cross it. *(h) D3's
+  crowbar depth refutes it as a cure and sharpens the lesson:* D3 at 10 M/family is **rc=1 with
+  `whnf-idempotent` FAIL** (9/10 PASS; counterexample `((Nat.id/0 (post/0 post/0)) Ax/0)`). Reason: a memo that
+  stores `e -> e` can later answer a *content-equal* query (WK.equal compares by content) with a **different**
+  physical node — handing the churn straight back. So D2's memo-skip (refusing to store `e -> e`) is what makes
+  its idempotence hold, and it is cheap: the clean table shows no meaningful time cost for it. After the
+  correction, **both (A′) and (D2) are green on both nets** — A′ preserves node identity outright at a memory
+  price, D2 restores whnf idempotence for +1 kernel line and a fueled-chain-only time delta. *(i) (A′) full
+  five-leg gate on a clean 227-fixture copy:* runtest rc=0 · corpora rc=0 ("all 227 pinned fixtures match") ·
+  ocamlopt rc=0 · loc rc=0 (938 / 1475 / 1617 unchanged) — raising the cap changes **no verdict anywhere**. Its
+  cost is **memory**, and it is now measured against a pristine sweep in the *same* harness (both full 227-fixture
+  sweeps, rc=0, serialized, nothing else on the box; slow-ok lane = 6 GB / 600 s, one forked child at a time):
+
+  | slow-lane leg | pristine `5b2751cd` | (A′) cap 10 M |
+  |---|---|---|
+  | fueled-chain | 267.13 s / 2,817,892 kB | 164.75 s / **3,339,732 kB** |
+  | grind-ring-5 | 37.77 s / 1,173,188 kB | 26.72 s / **1,428,616 kB** |
+  | deep-n21 | 69.24 s / 1,146,724 kB | 66.25 s / **1,428,740 kB** |
+  | magma-pair-n7 | 79.12 s / 1,758,340 kB | 135.49 s / **3,982,860 kB** |
+  | magma-pair-n21 (beyond-harness) | timeout 600.11 s / 3,013,896 kB | timeout **266.93 s / 5,720,452 kB** |
+  | magma-deep-n36 (beyond-harness) | timeout 600.12 s / 2,041,844 kB | timeout **166.28 s / 5,553,944 kB** |
+
+  *(j) what (A′) really costs:* the 1 M cap is a **memory-bounding device**, not just an identity bug. Raising it
+  makes resident memory grow with total interned nodes: pair-n7 1.76 → **3.98 GB**, fueled-chain 2.82 → **3.34 GB**,
+  grind/deep-n21 ~1.15 → ~1.43 GB, and on the two biggest exports bean no longer expires at the 600 s wall but
+  dies at 166–267 s against the 6 GB address-space cap (the harness records both as `timeout`, so the pinned
+  verdicts still match and the gate stays green, but the failure mode changes).
+  *(l) measurement-discipline finding, recorded because it invalidates several earlier rows of mine:* on this
+  **shared** host, wall times vary by up to 1.7× between batches even for a strictly serialized, core-pinned leg
+  (pristine fueled-chain 267.13 s in one sweep vs 158.44 s pinned; (A′) 164.75 s vs 265.81 s in two sweeps of the
+  same binary). The sweeps run strictly one forked child at a time (`List.iter` in `corpcheck.ml`), so the residual
+  spread is environmental: the first sweep of a batch pays cold-page-cache cost on multi-GB fixture files and the
+  second runs warm, plus another tenant's load. **Peak RSS is reproducible to < 1 %** across batches (A′
+  fueled-chain 3,344,080 / 3,339,732 kB; grind 1,427,460 / 1,428,616; deep-n21 1,428,392 / 1,428,740; pair-n7
+  3,982,292 / 3,982,860; pair-n21 5,721,224 / 5,720,452 kB), so **peaks carry cost claims and wall rows do not**.
+  That is why every "X % tax" row earlier in this addendum is retracted as unsupported: the only memory costs
+  measured are (A′) above and D3's fueled-chain 3.49 GB, and no candidate has a demonstrated time cost at this
+  resolution. Within that resolution: D2 and D3 peak within 1–2 % of pristine on grind-ring-5 and deep-n21,
+  D3's fueled-chain 3.49 GB is the one genuine memory exception, and (A′) is the only variant whose price is
+  dominated by memory. The sweep pair above is `base_corpora.out` (pristine) and `aprime_corpora2.out` (A′), two
+  full 227-fixture runs back-to-back with nothing else on the box, both rc=0 "all 227 pinned fixtures match".
+
+
+### Part 420 — **STOP-AND-ASK (P9d M4b mechanism fork)**: the census program shows the ≤ 2 GB slice bar is unreachable by ANY sound mechanism in the current eager-assembly architecture — owner ruling requested
+
+**Question to the owner.** Census evidence (all exit-code measurements at main 5b2751cd): (1) the
+`Exprs` dense table pins every parsed fragment; on the 904402 class 87.7% of written slots are
+*never read* (eager register vs deferred checks). (2) Back-reference distances span the whole file
+(max 114,946 export lines; roughly half of all reads exceed 2,048 lines — shared machinery is
+referenced globally), so no sound *incremental* blanking law exists: future lines may reference any
+old slot, and the never-read majority is only recognizable with hindsight. (3) Bar-fixture physics
+(`readable_slice904402`, 4 GB/3000 s): RSS crosses 2 GB at ~720 s and stays FLAT at 2.47-2.49 GB
+(2.64 GB incl. census tax) through the entire remaining run — the peak is attained at parse/surge
+and *held* by table pinning; K=1 per-line drain makes post-parse blanking land exactly at the peak.
+Post-parse-only blanking is sound but peak-irrelevant; owner-authorized "paired last-use
+`Exprs`+`env` blanking" cannot reach the peak soundly. Forks: **(A)** close P9d accepting the o=25
+physics (~2.47 GB) — deviation from the slice-based bar (part 388 #4); **(B)** authorize a
+mechanism change: lazy assembly (table stores raw compact fragment descriptors; expression trees
+materialize on demand during the materialization window and transient garbage never becomes a
+retained tree) — attacks the root cause, verdict-safe by construction, but a P9b-class multi-part
+campaign beyond the authorized design; **(C)** renegotiate the bar (owner-only by rule). No landing
+action taken on any fork; scratch `/tmp/opencode/scratch/p9d_m4b` + census instruments
+(`M4B_CENSUS=1`, V6X/V6D/V6E/V6M) + carriers + `/tmp/opencode/m4b/notes.md` are staged for either
+answer. Independent queue work (P9e ask package, upstream draft refresh prep) continues meanwhile.
+
+### Part 419 — C2 CURE SAVED BY THE FRAME-SIZE CAP: poison and cure fires are the identical `Nat.rec` telescope family; the discriminator is frame length (n ≤ 8), the cure window is [7,10], and the clean constant-baked candidate passes the four-fixture matrix
+
+* **Poison anatomy** (cs4 instruments V5SA op/hd/bh flags + V5SH site dumps at the `step_head` betas, grind-ring-5 under W=2): the damage fires are beta reductions inside `_private.Init.Data.Nat.Basic.0.Nat.mul_assoc.match_1_1` and siblings — the `Nat.rec` recursor-telescope of the `match` compiler, bodies like `(lam x Sort . ((PProd ((lam x Nat . (all x Nat . Nat)) #1)) #0))` with **pure bean-local open replacements** `#1`, `#3`, `(Nat.succ #1)`. Pre-lifting an already frame-correct bean-local reference by 2 is exactly the double-shift that corrupts grind (V5C fails 194, all in the `Nat.mul_assoc`/`Nat.Linear.ExprCnstr.denote_toNormPoly`/`Nat.add_assoc` ring).
+* **Blindness proof** (exit-code + flag matrices): the 118 accepted cure fires inside `sub_cone` are `op=1 hd=0 bh=0` fires of the **same telescope family** (`Nat.mul_assoc._f`, identical body/repl shapes, `Nat.rec`, `(Nat.succ #1)`). No content gate on redex text can separate cure from poison: `idx_fam` (`brecOn/brecAt/brecBelow`) inert; hidden-lineage hypothesis (`B.Other` in the replacement) dead — zero `hd=1` fires on either fixture; probes via `Subst.transform ~skip_closed:true` are structurally blind (closed Const subtrees are skipped, warning 26 caught the vestigial helper).
+* **Frame-size cap (the cure)**: `BEAN_ALIGN_NMAX=n` restricts alignment to frames with ctx length ≤ n. Boundary map (exit codes, 4 GB/300 s): **nmax=6**: grind rc=0 but sub cure dies (rc=1, fails 531 — worse than the 493 baseline; n=6-only fires misalign); **nmax=7..10**: grind rc=0 AND sub rc=0 throughout (sub fails 60/76/88/120); the grind poison fires live at n=11..16. **nmax=8** chosen: the C2 anatomy measured the MAIN hybrid pushes (the skew minters) at ctx lengths 6/7/8 — cap at the measured ceiling, inside the window with margin on both sides. Semantics: frames ≥ 9 sit above the export telescope whose P9a/P9b re-derivation legs already align them; realigning there double-shifts.
+* **Reduced gate set verified**: with `idx_fam` and world-offset switched off (`BEAN_ALIGN_IDXG=0`, `OFFMIN=-9999`) the matrix and the whole boundary map are verdict-identical (gr 0/sub 0/ext 0/lb 1 at nmax=8; boundary 6→sub 1, 7..10→clean) — both gates dropped from the landing increment (LOC + complexity savings).
+* **Clean landing candidate** `/tmp/opencode/scratch/p9c_c2land` (copy of main + the law only; no instruments, no env knobs): `is_zeta` + `subst_bvar0_align` (pre-lift 2; gate `n − m > 0 && m >= 2 && n <= 8`; scope guard `BVar k at depth d ⇒ k < d + n`) wired at both `step_head` beta sites; fixed a staging-only syntax error (module-level `is_zeta` kept a dangling `in` from its let-chain origin — the tree had never been compiled while staged). Kernel 1,300 raw / **938 code-only** lines; locgate GREEN: bean tier 537/760, kernel+bean 1475/2000, kernel+mean 1617/2000 (raw 1995/2164 reported).
+* **Clean-binary matrix** (no env, exit codes only): `grind-ring-5 rc=0` (cured back to the lean-adjudicated accept), `sub_cone rc=0` (divergence #3 closed), `ext_cone rc=0`, `loop-unfolded-once-bad rc=1` at 4 GB/300 s **and honest rc=1 inside the default 2 GB/30 s lane** (body type mismatch at line 84733 — confirms the part-418 sweep timeout was contention noise).
+* **Validation in flight** (detached chain, lock+window gated): grh-class differential (`p9c_grh_diff.sh`, 10 cones A=main vs B=c2land; only sanctioned flip is `sub_cone 1→0`) then the 227-pin zero-flip sweep v2 (`p9c_align_sweep.sh`, clean corpora-check per tree, B-only rowdiff counter). Landing requires both clean, then the five-leg gate + CI on the repo.
+* **Not landed yet.** Gap tags untouched; main stays 7b8b286a.
+* **Validation outcomes**: zero-flip sweep v2 (clean binaries): `alignsweep A(main) rc=0 failsA=0 B(c2land) rc=0 failsB=0 rowdiffBonly=0`. grh-class differential: grhdiff sub_cone 1->0 FLIP (sanctioned) | grhdiff sub_cone_min 1->0 FLIP (sanctioned) | grhdiff mm_mem ok | grhdiff natcone ok | grhdiff dupprobe ok | grhdiff ext_cone ok | grhdiff suth_600k 124=124 ok | readable_* deferred to fix pass below. readable-family fix: grhfix readable_cone904402 1->0 FLIP (lean-adjudicated rc=0 accept) | grhfix readable_cone632966 ok | grhfix readable_slice84681 ok | grhfix readable_slice632966 ok. All flips confined to the sanctioned sub_cone family 1->0; every pinned verdict unchanged.
+
+### Part 418 — C2 CURE CANDIDATE MEASURED: whnf-beta world alignment (pre-lift 2, frame-gated, scope-guarded) flips `sub_cone` to bean-accept rc=0; first zero-flip sweep exposes a grind-ring-5 wrong-verdict; content gates proven structurally blind
+
+* **Knob infrastructure** (scratch `/tmp/opencode/scratch/p9c_cs4`, env-gated for experiments; shipped law = off): `subst_bvar0_j body repl j ctx` — pre-lift the replacement by j AT THE SUBSTITUTION DEPTH in an independent pass (the term's own internal binders never move); j=0 is byte-identical to the shipped law. Wired at both `step_head` beta sites (lam + let) and the KArg-res site (`res = subst_bvar0 cod a`), each independently knob-controlled (`BEAN_ALIGN_BETA_W`, `_R`).
+* **Bisection (exit codes)**: R-side alignment alone: sub 493→21 but **ext_cone poisoned** (rc 0→1, fails 16, `TopologicalSpace.ext` family) — R-side rejected permanently. W-side (whnf `step_head` lam/let betas) is the productive half.
+* **Frame gate**: alignment fires only at frames with kernel-made slots: k = n − m > 0, m ≥ 2, where m counts frag≥0 entries **plus `#zeta` markers** (zeta-encoded let slots do not skew); kmin/offmin variants (`BEAN_ALIGN_KMIN`, `BEAN_ALIGN_OFFMIN`) measured INEFFECTIVE — kmin=2 collapses sub to rc=1 (493), kmin≥3 worse; a world-offset measure (`max free-ref depth of body minus replacement`) fires wo=1 on both cured and poisoned frames — no discrimination.
+* **Collateral anatomy** (W gate only): failures concentrate in `Nat.mul_assoc._f` / `Nat.add_assoc._f` / `List.getElem?_eq_none_iff._f` — absent from the j=0 baseline; the scope guard rejects exactly those (already-aligned replacements lifted by 2 mint BVars beyond the frame; the measured signature is `dom #5` in an n=5 ctx).
+* **Scope guard** (decisive): accept the aligned substitution only if it keeps every free ref inside the frame (`BVar k at depth d ⇒ k < d + n`, transform-traverse of the result); rejected redexes keep the shipped law. W=2+guard: **sub_cone rc=0** (fails 240→120 vs unguarded→76 with frame cap, see part 419), **ext_cone rc=0 fails=0** held throughout.
+* **Result matrix** (4 GB/300 s, exit codes only): baseline `rc=1 fails=493`; W=1 and W=2 both kill the entire subsingleton class (V5CD zero) but the W=2 guard-loosened variant breaks the `Nat.*_assoc._f` collateral family; the guard restores it.
+* **Zero-flip sweep (227 pins, scratch binary, ledger `align_ledger_{A,B}`, `alignsweep A(off) rc=0 failsA=0 B(W=2) rc=1 failsB=2 rowdiff=0`)**: leg A 227/227 match (instrumentation verdict-neutral). Leg B two flips: (1) `good/perf/grind-ring-5` **accept→reject — wrong verdict** (leanchecker adjudicated rc=0 accept on the fixture; candidate genuinely broke it at every j≥1); (2) `local/bad/perf/loop-unfolded-once-bad` reject→timeout — later uncontended re-measurements at 4 GB/300 s AND default 2 GB/30 s both rc=1 honest reject: a contention artifact of the sweep window, not a timing regression (the part-396 owner-flagged timing-variance fixture; retag stays owner-only, none taken).
+* **Gate-G experiment** (exclude redexes whose body/replacement contains `brecOn`/`brecAt`/`brecBelow` — motivated by the V5SB observation that grind's brecOn betas' minors are already aligned by the recursor-telescope machinery): compiled, **never fired** on any fixture (grind fire counts 150→150, sub 122→122, identical V5CD shapes). The V5SB `brecOn` dumps printed j=0 — those redexes already take the shipped law (head frag≥0). Gate G inert.
+* **Not landed.** The grind-ring-5 wrong verdict disqualifies the knob candidate as measured. Gap tags untouched; main stays 7b8b286a. Resolution in part 419.
+
+### Part 417 — C2: construction-site provenance complete — the hybrid nodes are minted at the whnf beta redex (`step_head`), every ring-frame slot is MAIN-pushed, and the cache legs only *follow* the desync; the mixed-world reading explains why uniform-j sweeps are structurally dead (06:5xZ)
+
+* **New instruments** (scratch `/tmp/opencode/scratch/p9c_cs4` only, verdict-neutral — baseline rc=1, `V5C fails=493` held in pm24..pm28): **V5PU push log** (every `push` at KLam2/KPi1/KLet3 during `Fintype.subsingleton`: tag, ctx length after, dom frag, ctx hash, site, and the descending node); **V5MS cache-provenance** (parallel `site_p` table records which site — MAIN/LIFT/REDER/CAND — computed each cached `infer` result; hits where computation-site differs from usage-site are logged); **V5SB beta-redex dump** (whnf `step_head` lam/let betas and KArg's `subst_bvar0 cod a` whose *output* contains `Membership.mem` but whose *input body* doesn't — the injection events). Evidence `/tmp/opencode/c2_census/pm24..pm28.err`.
+* **Ring ctx fully dumped** (pm24): the n=8 frame at the first failure = five export-born doms `Sort | Fintype #0 | Fintype #1 | Finset #2 | (all x #3 . mem-prop #4 …)` (frag=1, Lean-faithful binder locals from the type/instance descent) + three **kernel-made** slots `#4` (frag=-1), `#5` (frag=-1), `List #4` (frag=-1). V5PU chronology: `#4` pushed at len=6, `Sort` at 7, `#5` at 7, `List #4` at 8 — the exact chain that produces the ring frame.
+* **V5MS: the legs are passengers, not drivers.** All 80 logged cross-site hits read `cur=LIFT cached=MAIN` (the recovery leg consuming MAIN-computed types); frames with identical ctx hashes are shared between MAIN and REDER/CAND. The desync is manufactured by MAIN's own descent.
+* **V5PU desc data names the hybrid nodes descended at kernel-pushed doms**: Pi/Lam nodes like `Iff (mem-prop #2 #0) (mem-prop fe #0)` with dom `#4`, `eq_true (mem-prop #3 #0) (#2 #0)` with dom `#5`, and the Quot motive lam `lam x (List #4) . ((mem #5 (List #5) List.instMembership #5) #0 #1)` — doms written at the export home but descended in frames that already gained kernel slots, so home indices (`#5` = α) land on the wrong ctx entry (`Fintype #1` → lifted `Fintype #7` vs binder `outParam Sort`) → the KArg TypeError.
+* **V5SB catches the minting redex**: whnf `step_head` lam-beta (kernel.ml:678) injects repls like `lam x (Finset #3) . all x #4 . mem-prop(#5…)` (home indices) into `Eq.rec`-chain bodies whose enclosing binders have already pushed the other doms up (`Finset #5`, `Eq.rec (Finset #7)`, `… #8` — frame world). The substituted result is a **mixed-world composite**: telescope/export-home refs and frame refs coexist in one expression. KARG-RES (`subst_bvar0 cod a` at k=3) contributes further injections.
+* **Structural proof of sweep death**: a single hybrid dom contains refs with *different* skew calibrations (telescope-internal vs export-outer vs frame) — no uniform shift j can align all three. Part 413's dead sweeps are now explained, and any comparison-leg fix is proven hopeless: the cure must align worlds at construction/instantiation.
+* **Increment-1 design space recorded (nothing implemented)**: (A) grounding at push — eagerly resolve pushed doms against the current ctx and mark entries as grounded (changes the `ctx_bvar` k+1 calibration semantics — invasive); (B) alignment at the minting site — ensure `subst_bvar0` inputs agree on a world before substitution: raise the repl's indices to the body's world at `step_head` beta (Lean gets this for free: its substitution is always frame-local because declared types are shifted when binders are entered). B is the Lean-faithful, smaller-surface candidate; its policing regime is part 410's (grh-class differential sweeps + `sub_cone` flip rc=1→rc=0 + `ext_cone` unchanged rc=0) before any landing.
+* **PLAN.md hazard law (measured the hard way)**: python `open(p,'w')` truncates the file *before* a UnicodeEncodeError can fire — validate `out.encode('utf-8')` first; `jj` snapshots the working copy on every command, so damaged state enters `@` — recovery is `jj restore --from <pre-damage rev> PLAN.md` (worked: 16,845 lines restored); double-escaped `\\uXXXX` in heredocs writes literal `\uXXXX` into the doc (108 repaired; surrogate-range codes `\uD800`-style intentionally kept — they are WTF-8 fixture documentation).
+* Gap tags zero; CI green at `7b8b286a`; publication HOLD unchanged; nothing landed; no measurement in flight; lock free.
+* **Next measured step (planned)**: prototype candidate B behind an env gate in the scratch tree (raise repl indices at the `step_head` beta so injected repls match the body world; exact shift to be *measured* per-frame from the V5SB pairs, not guessed), then police per part 410 before any landing.
+
+### Part 416 — C2: the 48-first-failure ring catches divergence #3's anatomy: every failure lives inside `Fintype.subsingleton`'s own check; the desynced spine is a home-indexed `Quot.lift`/`Multiset.Mem` chain spliced 3 slots short of the frame (06:2xZ)
+
+* **New instruments** (scratch `/tmp/opencode/scratch/p9c_cs4` only, verdict-neutral): a **KArg FAILURE RING** —
+  the first 48 fully-failing KArgs in chronological order, each with (n, k, m), the failed fn/arg/ta/dom/tf, the
+  **node provenance** (`B.node_frag` of fn and arg), the current declaration name (captured at `add_checked`/`add_block`),
+  and the enclosing infer-call root (captured at the KArg arm START — the recovery legs pollute it otherwise); plus a
+  **skew sweep** (`V5KS`): for the first and last recorded pair, test `is_def_eq (shift ta j) dom` and `is_def_eq ta
+  (shift dom j)` for j = 0..8; plus a **recursor-reduction log** (`V5IO`): every `iota_rec`/`flat_iota` invocation
+  during `Fintype.subsingleton` (name, motive/minor/param counts, elims, reduct). Baseline held in all instrumented
+  runs: **rc=1, `V5C fails=493`**, `kmax=3`. Evidence `/tmp/opencode/c2_census/pm13..pm21.err`.
+* **Every ring entry is inside the last decl**: all 48 recorded failures carry `decl=Fintype.subsingleton` — divergence
+  #3 is entirely a pathology of that one value check. Shape cycle (4,5)-deep: failures at (n=8,k=3,m=5), (n=7,k=2,m=5),
+  shallow (n=5,k=0); `c_deep≈1000`.
+* **Provenance is kernel-side**: every ring failure has `frag_fn=-1 frag_arg=-1` — the failing App nodes (e.g.
+  `Membership.mem #5`) are rebuilt by bean's substitution machinery, not export-born nodes.
+* **Skew sweeps are dead on both ends**: no uniform j in 0..8 aligns FIRST's or LAST's pair in either direction —
+  confirms part 413's retirement of a blanket lift *at the failure-pair level*, complementing part 414's frame-level result.
+* **`Membership.mem` telescope VERIFIED faithful**: bean's tf at the failure = `all x (outParam Sort) . all x Sort .
+  all x (Membership #1 #0) . all x #1 . all x #3 . Sort` — binder-for-binder identical to the export def
+  (line 27772, `hints: abbrev`, same telescope). The failure is NOT bean mis-typing the constant.
+* **Export decl map for the chain** (`/tmp/opencode/grh/sub_cone.ndjson`): `List.instMembership` def@28357;
+  `Multiset.Mem._proof_1` thm@99299; `Multiset.Mem` def@99315; `Finset.val` abbrev@99333; **`?68305.Fintype.subsingleton.match_1`
+  is DECLARED as an abbrev `def` at 114575** (type 823628: `all α . all motive . all motive_1 . all h_1:(∀ s₂, ∀ h₂, mem-prop) . motive (Fintype.mk …)`;
+  value 823643: a `Fintype.casesOn` chain over the Fintype structure) — corrects the earlier recorded belief that
+  match_1 was undeclared/bean-supplied. Its 4-binder telescope's mem-prop uses α-refs `#4/#5` at home depth 5-6 — legal at home.
+* **THE SPINE** (captured root of the first failure's infer call): `Quot.lift (List #4) <Setoid.r/List.isSetoid> Sort
+  (lam x (List #4) . ((mem #5 (List #5) List.instMembership) #0) #1) ((Multiset.Mem._proof_1 #4) #0) ((Finset.val #4) fe:(Finset #4))`.
+  Reading: every constant in the spine treats `#4` as α (`Finset.val #4`, `proof_1 #4`, `List #4`) — coherent only at the
+  export-home depth ≈ 5, but the descent evaluates at depth 8 (frame `ctx#0..#2 frag=-1` with home-indexed doms
+  `List #4`, `#5`, `#4` themselves) — **all free indices are uniformly 3 short = exactly k=3**. The home-indexed
+  fragment is a δ-unfolded `Finset.Mem`/`Multiset.Mem` body spliced into a frame that gained 3 kernel-made slots.
+* **Mechanism candidate (sharpened C2 target)**: bean's `ctx_bvar` lifts a stored entry by `k+1` — calibrated on the
+  assumption that entry k was pushed at its own home depth. Domains spliced from δ-unfolded def bodies (and FVars
+  opened from such telescopes) are HOME-indexed instead, so the calibration is off by exactly the kernel-slot count,
+  and every index in the spliced fragment inherits the skew. Increment-1 must re-anchor at the splice site
+  (delta-unfold/instantiate), not patch KArg's comparison legs (sweeps prove no uniform j exists).
+* **Mini-cone boundary**: `cone_min.py sub_cone.ndjson 99315` (Multiset.Mem closure, 4,249 records) passes BOTH
+  leanchecker (rc=0) and bean (rc=0) — the desync needs the `Fintype.subsingleton` descent context, not the defs alone.
+* `V5IO` log: during subsingleton's descent the reduced recursors are `Eq.rec` (bean-derived: motives=1 minors=0
+  params=2) applied to 6 elims — mostly STUCK (cap 90 exhausted before any match_1-arm event; match_1 flows as an
+  abbrev def through the delta arm, not the Recursor arm). `flat_iota`'s rule application `mk_apps rhs' (front @ …)`
+  (application, not binder substitution) is the remaining un-inspected splice path.
+* Gap tags zero; CI green at `7b8b286a`; publication HOLD unchanged; **nothing landed**; no stop condition touched;
+  no measurement in flight; shared lock free.
+* **Next measured step (planned)**: instrument the delta-unfold arm at `Finset.Mem`/`Multiset.Mem`/`Setoid` consts during
+  `Fintype.subsingleton` — dump (name, elims count at unfold, telescope lam count of the body, result head) to pin which
+  unfold splices a home-indexed fragment with a partially-consumed telescope; then design increment-1 at that site and
+  police per part 410 (grh-class differentials + sub_cone flip rc=1→rc=0 + ext_cone unchanged).
+### Part 415 — CORRECTION + the fish: with the binders properly *opened* (not stripped), bean's own `infer` rejects the **third `Fintype.mk` argument of its constructed `ta`** with `argument type mismatch`, while the same slot on the expected side is a hypothesis whose type bean infers as a Prop; the earlier “`infer` raises unbound de Bruijn index” was a **probe artifact** (04:0xZ)
+
+* **Correction of part 414's leaf claim.** The leaf probe first reached into `ta`/`dom` by *stripping* their two Pi
+  binders without substituting them. A subterm left open that way has indices relative to a context two binders
+  deeper than the ambient one, so `infer` at the ambient ctx legitimately reports `unbound de Bruijn index`: that
+  reading was an artifact of the probe, not a property of bean. **Law: to interrogate a subterm of an open term, open
+  the binders the way the checker does** — bean's own `decompose` arm `B.Pi (_, d1, b1) -> subst_bvar0 b1 (mk_fvar
+  (fresh_id ()) "e" d1)` — and only then peel/infer. Rebuilt that way (`/tmp/opencode/scratch/p9c_cs4`, run
+  `/tmp/opencode/c2_census/pm11.err`, verdict still `rc=1`, `V5C fails=493`), the probe is sound and answers.
+* **Sound leaf interrogation, bean side (`ta`).** Spine prefix probe over `ta`'s body, binders opened as rigid FVs:
+  * `Eq (Fintype #4)` infers to `∀ x : Fintype α, ∀ x : Fintype α, Sort` — fine;
+  * `Eq (Fintype #4) (Fintype.mk #4 #1 #0)` infers to `∀ x : Fintype α, Sort` — fine;
+  * `Eq (Fintype #4) (Fintype.mk #4 #1 #0) (Fintype.mk #4 fe:s <Eq.ndrec/of_eq_true transport chain>)` **raises
+    `Kernel.TypeError("argument type mismatch")`**.
+  So **bean's own inference cannot type the value bean constructed as `ta`**: the third `Eq` argument — the
+  `Fintype.mk` whose `complete` slot holds the transport chain — is rejected by bean's `KArg` rule. `is_prop` of
+  that argument is correspondingly false.
+* **Sound leaf interrogation, expected side (`dom`).** The same slot is `fe:(∀ x : #4, x ∈ s)`, a rigid
+  hypothesis; `infer` gives `(∀ x : #4, Membership.mem …)`, and **`is_prop (infer) = true`** — bean
+  *can* see the expected side as a proof of a proposition, i.e. PI-eligible. It is bean's own side that is opaque.
+* **Reading (the C2 target, sharpened).** The fatal `KArg` fails because bean's inferred argument type contains a
+  `Fintype.mk α s <chain>` that bean cannot *itself* type — the chain it substituted into the `complete`
+  slot is not, by bean's own `KArg` test, an inhabitant of the field's domain. Two consequences: (i) the comparison
+  can never reach a pair where proof irrelevance could fire (part 414's conclusion stands, but for this reason);
+  (ii) increment-1 belongs **one step earlier than the defeq check**: at the application where bean *built* that
+  result type — i.e. the `KArg` step that accepted (or mis-substituted) the transport chain into the `Fintype.mk`
+  `complete` slot during the inference of `a`'s body — and the suspect machinery is the `Eq.ndrec` abbrev
+  application / motive substitution, not `proof_irrel` and not the k-lift legs (measured dead in part 414).
+* **Next measured step (planned):** spine-probe *inside* that third argument (prefix-by-prefix over
+  `Fintype.mk fe:s <chain>` and over the chain's own `Eq.ndrec` spine) to name the exact argument that bean's `KArg`
+  rejects, and compare against the export ground truth already banked: `Eq.ndrec` is a **def with `hints: abbrev`**
+  at export line 3832 with binders `α, a, motive, m, b, h`; `Eq.rec` is not declared in the export (bean derives
+  it) and is applied to at most 6 args in the cone (79 sites); `of_eq_true` is `∀ p, (p = True) → p`.
+* Gap tags zero; CI green at `7b8b286a`; publication HOLD unchanged; **nothing landed**; no stop condition touched;
+  no measurement in flight; shared lock free. Scratch trees `p9c_cs3`/`p9c_cs4` remain diagnostic-only.
+### Part 414 — C2 root cause caught red-handed: bean's **`infer` raises `unbound de Bruijn index` on the export's `Eq.ndrec` transport chain**, so proof irrelevance silently declines at exactly the pair Lean settles by PI; the k-lift / export-home re-derivation family is measured dead at the fatal frame (post-mortem interrogation instrument, 03:3xZ)
+
+* **New instrument** (scratch `/tmp/opencode/scratch/p9c_cs4` = cs3 + two layers, verdict-neutral, NEVER lands):
+  (1) **defeq DESCENT trace** (`V5DD`) — every `is_def_eq` worklist event (entry, `lazy_delta` arm, `decompose`
+  arm, each fallback-arm attempt, `NOTDEF`), tagged with the attempt's pair, capped at 80k entries; (2) **POST-MORTEM
+  interrogation** (`V5PM`) — an `at_exit` block that runs *after* the verdict line is printed and the exit code is
+  fixed, fully guarded, so it cannot change the verdict: it snapshots the last failing frame (`ta0`, `dom0`, `a0`,
+  `ctx`), then runs phase-tagged comparison legs with their own isolated descent dumps, and finally interrogates the
+  leaf: peel the side terms, take the 3rd argument of each `Eq`/`Fintype.mk` spine, print it, whnf it, `infer` it and
+  test `is_prop`. Baseline held through every instrumented run: **`rc=1`, `V5C fails=493`** (`deep` 992–998 =
+  known cache noise), `/tmp/opencode/c2_census/{dd1,pm1..pm9}.err`.
+* **Descent shape at the fatal frame** (`dd1.err`, 17,957 events at ctx 5): bean *does* beta-reduce the `match_1`
+  motive redex, descends `Eq`-vs-`Eq` congruence, reaches the pair
+  `(Fintype.mk α s <transport chain>)` vs `(Fintype.mk α s <rigid hypothesis FVar>)`, then the leaf pair
+  `(<Eq.ndrec/of_eq_true transport chain>)` vs `<rigid hypothesis FVar>`, and dies in the fallback chain
+  `eta-lr → eta-rl → unit → pi → NOTDEF`. Along the way bean grinds desynchronized pairs that pair a
+  **Pi against a bare de Bruijn index** — `(∀ x : α, x ∈ s)` vs `#4`, `(Fintype #7)` vs `#7`,
+  `(∀ x, True)` vs `True`, `Eq Sort (∀ x, True) (∀ x, True)` vs `Eq Sort (∀ x, True) True` —
+  i.e. one side's telescope has more binders than the other's, so the peel pairs non-corresponding things.
+* **Leg measurements** (`pm5.err`–`pm9.err`, the fatal frame is `n=5 m=5 k=0`):
+  `ta-vs-home` (bean's inferred `ta` vs `shift(infer ctx_exp a, k)`) = **defeq in 2 pops**;
+  `ta-vs-dom` = NOT (37,402 pops); `home-vs-dom` = NOT (37,345); `ta-dom-lift` = NOT (37,285).
+  **Reading: the era-skew / k-lift / re-derive family (the two existing deep recovery legs) is measured dead for
+  divergence #3** — at this frame `k = 0`, `ctx_exp = ctx`, and bean's inference is self-consistent. The mismatch
+  is *inside the terms*, not in the anchoring.
+* **THE LEAF** (`pm9.err`): peel both sides past their two Pi binders and take the third `Eq`-argument, then the
+  third argument of that `Fintype.mk`:
+  * dom side: `arg33 = #0` (the hypothesis variable); `infer(#0) = (∀ x : #4, x ∈ s)` and
+    **`is_prop(infer(arg33)) = true`** — bean *does* recognize the expected side as a proof of a Prop.
+  * bean side (`ta`): `arg33 = Eq.ndrec (Finset #6) #3 (λ x. ∀ y, y ∈ …) #2 #1 (of_eq_true (Eq (Finset #6) …) (Eq.trans Sort … Iff …))`
+    (a 6-argument application of the export's **`Eq.ndrec`**, which the export declares as an `abbrev` **def**, line 3832);
+    **`infer(arg33)` raises `Kernel.TypeError("unbound de Bruijn index")`** and `is_prop(arg33) = false`;
+    yet `whnf(arg33)` succeeds (it unfolds the abbrev into an `Eq.rec …` application), so the *value* normalizes
+    fine — it is bean's **inference over the un-unfolded `Eq.ndrec` application** that leaves an index unbound.
+* **The C2 ruling:** `proof_irrel` computes `infer l` inside `try … with TypeError _ -> false`, so an inference
+  failure makes PI **silently decline** at precisely the pair where Lean's `is_def_eq_proof_irrel` fires (two proofs
+  of the same proposition). That is why bean grinds ~37k structural pairs (and why the desynchronized Pi-vs-index
+  pairs appear at all) instead of taking Lean's one-step shortcut. **Divergence #3 is therefore a concrete
+  inference defect — bean's `infer` on a fully-applied `Eq.ndrec` (export `abbrev`) application produces an
+  unbound de Bruijn index** (the "loose bvar0" pathology of part 404, now caught red-handed) — and PI is
+  innocent but *blinded* by it. Increment-1 target: the `Eq.ndrec`/`Eq.rec` telescope application in `infer`
+  (export ground truth: `Eq.ndrec` binders `α, a, motive, m, b, h` with a residual that applies the motive;
+  `Eq.rec` is not declared in the export and is bean-derived, applied up to 6 args in the cone).
+* **Instrument laws banked:** (1) a post-mortem `at_exit` probe may run inference/defeq because the verdict and exit
+  code are already fixed — but it must be fully guarded (an escaping exception in `at_exit` can change the exit
+  code) and **must snapshot the recorder refs first**: the legs' own KArg failures overwrite `g_ta`/`g_dom`/`g_a`
+  mid-probe (measured: a leg compared a *stale* `ta` until the snapshot was added); (2) `at_exit` in this scratch
+  tree binds `ctx` to the **first** failure frame — probe legs must bind `!g_ctx` explicitly (measured: a probe
+  that ran at the wrong frame made `infer` raise "expected a sort or function type"); (3) peel a *side* only after
+  `whnf` — a motive redex hides the `Eq` spine from `peel`.
+* Gap tags zero; CI green at `7b8b286a`; publication HOLD unchanged; **nothing landed**; no stop condition touched;
+  no measurement in flight; shared lock free.
+* **Next C2 move (planned, not yet done):** in scratch, reproduce the `Eq.ndrec` inference failure at micro scale
+  — dump bean's derived/lookup telescope for `Eq.ndrec` and `Eq.rec` (n_params/motive arity/residual) and compare
+  it against the export's declared `Eq.ndrec` record (line 3832, 6 binders, `hints: abbrev`) and against the 13
+  `Eq.rec` / 12 `Eq.ndrec` application arities measured in the cone; then design increment-1 as a *narrow* fix to
+  `infer`'s recursor-application substitution, policed (per part 410) by grh-class differential sweeps + `sub_cone`
+  + `ext_cone` (a C2 cure must flip `sub_cone` to `rc=0` and must not move `ext_cone`).
+### Part 413 — Attempt-id-tagged PI trace at the fatal site: all 19 ctx-5 PI calls *decline as notprop* (16 with `tl = Sort`, Lean-faithful), three log a `tl` that is a `Fintype.mk … <transport>` application; and **PI telemetry counts are NOT reproducible run-to-run** (bean's caches), only shapes are (03:0xZ)
+
+* **Instrument upgrade** (scratch `/tmp/opencode/scratch/p9c_cs3`, diagnostic only): every `proof_irrel`
+  invocation gets a monotone **attempt id** (`incr pi_id; let me = !pi_id`) recorded in all its log lines, and the
+  printer now emits all `ctx = 5` entries (60-entry budget) in **time order**. Baseline telemetry restored after
+  the ALT-probe revert (`fails=493 deep=996 PI att=3823`, `/tmp/opencode/c2_census/pib9.err`).
+* **What the site looks like** (`/tmp/opencode/c2_census/pib11.err`): 57 ctx-5 log entries = **19 PI calls**, and
+  **every one of them declines at the `notprop` test** — no `typefail`, no `raise`, no `typeok` at ctx 5. Their
+  pairs are the membership proposition `(∀ x : α, x ∈ s)` against `#4` (α), and 16 of 19 have
+  `tl = Sort`, i.e. bean computed the type of that proposition as `Prop` and (correctly, Lean-faithfully) refused
+  to treat a *proposition* as a proof. Three calls (ids 3397, 3674, 3811) log a `tl` that is instead a
+  **`Fintype.mk α s <transport>` / `Eq (Fintype α) …` application** — so bean's `infer` of the left side
+  of those pairs produced a **Fintype-instance term**, not a sort. That is either the inference bug itself (a type
+  value of the wrong shape) or an artifact of how one call's lines interleave; the next instrument settles it by
+  capturing the pair **once, immutably, per attempt id** and dumping the ctx slots for the anomalous ids.
+* **Measurement law (important, affects every future tally):** the same binary on the same input gives different
+  telemetry counts — `PI att` was 3823 and 3843 on two runs of a *bit-identical* binary (`pib9.err` vs
+  `pib10.err`), and `deep` wanders 996–1011 across runs, while `fails=493` and the **verdict `rc=1` stay
+  fixed**. bean's defeq memo/failure caches are hash-table-backed, so *counts* are run-to-run noise: **use exit
+  codes for verdicts and pair *shapes* (terms, paths, classes) for diagnosis; never quote a tallies delta as a
+  measurement unless it is a verdict or a shape.** (This also retires the idea of A/B-ing C2 on `fails`/`deep`
+  deltas: the candidate's `493 → 284` from part 411 is directionally real — a 43 % drop — but the precise
+  numbers are not reproducible.)
+* Gap tags zero; CI green at `7b8b286a` (confirmed again: latest run `completed/success`); publication HOLD
+  unchanged; **nothing landed**; no measurement in flight; shared lock free. Records: parts 411–413 described
+  locally at `@` (not pushed).
+* **Next C2 move (planned):** immutable per-attempt pair capture (`let pl = l and pr = r` at entry, logged in
+  every line of that attempt) + ctx-slot dump for the anomalous ids; if a `tl` really is a `Fintype.mk`
+  application where a sort is expected, the fix site is the codomain/result-type construction that feeds those
+  pairs, and increment-1 goes there.
+### Part 412 — No cone reduction is possible for #3 (the failing decl's dependency closure is the whole cone); export arity ground truth says every application in `Fintype.subsingleton`'s value is *fully applied at its declared arity* and the `∀ a, True` node is the export's own; and an in-failure-arm inference probe is NOT verdict-neutral (02:5xZ)
+
+* **Cone reduction attempt (negative result, useful):** a dependency closure from the failing record
+  (`thm Fintype.subsingleton`, export line 114981) — name-refs via `const.name` resolved through each record's
+  *name-defining* fields (`name`/`all`/ctor `name`+`induct`/rec `induct`), expr-refs via the `ie` table — keeps
+  **1,718 of 1,727 decl records** (114,648 of 114,981 lines). In Mathlib everything depends on everything, so
+  **there is no smaller honest export repro**: `sub_cone.ndjson` as it stands *is* the harness, and it is cheap
+  (bean `rc=1` in 2.8–3.7 s at the 4 GB cap). Two failed reduction variants are recorded so nobody retries
+  them blindly: dropping records whose `ie` id is referenced gives bean `declined: reference to undefined expr
+  id 145`; mapping name-ids by “any integer in a decl record→that decl” pulls the wrong declarations and
+  gives bean `rejected: unknown constant Add.add` (name maps must be built only from name-defining fields).
+  Scratch artifact: `/tmp/opencode/grh/sub_cone_min.ndjson` (not a fixture; nothing was added to the corpora).
+* **Export arity ground truth for the fatal proof** (every `const` application inside
+  `Fintype.subsingleton`'s value vs the declared Pi binders of the same constant):
+  `Eq.trans 6=6`, `congr 8=8`, `congrArg 6=6`, `forall_congr 4=4`, `of_eq_true 2=2`, `iff_self 1=1`,
+  `implies_true 1=1`, `Eq.ndrec` (declared 6), `Fintype.subsingleton._simp_3 3=3`,
+  `Fintype.subsingleton.match_1 4=4`, `Fintype.mk 3=3`, `Subsingleton.intro 2`. **No partial applications, no
+  arity mismatch** — so bean's argument *threading* is not off by arity anywhere in this proof, and the
+  `binderInfo` marks (`implicit`/`default`) line up with the export's explicit application order.
+* **The `∀ x, True` is the export's own term**, not a bean artifact: a `forallE` whose body is the const `True`
+  (export node 700209, line 114466, binder `a`, domain `bvar 6`) sits inside `Fintype.subsingleton`'s value.
+  So the fatal pairs of part 411 (`(∀ x, True)` vs `True`, `Eq Prop (∀ x, True) (∀ x, True)` vs
+  `Eq Prop (∀ x, True) True`) are bean comparing **two faithful export subterms in different roles** — the
+  defect is in *which* subterm bean's result-type computation places in which slot, not in decoding.
+* **Instrument law (learned the hard way):** a probe that runs `infer`/`is_def_eq` *inside the failure arm* of
+  `KArg` is **not verdict-neutral in its telemetry**: adding an ALT probe (“what would the Lean-faithful
+  spine-walk `pi_typeof` have produced for `a`, and is that defeq to `dom`?”) moved `sub_cone`'s tallies from
+  `fails=493 deep≈1000 PI att=3823` to `fails=1181 deep=2579` (rc unchanged at 1, because the probe mutates
+  shared defeq state — the PI open-frame stack, the failure caches, and the memos). The probe was reverted and
+  the baseline restored exactly (`fails=493 deep=996 PI att=3823`, byte-identical telemetry to the pre-probe
+  run, `/tmp/opencode/c2_census/pib9.err`). **Probes must only record data the checker already computed.**
+* **Instrument inventory (scratch `/tmp/opencode/scratch/p9c_cs3`, never lands):** census tallies + `BEAN_SHIFT_LAW`
+  switch + first/last failure frames + `V5D` divergence walk + `V5L` leak probe + `V5PI` outcome-classed PI trace
+  (4,000-entry sliding window) + `V5FB` fallback-arm trace at ctx 5 + `pi_typeof` candidate behind
+  `BEAN_PI_TYPEOF=1`. Evidence: `/tmp/opencode/c2_census/pib7.err` (PI+arms), `pib6.err` (4k window),
+  `pib9.err` (restored baseline), `pion2.err` (candidate ON).
+* Gap tags zero; CI green at `7b8b286a`; publication HOLD unchanged; **nothing landed**; no stop condition
+  touched; no measurement in flight, shared lock free.
+* **Next C2 move (planned, not yet done):** read-only trace of the fatal `KArg` result-type rule — record
+  `cod` (the codomain *before* `subst_bvar0 cod a`), `a`, and `res` for the failing application only, plus the
+  `V5D`-style path diff between `res` and `dom`: that pins *which* slot the export's `h₂` hypothesis lost to
+  the transport chain, which is the exact place increment-1 must go.
+### Part 411 — Proof-irrelevance telemetry at divergence #3's site: PI is attempted and *Lean-faithfully declines*; the fatal structural pairs are `(∀ x, True)` vs `True` and a membership proposition paired against `α` — so #3 is an inference-side defect, not a missing PI rule (02:2xZ)
+
+* **New instrument** (scratch `/tmp/opencode/scratch/p9c_cs3` = cs2 + three diagnostic layers, verdict-neutral,
+  NEVER lands): (i) **PI trace** — every `proof_irrel` attempt, outcome-classed (`cap` / `member` / `notprop` +
+  the computed `tl` / `raise:infer-l` / `raise:is-prop` / `raise:infer-r` / `raise:types` (with the TypeError
+  message) / `typefail` + the compared type pair), sliding window; (ii) **fallback-ARM trace** — the stuck pairs
+  at ctx 5 with the arm the `||` chain actually reaches (`eta-lr` / `eta-rl` / `unit` / `pi`), same evaluation
+  order as the chain it replaces; (iii) **CANDIDATE switch** `BEAN_PI_TYPEOF=1`: a `pi_typeof` spine walk that
+  mimics Lean's `inferType` (type_checker.cpp: `App` → `inferType fn`, whnf, if Pi then `instantiate1(cod, arg)`
+  — **Lean never validates the argument**) used only inside PI, with fallback to bean's `infer`.
+* **PI telemetry** (`sub_cone`, 4 GB, rc=1, 3.0 s, `/tmp/opencode/c2_census/pib7.err`): `att=3823
+  cap=0 mem=0 notprop=3058 raise=594 typeok=10 typefail=161`. Raise classes seen: `raise:infer-l "argument type
+  mismatch"` and `raise "unbound de Bruijn index"` — i.e. bean's *own inference* blows up inside PI on skewed
+  type values (the era-skew pathology of parts 38/13/21, now visible at PI granularity).
+* **Arm trace**: all 120 stuck pairs logged at ctx 5 reach the `pi` arm — eta-struct/unit_like never fire there.
+* **The ctx-5 timeline** (the `Fintype.subsingleton` region, newest triplets, `/tmp/opencode/c2_census/pib6.err`,
+  `pib7.err`): PI is attempted on the `Eq.rec (Finset α) motive h₁ …` transport vs the rigid hypothesis
+  `fe:(∀ x, x ∈ s)` (attempt logged), on `Fintype.mk α s <transport>` vs `Fintype.mk α s fe:h`, and on the
+  *proposition* pairs the real work dies on: `(∀ x, x ∈ s)` vs `#4` (α!), `(∀ x, True)` vs `True`, and
+  `Eq Prop (∀ x, True) (∀ x, True)` vs `Eq Prop (∀ x, True) True`. Every ctx-5 attempt **declines** at the
+  `is_prop (type-of-l)` test (`notprop`, `tl = Sort`) or raises — **no ctx-5 attempt ever reaches PI's
+  type-comparison stage** (`tltr` log points: zero at ctx 5).
+* **Reading (the C2 ruling this yields):** bean's PI *is* Lean-faithful at this site: for a pair of
+  *propositions* the rule must not fire (a Prop's type is `Sort 1`, not a Prop — firing would identify all
+  propositions), and for a `Fintype.mk` application the type is `Fintype α`, also not a Prop. What actually
+  kills the comparison are **structural pairs bean should never have to look at**: bean's inferred side contains
+  a `(∀ x, True)`-shaped membership proposition where Lean's expected side has `True`, and a membership
+  proposition gets *paired against `α`* — the signature of the mis-threaded `Membership`/`SetLike` class
+  telescope of part 410, not of a missing proof-irrelevance rule. **Divergence #3 is therefore an
+  inference/result-type-side defect (parts 409–410 stand), not a defeq-fallback-net gap.** Proof irrelevance
+  remains load-bearing (consistent with part 38's `GRH_PI_OFF` refutation) but is innocent here.
+* **Candidate measurement (`BEAN_PI_TYPEOF=1`, same binary A/B):** `sub_cone` law-off `rc=1` fails=493
+  deep=1006, PI raise=594 → law-on `rc=1` fails=284 deep=586, PI raise=96, `tofok=2214 fell=612`. So Lean's
+  "inferType does not validate arguments" is a **real bean-vs-Lean differential** (bean's `infer` raises
+  "argument type mismatch" where Lean's `inferType` just returns a type value) and the spine walk removes most
+  PI inference failures — **but it does not cure #3** (verdict unchanged at rc=1, same fatal site line 114981).
+  It is also an *acceptance-widening* change, so no landing talk: a full 227-pin sweep plus grh-class
+  differentials would be mandatory, and it is not currently a candidate cure.
+* **Instrument laws banked:** (1) defeq telemetry windows must be **≥ 4000 entries** on this file — the
+  `deep`-branch recovery (≈ 1000 KArg failures × 2 full comparisons) pushes the fatal attempt out of a
+  400-entry window; (2) a sliding window plus a content filter is not enough to reconstruct *nesting*: log-order
+  adjacency does not prove parent/child relation, so arm-classing (what the code actually reached) beats
+  inferring it from the sequence; (3) replacing `a || b || c` with stepped `let`-bindings is
+  verdict-neutral only if the evaluation order is preserved exactly (and it must be recorded as such).
+* Gap tags zero; CI green at `7b8b286a`; publication HOLD unchanged; **nothing landed**; no stop condition
+  touched. Carriers: none running, shared lock free.
+### Part 410 — Candidate law CLOSED (corpus A/B: one delta, direction `reject→timeout`, never an accept — retired); and the chronologically FIRST KArg failure is a different, much simpler site: bean applies a `Membership`-class telescope whose carrier binder is `outParam Sort` to a **Fintype-instance local** (01:2xZ)
+
+* **Census sweep verdicts** (both sweeps uncontended, same carrier): sweep A (instrument, law off) `rc=0`,
+  **227/227 pins match** — the instrument is verdict-neutral. Sweep B (`BEAN_SHIFT_LAW=1`) `rc=1` with exactly
+  **one delta**: `local/bad/perf/loop-unfolded-once-bad` `want=reject`, A `reject` (28.98 s / 739 872 kB), B
+  **timeout** (30.06 s) — a *timeout*, never an accept: no soundness violation, but the extra candidate probes
+  push a thin-lane fixture over its 30 s wall. Combined with part 406 (the candidate aligns 0 of 493 real
+  failures on `sub_cone`), **the uniform-lift candidate is retired**: useless where it matters, redundant where it
+  works, and measurably slow.
+* **Flagged for the owner (no action taken):** `loop-unfolded-once-bad` measured **28.98 s against the 30 s default
+  lane** in the uncontended sweep, vs 16.2–16.8 s in an idle box — it sits *at* the lane limit, which fully
+  explains the two CI `got=timeout` reds (both rescued by rerun). Every remedy (slow-ok retag, lane change, bean
+  perf work on an unsanctioned fixture) is owner-only, so nothing was done; recorded for the owner's decision.
+* **First-failure instrument result** (`p9c_cs2`, `c2_first.sh`, `rc=1`, `V5FIRST` recorded; `/tmp/opencode/c2_census/c2_first.err`):
+  the chronologically first KArg failure (`n=8 m=5 k=3`, ctx: three kernel-made artifact slots `frag=-1`
+  (`List #4`, `#5`, `#4`) above five export-born slots) is a *head-level* mismatch, not a chain problem:
+  ```
+  tf  = (all x <outParam Sort> . (all x Sort . (all x ((Membership #1) #0) . (all x #1 . (all x #3 . Sort)))))
+  a   = #5            (a local whose type is Fintype #1 — a Fintype-instance local)
+  ta  = (Fintype #7)      dom = (outParam Sort)
+  V5D FIRST ta-vs-dom:  /f : Fintype =/= outParam ; /a : #7 =/= Sort
+  ```
+  `tf` is exactly the 5-binder `Membership`-class telescope part 401 saw (`kfun-raw#1`): its first binder
+  domain is the `outParam`-marked **carrier** type, and bean feeds it a `Fintype` instance instead of the carrier.
+  So bean's instance-application normalization mis-threads the `Membership`/`SetLike` class arguments at this
+  site; it is recovered by the guards (it never reaches the top) but it is where the trouble starts, and the
+  `match_1`/`Fintype.mk` chain failure (parts 406–409) is downstream of this same region.
+  With the candidate lift the head mismatch is unchanged (`Fintye/=outParam`) — consistent with the refutation.
+* **Design direction for C2 increment-1** (still scratch-only, no landing, no stop condition touched): look at how
+  bean applies *class* functions whose Pi domains are `outParam`-marked (the carrier arguments are not to be
+  supplied by the instance application) — i.e. the `outParam` transparency + implicit-argument accounting on the
+  instance-application path — and re-measure `sub_cone` (2.8 s repro) plus the grh-class differential sweeps,
+  since the 227-pin gate cannot police this region (part 408).
+### Part 409 — The export's proof anatomy: the `h₁` body bean must type is a *nested* `match_1` application, and the chain bean's inferred type carries is NOT in the export's argument at all — bean builds it (01:2xZ)
+
+* **Static walk of the export with paths** (`sub_cone.ndjson`, id→line map is 1:1 and unique: 101 626 expr ids,
+  no duplicates, max 823981; `ie` is the interned-expr id, `in`/`il` intern names/levels):
+  * `BODY` (= export 823974, the body of `h₁ = fun s₁ h₁ → BODY`) = `Fintype.subsingleton.match_1 BVAR#4 (motive) BVAR#2 (lam s₂ …)` —
+    a **four-argument application of `match_1`**, i.e. the proof of `h₁` recursively uses the same match motive.
+  * the **motive** (`BODY/a1`) body = `Eq (Fintype …) (Fintype.mk BVAR#5 BVAR#2 BVAR#1) BVAR#0` — the fixed lhs
+    instance, all arguments plain bvars;
+  * the **4th argument** (`BODY/a3` = `lam s₂ . lam … . BODY2`), i.e. the very term bean must type, unfolds into
+    `of_eq_true`, `Eq.trans` (×3), `Fintype.subsingleton._simp_3`, `forall_congr`, `congr` (8 args), `congrArg`,
+    `Iff` (×4) — and **contains no `Fintype.mk` application anywhere**.
+* **Therefore** the `Fintype.mk α s′ <chain>` that appears in bean's inferred type (parts 406–408) is a term
+  **bean itself constructed** — it is not present in the export's argument term. That pins the defect to bean's
+  *result-type computation* (the codomain substitution / declaration-unfolding path), not to term decoding, not to
+  the export data. Combined with the census (deep branch unused by the 227 pins), the patch site is the KArg
+  result-type rule region (kernel.ml:701–734 + 734 `subst_bvar0 cod a`) with the grh-class corpora as the real
+  safety net.
+* **New instrument, built and queued:** scratch `/tmp/opencode/scratch/p9c_cs2` = the `p9c_cs1` instrument with the
+  fatal-frame recorder switched from “last failure” to “chronologically FIRST failure” (`V5FIRST` + `V5D` walk on
+  it): the first TypeError raised is the innermost divergence, while the last one is only what reached the top.
+  `c2_first.sh` waits for `CENSUS_DONE` and the shared lock before running it (4 GB / 600 s). Carrier law re-used:
+  never edit or rebuild a scratch tree while corpcheck is executing binaries out of its `_build` — copy it
+  (`p9c_cs1 → p9c_cs2`) and build the copy.
+* Census sweep state: sweep A complete and verdict-neutral (227/227, `fails=9 deep=0` corpus-wide — part 408);
+  sweep B (`BEAN_SHIFT_LAW=1`) still running under the carrier lock; its flip count is pending, and the candidate
+  law is already known not to cure `sub_cone`. Gap tags zero; CI green; publication HOLD unchanged; nothing landed.
+### Part 408 — Export ground truth for divergence #3 (the failing application decoded from `sub_cone.ndjson`) + full-corpus KArg census: the deep recovery branch runs ZERO times on the 227 pins, so the corpus gate cannot police a KArg-path change (01:0xZ)
+
+* **Export decode** (static, `lean4export` 3.1.0 NDJSON; `{"ie": id}` back-references, so every reference
+  resolves to a line in the file; names via the `in`/`str` prefix table). Line 114981 (the record bean names
+  in the error) is the LAST line: `thm Fintype.subsingleton`, `type = ∀ α : Sort u, Subsingleton (Fintype α)`,
+  `value = fun α => Subsingleton.intro (Fintype α) (fun (x : Fintype α) (y : Fintype α) => …)` — the theorem says
+  any two `Fintype α` instances are equal. The proof body applies
+  `Fintype.subsingleton.match_1` (the equation-compiler motive, a `def` at export line 114575) as
+  `((match_1 α) (lam motive-body) x)` and then supplies the FOURTH explicit argument
+  `h_1 = fun (s : Finset α) (h : ∀ x′, x′ ∈ s) => BODY` (export node 823976). match_1's declared type:
+  `∀ α, ∀ motive : Fintype α → Sort 0, ∀ x : Fintype α, ∀ h_1 : ∀ s h, motive (Fintype.mk α s h), motive x`.
+  So bean's `dom` (the expected `h_1` type) is FAITHFUL: `Finset α → (∀x′, x′ ∈ s) → Eq (Fintype α) (Fintype.mk α s h) (Fintype.mk α s′ h′)`
+  — and bean's `ta` differs from it only in `h′` → `G`, i.e. **bean's inference of the body `BODY` returns an
+  `Eq` whose rhs instance carries the concrete simp transport chain instead of the bound `h′`** (part 407
+  confirmed, now against the export's own declaration).
+* **LEAK probe** (added to the scratch instrument: record the first applications where the result type carries
+  a chain constant (`of_eq_true` / `Eq.ndrec` / `_simp_`) that the codomain did not carry): 5 hits on sub_cone
+  — `WellFounded.Nat.fix.go/._proof_1/Eq.ndrec eager` (the well-founded Nat arithmetic region),
+  `GetElem?`/`List` and `Lean.Omega.IntList` regions, a `List`/`Exists`/`hAppend` region, and **leak#4 in the
+  `Finset`/`Membership` region**, whose codomain already contains `Fintype.mk … <chain>` one application
+  further out. Caveat banked: the probe's walk is depth-bounded (`has_chain 10`), so a redex contraction can
+  lift a subterm into the window and fake a hit; the honest reading is “chain-carrying types already exist
+  several applications before the fatal one”, so the injection point is upstream of the `match_1` application.
+* **Full-corpus KArg census** (`census_sweep.sh` sweep A, 4 GB-class lanes, uncontended): 227/227 verdicts match
+  the pins (`verdict mismatches: 0` — the instrument is verdict-neutral corpus-wide), and corpus-wide
+  `fails=9, deep=0, cand_ok=0, cand_abort=0`. The 9 hits are all `bad/*` fixtures (nat-rec-rules, rec-missing-ih,
+  proj-of-prop, nat-log2-not-native-bad, nested-rec-hijack, open-term-cache-context, rec-rule-proof-irrel(+nested),
+  rec-rule-wrong-arg), each a single failure, and **`deep=0` everywhere: the `k > 0 && m >= 2` deep branch — the
+  lift/re-derive machinery of divergence #2 — never executes on the 227 pins**. No good fixture ever benefits
+  from a rescued KArg check. sub_cone by contrast: `fails=493`, `deep≈1000`.
+* **Consequence for C2 planning (planning fact, not a ruling):** the 227-pin gate gives almost no coverage of the
+  KArg recovery region. A C2 patch there must therefore be policed by the grh-class differential runs (mean/bean
+  sweeps over Sernau grh / grh-compact, plus `sub_cone`) in addition to the standard gate — the gate alone cannot
+  prove verdict-neutrality for that region. Sweep B (`BEAN_SHIFT_LAW=1` ledger) is still running; its flip count
+  closes the candidate-law question.
+* Instrument inventory: scratch `/tmp/opencode/scratch/p9c_cs1` (census + `BEAN_SHIFT_LAW` switch + `V5F` fatal
+  dump + `V5D` divergence walk + `V5L` leak probe + corpcheck ledger passthrough); evidence
+  `/tmp/opencode/c2_fatal4.txt`, `/tmp/opencode/c2_census/sc_leak4.err`, `/tmp/opencode/c2_census/ledger_off.tsv`.
+  Gap tags zero; CI green; publication HOLD unchanged; nothing landed.
+### Part 407 — C2 term-level dissection of the fatal divergence: bean's inferred Pi does NOT use its own binder where the expected Pi does — the two sides agree on every symbol except ONE argument slot, `G` (the simp transport chain) vs `#0` (the bound membership hypothesis) (00:1xZ)
+
+* **Static dissection** (zero cost: the fatal dump is a complete term dump; parsed with a s-expression
+  reader over `V5F ta` / `V5F dom`, `/tmp/opencode/c2_fatal4.txt`). Both sides are three-binder Pis with
+  IDENTICAL first two binders (`Finset α`, then `all x #5 . mem-prop`). Their bodies:
+  * expected (`dom`, beta-redex as stored): `(fun x : Fintype #6 => Eq (Fintype #7) (Fintype.mk #7 #4 #3) x)
+    (Fintype.mk #6 #1 #0)` — after beta (`#7→#6`, `#4→#3`, `#3→#2`) this is exactly
+    `Eq (Fintype #6) (Fintype.mk #6 #3 #2) (Fintype.mk #6 #1 #0)`;
+  * bean's inference (`ta`): `Eq (Fintype #6) (Fintype.mk #6 #3 #2) (Fintype.mk #6 #1 G)` where
+    `G = (Eq.ndrec (Finset #6) #3 (lam x (Finset #6) . all x #7 . mem-prop) #2 #1) (of_eq_true …) (Eq.trans …)
+    (forall_congr …) (congr …) (congrArg …) (eq_true …) (iff_self …) (implies_true …)` — verbatim the
+    tail spine of the argument term `a` itself (`_private.Mathlib.….Fintype.subsingleton._simp_3` region).
+* **So the divergence is one slot of `Fintype.mk`'s third field** (the `Fintype.mk α inst p` membership
+  proof): the expected Pi's slot is filled by **its own bound hypothesis `#0`**; bean's inferred Pi fills the
+  same slot with the **concrete simp chain that appears in the argument term**, i.e. bean's `infer` inlined an
+  argument where the exported function type keeps the binder. Everything else — `Eq`, both `Fintype` heads,
+  the first two `mk` arguments — is identical symbol-for-symbol. That is why 295→493 guarded re-derivations
+  all fail: no lift or re-derivation can turn a closed chain back into a bound variable.
+* **No soundness escape hatch:** `Fintype α : Type`, not `Prop`, so proof irrelevance cannot identify `G` with
+  `#0`, and the two are head-different (Const-spine vs BVar). The reject is *honest for the terms bean
+  built*; the bug is in what bean built. `cand_abort=0` across the whole run also proves the instrumented
+  probe is safe (no OOM/stack blow-ups), and confirms divergence #3 is NOT an index-regime, not a
+  Quot-scoping, and not a universe defect (parts 404/405 demoted).
+* **Next diagnostic (static + cheap, repro is 2.78 s):** read the export records around line 114981 of
+  `/tmp/opencode/grh/sub_cone.ndjson` for the applied function and the argument: what type does the export
+  RECORD for them (a FVar's embedded type, an application record, a `let`)? bean's `tf` (the function's
+  inferred Pi, whose third-binder body is an unevaluated beta-redex) is a bean reconstruction; comparing the
+  reconstruction against the record tells us whether bean's *decoding* of the exported type produced the
+  `#0`-shaped Pi (and inference then produced `G`), or whether inference is the wrong side. Then the
+  increment-1 patch site is decided: motive application / `subst_bvar0 cod a` in the KArg result-type rule
+  (kernel.ml:734 region) vs the export-type reconstruction (`as_pi` at 701–734).
+* Census sweep carrier `census_sweep.sh` is window-polling (owner-side load 10–12 all night; avail 8 GB).
+  ConLeche (attempt 4) honestly aborted: the 24 GB VA window never opened. Gap tags zero; CI green;
+  publication HOLD unchanged.
+### Part 406 — C2 candidate law MEASURED AND REFUTED at the fatal site; the divergence is ONE argument position inside `Fintype.mk` (the membership-proof field), and the fatal frame has k=0 (no artifact slots at all) — new target: the `Eq.rec`/`Eq.ndrec` motive-instantiation path (00:0xZ)
+
+* **Instrument:** scratch `/tmp/opencode/scratch/p9c_cs1` = main `7b8b286a` + (a) a census tally of every
+  KArg failure (`V5C fails/deep/cand_ok/cand_abort/kmax/msum/law`), (b) an env switch `BEAN_SHIFT_LAW=1`
+  that lets the candidate law join the recovery disjunction — **one binary, two modes**, so the A/B delta
+  is attributable to the law alone, (c) a fatal-site dump (`V5F`: the last failing frame's full context with
+  `frag` tags, `tf`, `a`, `ta`, `dom`; `V5D`: a parallel walk listing where `ta` and `dom` first disagree),
+  (d) a scratch-only corpcheck patch that carries the `V5C` tally into the ledger 7th column (verdict
+  determination untouched — still wait4-exit-code-only). Sanity rows: instrument verdicts match pins on
+  `good/init-prelude` (rc=0), `bad/bugs/constlevels` (rc=1), `local/bad/perf/loop-unfolded-once-bad` (rc=1)
+  in BOTH modes.
+* **Measured verdicts on `sub_cone` (4 GB / 600 s envelope, actual 2.78 s — the repro is CHEAP):**
+  census mode `rc=1` with `fails=493 deep=1009 cand_ok=0 cand_abort=0 kmax=3 msum=5045`;
+  law mode `rc=1` with `cand_ok=102` and **fails unchanged at 493**. Reading: the candidate
+  `is_def_eq (shift_bvars ta k) dom` aligns **nothing** at any *actual* failure (cand_ok=0 across the 493),
+  and the 102 times it does align are already covered by the existing `rederived` leg — so the uniform
+  lift is both useless where it matters and redundant where it works. **The part-405 candidate is dead as
+  a cure** (and sub_cone still rejects under it: rc=1 both modes).
+* **The fatal frame, at last** (`/tmp/opencode/c2_fatal4.txt`): `n=5 m=5 k=0` (lastk=3 — artifacts appear
+  only in *earlier, non-fatal* frames). All five ctx slots are export-born (`frag=1`), innermost-first:
+  a mem-Pi `all x #3 . mem #4 (Finset #4) …`, `Finset #2`, `Fintype #1`, `Fintype #0`, `Sort` — i.e.
+  α : Sort, two `Fintype α` instances, `s : Finset α`, and a membership-proof binder. At the fatal
+  application `ta` (bean's inferred type of the argument — the `Fintype.subsingleton._simp_3` proof lambda)
+  and `dom` (the expected domain, extracted from `tf`, whose third-binder body is a beta-redex
+  `(fun x => Eq (Fintype …) … x) (Fintype.mk …)`) agree on everything except **two positions**, and only
+  one is substantive after whnf:
+  `V5D /cod/cod/f  : ((Eq (Fintype …)) ((Fintype.mk …) #2))  =/=  (lam x (Fintype #6) . …)` — an
+  application vs a beta-redex (resolved by whnf: dom reduces to the same `Eq (Fintype α) (mk α … …)`
+  shape, term-for-term identical in the first two `Eq` arguments) — and the real one,
+  `V5D /cod/cod/a/a : (Fintype.mk … #1) <G>  =/=  #0`: bean's rhs instance carries **`<G>`**, the giant simp
+  transport chain (`Eq.rec` → `Eq.ndrec (Finset …)` → `of_eq_true` → `Eq.trans` → `forall_congr` →
+  `congr` → `_private.Mathlib.Data.Fintype.Defs.0.Fintype.subsingleton._simp_3`), where the expected type
+  carries the **raw local hypothesis `#0`**. `Fintype.mk α inst p` is a `Type`-valued structure instance (not
+  a Prop), so proof-irrelevance cannot paper over `p = <G>` vs `p = #0`: bean *transported* the
+  membership-proof field where Lean keeps the local — a **motive-instantiation** defect on the `Eq` recursor
+  family, consistent with part 404's `loose=[0]` dangling index (the same transported term, seen from whnf).
+* **Hypothesis bookkeeping:** part 405's “home-vs-frame index regime” is now demoted: it describes earlier
+  guarded frames (where artifacts push k up to 3), NOT the fatal site (k=0 → both existing recovery legs are
+  skipped by their own `k > 0 && m >= 2` shape test). Part 404's “Quot.lift eager-delta scoping” is likewise
+  a downstream symptom. **C2 increment-1 target is the `Eq.rec`/`Eq.ndrec` motive application** (kernel
+  recursor-iota / `infer` of `Eq`-family applications), not index regimes, not `outParam` transparency, not
+  universe rules. Repro cost 2.78 s / well under 4 GB means the loop is fast: instrument, patch, re-run.
+* **Census sweep queued:** `census_sweep.sh` (window-gated: load1 < 6 and avail ≥ 6 GB; owner-side load
+  10–12 all evening, so it polls) runs the 227 pins twice through the instrument with `--ledger` outputs
+  (`/tmp/opencode/c2_census/ledger_off.tsv`, `ledger_on.tsv`) — per-fixture KArg-failure exposure plus the
+  flip check. Rows `censussweep`, marker `CENSUS_DONE`.
+* **Two carrier laws re-earned the hard way:** `cmd 2>&1 | tr` reports **tr**'s exit status, not the
+  checker's — never put a pipe between a verdict-producing binary and `$?`; and `/usr/bin/time -f %kB`
+  printed `peak=0B` on the non-zero-exit runs (peak data unusable there; corpcheck's wait4 rusage remains
+  the only trustworthy peak source).
+### Part 405 — CI closed: P9b landing COMPLETE at `7b8b286a` (attempt-2 success; variance recorded 2nd time); C2 mechanism identified with hard numbers: the FVar's embedded type is export-home-indexed while the frame is artifact-deeper — a two-indexing-regimes clash — and BOTH existing recovery legs fail for structural reasons (23:1xZ)
+
+* **CI:** run 49164321159 attempt 2 = `completed / success` (`CI_LAND4` rows). Both CI reds on
+  `loop-unfolded-once-bad` (bean-only, bean binary timing-identical locally at 16.2–16.8 s) were rescued
+  by rerun — recorded as runner variance, twice, with measurements. Deterministic-red branch not triggered;
+  no STOP-AND-ASK. **P9b landing is fully closed.**
+* **probe4 (`a-head-ty` dump):** the failing argument `a = (e #0)` heads the FVar `e`, whose embedded type is
+  `all x<#4>. mem #5 (Finset #5) (instMembership (Finset #5) #5 (Finset.instSetLike #5)) fe #0` — indices
+  relative to `e`'s **export home** (m=5). The frame ctx has 2 kernel-made artifact slots pushed
+  (`frag=[-1,-1,1,1,1,1,1]`, k=2), where `dom` (extracted from the export Pi at frame depth) speaks frame
+  indices (`#6`). `is_def_eq ta dom` therefore compares the same Lean local in two indexing regimes
+  (#4 vs #6) and fails. whnf(ta)'s `Quot.lift` expansion with `loose=[0]` (part 404) is the downstream
+  symptom: the mismatched indices get baked into the unfolded term.
+* **Why both recovery legs fail structurally (kernel.ml:725–728):** `lifted ()` shifts the WRONG side
+  (`dom` #6 → #8; the correct lift is `ta` #4 → #6) — its law assumes `ta` is frame-indexed, which is
+  exactly what is false here. `rederived ()` re-derives `infer env ctx_exp a` at export home — but `a`
+  itself contains frame-only bvars (`#0` = an ARTIFACT binder): `a` cannot be lowered to export home, and
+  re-infer just returns the same stale FVar type (infer's FVar arm, kernel.ml:680, returns the embedded ty
+  verbatim, unlifted).
+* **C2 increment-1 design (within the owner-authorized lazy-open scope, Q5):** the FVar arm is the root:
+  an FVar's embedded type must be raised from its binder home to the current ctx depth **before use**
+  (Lean's absolute-FVar discipline). Candidate increment shape: make the FVar arm (or the KArg recovery)
+  index-aware using machinery the kernel already has (`node_frag`, export-position maps — the instrument's
+  `map` came from kernel data, not magic). FIRST next step is a MEASURED CENSUS, not a landing: a
+  diagnostic scratch variant that additionally evaluates `is_def_eq (shift ta k) dom` per failure
+  (log-only, verdict unchanged) and counts would-be flips across the full 227-pin corpus — the census
+  proves verdict-neutrality (or exposes over-shift risk from mixed-index terms: `a`'s frame-indexed `#0`
+  substituted into home-indexed bodies) before any real-law proposal. Semantic trade-off guard: if the
+  census shows a soundness-ambiguous class, STOP-AND-ASK with the numbers.
+* Queue: `conleche4` window cap reached — expect its honest abort row shortly (owner-side
+  `strata-host` kept avail at 7–8 GB all evening). Crowbar campaigns tonight: 3x clean. CI green; gap tags
+  zero; publication HOLD unchanged.
+
+### Part 404 — C2 fatal frame finally captured (sliding-window recorder, 200 frames): the false reject is an eager-delta scoping bug through Finset's Quot.lift machinery — bean's whnf leaves a LOOSE bvar0, breaking every alignment law downstream (22:4xZ)
+
+* **Instrument fix:** the 40-frame cap meant the fatal frame was never recorded (speculative guarded
+  failures filled the window). `p9c_c2` recorder is now a sliding 200-window (always keeps the newest)
+  and `kfun_raws` a 40-ring. probe3: `rc=1`, 200 frames + 40 raws — **frame#0 = the real one**
+  (`/tmp/opencode/c2_fatal3.txt`).
+* **Fatal frame #0** (`ctx=7 m=5 k=2 C1=false loose=[0]`): `tf` = a ONE-binder Pi whose domain is a
+  `Membership.mem (Finset #6)…` application expression; `a = (fe #0)`; `ta` and `dom` have IDENTICAL
+  shape at depths #4 vs #6 (the k=2 export-home gap); but `whnf(ta)` and `whnf(dom)` expand through
+  **`Quot.lift (List …) (Setoid.r/isSetoid) … (Multiset.Mem._proof_1 …) (Finset.val …)`** —
+  `Finset.mem` delta-unfolds through the quotient construction — and the recorder flags
+  **`loose=[0]`**: bean's unfolded terms contain a dangling bvar0 (a local index referring outside its
+  own scope). `loose_indices` computed non-empty on the failing side: bean itself produced an ill-scoped
+  term during eager delta, so `is_def_eq` compares structurally-misaligned indices and no lift/re-derive
+  can repair it (C1=false → recovery short-circuit did not even help).
+* **C2 increment-1 design target, now precise:** kill the EAGER unfold on the KArg comparison path for
+  this class — compare `ta` vs `dom` at the `Membership.mem`/`Finset`/instance level (delta-free
+  whnf_core first; the `lazy_delta` machinery already exists at kernel.ml:224-226 but the KArg path
+  reaches the Quot.lift expansion anyway), and/or fix the scoping law for `_proof_`-field applications
+  crossing quotient binder boundaries (the `Multiset.Mem._proof_1` / `Finset.val` pair). Verdict-neutral
+  everywhere else is the hard constraint; the 227-pin zero-flip law will police it.
+* **CI attempt 2** on the P9b head still running (`ciwatch4`, rows `CI_LAND4`). `conleche4` will
+  hard-abort honestly at its window cap (~23:1xZ) since owner-side `strata-host` keeps avail at 7–8 GB
+  all evening. crowbar campaigns clean tonight (3x rc=0 findings=0).
+
+### Part 403 — CI red again on the same known-variance fixture at the P9b head; measurement rules out a bean slowdown (new-head bean: 16.25/16.39 s, exit 1, unchanged from 16.7–16.8 s); rerun attempt 2 launched with watcher; crowbar campaign tonight completed clean (rc=0, findings=0); 12-raw census saved for C2 static analysis (22:0xZ)
+
+* **CI 49164321159 (head `7b8b286a`): one failure again** — `local/bad/perf/loop-unfolded-once-bad
+  expected=reject got=timeout` (the M3d-attempt-1 fixture; every other perf row in-lane: fueled-chain
+  accept 247 s, deep-n36/pair-n21 in-lane timeouts). **Slowdown hypothesis tested and rejected:** on the
+  quiet box the new-head bean runs the fixture at 16.25/16.39 s, exit 1 — statistically identical to
+  the pre-P9b 16.7–16.8 s. The WTF-8/guard changes cost nothing in the scan path.
+* **Action:** `gh run rerun 49164321159 --failed` + `ciwatch4.sh` (rows `CI_LAND4`). Protocol stands:
+  green → recorded variance (2nd instance), P9b stays landed. Deterministic same-fixture red →
+  **STOP-AND-ASK** (bean sits near the 30 s lane on CI hardware; every remedy — slow-ok retag, lane
+  change, bean perf work on an unsanctioned fixture — is owner-only).
+* **P5 crowbar:** `crowbar_q3` completed — tonight's campaign `rc=0 findings=0` (3rd consecutive
+  clean differential campaign; no new bean↔lean counterexamples). Attempt 1's refusal honestly recorded.
+* **C2 census saved:** all 12 kfun-raws verbatim in `/tmp/opencode/c2_analysis_raws.txt`. Raw#0 (the
+  fatal application's function, before `as_pi`): `all x<#4>. (((((Membership.mem… (Finset #5)) (SetLike.instMembership
+  (Finset #5) #5) (Finset.instSet…` — reconciled with frame#0: binder domain `#4` whnf's (through the
+  local definition chain) to `outParam(Sort(S u3))`, which is what the frame prints as `dom`; the
+  argument (`#5`, ta = `Fintype #7`) is a Fintype-instance local arriving where the SetLike/Membership
+  chain expects a type-carrier — mis-threaded instantiation on the instance-application path. Raw#2/4/
+  5/6/7/11 also expose a `Setoid`/`List` region of the same proof spine (the `Fintype` completeness
+  machinery). Next: static walk of bean's instance-application code against these telescopes, then
+  increment-1 design in scratch.
+
+### Part 402 — **P9b LANDED**: main = `7b8b286a2073ce5ab19122051171abade447f0c7` (five legs green, CI 49164321159 watched); kfun-raw ring probe pins the real #3 application: `Membership.mem` over `Finset` via `SetLike.instMembership` with the spurious outParam binder on the SetLike/Set carrier; two carrier laws banked (gh JSON field sets differ per subcommand; REFUSING-grep must use row-deltas) (21:3xZ)
+
+* **Landing verdict rows:** `p9bland corp rc=0` (load 6.41; tails show in-lane pins incl.
+  magma-list-pair-n21 `got=timeout 600.16s peak=2919324kB` in its slow lane — match), `ocamlopt rc=0`,
+  `loc rc=0` (k+b 1,458, k+m 1,600), `jj rc=0`, remote main = `7b8b286a2073...` confirmed. CI run
+  49164321159 in progress; `ciwatch3.sh` polls to completion (`CI_LAND3 ...`). The land carrier's CI
+  lookup failed because **`gh run list --json` on this gh has no `headOid`** — lookup law: probe the
+  JSON field set per subcommand before scripting it.
+* **crowbar_q2 flaw:** its `grep -q REFUSING` matched historical rows in the cumulative
+  `crowbar/rows.tsv`, exiting after the first load-refusal (21:2xZ, load 4.0). Fixed in `crowbar_q3.sh`
+  (ROW-DELTA assessment, 6 attempts, 900 s spacing; attempt 1 already refused — owner-side load, honest).
+* **p9c_c2 instrumented probe (scratch = new main + v5b hooks + new kfun-raw ring: last 12 raw `tf`
+  values at KFun time, rendered at exit):** sub_cone `rc=1` with 12 raws. **`kfun-raw#0`** (the failing
+  application itself): `all x<#4>. (((((Membership.mem<u3,u3> #5) (Finset<u3> #5)) ((SetLike.instMembership<u3,u3>
+  (Finset<u3> #5)) #5) (Finset.instSet…)))` — the crash is bean checking `Membership.mem` applied over
+  `Finset` through `SetLike.instMembership` (the SetLike/Set carrier chain), not the Eq spine directly.
+  `kfun-raw#1` = the mis-reconstructed Pi from part 401 (outParam(Sort) ; Sort ; Membership…) — i.e. those
+  spurious binders are **`@Membership.mem`'s own telescope** (outParam-carrier α, s, inst, a, b) seen at
+  the point where bean's class-field application chain mis-threads which local feeds which slot
+  (`ta = Fintype #7` — a Fintype-instance local landing in a Set-carrier slot). C2 increment-1 now has
+  its precise target: the SetLike/Membership instance-application instantiation path.
+* Sequence position: P9b **landed** (pending CI verdict); next: P9c C2 increment-1 scratch against this
+  pinned site; P9d M4b slice bar; P9e claims/re-pinning + publication STOP-AND-ASK; deep-n21 after.
 
 ### Part 401 — C2 census: 40 frames, 3 distinct shapes; value spine re-decodes to an Eq application (`Eq.{u26} (Fintype a) inst✝…`), and bean's post-application Pi is NOT the substituted `Fintype a -> Fintype a -> Prop` — the defect localizes to bean's binder substitution/reconstruction, not to inferType alone (analysis-only tick; landing sweep still running) (21:1xZ)
 

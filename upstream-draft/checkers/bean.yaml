@@ -1,31 +1,55 @@
 # DRAFT — upstream submission candidate for lean-kernel-arena (checkers/bean.yaml).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md); owner gate 2026-12-10 holds
 # submission until the purity conversions land (PLAN part 291).
-# Refreshed 2026-12-12 at `main`'s landed head ae27ea119fe8 (P-5d bean Nat tail-purity, PLAN part 339; CI
+# Refreshed 2026-12-14 at `main`'s landed head 5b2751cdd6ff (P9c: cure of divergence #3 — whnf-beta world
+# alignment at the beta steps of hybrid frames only, PLAN part 419; CI 49274098373 GREEN with corpcheck
+# 227/227 + locgate GREEN on-runner; atop the P9d M3 last-use eviction landings, PLAN parts 366+, and the
+# P9b/P8/P-5 chain below). Footprint at THIS rev: kernel 1,300 raw / 938 code-only; bean tier 695 raw / 537
+# code-only (kernel+bean 1,995 raw / 1,475 code-only); mean footprint 2,164 raw / 1,617 code-only — locgate
+# GREEN against the walls 1,550/760/2,000/2,000 on the code-only metric (raw reported; owner ruling
+# 2026-12-10). Purity ledger at this head (scripts/purity-check.sh, report mode; bounded audit per
+# PURE_CONTRACT, taxonomy of refs/caches as in the ledger below): kernel 40 / bean 97 / mean 141, total 278;
+# `Obj.magic` kernel 3, all hashing-only, never compared; `Obj.obj` mean 1 (the scanner's backend-parcel
+# drain). Gate walls at this head (2026-12-14 five-leg land gate, all 227 pins match): fueled-chain 156.00 s
+# / 2,770,692 kB, grind-ring-5 24.26 s / 1,173,064 kB, magma-list-deep-n21 56.59 s / 1,153,900 kB (owner
+# ruling (c): an in-scope capability case, accepted in its slow lane), pair-n7 76.66 s / 1,791,336 kB;
+# deep-n36 600.09 s / 1,975,088 kB and pair-n21 600.12 s / 2,978,808 kB honest timeouts, declared via
+# `declines:` below. Firewall leg at this head: bare-ocamlopt bean binary 3,483,128 B (zero -I flags, no
+# findlib). Crowbar campaign at this head RAN 2026-12-14 (`-r 10,000,000` per family, 10 families): 9/10 PASS;
+# `whnf-idempotent` FAILED on a deterministic counterexample — two render-identical succ-towers with
+# `expr_eq` (node-id identity) FALSE while `is_def_eq` is TRUE. Diagnosed (PLAN part 421): bean's intern
+# tables clear at `arena_cap = 1,000,000` entries and kernel whnf re-interns a stuck spine, so node identity
+# is not preserved past the cap; no verdict effect observed (10 M defeq families, 227-pin corpus, CI green);
+# the mechanism predates `ae27ea119fe8`. Public framing of this finding — fix first or disclose as a
+# limitation — awaits the owner's ruling, and submission is gated on it. Prior refresh (all numbers in the
+# paragraphs below keep
+# their ae27ea119fe8 labels): 2026-12-12 at
+# `main`'s landed head ae27ea119fe8 (P-5d bean Nat tail-purity, PLAN part 339; CI
 # 48978920272 GREEN with corpcheck 227/227 + locgate GREEN on-runner; atop fc11620378ff P6a mean scanner purity,
 # part 334, CI 48969837100 GREEN; atop 609413da47bb P8b table-granular memo caps, part 328, CI 48952679364 GREEN
 # — itself the fix-forward child of the CI-red global-1M attempt 650a6b3a, kept in history as bookmark
 # p8v5_archive: there the pinned reject `local/bad/perf/loop-unfolded-once-bad` timed out its 30 s lane on
 # runner hardware, which is why the 1M cap applies ONLY to the whnf memos at their call sites). Purity ledger at
-# this head (code-only, audited scan): kernel 32 bridge occurrences (single-slot persistent-map memos + id/epoch
+# that head (code-only, audited scan): kernel 32 bridge occurrences (single-slot persistent-map memos + id/epoch
 # refs), bean 95 (98 -> 95 under P-5d: Nat norm/cmp rewritten as tail recursion, PLAN part 339), mean 140 (142 ->
 # 140 under P6a: the cold name-ordinality table became a pure map in a ref); `Array.init` occurrences ZERO across
 # bean+mean (owner ruling Q6: `Array.init` only); `Obj.magic` kernel 3, all hashing-only, never compared;
-# `Obj.obj` mean 1. Footprint at THIS rev: 1,267 kernel raw / 922 code-only; bean tier 668 raw / 527 code-only
+# `Obj.obj` mean 1. Footprint at that rev: 1,267 kernel raw / 922 code-only; bean tier 668 raw / 527 code-only
 # (kernel+bean 1,935 raw / 1,449 code-only); mean footprint 2,079 raw / 1,561 code-only — locgate GREEN against
 # the walls 1,550/760/2,000/2,000 on the code-only metric (raw reported; owner ruling 2026-12-10). Gate walls at
-# THIS head (2026-12-12 quiet core 1, all 227 match): fueled-chain 148.23 s / 2,821,992 kB, grind-ring-5 21.99 s /
+# that head (2026-12-12 quiet core 1, all 227 match): fueled-chain 148.23 s / 2,821,992 kB, grind-ring-5 21.99 s /
 # 1,174,808 kB, magma-list-deep-n21 58.58 s / 1,152,072 kB (owner ruling (c): an in-scope capability case,
 # accepted in its slow lane), pair-n7 79.76 s / 1,816,304 kB; deep-n36 600.08 s / 1,992,448 kB and pair-n21
-# 600.10 s / 3,061,708 kB honest timeouts, declared via `declines:` below. Crowbar fuzz campaign at this head:
-# 10,000,000 runs per family, 10/10 families PASS, 150.16 s, peak 4,460,824 kB (PLAN part 341). The bare-ocamlopt
-# firewall leg is an audited binary (`ocamloptcheck/`, PLAN part 301; 3,481,680 B at this head, zero -I flags, no
+# 600.10 s / 3,061,708 kB honest timeouts, declared via `declines:` below. Crowbar fuzz campaign at that head:
+# 1,000,000 runs per family (10,000,000 total across the 10 families), 10/10 families PASS, 150.16 s, peak
+# 4,460,824 kB (PLAN part 341). The bare-ocamlopt
+# firewall leg is an audited binary (`ocamloptcheck/`, PLAN part 301; 3,481,680 B at that head, zero -I flags, no
 # findlib); the corpora gate is the audited corpcheck binary (part 299). Prior refreshes: 2026-12-11 at
 # 2cb8b63923f7 (P-5b, part 305, CI 48737928086 GREEN 30m58s) atop af98765d45fb (P-5a, part 304) atop ef764b8771be
 # (P-4a1 re-land, part 302); 2026-12-10 at 96d7cf5a8ed6 (P-1..P-3, part 298, CI 48639405085 GREEN 32m52s) atop
 # beec5332360a (locgate retirement, part 293) atop 2f0087dbee0c (divergence-#8 cure, part 287) atop 9ba2de1d871b
 # (live install, parts 276-277). Numbers quoted from older heads keep their head labels and should not be read as
-# numbers from this binary. Rev blocks to be re-pinned to this rev+CI at submission.
+# numbers from this binary. Rev blocks re-pinned 2026-12-14 to 5b2751cdd6ff + CI 49274098373 (see the rev block below).
 # The "measured results" paragraph below quotes the 2026-12-08 re-measure at 5cf18d76 (two reps
 # where a fixture showed run-to-run variance), and the `-O2` canonical build was measured to be within
 # 1-2 % of the gate build (PLAN parts 151-152). `timeout`/`threads` were added after
@@ -56,9 +80,9 @@
 # false; `ocaml` is already an allowed language. lka.py maps exit 0/1/2 to
 # accepted/rejected/declined, which is exactly bean's own convention.
 description: |
-  **bean** — a full Lean 4 kernel verifier in 1,935 auditable OCaml lines
-  (a 1,267-line shared kernel functor plus a 668-line backend, scanner and
-  driver; 1,449 on the code-only gate metric), built by a single bare `ocamlopt -O2` command with **no library
+  **bean** — a full Lean 4 kernel verifier in 1,995 auditable OCaml lines
+  (a 1,300-line shared kernel functor plus a 695-line backend, scanner and
+  driver; 1,475 on the code-only gate metric), built by a single bare `ocamlopt -O2` command with **no library
   dependencies at all** — OCaml stdlib only, so bean adds no external TCB.
 
   bean reads lean4export NDJSON streams and re-derives rather than trusts them:
@@ -157,12 +181,19 @@ description: |
   (134; peaks 1.60-1.74 GB) instead of running the 600 s time wall — the failure class moved from wall to memory,
   not the verdict direction; the challenge export likewise aborts for bean at 2 GB and for mean at 4 GB (549.36 s
   / 3,634,916 kB) while leanchecker 4.36.0 accepts it in 37.70 s / 576,920 kB.
-  (b) **One divergence of the same kind is still open**: declaration 904,402, `thm Fintype.subsingleton`,
-  minimized by a cone-closure tool to 114,981 records / 6.71 MB, where bean and mean both exit 1
+  (b) **Divergence #3 — open at every head before 2026-12-14, CLOSED at this head**: declaration 904,402,
+  `thm Fintype.subsingleton`,
+  minimized by a cone-closure tool to 114,981 records / 6.71 MB, where bean and mean both previously exited 1
   ("argument type mismatch"; bean in ~2 s, mean 2.74 s / 246,004 kB) while our leanchecker 4.36.0 exits 0.
   In full-export runs it is masked by whatever the scan reaches first, so it is reachable only via prefixes. Re-measured 2026-12-12 at `ae27ea119fe8` on the same cone: bean exit 1 in
   2.76 s / 288,792 kB, mean exit 1 in 3.51 s / 270,324 kB, leanchecker 4.36.0 exit 0 in 0.36 s — divergence
-  unchanged.
+  unchanged then. CURED 2026-12-14 at `5b2751cdd6ff` (PLAN part 419): a whnf-beta world-alignment step at
+  the lambda/let beta steps of hybrid frames only — gated (mixed-context frames, frame size <= 8, scope
+  guard; the shipped substitution is untouched everywhere else) — after counters showed the reject is the
+  `Nat.mul_assoc` telescope meeting bean-local open replacements built in the wrong relative world. bean
+  and mean now exit 0 on the cone family: sub_cone / sub_cone_min / readable_cone904402 each flipped 1 -> 0,
+  each lean-adjudicated with our leanchecker 4.36.0 exit 0 on the same solutions, and a 227-pin A/B
+  differential sweep across the old/new binaries showed zero verdict regressions.
   (c) Two earlier divergences stay fixed and are re-confirmed by this landing: the `hints:"abbrev"` family at
   readable/compact 84,681 and Sutherland-original 84,207 (era-aware interning, increment 12) — the 84,681
   compact prefix still exits 0 in 1.39 s / 176 kB, so the cure did not re-open it — and record 1,299,897
@@ -186,9 +217,11 @@ description: |
   237-240), and the bean<->mean differential reproduces all 202 pins in both binaries. Before they were
   found, the "no false accepts observed" claim held across the 193-fixture differential and a 10 M-case fuzz
   campaign; it was bounded by the live-corpus measurement, which is how the three were caught. A fresh crowbar campaign at
-  `ae27ea119fe8` (2026-12-12; 10,000,000 runs per family, PLAN part 341) re-confirms the laws, the bean<->mean
-  differential and the pipeline families on the post-P8/P6a/P-5d binary: 10/10 PASS in 150.16 s at 4,460,824 kB
-  peak.
+  `ae27ea119fe8` (2026-12-12; 1,000,000 runs per family — 10,000,000 in total across the 10 families, PLAN
+  part 341) re-confirms the laws, the bean<->mean differential and the pipeline families on the post-P8/P6a/
+  P-5d binary: 10/10 PASS in 150.16 s at 4,460,824 kB peak. At the honest depth of 10,000,000 runs PER family
+  the same generator finds a `whnf-idempotent` counterexample on later heads too (header note; PLAN part 421):
+  an intern-arena representation churn, verdict-neutral, disclosure-vs-fix framing pending the owner's ruling.
   (f) **A lexical refusal, closed at `ed26d06f8d1d`.** bean's JSON string decoder refused `\uXXXX` escapes at or
   above U+0080, on the assumption that exports write raw UTF-8. The arena's live test `bugs/nested-name-capture`
   writes its binder names as `\u03b1` and `\u03b2`, so bean exited 2 (declined) at that line without ever reaching a
@@ -237,8 +270,11 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: ae27ea119fe84526f621b074dd8607ad542dae49
-  # Re-pinned 2026-12-12 to the P-5d head ae27ea119fe8 — CI-CONFIRMED (CI 48978920272 GREEN; five-leg gate green:
+rev: 5b2751cdd6ffa25113fbc4d1b938cbaea9daaa26
+  # Re-pinned 2026-12-14 to the P9c head 5b2751cdd6ff — CI-CONFIRMED (CI 49274098373 GREEN; five-leg gate
+  # green: corpora all 227, bare ocamlopt 3,483,128 B, locgate 537/938/1475/1617 code-only). Landing chain
+  # beneath: the P9d M3 eviction landings (parts 366+) atop the P9b reshaping. Prior pin (head-labeled):
+  # re-pinned 2026-12-12 to the P-5d head ae27ea119fe8 — CI-CONFIRMED (CI 48978920272 GREEN; five-leg gate green:
   # runtest 64/64, corpora all 227, bare ocamlopt 3,481,680 B, locgate 527/922/1449/1561 code-only). Landing chain
   # beneath: fc11620378ff (P6a, CI 48969837100 GREEN) and 609413da47bb (P8b, CI 48952679364 GREEN). Earlier pin
   # history follows.

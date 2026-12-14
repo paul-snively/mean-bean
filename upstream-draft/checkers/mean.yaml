@@ -1,14 +1,25 @@
 # DRAFT — upstream submission candidate for checkers/mean.yaml (lean-kernel-arena).
 # NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md); owner gate 2026-12-10 holds
 # submission until the purity conversions land (PLAN part 291).
-# Refreshed 2026-12-12 at `main`'s landed head ae27ea119fe8 (P-5d bean tail-purity — mean-side code untouched;
+# Refreshed 2026-12-14 at `main`'s landed head 5b2751cdd6ff (P9c divergence-#3 cure, PLAN part 419; CI
+# 49274098373 GREEN; atop the P9d M3 last-use eviction landings, PLAN parts 366+, which touched mean-tier
+# code: M3 last-use name eviction ran with 82% of names released on the 84,681-line grh slice, and the
+# space_overhead 25 default physics, part 380). Footprint at THIS rev: 1,300 kernel raw / 938 code-only +
+# 864 mean-tier raw / 679 code-only = 2,164 raw / 1,617 code-only; locgate GREEN against 1,550/760/2,000/
+# 2,000 on the code-only metric (raw reported; owner ruling 2026-12-10). Purity at this head
+# (scripts/purity-check.sh, report mode): mean tier 141 occurrences (validated caches under invariants,
+# owner ruling 11a), kernel 40 (the shared functor, ledgered with bean), `Obj.magic` ZERO in mean,
+# `Obj.obj` 1. Divergence #3 (bean.yaml item (b)) is cured kernel-side at this head; mean's readable-cone
+# adjudications flipped 1 -> 0 with leanchecker exit 0. Rev block re-pinned 2026-12-14 to 5b2751cdd6ff +
+# CI 49274098373. Prior refresh (numbers below keep their ae27ea119fe8 labels): 2026-12-12 at
+# `main`'s landed head ae27ea119fe8 (P-5d bean tail-purity — mean-side code untouched;
 # PLAN part 339; CI 48978920272 GREEN) atop fc11620378ff (P6a mean scanner purity: mean purity occurrences 142 ->
 # 140 and mean tier 638 -> 639 code-only, the cold name-ordinality table converted to a pure map in a ref; PLAN
 # part 334; CI 48969837100 GREEN) atop 609413da47bb (P8b table-granular memo caps — kernel-side, so mean's whnf
 # memos share the 1M cap; PLAN parts 324/328; CI 48952679364 GREEN; fix-forward child of the CI-red global-1M
-# attempt 650a6b3a, kept as bookmark p8v5_archive). Footprint at THIS rev: 1,267 kernel raw / 922 code-only + 812
+# attempt 650a6b3a, kept as bookmark p8v5_archive). Footprint at that rev: 1,267 kernel raw / 922 code-only + 812
 # mean-tier raw / 639 code-only = 2,079 raw / 1,561 code-only; locgate GREEN against 1,550/760/2,000/2,000 on the
-# code-only metric (raw reported; owner ruling 2026-12-10). Purity at this head: mean tier 140 occurrences
+# code-only metric (raw reported; owner ruling 2026-12-10). Purity at that head: mean tier 140 occurrences
 # (validated caches under invariants, owner ruling 11a), `Obj.magic` ZERO in mean, `Obj.obj` 1. Prior refreshes:
 # 2026-12-11 at 2cb8b63923f7 (P-5b, part 305, CI 48747587665 GREEN 30m36s); 2026-12-10 at 96d7cf5a8ed6 (P-1..P-3,
 # part 298, CI 48639405085 GREEN 32m52s) atop beec5332360a (part 293) atop 2f0087dbee0c (part 287) atop
@@ -37,11 +48,11 @@
 # surfaces as crash class 3, never a verdict).
 description: |
   **mean** — the industrial-scale sibling of `bean`: the *same* audited
-  1,267-line shared kernel functor (`Kernel.Make`, the identical code bean
+  1,300-line shared kernel functor (`Kernel.Make`, the identical code bean
   audits) over an 812-line tier: a Zarith-based hash-consing backend,
   an id-indexed streaming scanner sized for the 93M-fragment grh-compact export
   (pure-map cold tables since P6a), a shared DAG scheduler, and a streaming
-  driver: 2,079 audited lines total (1,561 on the code-only gate metric). What the audited code actually calls, in full: **Zarith** for Nat
+  driver: 2,164 audited lines total (1,617 on the code-only gate metric). What the audited code actually calls, in full: **Zarith** for Nat
   bignums (`Z.add/Z.mul/Z.of_string`, decimal literals), **hc** for hash-consing
   (one canonical node per distinct structure — a Lean export is an arena DAG and a
   plain ADT re-expands it), and **yojson** as the NDJSON ingest layer (bean's
@@ -136,10 +147,14 @@ description: |
   at 4 GB (549.36 s / 3,634,916 kB); the full compact and readable exports abort at the 2 GB ceiling in ~48 s
   (134; peaks 1.60-1.62 GB) instead of riding the 600 s wall — class moved from wall to memory, verdict direction
   unchanged. Peak RSS remains the comparable metric.
-  (b) the divergence at declaration 904,402 (`thm Fintype.subsingleton`) is **still open**: mean exits 1 in
-  2.74 s / 246,004 kB on its minimized 114,981-record / 6.71 MB cone while our leanchecker 4.36.0 exits 0 —
-  re-measured 2026-12-12 at `ae27ea119fe8`: mean exit 1 in 3.51 s / 270,324 kB, bean exit 1 in 2.76 s /
-  288,792 kB, leanchecker exit 0 in 0.36 s; divergence unchanged.
+  (b) the divergence at declaration 904,402 (`thm Fintype.subsingleton`) is **closed at this head** (open
+  at every earlier head; history kept): mean previously exited 1 on the minimized 114,981-record / 6.71 MB
+  cone while our leanchecker 4.36.0 exited 0 — re-measured 2026-12-12 at `ae27ea119fe8`: mean exit 1 in
+  3.51 s / 270,324 kB, bean exit 1 in 2.76 s / 288,792 kB, leanchecker exit 0 in 0.36 s; unchanged then.
+  CURED 2026-12-14 at `5b2751cdd6ff` (PLAN part 419) by the same kernel-side whnf-beta world-alignment
+  step described in bean.yaml item (b): mean now exits 0 on the 904,402-class cones — readable_cone904402
+  flipped 1 -> 0, lean-adjudicated with our leanchecker 4.36.0 exit 0 on the same solution — and the
+  632,966-class cones stay exit 0; zero verdict regressions across the 227-pin differential sweep.
   (c) The 84,681/84,207 `hints:"abbrev"` family and record 1,299,897 remain fixed (increments 12 and 13'),
   re-confirmed by this landing. Universe-level ordering follows Lean 4.36's `level.cpp` faithfully, including
   its deliberate incompleteness on raw `imax` nodes.
@@ -178,8 +193,11 @@ description: |
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: ae27ea119fe84526f621b074dd8607ad542dae49
-  # Re-pinned 2026-12-12 to the P-5d head ae27ea119fe8 — CI-CONFIRMED (CI 48978920272 GREEN; five-leg gate green
+rev: 5b2751cdd6ffa25113fbc4d1b938cbaea9daaa26
+  # Re-pinned 2026-12-14 to the P9c head 5b2751cdd6ff — CI-CONFIRMED (CI 49274098373 GREEN; five-leg gate
+  # green incl. all 227 pins; locgate kernel 938 / kernel+mean 1,617 code-only). Chain beneath: the P9d M3
+  # eviction landings (parts 366+). Prior pin (head-labeled): re-pinned 2026-12-12 to the P-5d head
+  # ae27ea119fe8 — CI-CONFIRMED (CI 48978920272 GREEN; five-leg gate green
   # incl. all 227 pins; locgate kernel 922 / kernel+mean 1,561 code-only). Chain beneath: fc11620378ff (P6a mean
   # scanner purity, mean tier 812 raw / 639 code-only, CI 48969837100 GREEN) and 609413da47bb (P8b memo caps, CI
   # 48952679364 GREEN). Earlier pin history follows.
