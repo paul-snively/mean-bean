@@ -1,13 +1,13 @@
 # mean-bean
 
-**Bean and Mean: the Ballmer's Peak Lean Verifiers.**
+**Bean and Mean: the Ballmer Peak Lean Verifiers.**
 
-*Two Lean 4 proof verifiers sharing one kernel, each inside a 2,200-line
-audit promise — small enough that a reviewer fluent in CIC and OCaml can
+*Two Lean 4 proof verifiers sharing one kernel, each inside a 2,000-line
+audit promise — small enough that a reviewer fluent in Lean, CIC and OCaml can
 audit one end to end in a day.*
 
 ![CI](https://github.com/paul-snively/mean-bean/actions/workflows/ci.yml/badge.svg)
-![audit line](https://img.shields.io/badge/audit_line-2200_LOC_per_verifier-informational)
+![audit line](https://img.shields.io/badge/audit_line-2000_LOC_per_verifier-informational)
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)
 
 ## bean
@@ -24,11 +24,14 @@ but really simple.
 
 ## mean
 
-As in "lean and mean." For the low, _low_ price of a few hundred more lines of code
+As in "lean and mean." For the low, _low_ price of ~150 more auditable lines
 and some mature, well-understood libraries, you get `mean`: a Lean 4 verifier
 engineered for industrial scale—it'll chew through your cores for breakfast,
-stream input and discard everything it no longer needs, and verify the full
-17M-line Riemann hypothesis export on a laptop. The intent is to stand up to any
+stream input and discard everything it no longer needs, and streams the full
+94.9 M-line GRH export through a laptop at ~1.7 GB resident (measured; its
+632,966-line prefix verifies in 77 s at 1.2 GB — verifying such an export
+end-to-end inside the Arena's 4 GB / 600 s envelope is the open P5 milestone).
+The intent is to stand up to any
 other Lean verifier available in terms of both soundness and performance.
 
 ## Why bean and mean are interesting
@@ -36,7 +39,7 @@ other Lean verifier available in terms of both soundness and performance.
 `bean` and `mean` are independent Lean 4 kernel verifiers built on the *same*
 type-checking core, `Kernel.Make`, an OCaml functor implementing Lean's
 calculus of inductive constructions—universe polymorphism, inductives,
-recursors, primitive projections, structure η, proof irrelevance, and (at P2)
+recursors, primitive projections, structure η, proof irrelevance, and 
 strict positivity and quotients—**with nothing trusted from the export**: every axiom,
 definition, theorem, inductive, constructor, and recursor in a `lean4export`
 NDJSON stream is verified from first principles.
@@ -75,37 +78,37 @@ differentially check each other.
 What's the payoff? A bright university CS undergrad
 who has heard about this "logic" and "Lean" stuff, has taken a compiler
 course in OCaml, has put some effort into learning the Calculus of Inductive
-Constructions, and has a couple of shots of bourbon in them to help
-ascend Ballmer's Peak should be able to serve as a de Bruijn auditor
-of this code. (The author's preferred Ballmer's Peak gear: Old
+Constructions, has studied Lean's logic closely, and has a couple of shots of bourbon in them to help
+ascend Ballmer Peak should be able to serve as a de Bruijn auditor
+of this code. (The author's preferred Ballmer Peak gear: Old
 Forester 1910 Old Fine Whiskey.) Concretely, that auditor can hold bean's entire
-trusted footprint — one `kernel.ml` file (910 lines today, capped ≤ 1,550)
-plus a ≤ 760-line Stdlib-only backend, scanner and driver — in their head
-in a working day, using the rule ledger (every kernel rule names the Lean
+trusted footprint — one `kernel.ml` file (940 auditable lines today — code-only count, 1,307 raw — capped ≤ 1,550)
+plus a ≤ 760-line (537 today) Stdlib-only backend, scanner and driver — in their head in a working day,
+using the rule ledger (every kernel rule names the Lean
 source line it mirrors, with a pinned test) and the differential/corpus
 gates as evidence for the mechanical periphery.
-CI enforces the promise on every push: kernel + bean ≤ 2,200 audited lines;
-kernel + mean ≤ 2,200 plus a *declared, version-pinned* trust base of four
+CI enforces the promise on every push: kernel + bean ≤ 2,000 audited lines;
+kernel + mean ≤ 2,000 plus a *declared, version-pinned* trust base of four
 standard OCaml libraries (`tcb.lock`)—mean implements no kernel logic,
 only performance engineering, and the bean⇄mean differential polices it.
 
 | | bean | mean |
 |---|---|---|
-| Trusted kernel | `kernel.ml` (910 lines today, hard-capped ≤ 1,550) | the *same* `kernel.ml` |
-| Backend/driver | budgeted ≤ 760 lines: plain ADTs, NDJSON scanner, **zero dependencies** (bare `ocamlopt`) | budgeted ~400–450 lines: hash-consing (`hc`), GMP naturals (`zarith`), streaming JSON (`yojson`), multicore (`domainslib`) |
+| Trusted kernel | `kernel.ml` (940 code-only auditable lines today, 1,307 raw, hard-capped ≤ 1,550) | the *same* `kernel.ml` |
+| Backend/driver | budgeted ≤ 760 lines (537 today): plain ADTs, NDJSON scanner, **zero dependencies** (bare `ocamlopt`) | 679 code-only auditable lines today (raw 864), inside the same 2,000-line kernel+mean footprint: hash-consing (`hc`), GMP naturals (`zarith`), streaming JSON (`yojson`), multicore (`domainslib`) |
 | Trust base | OCaml Stdlib only | kernel + driver + pinned `tcb.lock` libraries (assumed working; behavior policed by the differential) |
-| Built for | an auditable reference oracle; targets the full [Lean Kernel Arena](https://arena.lean-lang.org) suite incl. every published exploit fixture | Mathlib- and RH-export scale: streams 17M-line NDJSON, ~1–2 GB RAM, all cores |
+| Built for | an auditable reference oracle; targets the full [Lean Kernel Arena](https://arena.lean-lang.org) suite incl. every published exploit fixture | Mathlib- and GRH-export scale: streams the 94.9 M-line NDJSON export at ~1.7 GB resident, all cores |
 
 Both binaries run the identical functor; differential tests police that they never disagree. The full
 audit contract—tiers, budgets, hook seams—is in [PLAN.md](PLAN.md).
 
-The expectation of an audit by our CIC-enjoying undergrad is essentially:
+The expectation of an audit by our OCaml, Lean, and CIC-enjoying undergrad is essentially:
 
-> "OK, `kernel.ml` looks solid, like it really implements CIC with no way for it to be unsound.
+> "OK, `kernel.ml` looks solid, like it really implements Lean 4 with no way for it to be unsound.
 `bean_backend.ml` does... basically nothing. It's the simplest thing that could possibly work.
 `mean_backend.ml` does... let's look up these libraries in OPAM... oh, OK. It's just performance engineering.
 No unsoundness opportunities anywhere. It passes all the tests. It verifies everything thrown at it, just like
-all the others. It's just a lot smaller, even `mean`. Nice! Where's the pizza?"
+all the others. It's just a lot smaller. Nice! Where's the pizza?"
 
 ## Quick start
 
@@ -126,7 +129,7 @@ scripts/fetch-fixtures.sh
 
 ```sh
 ./bean.exe export.ndjson                         # exit 0 = accepted
-zstd -dc --long=30 solution.ndjson.zst | dune exec -- mean -   # stream a 17M-line export
+zstd -dc --long=30 solution.ndjson.zst | dune exec -- mean -   # stream a 94.9M-line GRH export
 dune exec -- mean --jobs 8 export.ndjson         # multicore
 dune exec -- mean --compare challenge.ndjson solution.ndjson   # statement matching
 ```
@@ -175,22 +178,25 @@ Exit codes follow the Arena checker convention:
   generated file; in-process parity of the two functor instances.
 - Crowbar fuzzing campaigns; every shrunk counterexample becomes a committed
   regression fixture. Test code has no line budget; the audited footprints
-  stay inside 2,200 lines, kernel ≤ 1,550, bean's own files ≤ 760
+  stay inside 2,000 lines per verifier footprint, kernel ≤ 1,550, bean's own files ≤ 760
   (`scripts/loc-check.sh` enforces, CI runs it).
 
 ## Status
 
-Active development; see [PLAN.md](PLAN.md) for phases P0–P5 and acceptance
+Active development; see [PLAN.md](PLAN.md) for phases P0–P9 and acceptance
 gates. Done today: kernel core (levels, substitution, whnf, `is_def_eq`,
-`infer`, declaration checking), bean's NDJSON scanner + driver streaming the
-pinned Arena corpus (65/122 positive fixtures accepted, 57 honestly declined —
-index-aware/multi-motive/K recursors are P2 — 0 rejections), the bean⇄mean
-differential, the pinned corpus verdict gate, all three CI firewalls, 45
-property/spot tests green. Open sharp edge: 5 exploit fixtures that need P2's
-positivity and recursor synthesis are still accepted — the differential and P2
-close them. Milestones: bean green on the full Arena suite
-→ mean parity → mean verifies the RH/GRH export on a laptop → upstream
-Arena checkers.
+`infer`, declaration checking) including full strict positivity and quotients;
+bean's NDJSON scanner + driver on the pinned corpus — **all 227 pinned fixtures
+verified: 131 accept, 94 reject, 2 honest beyond-harness `timeout` rows
+(declared via `declines:`)** — and no known false accept: the one such class
+ever observed (2026-12-07, live corpus) was fixed and is policed by committed
+pins. Four test suites (unit + property + differential + in-process parity),
+the 227-pin corpora gate, crowbar fuzz campaigns at 10 M runs per family under
+the owner-named capped 7.4 GB envelope, the bare-`ocamlopt` firewall, the LOC
+budget gate, and CI are all green. Open: bean capability for the two
+beyond-harness magma fixtures, and mean verifying a full GRH export inside the
+Arena envelope (P5). Milestones: upstream Arena checkers (drafts re-derived at
+`rev 9e31386af7a6`, owner-gated).
 
 ## License & acknowledgements
 

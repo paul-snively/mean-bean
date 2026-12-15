@@ -483,6 +483,30 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
+**AS OF 2026-12-15 20:0xZ (part 437 completion), read this first.** **C3 LANDED: main =
+`9e31386af7a66a2bb47a3813a673a6cc629e4865`** (key-is-the-fact stuck-ness memo; kernel 940 code-only;
+walls 940/537/1477/1619). Ladder 15/15 green; crowbar capped-7.4 GB leg semantically clean (families 1–7
+PASS incl whnf-idempotent, zero FAIL/DIAG; memory death mid differential-defeq @951.02 s / 7,125,460 kB);
+**CI attempt 1 red on the anticipated flip-fixture timeout, ONE named honest rerun → attempt 2 GREEN
+(all steps ✓ incl corpora gate; run `49621438660`)**. Gap tags 0. The grh reprice is certified at the
+landed head: bean 632,966 accept 44.87 s / 2.01 GB, mean 78.13 s / 1.21 GB (landed-pre-C3: 134 /
+124@900 s). **Open watch for the owner (no action taken):** the flip fixture `loop-unfolded-once-bad` is
+bimodal at this head (fast 18.0–18.1 s ×, slow 30.7–31.5 s ×3 of 5 scratch runs) — slow mode exceeds the
+30 s default lane, so CI dice are roughly even per run; remedies (retag to slow-ok lane, budget change,
+or kernel-side attack on the slow mode) are all owner-only stop conditions. Draft YAMLs re-derived at the
+new head (applied 20:1xZ: `rev:` re-pinned in both; bean.yaml grh battery rewritten with part-437
+exit-code rows — mean 632966 ACCEPTS at 2 GB, bean whole @4 GB wall→134, readable pair, cone re-cert,
+84,681 row, 227-pin re-confirmation; mean.yaml whole-export statement updated + new RE-MEASURED block,
+ae27ea1 history kept; challenge rows historical with off-box asset note; manual key-by-key audit vs arena
+`schemas/checker.json` passed). Mean pinned-fixture walls re-measured at the landed head (20:34–20:5xZ,
+`rows_pin_mean.tsv`, 4 GB / 600 s): grind 0 @50.56 s / 1,015,232 kB; fueled 0 @243.41 s / 1,735,188 kB;
+deep-n21 0 @106.67 s / 788,928 kB; pair-n7 0 @166.15 s / 1,250,488 kB — all four accept in-lane of the
+300 s slow lane; pair-n21 124 @600.08 s / 1,371,844 kB and deep-n36 124 @600.12 s / 1,243,776 kB ride the
+wall exactly as pinned (beyond-harness, owner-only). mean.yaml intro batch replaced with these rows
+(5cf18d76 batch named as superseded). Staged arena branch `add-bean-mean-ocaml` re-committed with the
+re-derived YAMLs (`44e168a`, local only — NOT pushed). Publication stays owner-gated. Prior state: parts
+428–437.
+
 **AS OF 2026-12-15 17:4xZ (part 437), read this first.** **OWNER RULING: "go"** — C3 proceeds to a landing
 attempt on the prepared path: apply C3 (2-replacement edit-tool patch, `c3_patch_spec.md`, byte-verified),
 five-leg gate + cert legs (`ladder_c3_gate_cert.tsv`, one measleg invocation), crowbar 10 M under the
@@ -15919,6 +15943,71 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
   12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
 
+### Part 439 — **OWNER RULINGS 2026-12-15 22:4xZ: (2) retag `loop-unfolded-once-bad` to slow-ok; (3) named capped 7.4 GB crowbar leg is the STANDING GATE LEG** — executed; (1) upstream submission still open
+
+**Ruling (2) executed:** pin row retagged `local/bad/perf/loop-unfolded-once-bad.ndjson reject slow-ok`
+(3-col tag format as in the magma rows; corpcheck lane rule = tag contains "slow-ok" -> RLIMIT_AS 6,000,000
+kB / 600 s; the expected verdict `reject` and the bad-accept guard are untouched — this is an envelope
+change, not a verdict change). Consequences: the fixture's bimodality (18.0 s fast / 24.8–31.5 s slow,
+peak constant ~744 MB) is now fully in-lane in both modes — **the CI dice and the rerun policy for this
+fixture are retired**; the 30 s default lane no longer applies to it. Five-leg gate re-run at the retagged
+head in flight (`rows_gate_retag.tsv`); landing (describe -> bookmark -> push -> CI watch) on green.
+bean.yaml's pinned-corpus disclosure updated to name the retag and both modes honestly.
+
+**Ruling (3) executed:** the crowbar standing gate leg for all future landings is the **named capped
+7.4 GB / 1200 s leg** (measleg table pattern `crowbar_c3_7p4.tsv`) with the semantic-cleanliness standard:
+full-stream grep ZERO `: FAIL` and ZERO `DIAG`; the first seven families (whnf-idempotent, defeq-refl/sym/
+trans/whnf-invariance, infer-whnf-sort, differential-whnf) must PASS; a `differential-defeq` allocation
+death is the accepted envelope artifact (its 10 M demand exceeds ~7.1 GB at EVERY head measured, main
+included). The uncapped canonical run is deferred to a host with relief; historical uncapped results
+(main head 10/10 at 10 M and 20 M on roomier hosts) stay in `crowbar/rows.tsv` as history. Consequence
+for the Arena drafts (applied this tick to BOTH YAMLs): the representation-identity disclosure no longer
+claims "campaign 10/10 PASS at that depth" at this rev — it states whnf-idempotent 10 M runs with ZERO
+counterexamples at this rev, names the capped envelope, names family-8's memory demand as head-independent,
+and attributes the uncapped 10/10 to `5943ac4d7540` on a roomier host. Honest coverage, bounded, disclosed.
+
+**Open:** (1) upstream submission (submit / revise / decline) — drafts are re-derived, schema-audited,
+crowbar claims now envelope-honest; staging branch `add-bean-mean-ocaml` will be re-synced after this
+landing's head is fixed. CI attempt 3 (pre-retag dice sample, old head) still running; its result is
+recorded but no longer decision-relevant after the retag lands.
+
+### Part 438 — **OWNER-FACING STATE at 21:0xZ: everything green, queue drained; only owner-gated items remain**
+
+Verified DONE-condition state (all exit-code measured): main = `9e31386af7a6…` (P9g C3 landed, CI green
+after ONE named rerun — attempt 2 all ✓); gap tags 0; kernel 940 ≤ 1550; bean tier 537 ≤ 760; k+b 1477
+≤ 2000; k+m 1619 ≤ 2000; all 227 pins match; four suites green; bare ocamlopt green; P5 torture outcomes
+recorded (grh battery re-measured at the landed head, parts 343+437, incl mean pin walls 20:34–20:5xZ:
+grind 50.56 s, fueled 243.41 s, deep-n21 106.67 s, pair-n7 166.15 s — all accept in-lane; pair-n21 /
+deep-n36 ride the wall as pinned).
+
+**STOP-AND-ASK (owner, two items):**
+1. **Upstream submission decision** — the DONE condition's last open item. Drafts re-derived at the
+   landed head (`upstream-draft/checkers/bean.yaml` + `mean.yaml`, schema-audited); staging branch
+   `add-bean-mean-ocaml` in `/tmp/opencode/arena_upstream` carries the exact files (commit `44e168a`,
+   local only, NOT pushed). Ruling requested: submit, revise, or decline.
+2. **Flip-fixture CI dice** — `loop-unfolded-once-bad` is bimodal at the landed head (fast 18.0–18.1 s;
+   slow 30.7–31.5 s ×3 of 5 scratch draws; slow mode exceeds the 30 s default lane; CI attempt 1 hit it,
+   the recorded rerun drew fast). Options, all owner-only: (i) accept the dice with the one-rerun policy;
+   (ii) retag the fixture to the slow-ok lane (owner-only retag); (iii) commission kernel-side work on the
+   slow mode. No action taken.
+   **Prep measurement (21:4xZ, `rows_flip_landed.tsv`):** 8 uncontended draws on the landed repo binary:
+   fast 17.98–18.04 s ×7, one intermediate 24.77 s, zero >30 s draws. Full landed-head census on this
+   host: fast ×10 (18.0–18.14 s), intermediate ×1 (24.77), slow ×3 (30.74–31.52, all from the 17:4x–18:0x
+   contended window) — locally ~71–86 % fast; the CI runner drew slow once. Peak RSS is CONSTANT across
+   modes (744,3–744,9 MB): the slow mode is not memory-driven (eviction-churn hypothesis disfavored;
+   timing/layout class). Ruling requested.
+
+**OPEN QUESTION carried from part 435** (candidate-independent): the crowbar 10 M campaign is host-limited
+at every head (>7.4 GB RSS demand on this box; strata engine holds ~50 GB). Landing used the named capped
+7.4 GB / 1200 s envelope with the semantic-cleanliness standard (full-stream zero FAIL/DIAG + families
+1–7 PASS + differential-defeq memory death matching main's own capped control). A no-cap canonical run
+needs host relief; a ruling on making the capped envelope the standing crowbar gate leg would close that
+thread.
+
+**Idle otherwise:** nothing in the queue remains that an agent may execute without a ruling; bean-loop
+automation continues; when DONE is fully reached (after item 1), the owner deletes
+`aut_24bfc072e001UGlrQ7iYMyIOiN`.
+
 ### Part 437 — **OWNER "GO" + C3 LANDING ATTEMPT: ladder FULLY GREEN 15/15 at the C3 head** (18:40Z) — crowbar capped-7.4 GB leg in flight; landing gated on it
 
 **Owner ruling 17:4xZ: "go"** — C3 (the sound key-is-the-fact rewrite, part 435 addenda) proceeds to a
@@ -15941,6 +16030,34 @@ ext 0.02/0.11). LOC via gate: walls green (kernel 940 code-only; bean 537; k+b 1
 slow mode exceeds the 30 s default-lane cap; the gate sweep drew fast mode (18.04 s). Variance policy
 (parts 396/403): one named honest rerun if the dice turn bad; second fail = STOP-AND-ASK. CI exposure
 noted.
+
+**LANDED (19:0xZ): crowbar capped leg SEMANTICALLY CLEAN; main moved.** Repo-harness `-r 10 M` under the
+named capped 7.4 GB / 1200 s envelope: **rc=134 @951.02 s / 7,125,460 kB — full 15-line stream, ZERO
+`: FAIL`, ZERO `DIAG`; families 1–7 all PASS** (`whnf-idempotent`, `defeq-refl/sym/trans/whnf-invariance`,
+`infer-whnf-sort`, `differential-whnf`) then `Fatal error: allocation failure during minor GC` mid-8th
+family `differential-defeq` — the memory-death mode matching main's own capped control (1011.43 s /
+7,132,384 kB) and C3 scratch (981.60 s / 7,128,140 kB). Honest row in `crowbar/rows.tsv`; stream
+`campaign_c3_ladder74.out`, row `rows_crowbar_c3.tsv`. **`jj describe` (full measured message) →
+`jj bookmark set main` → pushed: main = `9e31386af7a66a2bb47a3813a673a6cc629e4865`**; gap tags at the new
+head: 0. CI run `49621438660` watched (`gh run watch --exit-status`) — flip-fixture dice policy armed
+(one recorded rerun if red only on `loop-unfolded-once-bad` timeout; second red = STOP-AND-ASK).
+Supplemental draft legs running same-head (see part 437 re-derivation queue): first rows already —
+`bean 632966 @2G: 134 @45.41 s / 1,732,240 kB` (draft quoted 134 @55.09 s — same class, improved);
+**`mean 632966 @2G: ACCEPT 0 @76.62 s / 1,232,660 kB` — the draft's "aborts at 2 GB (exit 134)" claim is
+FALSE at the new head** (class flip crash→accept; re-derivation must rewrite it); `bean 904402 @2G: 134
+@44.36 s / 1,732,676 kB`; `mean 904402 @2G: 134 @535.99 s / 1,646,828 kB`; `bean whole @2G: 134 @39.55 s
+/ 1,731,100 kB`; **`mean whole @2G: 124 @600.08 s / 1,617,912 kB` — class flip memory→wall** (draft quoted
+"abort at 2 GB in ~48 s (134)"); `bean whole @4G: 134 @464.74 s / 3,721,892 kB` (matches landed-era
+461.11 s / 3,727,160 kB).
+
+**CI attempt 1: RED on exactly the anticipated dice (19:32Z).** Run `49621438660` job
+`build-and-test (5.4.0)` failed with a SINGLE corpora mismatch — verbatim:
+`corpcheck: local/bad/perf/loop-unfolded-once-bad.ndjson expected=reject got=timeout` → `corpcheck: 1
+failure(s)`. All other gate steps passed (four suites, firewalls, caches). This is C3's slow flip mode
+(30.7–31.5 s > 30 s lane) landing on the runner — the recorded risk of part 437. **Policy (parts
+396/403, armed at this landing): ONE named honest rerun** — `gh run rerun 49621438660 --failed` launched
+19:35Z, attempt 2 watched (`ci_c3_rerun.log`). A second red on the same fixture = STOP-AND-ASK (bookmark
+rollback decision belongs to the owner).
 
 **In flight (18:41Z):** named capped crowbar leg `crowbar_c3_7p4.tsv` — repo `_build`
 `fuzz_campaign.exe -r 10000000`, **7.4 GB cap / 1200 s** (host law honored: launched at MemAvailable 9.51

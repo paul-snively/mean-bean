@@ -216,7 +216,7 @@ local/bad/bugs/rec-rule-proof-irrel-nested.ndjson	reject
 local/bad/bugs/rec-rule-wrong-arg.ndjson	reject	
 local/bad/bugs/unit-rec-rule.ndjson	reject	
 local/bad/other/inductive-undeclared-universe.ndjson	reject	
-local/bad/perf/loop-unfolded-once-bad.ndjson	reject	
+local/bad/perf/loop-unfolded-once-bad.ndjson	reject	slow-ok	
 local/good/bugs/nat-log2-not-native.ndjson	accept	
 local/good/perf/irrelevance-refutes.ndjson	accept	
 local/good/perf/let-fold.ndjson	accept	
