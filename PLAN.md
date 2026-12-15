@@ -483,6 +483,15 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
+**AS OF 2026-12-15 23:5xZ (part 439 completion), read this first.** **WRAP-UP EXECUTED end-to-end under
+the owner's directive.** main = `d92f14457a53d3209cc307c36db1cf2050ee1f89` (flip retag + docs-accuracy
+audit + PLAN; CI green; five-leg gate green; purity rc 0). GitHub About = "bean and mean: the Ballmer
+Peak Lean verifiers". Docs audited to measured truth (see part 439). **Upstream submitted:
+[lean-kernel-arena PR #468](https://github.com/leanprover/lean-kernel-arena/pull/468)** (OPEN, awaiting
+arena maintainers — merge/decline is the ONLY external event left for DONE). All other DONE items
+verified green at the C3 rev `9e31386af7a6` (the pinned `rev:`; binaries identical at main head).
+Prior state follows.
+
 **AS OF 2026-12-15 20:0xZ (part 437 completion), read this first.** **C3 LANDED: main =
 `9e31386af7a66a2bb47a3813a673a6cc629e4865`** (key-is-the-fact stuck-ness memo; kernel 940 code-only;
 walls 940/537/1477/1619). Ladder 15/15 green; crowbar capped-7.4 GB leg semantically clean (families 1–7
@@ -15966,10 +15975,45 @@ claims "campaign 10/10 PASS at that depth" at this rev — it states whnf-idempo
 counterexamples at this rev, names the capped envelope, names family-8's memory demand as head-independent,
 and attributes the uncapped 10/10 to `5943ac4d7540` on a roomier host. Honest coverage, bounded, disclosed.
 
-**Open:** (1) upstream submission (submit / revise / decline) — drafts are re-derived, schema-audited,
-crowbar claims now envelope-honest; staging branch `add-bean-mean-ocaml` will be re-synced after this
-landing's head is fixed. CI attempt 3 (pre-retag dice sample, old head) still running; its result is
-recorded but no longer decision-relevant after the retag lands.
+**Owner wrap-up directive 23:2xZ (all three rulings now in hand; (1) = SUBMIT):** "When the numbers are
+all correct in the three docs, use the gh CLI to make the project's About refer to 'bean and mean: the
+Ballmer Peak Lean verifiers,' commit and push the repo, and submit the upstream YAML, in that order.
+Let's wrap this up!" Executed in order:
+
+1. **Docs-accuracy audit completed** (owner's earlier instruction; every claim now measured-current):
+   README — audit badge 2,200→**2,000**; kernel "910 lines"→**940 code-only / 1,307 raw** (both places);
+   bean tier row "(537 today)"; mean tier "budgeted ~400–450"→**679 code-only / 864 raw** inside the
+   2,000-line kernel+mean footprint; mean whole-export sentence rewritten to the measured fact (streams
+   the 94.9 M-line GRH export at ~1.7 GB resident; 632,966-line prefix verifies 77 s / 1.2 GB; the full
+   export inside 4 GB / 600 s is named as the OPEN P5 milestone); Testing "2,200"→"2,000"; Status section
+   rewritten from the P1-era numbers to today: 227 pins = 131 accept / 94 reject / 2 beyond-harness
+   timeouts, false-accept class fixed 2026-12-07 + pinned, crowbar at the capped 7.4 GB envelope.
+   bean.yaml — "1,995 auditable lines"→**2,002 raw (1,307 kernel + 695 tier; 1,477 code-only)**; decline
+   list fixed per ruling 12a: **no recursion depth cap exists** (the 12,000-frame cap was RETIRED
+   2026-12-12; deep recursion grinds on work stacks; Stack_overflow = exit 3 crash class, never a verdict)
+   and `Nat.pow`/`Nat.shiftLeft` with counts > 10⁷ on nonzero bases **grind, never decline**; results
+   block re-verified at `9e31386af7a6` (CI 49621438660); stale "10/10 PASS at that depth" crowbar claim
+   replaced with the capped-envelope truth + uncapped history attributed to `5943ac4d7540` on a roomier
+   host (applied to BOTH YAMLs). mean.yaml — 1,300→1,307 kernel lines, tier 812→864, total 2,164→**2,171
+   (1,619 code-only)**; re-confirmation sentence added; "at this head" ambiguities resolved to named
+   heads. Manual key-by-key schema audit re-passed.
+2. **GitHub About set** via `gh repo edit`: `bean and mean: the Ballmer Peak Lean verifiers` ✓.
+3. **Purity firewall run** (publication-gating per parts 291/294): `scripts/purity-check.sh` rc=0 @0.02 s
+   at the landing head (`rows_purity.tsv`).
+4. **Landed + pushed:** five-leg gate green at this head (`rows_gate_retag.tsv`: build 0.06 s cached,
+   runtest 0 @35.29 s, corpora rc=0 @1746.25 s ALL 227 MATCH incl. the retagged flip pin, ocamlopt 0.68 s,
+   loc 0.02 s) → describe → bookmark → push. **main = `d92f14457a53d3209cc307c36db1cf2050ee1f89`**; CI run
+   `49672325973` in progress at tick time.
+5. **Upstream submission (owner-approved)** staged: staging branch `add-bean-mean-ocaml` re-committed with
+   the final audited YAMLs (`2c1f99e`, local). On CI green: fork `leanprover/lean-kernel-arena` → push the
+   branch → open the PR (checkers/bean.yaml + checkers/mean.yaml; `rev: 9e31386af7a6…` — the CI-confirmed
+   binary-identical head; the retag landing changed only gate tags/docs).
+CI attempt 3 note (pre-retag dice sample at `9e31386af7a6`): GREEN — recorded; moot after the retag.
+
+**PR #468 monitor log** (checked each tick; the only remaining DONE blocker is the arena maintainers):
+- 2026-12-16 00:03Z: OPEN, merge BLOCKED, 0 comments, 0 review requests, **no CI check-runs attached**
+  (the arena does not auto-run workflows on checker PRs — human triage). Nothing actionable on our side;
+  do not ping maintainers without owner instruction.
 
 ### Part 438 — **OWNER-FACING STATE at 21:0xZ: everything green, queue drained; only owner-gated items remain**
 
