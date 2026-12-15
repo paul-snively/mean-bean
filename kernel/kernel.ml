@@ -246,6 +246,11 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     let hash (g, i, j, cx, _, _, _) = ((g * 1000003) lxor (i * 49157) lxor (j * 7919) lxor cx) land max_int end module PM = Map.Make (Int)
   let wmap = ref PM.empty and cmap = ref PM.empty and dmap = ref PM.empty and fmap = ref PM.empty
   let wmap_n = ref 0 and cmap_n = ref 0 and dmap_n = ref 0 and fmap_n = ref 0
+  (* P9g C3: stuck-ness memo (PLAN part 435) - the KEY is the fact: on a hit whnf(e)=e,
+     so the answer is the CURRENT input, never a stored instance (bean ids are physical;
+     returning a structurally-equal old instance breaks whnf-idempotence - the C2 defect).
+     Capture only App-headed trivial results (spine stuck), same key shape as wmap *)
+  let smap = ref PM.empty and smap_n = ref 0
   (* caches, not truth: full-clear on overflow bounds the live set (costs recompute) *)
   let memo_cap = 3_000
   (* P-8 (2026-12-12, PLAN parts 310-323): the eviction cliff is real (the 3k window evicts
@@ -281,7 +286,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
        in a single-slot map every alias competes for a genuine lookup's slot — eviction churn
        measured at 2x insert volume / +166% alloc on grind. Without the alias, whnf(whnf e)
        recomputes cheaply (peel memo covers the spine). Caches are never truth. *)
-    | exception Not_found -> let r = f e in if r == e then r else (pm_add wmap wmap_n 1_000_000 (WK.hash k) k r; r) (* P-4c-1a trivial-whnf write skip; P-8 table-granular cap *)
+    | exception Not_found -> (match pm_find smap (WK.hash k) WK.equal k with _ -> e | exception Not_found -> let r = f e in if r == e then (if match B.view e with B.App _ -> true | _ -> false then pm_add smap smap_n 1_000000 (WK.hash k) k e; r) else (pm_add wmap wmap_n 1_000_000 (WK.hash k) k r; r)) (* P-4c-1a write skip now split: App-headed trivial -> smap, atom trivial -> skip; P-8 cap *)
   (* whnf_core memo is a separate table: delta-off results never mix with delta-on *)
   let memo_whnf_core f e = let cx = ctx_hash !ambient_ctx in let k = (!memo_gen, cx, !ambient_ctx, e) in
     match pm_find cmap (WK.hash k) WK.equal k with r -> r

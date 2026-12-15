@@ -1,6 +1,16 @@
 # Upstream submission drafts — NOT PUBLISHED (owner gate 2026-12-10: purity conversions land first)
 
-> **Refresh 2026-12-14**: both checker YAMLs re-pinned to the landed head `5b2751cdd6ff` (P9c: > divergence #3 cured, PLAN part 419; CI 49274098373 GREEN; locgate 537/938/1475/1617 code-only; > purity ledger kernel 40 / bean 97 / mean 141; bare-ocamlopt bean binary 3,483,128 B). bean.yaml's > known-limitations item (b) now reads CLOSED for `Fintype.subsingleton` (decl 904,402) with the > lean-adjudicated cone flips and the zero-regression 227-pin sweep quoted. Crowbar re-campaign at > this head queued. Prior refresh: 2026-12-12 — both checker YAMLs re-dated and re-pinned to the landed chain — P8b
+> **STATUS 2026-12-15 08:0xZ — read first.** The owner answered **"Not yet — hold"** at 01:0xZ; nothing is
+> forked or PR'd. P9e re-measured the grh battery at the pinned rev `5943ac4d7540` and the re-measurement
+> **opened two STOP-AND-ASK items (PLAN parts 424/425)**: bean's `compact_slice632966` 4 GB accept claim
+> (bean.yaml ~line 174) and mean's 632966 4 GB accept claim (mean.yaml ~line 143) no longer hold at this rev —
+> both flips are **measured and attributed** (bean's +527 MB pinned to the P9f cure landing itself, the sole
+> commit between an accepting build and main). Those two grh paragraphs therefore **stay untouched, claims and
+> all**, until the owner rules; every other claim in both drafts was re-verified at this rev this session
+> (purity 40/97/141, pins 227/227, crowbar 10 M and 20 M/family both rc=0 10/10 PASS). Ledgers:
+> `/tmp/opencode/p9e/rows{,2,3}.tsv` + `notes.md`, `/tmp/opencode/crowbar/rows.tsv`.
+
+> **Refresh 2026-12-14c (post-cure)**: both checker YAMLs re-pinned to the landed cure head `5943ac4d7540` > (P9f cure, PLAN part 422; CI 49423912719 GREEN, 0 failed steps; locgate 537/939/1476/1618 code-only; > bare-ocamlopt bean binary 3,487,400 B; purity ledger kernel 40 / bean 97 / mean 141, total 278). > bean.yaml's crowbar paragraph now records the cure: the 10,000,000-runs-per-family campaign is **rc=0, > 10/10 PASS** at this rev, `whnf-idempotent` included; both descriptions carry the owner-ruled (C) > disclosure "Known limitation (representation identity)" (bean recycles its intern tables at 1,000,000 > entries; judgment is content-based; no verdict depends on node identity). Prior refresh 2026-12-14b: > re-pinned to `5b2751cdd6ff` (P9c: divergence #3 cured, PLAN part 419; CI 49274098373 GREEN; locgate > 537/938/1475/1617; bean binary 3,483,128 B), where the same campaign had found the `whnf-idempotent` > counterexample that part 422 now cures. Prior refresh: 2026-12-12 — both checker YAMLs re-dated and re-pinned to the landed chain — P8b
 > table-granular memo caps `609413da47bb` (CI 48952679364 GREEN) → P6a mean scanner purity `fc11620378ff`
 > (CI 48969837100 GREEN) → P-5d bean Nat tail-purity `ae27ea119fe8` (CI 48978920272 GREEN; corpcheck 227/227 +
 > locgate GREEN on-runner). bean.yaml and mean.yaml `rev:` both pinned to `ae27ea119fe8`; purity ledger at this

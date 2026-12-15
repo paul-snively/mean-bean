@@ -483,6 +483,137 @@ Continuous fuzzing + counterexample laundering:
 
 ## Status (live)
 
+**AS OF 2026-12-15 17:4xZ (part 437), read this first.** **OWNER RULING: "go"** — C3 proceeds to a landing
+attempt on the prepared path: apply C3 (2-replacement edit-tool patch, `c3_patch_spec.md`, byte-verified),
+five-leg gate + cert legs (`ladder_c3_gate_cert.tsv`, one measleg invocation), crowbar 10 M under the
+**named capped 7.4 GB envelope** (`crowbar_c3_7p4.tsv`, the only envelope today's host fits; capped-leg
+standard: semantic cleanliness — families clean before any differential-defeq memory death, matching main's
+own capped behavior), landing only if everything green. Perf evidence so far (C3 scratch): grh claw HELD
+AND IMPROVED (bean 632966 **0 accept 45.05 s / 2.02 GB** — better than C2's 76.63; mean **0 accept 77.41 s
+/ 1.22 GB** — better than 130.35; 84,681 parity; bean 904402 134@422s/3.72GB vs landed-main 124@900s — no
+regression). **Watch item recorded:** flip fixture `loop-unfolded-once-bad` slow mode is worse at C3
+(31.3 s x3 of 5 vs main slow 25.5 s; C2 was flat 17.7) — the 30 s lane cap is in the dice zone; variance
+policy unchanged (one named honest rerun, second fail = STOP-AND-ASK). `main` = `5943ac4d7540` until the
+full ladder is green. Prior state: parts 428–435 (C2 rejected at crowbar; mechanism = arena instance
+aliasing; C3 = sound rewrite).
+
+**AS OF 2026-12-15 16:1xZ (part 435), read this first.** **C2 candidate REJECTED at crowbar**: the full
+ladder campaign stream shows **`whnf-idempotent: FAIL` at the C2 head** (counterexample
+`((Nat.id (post post)) Ax)` — D3-class; C2's stuck-identity memo re-opens a physical-idempotence hole; the
+earlier "6/10 PASS then died" reading was a tail-window error, corrected inline in part 434). Kernel
+restored byte-identical to main `5943ac4d7540` (`cmp`-verified; zero `smap` occurrences). **STOP-AND-ASK
+open** (owner): (1) iterate C2 vs the counterexample vs bank it and seek a sound C3 reprice; (2) the 10 M
+crowbar campaign is **host-limited at BOTH heads** (main demand >7.4 GB measured today; canonical envelope
+is no-RLIMIT; today's host cannot host it with safe margin — host relief or an owner-rulable named capped
+envelope, owner-only) — nothing lands. Otherwise the C2 head was fully gate-green (227 pins 1593 s; probe
+showed C2 unimodal 17.7 s vs main bimodal 16.5/25.5 s on the flip fixture) and its grh reprice (bean
+134→0 accept 76.63 s / 2.00 GB; mean 124→0 accept 130.35 s) stands as recorded evidence that the reprice
+*direction* is viable — it must be re-achieved soundly. `main` = `5943ac4d7540`, CI green, gap tags 0, walls
+green, upstream on **"Not yet — hold"**. Instrument law from part 433 stands (measleg, one-binary carriers,
+no Shell/Python infra). Prior state: parts 428–434.
+
+**AS OF 2026-12-15 13:5xZ (part 433).** Controls verdict: the `loop-unfolded-once-bad`
+timeout is **run-level bimodality present on the landed main head itself** (main control sweep hit it:
+30.09 s > 30 s cap; C2 retest passed the same fixture at 17.03 s, 227/227 green) — not attributable to
+C2; a 5+5 probe histogram is in flight. **Owner correction in force: NO Shell/Python infrastructure** —
+all shell-logic carriers and python patch scripts retired (`.RETIRED_*`); the harness is now the
+audited-OCaml-idiom tool `measleg` (one binary; leg tables as data; corpcheck's stub primitives; quiet-
+gate + lock + child-side RLIMIT_AS + wait4-rusage peaks + exit-code verdicts + stop-on-fail sequencing).
+Candidate application is edit-tool-direct. The landing ladder is one `measleg` invocation over
+`ladder_legs.tsv` (5-leg gate → crowbar 10 M → cert grh legs on repo `_build` binaries), awaiting the
+probe verdict. Owner ruling stands: "GO" (part 432) — landing only on a fully green ladder. `main` =
+`5943ac4d7540`, CI green, gap tags 0, walls green, upstream on **"Not yet — hold"**. Prior state: parts
+428–432.
+
+**AS OF 2026-12-15 12:5xZ (part 432).** **Owner answered the C2 pin-flip STOP-AND-ASK:
+"go" (part 432)** — controls (C2 retest sweep + main control sweep, `--ledger` per-pin rows in
+`/tmp/opencode/p9g/`) adjudicate determinism vs variance; landing proceeds **only** on a fully green ladder
+(5-leg gate + crowbar 10 M + certified grh re-measure); deterministic flip ⇒ iterate the candidate design
+(option B lane, sanctioned reprice work; retags stay owner-only). Flip fixture: `local/bad/perf/
+loop-unfolded-once-bad expected=reject got=timeout` at C2 head (rejects standalone 18.7 s; historical
+margin 16.2–16.8 s). At C2: grh 632966 claws bean 134→**0 accept 76.63 s / 2.00 GB** and mean 124→**0
+accept 130.35 s / 1.24 GB**; 4 suites + bare-ocamlopt + LOC green (kernel 941). `main` = `5943ac4d7540`,
+CI green, gap tags 0, walls green, upstream on **"Not yet — hold"**. Prior state: parts 428–431.
+
+**AS OF 2026-12-15 11:5xZ (parts 427–429).** The owner ruled (**part 427**):
+**REPRICE THE CURE** — perf work to make the P9f D2 whnf cure cheaper on grh paths, verdicts/pins/
+crowbar/LOC walls unchanged; upstream PRs stay on hold until a reprice lands and the owner reviews.
+P9g diagnosis: **diag-1 (part 428)** refuted the memo-bypass story by measurement (identity share
+99.4–99.5 % in both heads) and pinned the real signal — landed bean does **2.9× the whnf misses** on
+`compact_slice632966` (69.7 M vs 24.0 M; 1.9× alloc words; 1.7× promoted), mean mirrors it. **diag-2
+(part 429)** decomposed the 73.5 M stuck re-asks: catch-all 47 %, BVar zeta-fail 21 %, recursor-iota
+fail 20 %, Const lookup-miss 9 %; pricing asymmetry = pre-cure stuck returned *fresh* `rebuild` nodes
+the whnf memo **stored**, post-cure identity `src` returns the memo refuses to store → spine stuck
+re-walks. Two scratch-only candidates (repo tree untouched): **C1** store identity results in `wmap`
+(1 line); **C2** dedicated 1 M-cap stuck-identity memo `smap` consulted before compute, capture gated
+by a physical-identity marker — D2 value semantics and idempotence untouched, only caching changes.
+Both bean binaries compile; 84,681 sanity parity (C1 1.84 s / 227,140 kB shows churn; C2 1.64 s /
+186,708 kB ≡ landed 1.59 s / 186,992 kB). Measurement carrier on 632966 @4 GB/900 s launched 11:53Z
+(`/tmp/opencode/p9g/rows_reprice.tsv`; adjudication automation 12:22Z). Carrier law re-learned:
+carrier pgrep patterns must never match the carrier's own name, and never run pgrep in a command
+whose command line contains the target path. Host note: strata components resident 50.6 GB RSS,
+`MemAvailable` ~8.4 GB; heavy-carrier floors re-dated 10 → 7 GB for 4 GB-capped legs; ≥8 GB-class
+legs may not fit until the owner frees host memory. `main` = `5943ac4d7540`, CI green, gap tags 0,
+walls green, upstream on **"Not yet — hold"**.
+
+**AS OF 2026-12-15 09:0xZ (part 426).** **P9e is COMPLETE** (except owner-gated probes). The
+leg-5 bisection closed the last open attribution: mean's accept→no-verdict flip on grh 632966 is pinned, like
+bean's memory flip, to **`5943ac4d7540` itself (the P9f D2 cure)** — same-session 900 s triplet: M3d-era mean
+accepts 462.42 s / 1,714,008 kB (reproduces part 380 within 0.05 % peak), pre-cure `5b2751cdd6ff` mean accepts
+445.17 s / 1,706,760 kB, landed 124 (three independent legs, peaks agree ≤ 0.1 %). The cure prices itself once
+per checker — bean on memory (+527 MB, 134 @4 GB), mean on wall (445–462 s accepts → no verdict in 900 s).
+Sutherland is **scale-driven** (150k prefix: bean accepts 3.72 s / 421 MB, mean 6.84 s / 345 MB; 600k: both
+124 @900 s, mean peak first captured at 2,242,020 kB). Honest P5: mean peaks 1.61–2.24 GB on 900k-line slices
+(goal met, paid in wall); crowbar 10 M + 20 M/family rc=0 10/10 PASS; no wrong verdicts anywhere. **The only
+open work is the owner's ruling on parts 424/425/426** (restate-and-ship / reprice the cure / re-envelope with
+an explicit cap; the 6 GB probe `battery6.sh` waits on a `RUN_BATTERY6` marker), then draft grh paragraphs per
+that ruling, YAML re-validation, and the owner's PR review. `main` = `5943ac4d7540`, CI green, gap tags 0,
+walls green, upstream on **"Not yet — hold"**. Details and all row tables: parts 423–426; ledgers
+`/tmp/opencode/p9e/rows{,2,3,4,5}.tsv` + `notes.md`.
+
+**AS OF 2026-12-15 08:0xZ (parts 423–425).** **P9e is nearly complete and has opened a new
+STOP-AND-ASK with MEASURED attribution.** The grh battery was re-measured at the landed head in three
+uncontended, envelope-labeled legs (26 + 22 + 8 rows; `/tmp/opencode/p9e/rows{,2,3}.tsv`, narrative
+`notes.md`; carrier-artifact law recorded: `ulimit -s` is part of the envelope, `/usr/bin/time` outside
+`timeout`). Findings: (1) the P9c cure re-verifies on grh cones — bean and mean both **rc=0** where part 343
+recorded rejects, leanchecker 0 in the same batch; (2) **part 424 STOP-AND-ASK (OPEN, no action taken)**: bean
+no longer accepts `compact_slice632966` at 4 GB — leg 3 attribution shows both pre-cure builds accept
+(`ae27ea119fe8`: 0, 119.32 s / 3,124,848 kB; `5b2751cdd6ff`: 0, 123.96 s / 3,194,168 kB) while the landed
+binary is 134 at ~3.72 GB, and `5943ac4d7540` (the D2 cure) is the **sole** commit between: the flip and
++527 MB are priced in the cure itself (guard retirement alone: +69 MB, verdict-neutral). No tested envelope
+yet accepts it (5 GB leg ran 900 s without OOM — time-bound); option (3) re-envelope needs the owner-gated
+6 GB probe (`battery6.sh`, needs `RUN_BATTERY6` marker). (3) mean's peaks fell 33–49 % (all 900k-line slices
+now 1.61–2.07 GB — the P5 "~1–2 GB" memory goal met) but 632966 gets **no verdict even at the sanctioned
+900 s wall** (124; was rc=0 470 s / 1,713,144 kB at `18cd8f8`, part 380) — flip window `18cd8f8..5943ac4`,
+bisect carrier `battery5.sh` prepared, launches when leg 4 (Sutherland closure, in flight: mean Sutherland
+peak finally captured at 2,242,020 kB @ 900 s wall-capped) completes. **Both drafts' grh paragraphs stay
+untouched — they are STOP-AND-ASK subjects.** Everything else in the drafts was re-verified at the landed
+head this session (purity 40/97/141 = 278; pins 227; crowbar 10 M and 20 M/family both rc=0 10/10 PASS —
+ledger `/tmp/opencode/crowbar/rows.tsv`). DONE ledger with evidence ids is part 423; its last open clause is
+the owner's submission decision, then deleting automation `aut_24bfc072e001UGlrQ7iYMyIOiN`. `main` remains
+`5943ac4d7540`, CI green, gap tags 0, walls green (939/537/1476/1618 code-only), upstream on **"Not yet —
+hold"**.
+
+**AS OF 2026-12-15 01:2xZ (part 422 + the owner's hold).** **The P9f cure is landed and
+CI-confirmed**: `main` = `5943ac4d7540` (five-leg gate rc=0 on every leg; CI `49423912719` conclusion
+`success`, 0 failed steps, on-runner corpcheck 227/227 + locgate GREEN; crowbar 10 M/family rc=0, 10/10 PASS
+with `whnf-idempotent`). All four owner asks that were open at part 420/421 are answered and recorded (cure
+path D2 + disclosure C; P9d M4b closes at the measured physics, the ≤2 GB slice bar stays as written; the
+Q3 closures — deep-n21 closed, the ≥9 GB rehearsal legs stay honestly SKIPPED, pair-n21/deep-n36 stay
+beyond-harness). **Upstream is PREPARED, NOT SUBMITTED**: both manifests re-pinned to the pinned rev,
+schema-validated against the arena's live `schemas/checker.json`, the (C) "Known limitation (representation
+identity)" disclosure spliced into both descriptions, a full PR package in `upstream-draft/PR_PACKAGE.md`, and
+a staged commit in a local clone of arena master (`/tmp/opencode/arena_upstream`, branch `add-bean-mean-ocaml`).
+Asked at 01:0xZ, the owner answered **"Not yet — hold"**, so nothing is pushed to the arena and submission
+stays owner-gated. **In flight:** the deeper torture leg — crowbar 20,000,000 runs/family at the landed head
+(9/10 families PASS so far, `whnf-idempotent` among them). **Next measured step (P9e, the only unfinished
+measurement row):** re-measure the grh torture battery at the FINAL head `5943ac4d7540` — the drafts' disclosed
+grh rows are currently labelled at `ae27ea119fe8`, and the cure changed shared kernel whnf code, so those rows
+must be re-derived at the pinned rev before the drafts go to the owner. Gap tags 0; walls green (kernel 939 /
+bean 537 / k+b 1476 / k+m 1618 code-only, raw 1,302/695/1,997/2,166 reported); purity ledger kernel 40 / bean
+97 / mean 141. Records-only commit `@` (part 422 + the draft refresh) sits on top of `main` deliberately:
+`main` is not moved for records, and no re-verification is claimed for a records-only change.
+
 **AS OF 2026-12-14 11:3xZ (parts 418–421), read this first.** Part 420 is a **STOP-AND-ASK** (P9d M4b
 mechanism forks A/B/C — the census program shows the ≤ 2 GB slice bar is unreachable by any sound
 mechanism in the eager-assembly architecture; NO action taken on any fork). Upstream drafts
@@ -15788,7 +15919,719 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
   12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
 
-### Part 421 — **STOP-AND-ASK (P9f)**: the honest crowbar 10 M/family campaign found a deterministic `whnf-idempotent` counterexample — ancient Nat-seam representation churn, verdict-safe today; cure-path decision requested
+### Part 437 — **OWNER "GO" + C3 LANDING ATTEMPT: ladder FULLY GREEN 15/15 at the C3 head** (18:40Z) — crowbar capped-7.4 GB leg in flight; landing gated on it
+
+**Owner ruling 17:4xZ: "go"** — C3 (the sound key-is-the-fact rewrite, part 435 addenda) proceeds to a
+landing attempt on the prepared path. C3 applied to `kernel/kernel.ml` via the two byte-verified
+`c3_patch_spec.md` replacements; `cmp` vs the certified scratch tree: **byte-identical**.
+
+**Ladder verdict (one `measleg` invocation, `rows_ladder_c3.tsv`, 17:48–18:40Z): ALL 15 LEGS OK.**
+Gate (stop-on-fail): build 4.10 s; runtest 0 (32.62 s, four suites); **corpora rc=0 @1587.17 s — "all
+227 pinned fixtures match"** (flip pin `loop-unfolded-once-bad` drew FAST mode: `reject reject default
+18.04 s / 744,328 kB`; slow lane all in-lane: fueled 162.13 s, pair-n7 80.00 s, deep-n21 59.95 s / 1.17
+GB, grind 25.54 s); bare ocamlopt 0.42 s; loc gate 0.02 s green. Cert legs on repo `_build`: grh 632,966
+pair **bean accept 44.87 s / 2,013,464 kB; mean accept 78.13 s / 1,213,216 kB** (landed main: bean 134,
+mean 124@900 s — the reprice lands at repo head, and beats scratch-measured C2's 76.63/130.35); 904,402
+pair `bean 134 @465.13 s / 3,721,768 kB` + `mean 124 @900.10 s / 1,742,220 kB` — honest expectation
+`124,134` matching landed non-acceptance (bean's timeout→memory-at-465 s is strictly later than landed
+124@900 s); 84,681 pair parity (1.56/3.02 s); six cones all accept (sub 2.75/4.74 s, sub_min 2.75/4.78,
+ext 0.02/0.11). LOC via gate: walls green (kernel 940 code-only; bean 537; k+b 1477; k+m 1619).
+
+**Flip-fixture watch (recorded honestly):** C3 scratch modes 18.12/18.14 fast ×2, 30.74–31.52 slow ×3 —
+slow mode exceeds the 30 s default-lane cap; the gate sweep drew fast mode (18.04 s). Variance policy
+(parts 396/403): one named honest rerun if the dice turn bad; second fail = STOP-AND-ASK. CI exposure
+noted.
+
+**In flight (18:41Z):** named capped crowbar leg `crowbar_c3_7p4.tsv` — repo `_build`
+`fuzz_campaign.exe -r 10000000`, **7.4 GB cap / 1200 s** (host law honored: launched at MemAvailable 9.51
+GB; the only envelope today's host fits). Cleanliness standard per the go: zero `: FAIL` and zero `DIAG`
+in the FULL stream, families 1–7 PASS; a differential-defeq memory death (rc 134) is acceptable — main's
+own capped behavior; any semantic FAIL = crowbar regression clause: restore + STOP-AND-ASK. Landing
+(describe → bookmark main → push → `gh run watch`) only if that leg is clean. Post-landing queue: draft
+re-derivation PREPARE-ONLY (`draft_suppl_legs.tsv` six legs cover the YAML-quoted rows the ladder didn't:
+632966/904402 @2 GB pairs, whole `compact-solution.ndjson` @2 GB and @4 GB pairs — C3's lower peaks may
+move whole-export rows from wall-class to memory-class; then bean.yaml/mean.yaml rewrite + `rev:` re-pin +
+manual schema validation; publication stays owner-gated).
+
+### Part 435 — **STOP-AND-ASK: C2 candidate REJECTED at crowbar — `whnf-idempotent` FAIL at the C2 head** (counterexample recorded); kernel restored to main; separately, the 10 M crowbar campaign is now **host-limited at BOTH heads** (16:0xZ)
+
+**Determinism confirmed (16:2xZ, addendum).** A full re-run of the ladder C2 binary at `-r 10000000`
+(wall-capped at 400 s after family 1, 7.4 GB cap, peak 3.66 GB — host-safe) produced the **byte-identical
+counterexample** — `#5 [#3 ?; #4 [#4 ?; #1 #4 ?]; #0 #5 ?]` → `not idempotent: ((Nat.id/0 (post/0 post/0))
+Ax/0)`. The C2 hole is a stable, reproducible semantic defect, not run variance.
+
+**Family 8 identified (16:3xZ, addendum).** A tiny A/B probe (`-r 100`, 1 GB caps, both scratch trees,
+`rows_repro_ab.tsv`) showed the campaign dies in **family 8 = `differential-defeq`** on *both* heads even
+at 100 rounds (peak ≥ 734 MB, blown at the 1 GB cap) — the memory monster is the differential-defeq leg
+(generator's `TLit range 10000` numerals feed iota towers), which is why 10 M campaigns demand
+7.4–8 GB+. Recorded for the envelope question.
+
+**Hardcoded-term probe REFUTED my crowbar-input decoding (16:3xZ, addendum).** Building what I decoded the
+shrunk input to be — `TApp2("Nat.id", TApp1("post", TConst "post"), TConst "Ax")`, whose rendering is
+exactly the failure message — runs **idempotent on BOTH heads**: `w1 = w2 = ((post post) Ax)`, phys=true.
+So the failure message's rendered term is the *shrunk* term's bean rendering, and my generator-tree decode
+of crowbar's `#n [...]` notation is wrong somewhere (crowbar's shrunk printing is its internal seed-tree
+format). Instrumented instead: the scratch C2 `whnf-idempotent` test now prints `DIAG t/w1/w2/phys` on
+every failing candidate before shrinking, and a full-depth instrumented C2 campaign is running
+(`campaign_c2_diag.out`, 7.4 GB cap, 1150 s) to capture the **actual** `w1` vs `w2` divergence — that pair
+names the mechanism.
+
+**MECHANISM FOUND (16:5xZ, instrumented C2 run — decisive).** Shrunk counterexample now
+`#5 [#3 ?; #4 [#6 ?; #1 #5 ?]; #3 195]` → `((Nat.id (Wrap Ax)) lit 195)` (seed-tree decode now
+self-consistent: `#5`=TApp2, `#4`=TApp1, `#3`=TLit over the name list). DIAG:
+
+    w1 = ((Wrap/0 Ax/0) lit 195)   w2 = ((Wrap/0 Ax/0) lit 195)   phys = false
+
+Identical renderings, failing `BE.expr_eq` — and bean's `expr_eq a b = a.id = b.id` (bean_backend.ml:219):
+in bean, ids ARE physical identity. So: **C2's smap consult answers with a structurally-equal but
+physically-OLD arena instance.** Main head survives precisely because its trivial-whnf skip *never stores*
+stuck identities (`r == e → return r`, no write): a re-ask on a stuck term recomputes and returns the
+input instance itself (D2's promise). C2 stores/consults them — in an id-stamped arena, answering
+`whnf(x)` with an old twin of `x` breaks physical idempotence the moment a warm-table entry aliases a
+freshly-rebuilt stuck spine. This also re-explains D3 (same family, `Nat.id`-headed chains). The win and
+the bug share one root: instance aliasing. Full evidence: `/tmp/opencode/p9g/mech_435.md`.
+
+**C3 prototype built (scratch `/tmp/opencode/scratch/p9g_cand_c3/`) — "the key IS the fact" (17:0xZ).**
+When a stuck key hits, `whnf(e) = e`, so the *sound answer is the current input itself*, never the stored
+instance: consult hit returns `e`; capture stores only App-headed trivial results (`r == e && view e =
+App_` — keeps spine-stuck, skips trivial atoms); the entire `stuck_id` marker side-channel is **deleted**
+(it was the unsafe half). Compiles clean. Warm hardcoded probes cannot fire the hole on ANY head — bean's
+arena **interns constructed structures** (`warminst=true`: externally-built `w1 == w` on main/C2/C3 at
+`-r 1`, `rows_warm.tsv`; probe also shows a ~709 MB campaign baseline on every head at `-r 1`). Only the
+real campaign sequence reaches the aliasing hole. **Decisive test PASSED (17:2xZ): C3 passes whnf-idempotent
+at full 10 M depth.** Instrumented C3 campaign (`campaign_c3_diag.out`, 7.4 GB cap): **`whnf-idempotent:
+PASS`, zero DIAG lines, zero FAILs** — families 1–7 all PASS (incl. `repro-hardcoded`, `repro-warmed`),
+then the usual differential-defeq allocation death at rc=134 @981.60 s / peak 7,128,140 kB — **statistically
+the main control's own death envelope** (1011.43 s / 7,132,384 kB). So C3 (a) fixes the semantic hole at
+the exact depth where C2 deterministically failed, and (b) **does not carry C2's campaign-memory elevation**
+(7.73 GB → 7.13 GB, back to main). LOC via audited locgate on the scratch tree: **kernel 940 code-only**
+(main 939; C2 was 941) — all four walls green (bean 537, k+b 1477, k+m 1619). Perf re-measure chain in
+flight (84,681 parity → flip histogram ×5 → 632,966 claw → 904,402, scratch C3 binaries, `rows_perf_c3.tsv`).
+Then: owner presentation (C3 candidate dossier + the envelope question, which is candidate-independent:
+10 M crowbar demands >7.4 GB at ANY head on today's host). C2 stays rejected; repo main untouched; nothing
+lands without owner answers.
+
+**The decisive re-read.** Part 434 recorded the ladder crowbar stream as "6/10 families PASS then
+allocation-failure death". That was a **tail-window error** — grepping the full saved stream
+(`/tmp/opencode/p9g/campaign_c2.out`) shows family 1 was a **FAIL**:
+
+```
+whnf-idempotent: FAIL
+  input:  #5 [#3 ?; #4 [#4 ?; #1 #4 ?]; #0 #5 ?]
+  failed: not idempotent: ((Nat.id/0 (post/0 post/0)) Ax/0)
+defeq-refl/sym/trans/whnf-invariance: PASS; infer-whnf-sort: PASS; differential-whnf: PASS
+  (died mid-8th family: "Fatal error: allocation failure during minor GC", @952.51 s, RSS 7,733,036 kB)
+```
+
+Crowbar streams results in family order; the FAIL came first and the tail cut hid it. **`whnf-idempotent`
+is the very invariant the P9f D2 cure exists to protect** (main head: 10/10 PASS incl. this family,
+2026-12-14 18:4x, and again in today's 7.4 GB-capped control: 7 PASS incl. whnf-idempotent before its
+memory death). The counterexample — `((Nat.id (post post)) Ax)` — is **D3-class**: exactly the shape that
+killed candidate D3 (`Nat.id` applied over successor structure). C2's stuck-identity memo re-opens a
+physical-idempotence hole: the `stuck_id` single-ref side-channel plus the consult-before-compute asymmetry
+means a term can take the memo path on one evaluation and the compute path (which `rebuild`s) on the next,
+returning physically different whnf results for the same input. Landing clause applies verbatim: **a crowbar
+regression is STOP-AND-ASK**, and this one is semantic, not a memory artifact — it FAILs in family 1, long
+before any allocation pressure (unlike the memory deaths, which are a separate, host-side problem below).
+
+**Actions taken (restore clause):** `jj restore kernel/kernel.ml` — verified **byte-identical to main
+`5943ac4d7540`** by `cmp` against `git show`; repo `@` kernel contains zero `smap` occurrences. The C2
+candidate survives only in `/tmp/opencode/scratch/p9g_cand_c2/` and as `bean_reprice_c2` binary. Ledger
+rows appended to `/tmp/opencode/crowbar/rows.tsv` (all three today-events, verbatim numbers):
+
+| crowbar 10 M event | head | envelope | outcome |
+|---|---|---|---|
+| ladder leg (14:47Z) | **C2** | 8 GB cap (my invention; canonical is no-cap) | rc=134 @952.51 s, RSS 7,733,036 kB; **whnf-idempotent FAIL**; 6 PASS; died mid-8th family |
+| control attempt 1 (15:22Z) | main (pristine scratch) | 8 GB cap | **aborted pre-completion** (host-OOM risk; campaign RSS 3.98 GB vs MemAvailable 4.85 GB); rc 143, no rows |
+| control 2 (15:36Z) | main (pristine scratch) | 7.4 GB cap | rc=134 @1011.43 s, RSS 7,132,384 kB; **7/10 PASS incl whnf-idempotent**; died mid-8th family |
+
+**Second finding — crowbar 10 M is host-limited at BOTH heads.** Main-head demand now measures **>7.4 GB**
+(died mid-8th family at the 7.4 GB cap) and C2 **>7.73+ GB**; the same main binary passed no-cap at 10 M
+(12-14) and 20 M (today 01:2x) on a roomier host. Today's host (62 GB, strata engine resident **50.1 GB**,
+MemAvailable ~8.4–9.1 GB) cannot host a canonical no-cap campaign with my ≥1 GB host-safety margin. The
+8th family (the memory monster, unnamed in crowbar output order) is where both heads die.
+
+**STOP-AND-ASK (owner decisions required, no action taken on these):**
+1. **C2 disposition**: iterate the design against the recorded counterexample (sanctioned option-B lane —
+   instrumented reproduction in scratch first, then e.g. capture-only smap, per-invocation marker stack
+   instead of the single `stuck_id` ref, or consult gated to top-level whnf only) — or bank C2 as recorded
+   alternative (it genuinely delivered the grh reprice: bean 134→0 accept 76.63 s / 2.00 GB, mean
+   124→0 accept 130.35 s) and search a sound reprice variant (C3 candidates)?
+2. **Crowbar envelope/gate**: the canonical no-cap 10 M campaign currently doesn't fit this host with a safe
+   margin. Options: (i) owner-side host relief (strata resident) so the canonical campaign fits, (ii) an
+   owner-rulable **named capped envelope** (e.g. 7.4 GB) as an alternate gate leg — a gate/budget change,
+   owner-only, (iii) deferred-crowbar evidence policy — none is mine to pick.
+3. **LOC**: C2 added only +2 kernel LOC (941) — if a C3 variant supersedes, the LOC budget is comfortable.
+
+Independent work continuing (analysis only, scratch-only, per the when-in-doubt rule): minimal
+counterexample reproducer on the scratch C2 tree (build its `fuzz_campaign.exe`; targeted whnf-twice driver
+on the shrunk term), instrumented C2b design prep. Repo main stays `5943ac4d7540`; nothing lands.
+
+### Part 434 — P9g ladder: **5/5 gate legs GREEN at the C2 head** (incl. corpora 1593 s — flip fixture survived) — ladder STOPPED at crowbar 10 M: **rc=134 @952 s, peak 7,733,036 kB against the 8 GB cap MY leg table set** (15:2xZ) — controls running; canonical campaign envelope was **no-RLIMIT**
+
+Ladder rows (`/tmp/opencode/p9g/rows_ladder.tsv`, one measleg invocation, 14:47–15:2xZ):
+
+| leg | rc | wall | peak | ok |
+|---|---|---|---|---|
+| gate_build | 0 | 4.10 s | 140,412 kB | ok |
+| gate_runtest | 0 | 33.84 s | 1,255,448 kB | ok |
+| gate_corpora (corpcheck --ledger) | **0 — "all 227 pinned fixtures match"** | 1593.29 s | 3,132,236 kB | ok |
+| gate_ocamlopt | 0 | 0.42 s | 64,496 kB | ok |
+| gate_loc | 0 | 0.02 s | 5,612 kB | ok |
+| crowbar_10M | **134** | 952.51 s | **7,733,036 kB** | **FAIL — tool stopped the ladder; cert legs skipped** |
+
+Crowbar detail: `campaign_c2.out` streamed **6/10 families PASS** (through `differential-whnf`), then
+`Fatal error: allocation failure during minor GC` — the classic RLIMIT-death, peak 7.73 GB ≈ my 8 GB leg
+cap. **[RE-READ CORRECTION, part 435: this "6/10" line was a tail-window error — the full stream shows a
+leading `whnf-idempotent: FAIL`; the crowbar leg is a genuine semantic regression, not only an envelope
+error.]** **Envelope error (mine):** the canonical campaign rows ran `-c 1 -t 2400` with **no RLIMIT_AS**
+(`2026-12-14 18:4x LANDED-HEAD main 5943ac4d7540 -r 10000000 rc=0 10/10 PASS -c 1 -t 2400`; the 20 M
+deep leg likewise). My leg table invented an 8 GB cap that the canonical protocol never had; under
+today's host (MemAvailable ~8.4 GB, strata resident 50.6 GB) a no-cap campaign is itself an
+8 GB-class leg — the class already recorded as **not fitting until the owner frees host memory**.
+
+Controls in flight (`crowbar_ctrl_legs.tsv`, identical 8 GB-capped envelope, core 1, one measleg):
+(1) **main control** — fuzz_campaign built from a pristine `5943ac4d7540` scratch tree
+(`p9g_main_ctrl`, dune rc=0); (2) **C2 retry** — repo `_build` C2 binary, same envelope. Outcomes read as:
+*main also dies ~7.7–8 GB* → campaign memory demand is head-symmetric and today **envelope/host-limited**
+— no C2 crowbar regression shown, but a canonical (no-cap) 10 M run does not fit the current host:
+STOP-AND-ASK queued (run no-cap and squeeze the host? reduced-depth crowbar as landing gate = owner-only
+budget change; host relief = owner-side). *main passes under 8 GB while C2 fails* → C2 genuinely raises
+campaign memory → crowbar-regression clause: **STOP-AND-ASK**, restore kernel, iterate design.
+Note: C2's memo delta is bounded (smap cap 1 M entries) — a 4 GB class delta is implausible by design,
+which is why the control is the arbiter, not reasoning.
+
+Repo state: C2 remains applied in `@` (cmp-verified), **not landed**; bookmark main = `5943ac4d7540`; cert
+legs (grh re-measure) still owed — they run only after crowbar is honestly resolved. No pin touched; the
+227-pin gate already passed green at C2 once in-ladder.
+
+**Control attempt 1 aborted — host-capacity finding (15:3xZ).** The main control (`8 GB` cap) grew to
+**3,980,600 kB RSS** while `MemAvailable` fell 8.4 → **4.85 GB**; the fall matched the campaign's own
+growth (recovered to **8.82 GB** within seconds of killing it). Continuing risked the **host OOM killer
+firing before the 8 GB RLIMIT could bind** (C2's ladder death already showed campaign RSS demand
+7,733,036 kB ≈ the entire margin on this 62 GB host with the strata engine resident at **50.1 GB**), and
+an OOM victim would plausibly be the 50 GB strata process, not the campaign. The run was therefore
+killed pre-completion (runner rc=143; **no measurement rows produced**; stale lock verified dead —
+measleg's pid-liveness stale-detect path exercised for real). **Envelope revision:** controls re-launched
+15:36Z over `crowbar_ctrl2.tsv` with a **7,400,000 kB cap** (host-safe: worst-case RSS 7.4 GB leaves
+≥ ~1.0 GB available), legs `main_ctrl_7p4G` (pristine `5943ac4d7540` scratch binary, stop-on-fail — the
+adjudicating leg, first) then `c2_ctrl_7p4G`. Adjudication at this resolution: main **rc=0** ⇒ main
+demand ≤ 7.4 GB < C2's known > 7.73 GB ⇒ **branch (B)** C2 crowbar memory regression; main **rc=134** ⇒
+both heads demand > 7.4 GB ⇒ **branch (A)** host-limited, STOP-AND-ASK (host relief owner-side). The C2
+leg at 7.4 is expected-deterministic 134 (demand already evidenced > 7.73) and serves as the
+run-variance check, mirroring the flip-fixture bimodality lesson.
+
+### Part 433 — Controls verdict: the flip-fixture timeout is run-level **bimodality on the landed main head too** — not a C2 effect (13:4xZ); and the **owner's infrastructure correction** lands: no Shell/Python infrastructure, carriers launch ONE binary, all harness machinery in audited-OCaml idiom
+
+**Controls (per-pin `--ledger` sweeps, uncontended):**
+
+| sweep | binary head | corpora gate | `loop-unfolded-once-bad` row |
+|---|---|---|---|
+| C2 retest (12:44–13:09Z) | C2 candidate | **all 227 match, rc=0** | **reject 17.03 s / 744,100 kB** (default lane) |
+| main control (13:25–13:47Z) | `5943ac4d7540` (landed, CI-green) | **1 failure, rc=1** | **reject pinned → got timeout 30.09 s / 606,604 kB** |
+
+So the 12:08Z C2-head timeout and this main-head timeout are the **same event class**: this fixture is
+**bimodal per process run** (verdict deterministic `reject`; wall either ~17–19 s or >30 s) — consistent
+with its CI-variance history (parts 396/403: red twice on 1.6x-slower CI hardware, passed on rerun). The
+flip is **not attributable to C2**; main itself hit the cap today. Plausible mechanism (to probe, not
+yet a claim): OCaml randomizes hash seeds per process; the memo tables (Tbl/Memo/Intern Hashtbl) change
+collision patterns run-to-run, and this fixture is memo-path-sensitive. A 5×main + 5×C2 histogram probe on
+the fixture is in flight (`/tmp/opencode/p9g/rows_probe.tsv`, 2 GB envelope, 60 s cap, core-pinned);
+results append here when complete. No pin action (retags are owner-only); main's CI-green status stands;
+this variance is recorded as an instrument/host finding per option-(c) handling. Host: `MemAvailable`
+~8.3–8.4 GB all day (strata components resident 50.6 GB RSS on 62 GB).
+
+**OWNER CORRECTION 2026-12-15 13:4xZ (verbatim): "You seem to be lapsing into using Shell and Python for
+infrastructure, which you are forbidden from doing."** Recorded and applied — the law was already in
+corpcheck's header (2026-12-10: carriers launch one binary; no loops, no arithmetic, no comparisons) and
+I violated it with pgrep/for-loop zsh gates, multi-stage if-gated ladder scripts, `ulimit`+`timeout`+
+`/usr/bin/time` shell machinery, and python patch scripts. Remediation:
+1. **Retired** (renamed `.RETIRED_shelllogic` / `.RETIRED_python`, artifacts preserved as historical
+   evidence, never launchable by convention): `reprice.sh`, `meanrepr.sh`, `diag.sh`, `diag2.sh`,
+   `ladder_c2.sh`, `c2_cert.sh` (+ earlier `battery*.sh` in `/tmp/opencode/p9e`), and `reprice_patch.py`,
+   `diag2_patch.py`, `diag4_patch.py`, `apply_c2_repo.py`.
+2. **Replacement instrument built (scratch): `measleg`** — `/tmp/opencode/p9g/tool/measleg.ml` +
+   `measleg_stubs.c` (verbatim copy of corpcheck's four audited primitives + one affinity stub replacing
+   the shell `taskset`). One binary launch; leg tables are DATA (`probe_legs.tsv`, `ladder_legs.tsv`).
+   All machinery is OCaml mirroring corpcheck's idiom: quiet-host gate (`/proc` cmdline substring scan +
+   `MemAvailable` floor), mkdir lock with stale detection (pid liveness via `kill 0`), RLIMIT_AS set in
+   the **child between fork and execv** (soft=hard), wall cap enforced by parent poll + SIGKILL, peak RSS
+   from `wait4` rusage (exact, not `/usr/bin/time` %M), verdicts from wait4 status only (124 = wall kill,
+   128+N = signal), per-leg `expect` + `onfail stop|cont` sequencing, per-leg output capture saved to
+   files. Sanity-verified: `true`→rc 0 ok, `false`→rc 1 FAIL, exit semantics correct.
+3. **Candidate application to the repo is now edit-tool-direct** (no python): C2 is three unique kernel.ml
+   replacements, verified byte-identical against the measured scratch candidate (`cmp`).
+4. **Landing ladder is one measleg invocation** over `ladder_legs.tsv`: dune build (rc0 stop) → dune
+   runtest --force (rc0 stop) → corpcheck with `--ledger` (own exit, stop) → ocamlopt-check (stop) →
+   loc-check (stop) → crowbar `-r 10000000` fuzz_campaign (rc0 stop) → cert legs on **repo `_build`
+   binaries** (bean+mean on grh 632966 and 904402 @4 GB/900 s; cone fixtures @2 GB/60 s), all envelope-
+   labeled rows to `rows_cert.tsv`. No shell logic anywhere in the chain.
+
+`main` stays `5943ac4d7540` (pushed, CI green); upstream stays on hold. Ladder launch awaits the probe
+verdict (bimodality characterization before any gate re-run decision; one honest rerun of a flaky gate
+leg follows the parts 396/403 precedent and will be recorded as a named event, not hidden).
+
+Probe-launch law (re-learned 14:3xZ in the new instrument): tool carriers must be launched with `exec`
+so no wrapper process survives whose command line matches the tool's own quiet-list entries — the first
+probe run self-starved its gate (zsh wrapper containing `measleg.exe` matched `#quiet measleg.exe`;
+self-exclusion covers only the runner's own pid). Killed pre-measurement (rc 143), relaunched clean.
+
+**Probe result (14:4xZ, `/tmp/opencode/p9g/rows_probe.tsv`, 2 GB envelope, core-pinned, verdicts all
+rc=1 reject):** main `bean.exe` is **bimodal**: 16.48 / 16.52 / 16.54 s (fast mode) vs **25.48 / 25.78 s**
+(slow mode, only 4.2 s of margin to the 30 s cap — the mode that blew the cap in both sweep timeouts and
+in the CI-variance history). **C2 is unimodal: 17.66–17.82 s across all five runs** (peaks ~744 MB
+identical in every mode/run). The stuck-identity capture erases the run-to-run path dependence — C2
+does not merely survive the flaky fixture, it **stabilizes it**. Residual CI risk recorded honestly: at
+the historical 1.6x CI hardware factor C2 projects ~28 s against the 30 s cap — thin; a CI red confined
+to this fixture gets one recorded rerun (parts 396/403 precedent), the second is STOP-AND-ASK.
+
+### Part 432 — **OWNER ANSWER 2026-12-15 12:5xZ: "GO"** (answers part 431) — controls decide; landing only on a fully green ladder; design iteration is the default path on a deterministic flip
+
+Owner answered the part 431 STOP-AND-ASK with "go". Operational interpretation (correct me if wrong):
+(1) the in-flight controls (C2 sweep retest vs main control sweep, per-pin `--ledger` in
+`/tmp/opencode/p9g/`) adjudicate whether the `loop-unfolded-once-bad` timeout at the C2 head is
+deterministic or sweep/host variance; (2) **landing proceeds only if the entire ladder is green** at the
+candidate head (five-leg gate incl. corpora + crowbar 10 M/family 10/10 + uncontended certified grh
+re-measure) — the gates self-gate, no pin is renegotiated; (3) if the flip reproduces deterministically
+at C2, the sanctioned path is **design iteration** (option B lane: narrow the C2 candidate, e.g. restrict
+`smap` consult/capture, re-measure the fixture + full gate each round) — ordinary sanctioned reprice work,
+no stop condition until a crowbar regression or an actual pin/fixture retag (retags remain owner-only,
+option A stays unexercised); (4) publication stays frozen (part 427). Control addendum lands in part 431
+when both sweeps complete; first sweep (C2 retest, stale-C2 `_build`) running 12:4xZ.
+
+### Part 431 — **STOP-AND-ASK (P9g reprice, C2 candidate): corpora gate shows ONE pin flip `local/bad/perf/loop-unfolded-once-bad expected=reject got=timeout` at the C2 head** (12:4xZ) — landing halted, kernel restored to main content, controls in flight
+
+**What happened, in order.** Per the part 427 ruling I landed nothing yet; the ladder was running on the
+C2 candidate (chosen in part 430's table: claws bean 134→accept 76.63 s / 2.00 GB **and** mean 124→accept
+130.35 s / 1.24 GB on 632966, small-slice parity, lowest peaks, `wmap` trivial-whnf write skip preserved):
+1. C2 patch applied to the working copy byte-identical to the measured scratch candidate (occurrence-count
+   verified).
+2. Gate legs: `dune build` rc=0; `dune runtest --force` rc=0 (4 suites green incl. nat_props 16/16,
+   differential, kernel tests); `scripts/ocamlopt-check.sh` rc=0 (bare-ocamlopt bean 3,487,752 B — same
+   size as the scratch C2 build); `scripts/loc-check.sh` rc=0 GREEN (kernel **941** /1550 — C2 adds 2
+   code-only lines; bean 537; k+b 1478; k+m 1620).
+3. `scripts/corpora-check.sh`: **RED — `corpcheck: 1 failure(s)`** — `local/bad/perf/loop-unfolded-once-bad
+   expected=reject got=timeout`. (My launcher printed "corpora rc=0" because `$?` after a pipeline captured
+   `tail`'s status — the failure is real; the audited exit is corpcheck's own, and the chain is halted.)
+   Crowbar was NOT run (ladder order: pins first). Landing halted; `jj restore kernel/kernel.ml` executed —
+   repo kernel verified byte-identical to `5943ac4d7540` content. `main` stays `5943ac4d7540`.
+4. **Diagnostics so far (scratch, uncontended, default-lane 2 GB envelope):** this fixture is bean-only,
+   untagged (2 GB / 30 s), pinned `reject`, historical wall **16.2–16.8 s** — a known CI-variance
+   borderline (parts 396/403: red twice at 1.6x-slower CI hardware ~26–27 s). Standalone legs just taken:
+   flat-`-O2` **C2 bean rejects rc=1 in 18.67 s / 744 MB**; the very dune-built C2 `bean.exe` corpcheck
+   execs **rejects rc=1 in 18.74 s / 744 MB**; **C1 bean rejects rc=1 in 22.85 s / 1.04 GB** (churn visible).
+   So the same binary that rejected in 18.7 s standalone **timed out at the 30 s cap inside the 227-fixture
+   sweep** — a margin flip (+11 s consumed somewhere) or a sweep-interaction effect, on a host whose
+   `MemAvailable` is unusually low today (~8.3 GB; strata components resident 50.6 GB RSS — part 428 note).
+5. **Controls in flight (uncontended chained background job):** retest C2 sweep (`corpcheck --ledger
+   /tmp/opencode/p9g/ledger_c2_retest.tsv` vs the still-stale C2 `_build`) → rebuild repo to restored main
+   content → main control sweep (`ledger_main_control.tsv`) — will show whether the flip reproduces
+   deterministically at C2, and whether main passes today's tight host. Per-pin wall/peak ledgers land in
+   `/tmp/opencode/p9g/`; addendum to this part when the controls complete.
+
+**THE QUESTION for the owner.** C2 claws back both grh flips with big margins and passes 4 suites + bare
+ocamlopt + LOC, but at its head the corpora gate flips one BAD-fixture pin from `reject` to `timeout` (a
+timeout is not a wrong verdict — nothing is accepted — but it is a pin flip and the ruling says pin flip =
+instant STOP-AND-ASK). Options I can execute on your word: (A) treat as variance and require a clean
+re-derive of this fixture's pin (re-run until honest exit-code evidence supports reject at C2 with margin,
+possibly owner-authorized slow-ok re-tag of this borderline fixture — owner-only act); (B) treat as a real
+C2 pathology and iterate the candidate design (e.g., cap `smap` consult/capture to non-guard-involved
+stuck, or scope smap keys to closed exprs) re-measuring this fixture + full gate each round; (C) evaluate
+C1 instead (22.85 s on this fixture — even thinner margin, likely worse); (D) abandon the reprice at this
+design and bank the measured facts. **No landing, no crowbar, no pin change has been made.** Crowbar 10 M
+at C2 head was queued and is NOT run; cert re-measure scripts exist but are disabled
+(`/tmp/opencode/p9g/c2_cert.sh.DISABLED_stopandask`). All candidate artifacts remain in
+`/tmp/opencode/scratch/p9g_cand_c1|c2` + `/tmp/opencode/p9g/` for your inspection.
+
+### Part 430 — P9g bean-side reprice MEASURED: both candidates flip 632966 back to accept and beat the pre-cure baseline (11:5xZ) — mean side in flight
+
+Uncontended carrier (11:53–11:56Z, `/tmp/opencode/p9g/rows_reprice.tsv`, 4 GB cap, default stack,
+taskset core 1, wallcap 900 s, scratch binaries of part 429's patches):
+
+| candidate (bean, scratch build) | verdict | wall | peak | vs landed `5943ac4d7540` | vs pre-cure `5b2751cdd6ff` |
+|---|---|---|---|---|---|
+| **C1** identity results stored in `wmap` | **0 accept** | **58.35 s** | **2,352,580 kB** | 134 -> 0 | −53 % wall, −26 % peak |
+| **C2** dedicated 1 M-cap `smap` stuck-identity memo | **0 accept** | **76.63 s** | **2,004,116 kB** | 134 -> 0 | −38 % wall, −37 % peak |
+
+Reference rows (same session): landed 134 @367.83/422.32 s ~3.72 GB; pre-cure accept 123.96 s /
+3,194,168 kB; `ae27ea119fe8` accept 119.32 s / 3,124,848 kB. The stuck-identity capture erases both
+the 2.9x re-walk **and** the pre-cure rebuild+interning cost — candidates are faster than pre-cure,
+not just restored. 84,681 parity: C1 1.84 s / 227,140 kB (rotation churn visible), C2 1.64 s /
+186,708 kB (parity with landed 1.59 s / 186,992 kB). Soundness posture: both only *cache* facts a
+call actually computed under the same WK key (gen, ctx, expr) — stored value = computed value; D2's
+returned values at stuck sites are byte-identical to landed; idempotence untouched. Carrier-artifact
+notes: rows carry a stray cosmetic quote after `peak=` (zsh quoting); the first carrier launch self-
+matched its own pgrep gate (`reprice[.]sh` matched the carrier cmdline) — killed pre-measurement,
+lock released by trap, relaunched clean; carriers must never name themselves in gate patterns and
+`pgrep` must never run from a command line containing the target path (the kill command self-matched
+today, SIGTERM 143, no harm). Mean-side scratch builds done (dune rc=0, 84,681 sanity rc=0: C1
+3.49 s / 182,076 kB, C2 3.09 s / 156,844 kB); mean 632966 @4 GB/900 s carrier launched ~12:00Z
+(`meanrepr.sh` -> `rows_meanrepr.tsv`) — mean is the wall flip (landed 124 @900 s; pre-cure accepts
+445.17 s), adjudication picks the landing candidate (lean toward C2: targeted, keeps `wmap`'s
+trivial-whnf write skip — the V4a flooding precedent (part 319) warns against identity-flooding
+`wmap` on good-fixture margins), then the full ladder: repo tree + five-leg gate + crowbar 10 M
+(pin flip / crowbar regression = instant STOP-AND-ASK) + uncontended certified re-measure + landing.
+`main` stays `5943ac4d7540`.
+
+### Part 429 — P9g diag-2: the grinding is the CATCH-ALL/BVAR/RECURSOR stuck arms returning uncaptured identity; two reprice candidates designed (11:3xZ) — scratch-only so far
+
+diag-2 (instrumented landed bean, 243 trace dumps to the 134 death; behavior sanity rc=0 1.62 s on 84,681)
+arms the 80 M `stuck_src`:
+
+| stuck arm | count | share | notes |
+|---|---|---|---|
+| **catch-all `| _ -> stuck`** (literal-like head) | **34,806,641** | **47 %** | per-miss ratio **grows 0.32 -> 0.55** through the run — scales with declaration size |
+| BVar zeta-fail | 15,082,129 | 21 % | |
+| recursor-iota fail | 15,044,371 | 20 % | |
+| Const lookup-miss | 6,839,100 | 9 % | |
+| ctor-iota fail | 1,334,410 | 2 % | |
+| lam / arity / quot / other | 0.43 M total | < 1 % | |
+
+Engine entries at the death point: whnf misses 63.7 M (ident share 99.4 %), `step_head` 14.7 M,
+`const_head` 26.0 M, `memo_def_eq` 17.9 M — the grinding is inside reduction walking, driven by the arms above.
+
+**The asymmetry that prices the cure.** Before `5943ac4d7540`, a stuck spine returned `rebuild head elims` —
+a **fresh node physically != e**, which `memo_whnf` stores (`if r == e then r else pm_add…`), so every later
+`whnf(e)` re-ask hit the memo. After the cure, stuck-with-`carried=[]` returns `src` == e — **never stored** —
+so re-asks re-walk the whole spine (2.9x more misses, 1.9x alloc words; atom stuck is cheap in both heads).
+`pm_add` facts that shape the fix: single entry per hash slot (collision loses only a hit, never an answer);
+`cnt > cap` is a whole-table rotation (current landed wmap: 412 k non-identity inserts over the whole 632966
+run — below the 1 M cap, zero rotations today).
+
+**Candidates (scratch only; neither is built into the repo tree yet):**
+- **C1 — one line**: store identity results in `wmap` too (`r == e` also goes through `pm_add`). Tests the
+  capture directly; risks rotation churn (63 M inserts vs 1 M cap -> ~63 wipes; X2 lesson: churn cost +166 %
+  alloc was measured on grind, not on grh-scale re-ask locality).
+- **C2 — ~10 lines**: dedicated **stuck-identity memo** `smap` (own PM + counter + 1 M cap, same gen-key
+  shape): `stuck` records the returned `src` when `carried = [] && elims <> []` (a `ref None` + physical
+  `==` check at the memo boundary — the same physical-identity idiom the kernel already uses in `memo_whnf`
+  `r == e`), and `memo_whnf` consults `smap` before computing. Captures exactly the uncaptured spine case
+  without competing with genuine `wmap` entries (the X2 lesson respected).
+- Both preserve D2's semantics **exactly** (the value returned at stuck sites is unchanged — `src`); only the
+  *caching of the fact* changes. Idempotence (`whnf(whnf e) == whnf e`) untouched. Kernel LOC +0/+~10 (939 ->
+  <=949, wall 1550). Verification ladder before any landing candidate is shown: uncontended 632966 @4 GB /
+  900 s (flip back to accept?), 84681 parity, pinned-fixture spot sweep, then full five-leg gate + crowbar
+  10 M/family (rc=0 10/10 incl. `whnf-idempotent`) — regression on any = instant STOP-AND-ASK.
+
+`main` stays `5943ac4d7540`; publication frozen per part 427.
+
+### Part 428 — P9g diag-1 traces: memo-bypass hypothesis REFUTED; real signal is 2.9x whnf grinding from the cure's control flow (11:0xZ) — no landing action
+
+Instrumented scratch builds (kernel counter dumps every 2^18 whnf misses + at exit; behavior verified
+identical on the 84,681 slice: landed rc=0 1.62 s, prev5b rc=0 1.63 s) re-ran `compact_slice632966` @4 GB:
+
+| binary (diag) | verdict | whnf misses | ident share | hits | stuck_src | rebuild | alloc words (mw) | promoted |
+|---|---|---|---|---|---|---|---|---|
+| bean `5943ac4d7540` | 134 @361.21 s / 3,723,448 kB | **69,730,304** | 99.4 % | 12.2 M | **79,830,840** | 906,116 | **74.05 G** | 2.53 G |
+| bean `5b2751cdd6ff` | 0 accept @124.09 s / 3,102,344 kB | 24,017,828 | **99.5 %** | 4.24 M | 0 (n/a) | **39,009,737** | 39.29 G | 1.49 G |
+| mean `5943ac4d7540` | 124 @900.08 s / 2,115,616 kB | 137,625,600 | 99.4 % | 24.2 M | 156,315,671 | 1,880,016 | 158.67 G | — |
+
+Findings, in order: **(1)** the identity share is 99.4–99.5 % in **both** heads — the "cure manufactures
+identity results the memo refuses to store" story is dead: pre-cure's interned `rebuild` returned
+physically-equal nodes too (its 39 M rebuild calls collapsed to 0.9 M under the cure). **(2)** The cure
+changed **control flow**: with `carried = []` the stuck sites return `src` ~80 M times, and the comparer
+then walks **2.9x** the whnf misses on the same input, allocating 1.9x the words and promoting 1.7x — bean
+hits 4 GB while grinding; mean mirrors it (156 M stuck_src). **(3)** The reprice target is therefore the
+*looping*, not the memo: which stuck arms fire 80 M times and which engine entries re-ask. diag-2 (prepared:
+`/tmp/opencode/p9g/diag2_patch.py` + `diag2.sh`, per-arm stuck tags 0–9 + `step_head`/`const_head`/
+`memo_def_eq` entry counters) runs next, uncontended. Host note: strata components now resident 50.6 GB
+RSS; `MemAvailable` ~8.4 GB; carriers' floors re-dated 10 GB -> 7 GB (4 GB-capped legs) with the reason
+recorded in the gate lines; ≥8 GB lanes may not fit until the owner frees host memory. `main` stays
+`5943ac4d7540`.
+
+### Part 427 — **OWNER RULING 2026-12-15 10:0xZ: REPRICE THE CURE** (answers parts 424/425/426; PR stays held; loop paused-then-resumed) — work now sanctioned
+
+Asked three questions at 10:0xZ, the owner answered:
+
+1. **Grh flips (parts 424/425/426): option 2 — "Reprice the cure".** The measured fact that `5943ac4d7540`
+   (the D2 whnf cure) carries bean's 4 GB memory flip and mean's 900 s wall flip on `compact_slice632966` is
+   accepted as the diagnosis; the sanctioned response is **perf work to make the cure cheaper on these
+   paths**, not restating the disclosure and not re-enveloping. This deliberately reshapes the P9f soundness
+   win: the crowbar invariants that made D2 necessary (10 M/family rc=0 10/10 incl. `whnf-idempotent`, deeper
+   20 M leg, 227 pins, all verdicts) must **keep holding** after the reprice; the CI loop-pin margin concern
+   (ruling 11c) is noted as a live constraint. No gate/lane/budget renegotiation.
+2. **Upstream: HOLD until the reprice lands.** Drafts stay exactly as they are (grh paragraphs frozen at the
+   old accept claims); re-pin + grh-paragraph re-derivation + YAML re-validation happen only at the reprice's
+   landed head; then the owner reviews the PRs.
+3. **Bean-loop automation:** "Pause it until you rule" — the ruling arrived in the same exchange, so the loop
+   resumes under this new direction (owner can re-pause at will). **`main` remains `5943ac4d7540`** until a
+   reprice candidate passes the full five-leg gate AND the crowbar suite AND uncontended grh re-measures show
+   the flips clawed back — landing follows the standing procedure, and any crown-bar regression or pin flip is
+   an instant STOP-AND-ASK.
+
+**Reprice program (diagnose first, per discipline).** Step 1 (this tick): read the cure's own diff
+(`git show 5943ac4d7540`) and instrument the grind it enables — where the +527 MB (bean) and the wall growth
+(mean, 445–462 s → >900 s) accumulate on 632966: allocation-shaped code at the whnf-stuck sites, repeated
+whnf of the same node, memo interactions. Candidate directions recorded up front, to be tested in scratch only:
+(a) memoize/short-circuit whnf at the cure's return-source-expr sites so a stuck node is not re-reduced;
+(b) narrow the source-expr return to exactly the idempotence-critical sites the crowbar counterexample needed;
+(c) ensure the cure's new allocations interact with the existing memos (bean caps / mean `space_overhead 25`)
+rather than bypassing them. All kernel-tier, verdict-neutral elsewhere, Stdlib-only for bean, LOC walls
+unchanged.
+
+### Part 426 — P9e CLOSED: the cure landing carries both flips (measured same-session bisection) + Sutherland is scale-driven (09:0xZ) — **parts 424/425 remain OPEN owner rulings; NO ACTION TAKEN**
+
+**The mean-side bisection (leg 5, `/tmp/opencode/p9e/rows5.tsv`, 4 GB / default stack / 900 s wall, exit codes only):**
+
+| mean binary built from | verdict on 632966 @4 GB/900 s | wall | peak |
+|---|---|---|---|
+| `18cd8f8` (M3d; part 380 control) | **0 accept** | 462.42 s | 1,714,008 kB |
+| `5b2751cdd6ff` (P9c era, pre-P9f) | **0 accept** | 445.17 s | 1,706,760 kB |
+| landed `5943ac4d7540` | **124** | 900.11 s | 2,073,296 kB |
+
+Controls: the M3d rebuild reproduces part 380's recorded accept (470 s / 1,713,144 kB) **within 0.05 % peak** on
+this host today — so the landed failures are not host drift. The landed 124 now stands on **three independent
+legs**: 600.08 s / 1,855,672 kB (leg 2), 600.08 s / 1,855,672 kB (leg 3 rep), 900.11 s / 2,073,296 kB (leg 5,
+matching leg 3's 900 s leg to 0.1 %). `git log 5b2751cdd6ff..5943ac4d7540` is one commit. **Conclusion,
+measured: the P9f D2 cure landing carries both flips** — bean pays on the **memory** axis (134 @4 GB, +527 MB
+over its accepting ancestors) and mean pays on the **wall** axis (previously 445–462 s accepts, now no verdict
+within the sanctioned 900 s). One semantic change, priced once per checker; mechanism common to both: whnf-stuck
+sites return the source expression, so both grinds chains they previously halted on.
+
+**Sutherland closure (leg 4, 8 GB / 900 s / stated 1 GB stack, `/tmp/opencode/p9e/rows4.tsv`):**
+
+| row | rc | wall | peak |
+|---|---|---|---|
+| `bean_suth150k_8g` | **0 accept** | 3.72 s | 420,940 kB |
+| `mean_suth150k_8g` | **0 accept** | 6.84 s | 345,044 kB |
+| `mean_suth600k_8g_w900` | 124 | 900.08 s | **2,242,020 kB — mean's Sutherland peak, first capture ever** |
+| `bean_suth600k_8g_w900` | 124 | 900.15 s | 4,651,364 kB (historical long-window row: 143 @4,206 s / 4,710,700 kB) |
+
+The same export shape verifies cleanly at a 150k prefix and only resource-fails at 600k: **scale-driven, not
+shape-driven**. The ≥9 GB rehearsal ladder stays SKIPPED per owner ruling; the grh `challenge.ndjson` rows stay
+SKIPPED (asset gone).
+
+**Honest P5 summary, all at `5943ac4d7540`, exit codes only.** Crowbar: 10 M and 20 M runs/family both **rc=0,
+10/10 PASS** incl. `whnf-idempotent` (`/tmp/opencode/crowbar/rows.tsv`). Memory: mean peaks on 900k-line grh
+slices are **1.61–2.24 GB** (was 2.84–3.62 GB at `ae27ea119fe8`) — the "~1–2 GB" torture goal met, paid in
+wall. Verdicts: 84,681-line slices accept on both checkers in seconds; 900k-line slices reach no verdict within
+the sanctioned 900 s on either checker (bean additionally caps in memory at 4–4.5 GB). No wrong verdict anywhere;
+every failure is 124/134/143-class resource boundary. Carrier law recorded: the envelope is the whole `ulimit`
+set (`-s` included); `/usr/bin/time` outside `timeout` or 124-legs lose their numbers.
+
+**What P9e left for the owner (parts 424/425, unchanged, open):** (1) restate-and-ship the new headroom story;
+(2) reprice/reshape the cure (owner-only: it is now attributed, not incidental); (3) re-envelope with an explicit
+cap — unproven because bean's peak scales with the cap and no tested envelope accepts 632966 at the landed head
+(the 6 GB probe `battery6.sh` waits on a `RUN_BATTERY6` marker). **P9e measurement work is COMPLETE except these
+owner-gated choices.** Remaining DONE clauses: owner ruling → draft grh paragraphs per the ruling → YAML
+re-validation → owner PR review (submit/decline) → DONE + delete `aut_24bfc072e001UGlrQ7iYMyIOiN`.
+
+### Part 425 — P9e grh battery re-measured at the landed cure head: full ledger + MEASURED ATTRIBUTION (07:3xZ) — **STOP-AND-ASK question stands; its options are now measured, and one earlier hypothesis is refuted; NO ACTION TAKEN**
+
+Three uncontended carrier legs at `5943ac4d75402e666891f78cae2ad02e4fa798a0`, every row labeled `env=` / `stack=` /
+`wallcap=`, verdicts from exit codes only (0 accept, 134 OOM, 124 wall). Ledgers: `/tmp/opencode/p9e/rows.tsv`
+(leg 1, 26 rows), `rows2.tsv` (leg 2, 22 rows), `rows3.tsv` (leg 3, 8 rows); narrative `/tmp/opencode/p9e/notes.md`.
+
+**Leg-3 core: the bean flip is pinned to a single named commit.** Same input (`compact_slice632966.ndjson`), same
+envelope (4 GB / default stack), three bean firewall binaries, each reproducing its head's recorded bare-`ocamlopt`
+binary size exactly:
+
+| bean binary built from | commit | verdict on 632966 @4 GB | wall | peak |
+|---|---|---|---|---|
+| caps still present | `ae27ea119fe8` (3,481,680 B) | **0 accept** | 119.32 s | 3,124,848 kB |
+| guards retired + P9a-1…P9c | `5b2751cdd6ff` (3,483,128 B) | **0 accept** | 123.96 s | 3,194,168 kB |
+| landed | `5943ac4d7540` (3,487,400 B) | **134** | 367.83 / 422.32 s (two reps) | 3,724,796 / 3,721,168 kB |
+
+`git log 5b2751cdd6ff..5943ac4d7540` contains exactly one commit: **the P9f D2 cure itself**. So bean's
+accept→134 flip and **+527 MB** peak growth are attributed to the cure landing — measured, not guessed. The
+guard-retirement cost is measured separately: ae27→5b2751cd = **+69 MB**, verdict unchanged. My 07:0xZ analysis
+in part 424 (which suspected the P9a guard removal) is **refuted** by its own planned measurement. Mechanism reads
+straight from the cure's semantics: whnf-stuck sites now return the source expression instead of stopping, so
+bean grinds whnf chains on grh material where it previously halted — the priced side of ruling 2026-12-14 (D2),
+consistent with the identity churn disclosed under ruling (C).
+
+**Bean ceiling behavior (leg 3).** bean's peak *scales with the cap it is given*: 3.72 GB @4 GB (OOM), 4.22 GB
+@4.5 GB (OOM at 873 s), and @5 GB it ran the full **900 s without OOM** (124 at peak 4,123,912 kB). So no tested
+envelope yet shows bean *accepting* this slice at the landed head — option (3) re-envelope is unproven, not
+free. A 6 GB / 1,800 s probe would answer it, but that envelope is beyond the sanctioned grh lanes — prepared in
+`/tmp/opencode/p9e/battery6.sh`, **not run**, owner's call.
+
+**Mean-side flip (same discipline, bisection prepared).** Historical accepts: **470 s / 1,713,144 kB rc=0** at
+`18cd8f8` (part 380, `space_overhead=25`) and 339.08 s / 3,302,364 kB at `ae27ea119fe8` (part 343). At the landed
+head, 632966 @4 GB is **124 at 600.08 s / 1,855,672 kB (reproduced twice)** and **124 at 900.15 s / 2,071,488 kB**
+under the owner's sanctioned 900 s heavy wall. The flip window is `18cd8f8..5943ac4d7540` (P9b / P9c / P9f);
+`/tmp/opencode/p9e/battery5.sh` (prepared, not run) bisects it by dune-building mean from `18cd8f8` and
+`5b2751cdd6ff` and re-running the identical 900 s leg — including a control rep that 470 s row on this host
+today. `904402 @4 GB`: no verdict direction moved (134 then, 124 now) but the failure class flipped memory→wall
+and the peak fell 43–49 % (3,620,608 → 1,854,752–2,073,028 kB). Honest P5 statement: mean's peaks on all
+900k-line grh slices now sit at **1.61–2.07 GB** (was 2.84–3.62 GB) — the "~1–2 GB" memory goal is met, paid in
+wall, and no 900k-line slice reaches a verdict within 900 s at this head.
+
+**Cure re-verification on grh cones (leg 1 + leg 2, all rc from exit codes).** bean and mean both **0** on
+`sub_cone`, `sub_cone_min`, `ext_cone` at the landed head (leanchecker 4.36.0 **0** in the same batch) where part
+343 recorded bean **1** / mean **1** at `ae27ea119fe8`. `mean_84681` accepts at 2 GB (2.86 s / 155,592 kB) and
+4 GB (2.96 s / 157,640 kB), reproducing mean.yaml's 2 GB claim; `bean_84681` 0 (1.59 s / 186,992 kB).
+
+**Sutherland, honestly.** bean @8 GB: leg 2 measured **124 at 600.17 s / 4,471,956 kB** (raised 1 GB stack,
+stated) vs the historical **143 at 4,206 s / 4,710,700 kB** long-window run — same class (resource boundary,
+never a wrong verdict), smaller peak, and today's leg was wall-capped at 600 s, not run to completion. Leg 1's
+Sutherland rows (`rc=124`, no wall/peak — wrapper nesting) and mean's never-captured peak are closed by
+`battery4.sh` (8 GB / 900 s / stated stack, launched 07:4xZ this tick) plus the derived 150k-line prefix
+`/tmp/opencode/grh/suth_150k.ndjson`. The ≥9 GB rehearsal ladder stays **SKIPPED** per owner ruling. The grh
+`challenge.ndjson` asset is gone from `/tmp/opencode/grh/` — those rows stay honestly SKIPPED.
+
+**Carrier-artifact lesson (now a law on this repo's record).** A leg's envelope is the whole `ulimit` set, not
+just `-v`: leg 1's `ulimit -s 1048576` made mean fail at startup (139 / 2 "failed to create domain backup") and
+inflated bean caps; probes at 04:34Z proved mean accepts at `-v 2000000` with the default 8 MB stack (4.94 s /
+228,908 kB). And `/usr/bin/time` must sit OUTSIDE `timeout` or 124 legs lose wall+peak. Both fixed in legs 2–5,
+labels mandatory.
+
+**Publication posture unchanged.** Owner answered **"Not yet — hold"** (2026-12-15): nothing forked or PR'd. The
+grh paragraphs of both local drafts (`bean.yaml` ~line 174, `mean.yaml` ~line 143) are **STOP-AND-ASK subjects**
+now measured by this part — they stay untouched, including their accept claims, until the owner rules on part 424.
+
+### Part 424 — **STOP-AND-ASK (P9e): bean's disclosed 4 GB headroom on the grh 632,966 slice no longer holds at the landed head** (05:0xZ) — **NO ACTION TAKEN**
+
+Battery leg 2 (`/tmp/opencode/p9e/battery2.sh`, default 8 MB stack = the historical envelope, `env=`+`stack=`
+labelled on every row, wall capture fixed) is running; 13 rows in. The carrier artifact from leg 1 is **settled**:
+mean at `-v 2000000` with the default stack **accepts** (`mean_84681_2g_def rc=0`, 2.86 s / 155,592 kB;
+`probe_mean_2g_def rc=0` 4.94 s / 228,908 kB), while the same input with a 1 GB stack allowance gives rc=139 at
+0.82 s / 6 MB and even `-v 3000000` gives rc=2. So leg 1's mean rows were my envelope, not mean's behavior.
+
+What survives at the correct envelope is a **real head-to-head change in bean**:
+
+| grh input, bean, 4 GB / 600 s, default stack | `ae27ea119fe8` (part 343) | `5943ac4d7540` (leg 2) |
+|---|---|---|
+| `compact_slice632966` | **rc=0 accept** 123.25 s / **3,241,124 kB** | **rc=134** 422.32 s / **3,721,168 kB** |
+| `compact_slice904402` | rc=134 174.44 s / 3.74 GB | rc=134 341.19 s / 3,721,084 kB (class agrees) |
+| `compact_slice632966` @2 GB | rc=134 55–57 s / 1.735 GB | rc=134 76.68 s / 1,732,432 kB (class agrees) |
+| `compact_slice84681` @2 GB | rc=0 | rc=0 1.59 s / 186,992 kB |
+| full `compact-solution` @2 GB | rc=134 ~55–57 s | rc=134 55.80 s / 1,732,532 kB |
+| `suth_600k` @8 GB | rc=143 at 4,206 s / 4,710,700 kB (long window) | rc=124 at 600.17 s / 4,471,956 kB (600 s cap) |
+
+So bean's peak on the 632,966 slice grew **3.24 → 3.72 GB (+14.8 %)** and its 4 GB leg now hits the ceiling
+instead of completing. bean.yaml's disclosed-limitation paragraph currently states the opposite ("4 GB still
+accepts, 123.25 s / 3.24 GB"), and mean.yaml's item (a) is being re-derived in the same pass.
+
+**Question for the owner (three answers are all admissible; I am taking none):**
+1. **Restate and ship** — accept the new headroom as the honest disclosure (bean's grh ceiling moved up),
+   quote the leg-2 rows with their envelopes, and do no perf work; or
+2. **Treat it as a regression to claw back** — diagnose where the +480 MB came from (suspects between these
+   heads: the P9b indexed-inductive reshaping and the P9c whnf-beta alignment substitution; the P9f cure
+   allocates nothing new, P9d M3 is mean-tier only) and pay it back with a verdict-neutral diet or a memo-cap
+   change — which competes with the CI loop-pin margin that ruling 11c chose; or
+3. **Re-envelope instead of re-engineering** — quote bean's grh legs at a 6 GB envelope (bean's 8 GB Sutherland
+   leg peaked 4.47 GB and merely timed out, so bean is not "worse than before" on the big inputs, it just needs
+   a bigger stated lane).
+
+**Independent measurement queued (no decision implied, and it contends with nothing until leg 2 finishes):**
+(a) a same-session **rep** of `bean_632966_4g_def` before the row is treated as recorded (part 343's own
+protocol); (b) ceiling location: the same leg at `-v 4500000` and `-v 5000000`; (c) **attribution**: build the
+bean firewall binary from `5b2751cdd6ff` (pre-P9f) and from `ae27ea119fe8`-era head in a scratch tree and run
+the identical leg, so the +480 MB is attributed to a named increment rather than guessed.
+
+**What is NOT in question:** no pinned fixture verdict changed (all 227 hold at this head, gate + CI green); the
+grh slices are not arena tests; bean never *accepted* anything it should not have — 134 is a memory ceiling, not
+a wrong verdict. The cure re-verification on the cones (bean and mean both `rc=0` where part 343 recorded
+rejects, leanchecker `rc=0`) stands as measured.
+
+**Attribution analysis (07:0xZ, no measurement yet — the leg-3 attribution runs will corroborate or refute).**
+The bean-side diff `ae27ea119fe8 → 5943ac4d7540` is 91 kernel lines and 53 bean_backend lines, and it contains
+exactly one change of the kind that raises peak RSS: **the P9a guard removal** (part 349, implementing owner
+ruling 2026-12-12a of part 347 — "neither bean nor mean may decline legitimate Lean": `Nat.dec_cap` deleted,
+`pow_ok` / `shift_left_ok` result-feasibility envelopes deleted, `N_unclaimed` deleted kernel-wide, the depth
+guard retired, `guarded` re-raising `Stack_overflow`). Part 347 itself catalogued those guards as
+"decline-instead-of-grinding" (bean_backend.ml:27,242-245). So bean's +480 MB on the 632,966 slice is very
+plausibly **the priced consequence of a sanctioned ruling**, not an accident: bean now grinds Nat work it used
+to decline, and OOM/`Stack_overflow` became the resource boundary by design. Nothing else in the diff allocates
+in a per-declaration way (the only new allocation-shaped line is the `guarded` wrapper).
+Leg 3 will test it directly: `bean_ae27` (caps still present, binary 3,481,680 B) versus `bean_prev5b`
+(caps gone, 3,483,128 B) versus the landed binary (3,487,400 B) on the identical leg.
+
+**07:3xZ measured correction, recorded as written:** the leg-3 test refuted this hypothesis. `bean_ae27`
+**accepted** (119.32 s / 3,124,848 kB) and `bean_prev5b` **accepted** (123.96 s / 3,194,168 kB) — guard removal
+costs only +69 MB — while the landed binary is 134 at 3.72 GB, and `5943ac4d7540` (the P9f D2 cure) is the
+**only** bean-side commit between `5b2751cdd6ff` and `main`. The +527 MB and the accept→134 flip are attributed
+to the cure landing itself. Full numbers in part 425. The three options above remain open; option (2) is no
+longer "reverse ruling 12a" — it now means repricing the cure, which is squarely owner territory.
+
+**Consequence for option (2) of the three above:** "claw back the memory" is not a diet — it means re-adding
+arithmetic feasibility caps, i.e. **reversing ruling 2026-12-12a**, which is owner-only territory. Options (1)
+and (3) keep that ruling intact. Still **NO action taken**.
+
+**Leg-3 rows that are in (06:3x–07:0xZ), exit codes only:** `bean_632966_at_5g` **rc=124** at 900.16 s / peak
+**4,123,912 kB** under a 5 GB cap — with room to spare, so bean's failure mode at 5 GB is **time**, not memory;
+and `rep_mean_632966_4g` **rc=124** at 600.08 s / 1,855,672 kB reproduces mean's leg-2 row (1,903,092 kB, 2.5 %
+peak spread, identical wall). bean's 4 GB memory ceiling and mean's wall expiry are both repeatable.
+
+### Part 423 — FINAL VERIFICATION LEDGER: every DONE clause with the evidence id that backs it (04:0xZ)
+
+Read-only checks plus the GitHub API; nothing built or measured here (the P9e battery was live on core 1).
+
+| DONE clause | Status | Evidence |
+|---|---|---|
+| gap tags zero | **met** | `grep -c gap tests/corpora/expected.tsv` = **0**; deep-n21 closed by owner ruling (part 422), verified accept in its slow lane (58.38 s / 1,062,980 kB at the landed head) |
+| pin table intact | **met** | `wc -l tests/corpora/expected.tsv` = **227** |
+| all pinned fixtures match | **met** | `scripts/corpora-check.sh` rc=0 locally at `5943ac4d7540` ("all 227 pinned fixtures match"); CI on-runner corpcheck 227/227 in run `49423912719` |
+| LOC walls (kernel ≤1550, bean ≤760, k+b ≤2000, k+m ≤2000) | **met** | locgate GREEN: **939 / 537 / 1476 / 1618** on the **code-only** metric (owner ruling 2026-12-10; raw 1,302 / 695 / 1,997 / 2,166 reported, not binding). Queue item 3 (diet-to-2,000 ratchet) is satisfied on the binding metric — declared satisfied, not renegotiated |
+| 4 suites green | **met** | `dune runtest --force` rc=0 locally; CI test legs green |
+| bare-ocamlopt firewall | **met** | 3,487,400 B, zero `-I` flags, no findlib; the same build reproduced independently for the P9e battery (`/tmp/opencode/p9e/bean`, same 3,487,400 B, sha prefix `4442d625`) |
+| CI green | **met** | GitHub API re-check at 04:0xZ: run `49423912719`, head `5943ac4d7540`, **completed / success** (prior `49274098373` on `5b2751cdd6ff` also success) |
+| P5 torture outcomes measured and recorded | **partly met, in flight** | crowbar canonical 10 M/family **rc=0, 10/10 PASS**; deeper 20 M/family **rc=0, 10/10 PASS** (both at `5943ac4d7540`); grh battery leg 1 running (P9e, `/tmp/opencode/p9e/rows.tsv`); Sutherland class: bean `suth_600k` **124** under the 600 s cap in this battery (historical 143 @4,206 s / 4,710,700 kB), mean leg queued; the ≥9 GB rehearsal ladder stays **SKIPPED by the owner's Q3 ruling** |
+| upstream YAMLs drafted **and** owner-approved submissions merged or declined | **open, owner-gated** | drafts drafted, re-pinned to the rev, jsonschema-validated; owner answered **"Not yet — hold"** on 2026-12-15 → nothing forked or PR'd |
+
+**What actually stands between here and DONE:** (1) the P9e grh battery rows adjudicated and recorded (leg 1 +
+leg 2 at `/tmp/opencode/p9e/`, check-back automation `aut_277c848fe001fpqW30Hkf9v0LK`); (2) the owner's review
+and the submission decision for `upstream-draft/checkers/bean.yaml` + `mean.yaml`; (3) then delete automation
+`aut_24bfc072e001UGlrQ7iYMyIOiN`.
+
+**Envelope law recorded while leg 1 runs** (full anatomy in `/tmp/opencode/p9e/notes.md`): a leg's envelope is
+its whole `ulimit` set. `battery.sh` put every leg inside `ulimit -s 1048576`; mean spawns one OCaml 5 domain
+(`mean/mean.ml:61`) and each domain reserves its own stack + a 256 MB minor heap, so `-v 2000000` + `-s 1 GB`
+produces `rc=2 Sys_error("failed to create domain backup")` at 0 s / 6 MB peak where the same binary with the
+default 8 MB stack accepts (`sub_cone` rc=0). Leg-1 mean rows at 2 GB — and the `mean_632966_4g` 134-at-475 MB
+row — are therefore **envelope-suspect** and get re-taken in leg 2 with `env=` and `stack=` written into every
+row. No draft wording changes until those rows exist.
+
+### Part 422 — **OWNER RULINGS RECORDED + P9f CURE LANDED (D2)** (18:5x–00:3xZ)
+
+**Rulings (given live, not inferred):** (1) **P9f cure path = (D2) + (C)** — land the sound kernel variant and
+disclose the representation-identity churn; (A′), (B) and naive (D) are not taken. (2) **P9d M4b closes at the
+measured physics** (part 420 fork A): ~2.47 GB held flat on `readable_slice904402`, no lazy-assembly restructure,
+**and no bar renegotiation** — the ≤ 2 GB slice bar stays exactly as written (part 388 #4), the capability gap is
+closed as a *documented* result, not a moved target. (3) **Upstream submission after the cure lands**: land
+through the gate + CI, re-pin the `rev:` blocks, then open the PRs for the owner's review. (4) **Q3 items
+confirmed**: deep-n21 closed by measurement, the ≥ 9 GB P5 rehearsal legs stay honestly SKIPPED on this host,
+pair-n21 / deep-n36 stay beyond-harness — no further re-measurement of any of them.
+
+**Landed: main = `5943ac4d75402e666891f78cae2ad02e4fa798a0`** (was `5b2751cdd6ff`). The change is four kernel
+lines of semantics in `kernel/kernel.ml`: `loop` and `const_head` now thread `(src, carried)`, and a new
+`let stuck src carried head elims = if carried = [] then src else rebuild head elims` replaces all nine
+`-> rebuild head elims` stuck sites — so when nothing foreign is carried, Lean's whnfCore behaviour (return the
+original expr) is followed literally and the stuck spine is **not re-interned**. `whnf'` calls
+`loop env e [] head elims`; `step_head` calls `loop env e elims h (es @ elims)`, which is what keeps candidate
+D's dropped-elimination unsoundness out.
+
+**Measured at the landed head (all exit codes, uncontended chains):** five-leg gate — `dune build` rc=0 ·
+`dune runtest --force` rc=0 (4 suites) · `scripts/corpora-check.sh` rc=0, **"all 227 pinned fixtures match"** ·
+`scripts/ocamlopt-check.sh` rc=0 (bare ocamlopt, binary 3,487,400 B) · `scripts/loc-check.sh` rc=0:
+**kernel 939 code-only (+1) / bean tier 537 / kernel+bean 1476 / kernel+mean 1618**, raw 1,302 / 695 / 1,997 /
+2,166. Gap tags 0. Slow-lane rows at this head: fueled-chain accept 258.89 s / 2,831,972 kB, grind-ring-5 accept
+25.04 s / 1,204,132 kB, deep-n21 accept 58.38 s / 1,062,980 kB, magma-pair-n7 accept 78.91 s / 1,791,872 kB,
+pair-n21 timeout 600.14 s / 3,000,412 kB, deep-n36 timeout 600.15 s / 2,108,992 kB — i.e. **verdicts and peaks
+unchanged from `5b2751cd`** (peaks within 1–4 %).
+**The torture leg that found the bug now passes:** `tests/fuzz_campaign.exe -r 10000000` (10,000,000 runs per
+family, core-pinned) **rc=0, 10/10 families PASS**, `whnf-idempotent` included — the deterministic counterexample
+`(let Nat.zero/0 (Nat.succ/0 Nat.succ/0))` is gone. **CI on the pushed head: run `49423912719` completed,
+conclusion `success`, job `build-and-test (5.4.0)`, 0 failed steps** (started 23:54:09Z, ~42 min, on-runner
+corpcheck 227/227 + locgate GREEN).
+
+**Deeper torture leg at the landed head (2026-12-15 00:2x–01:2xZ, recorded as deeper-than-canonical, not a
+replacement of the 10 M/family campaign):** `tests/fuzz_campaign.exe -r 20000000` — **20,000,000 runs per family,
+10 families, core-pinned (`taskset -c 1`), uncontended after the previous campaign exited — rc=0, 10/10 PASS**,
+`whnf-idempotent` included: the cured whnf stays idempotent at **2× the depth where the intern-recycle churn was
+found**. Carrier `/tmp/opencode/run_deep20.sh`, rows `/tmp/opencode/p9f/deep20.out`, ledger row appended to
+`/tmp/opencode/crowbar/rows.tsv`.
+
+**What was NOT done, on purpose:** `arena_cap` stays `1_000_000` (option (A′) refuted by its own cost: pair-n7
+1.76 → 3.98 GB, beyond-harness legs 2.04/3.01 → 5.55/5.72 GB, failure mode shifting from wall-expiry to
+address-space death); the fuzz law is not restated semantically (option (B)); naive (D) and D3 remain refuted.
+Representation identity is **still not an invariant** — bean still recycles its intern tables at 1 M entries and
+`expr_eq` is still node-id identity (`eq a c = false` after a clear); what the cure fixes is whnf's own
+idempotence, which is the property the fuzz family and `kernel_tests2` assert. Option (C) says that plainly in the
+upstream manifests.
+
+### Part 421 — **STOP-AND-ASK (P9f)** — **CLOSED 2026-12-14 18:0xZ: owner ruled cure path (D2)+(C)**; cured and landed in part 422: the honest crowbar 10 M/family campaign found a deterministic `whnf-idempotent` counterexample — ancient Nat-seam representation churn, verdict-safe today; cure-path decision requested
 
 **The finding (exit codes + outputs).** The canonical 10 M/family crowbar campaign at landed head
 `5b2751cdd6ff` (2026-12-14 09:23, `-r 10000000`) returned rc=1: `whnf-idempotent` **FAIL** — term
@@ -15960,7 +16803,7 @@ answer. Diagnostics law banked: OCaml allocation-free hot loops can ignore SIGTE
   full 227-fixture runs back-to-back with nothing else on the box, both rc=0 "all 227 pinned fixtures match".
 
 
-### Part 420 — **STOP-AND-ASK (P9d M4b mechanism fork)**: the census program shows the ≤ 2 GB slice bar is unreachable by ANY sound mechanism in the current eager-assembly architecture — owner ruling requested
+### Part 420 — **STOP-AND-ASK (P9d M4b mechanism fork)** — **CLOSED 2026-12-14 18:0xZ by the owner (fork A: close at the measured physics, no restructure, no bar renegotiation; see part 422)**: the census program shows the ≤ 2 GB slice bar is unreachable by ANY sound mechanism in the current eager-assembly architecture — owner ruling requested
 
 **Question to the owner.** Census evidence (all exit-code measurements at main 5b2751cd): (1) the
 `Exprs` dense table pins every parsed fragment; on the 904402 class 87.7% of written slots are

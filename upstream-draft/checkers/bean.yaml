@@ -1,28 +1,31 @@
 # DRAFT — upstream submission candidate for lean-kernel-arena (checkers/bean.yaml).
-# NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md); owner gate 2026-12-10 holds
-# submission until the purity conversions land (PLAN part 291).
-# Refreshed 2026-12-14 at `main`'s landed head 5b2751cdd6ff (P9c: cure of divergence #3 — whnf-beta world
-# alignment at the beta steps of hybrid frames only, PLAN part 419; CI 49274098373 GREEN with corpcheck
-# 227/227 + locgate GREEN on-runner; atop the P9d M3 last-use eviction landings, PLAN parts 366+, and the
-# P9b/P8/P-5 chain below). Footprint at THIS rev: kernel 1,300 raw / 938 code-only; bean tier 695 raw / 537
-# code-only (kernel+bean 1,995 raw / 1,475 code-only); mean footprint 2,164 raw / 1,617 code-only — locgate
-# GREEN against the walls 1,550/760/2,000/2,000 on the code-only metric (raw reported; owner ruling
-# 2026-12-10). Purity ledger at this head (scripts/purity-check.sh, report mode; bounded audit per
-# PURE_CONTRACT, taxonomy of refs/caches as in the ledger below): kernel 40 / bean 97 / mean 141, total 278;
-# `Obj.magic` kernel 3, all hashing-only, never compared; `Obj.obj` mean 1 (the scanner's backend-parcel
-# drain). Gate walls at this head (2026-12-14 five-leg land gate, all 227 pins match): fueled-chain 156.00 s
-# / 2,770,692 kB, grind-ring-5 24.26 s / 1,173,064 kB, magma-list-deep-n21 56.59 s / 1,153,900 kB (owner
-# ruling (c): an in-scope capability case, accepted in its slow lane), pair-n7 76.66 s / 1,791,336 kB;
-# deep-n36 600.09 s / 1,975,088 kB and pair-n21 600.12 s / 2,978,808 kB honest timeouts, declared via
-# `declines:` below. Firewall leg at this head: bare-ocamlopt bean binary 3,483,128 B (zero -I flags, no
-# findlib). Crowbar campaign at this head RAN 2026-12-14 (`-r 10,000,000` per family, 10 families): 9/10 PASS;
-# `whnf-idempotent` FAILED on a deterministic counterexample — two render-identical succ-towers with
-# `expr_eq` (node-id identity) FALSE while `is_def_eq` is TRUE. Diagnosed (PLAN part 421): bean's intern
-# tables clear at `arena_cap = 1,000,000` entries and kernel whnf re-interns a stuck spine, so node identity
-# is not preserved past the cap; no verdict effect observed (10 M defeq families, 227-pin corpus, CI green);
-# the mechanism predates `ae27ea119fe8`. Public framing of this finding — fix first or disclose as a
-# limitation — awaits the owner's ruling, and submission is gated on it. Prior refresh (all numbers in the
-# paragraphs below keep
+# NOT YET PUBLISHED. Owner gate 2026-12-10 held submission until the purity conversions landed (PLAN part 291);
+# the owner's ruling of 2026-12-14 (PLAN part 422) is that submission goes ahead AFTER the P9f cure lands — it
+# has, at the rev below, with the gate and CI green. Opening the PRs is still an owner-visible act.
+# Refreshed 2026-12-14c at `main`'s landed head 5943ac4d7540 (P9f cure: kernel whnf stuck sites return the source
+# expression when nothing foreign is carried, PLAN part 422; CI 49423912719 GREEN, 0 failed steps, corpcheck
+# 227/227 + locgate GREEN on-runner; atop the P9c divergence-#3 cure 5b2751cdd6ff, PLAN part 419, CI 49274098373
+# GREEN; atop the P9d M3 last-use eviction landings, PLAN parts 366+, and the P9b/P8/P-5 chain below). Footprint
+# at THIS rev: kernel 1,302 raw / 939 code-only; bean tier 695 raw / 537 code-only (kernel+bean 1,997 raw /
+# 1,476 code-only); mean footprint 2,166 raw / 1,618 code-only — locgate GREEN against the walls 1,550/760/2,000/
+# 2,000 on the code-only metric (raw reported; owner ruling 2026-12-10). Purity ledger at this head
+# (scripts/purity-check.sh, report mode; bounded audit per PURE_CONTRACT, taxonomy of refs/caches as in the ledger
+# below): kernel 40 / bean 97 / mean 141, total 278; `Obj.magic` kernel 3, all hashing-only, never compared;
+# `Obj.obj` mean 1 (the scanner's backend-parcel drain). Gate legs at this head (2026-12-14 five-leg land gate,
+# all 227 pins match, slow lane 6 GB / 600 s; walls carry the host-spread caveat in ../README.md, peaks are the
+# stable numbers): fueled-chain 258.89 s / 2,831,972 kB, grind-ring-5 25.04 s / 1,204,132 kB, magma-list-deep-n21
+# 58.38 s / 1,062,980 kB (owner ruling (c): an in-scope capability case, accepted in its slow lane), pair-n7
+# 78.91 s / 1,791,872 kB; deep-n36 600.15 s / 2,108,992 kB and pair-n21 600.14 s / 3,000,412 kB honest timeouts,
+# declared via `declines:` below. Firewall leg at this head: bare-ocamlopt bean binary 3,487,400 B (zero -I flags,
+# no findlib). Crowbar campaign at this head RAN 2026-12-14 (`-r 10,000,000` runs per family, 10 families):
+# **rc=0, 10/10 PASS**, `whnf-idempotent` included. History, because it is part of what we verified: the same
+# campaign at the previous head `5b2751cdd6ff` FAILED `whnf-idempotent` on a deterministic counterexample — two
+# render-identical succ-towers with `expr_eq` (node-id identity) FALSE while `is_def_eq` is TRUE. Diagnosed (PLAN
+# part 421): bean's intern tables clear at `arena_cap = 1,000,000` entries and kernel whnf re-interned a stuck
+# spine, so node identity was not preserved past the cap; no verdict effect was ever observed (10 M defeq families,
+# 227-pin corpus, CI all green) and the mechanism predates `ae27ea119fe8`. The cure at this rev removes the
+# re-interning; the intern-table boundary itself stands, and is disclosed in the description below. Prior refresh
+# (all numbers in the paragraphs below keep
 # their ae27ea119fe8 labels): 2026-12-12 at
 # `main`'s landed head ae27ea119fe8 (P-5d bean Nat tail-purity, PLAN part 339; CI
 # 48978920272 GREEN with corpcheck 227/227 + locgate GREEN on-runner; atop fc11620378ff P6a mean scanner purity,
@@ -220,8 +223,11 @@ description: |
   `ae27ea119fe8` (2026-12-12; 1,000,000 runs per family — 10,000,000 in total across the 10 families, PLAN
   part 341) re-confirms the laws, the bean<->mean differential and the pipeline families on the post-P8/P6a/
   P-5d binary: 10/10 PASS in 150.16 s at 4,460,824 kB peak. At the honest depth of 10,000,000 runs PER family
-  the same generator finds a `whnf-idempotent` counterexample on later heads too (header note; PLAN part 421):
-  an intern-arena representation churn, verdict-neutral, disclosure-vs-fix framing pending the owner's ruling.
+  the same generator found a `whnf-idempotent` counterexample at 10,000,000 runs per family on `5b2751cdd6ff`
+  (an intern-arena representation churn, verdict-neutral: judgment never uses node identity, and all 227 pinned
+  verdicts were correct). The owner diagnosed and cured it at this rev (PLAN part 422): the kernel's stuck whnf
+  sites now return the source expression when nothing foreign is carried, and the campaign at this rev is
+  **rc=0, 10/10 PASS at 10,000,000 runs per family**, `whnf-idempotent` included.
   (f) **A lexical refusal, closed at `ed26d06f8d1d`.** bean's JSON string decoder refused `\uXXXX` escapes at or
   above U+0080, on the assumption that exports write raw UTF-8. The arena's live test `bugs/nested-name-capture`
   writes its binder names as `\u03b1` and `\u03b2`, so bean exited 2 (declined) at that line without ever reaching a
@@ -267,14 +273,24 @@ description: |
   deep-n21, 73.1–73.2 s pair-n7 — within 1–2 % of the gate build above. The quoted numbers are therefore
   build-profile-insensitive for this program: bean's hot paths are dominated by allocation and dispatch,
   not by the flags `-O2` changes.
+
+  Known limitation (representation identity, disclosed per the owner ruling of 2026-12-14): bean interns
+    every expression it builds and recycles each intern table at 1,000,000 entries, so after a recycle two
+    structurally identical expressions can be different physical nodes; physical node identity is therefore not a
+    maintained invariant past that boundary. Judgment is content-based throughout and no verdict depends on it: at
+    10,000,000 fuzz runs per family the intern-recycle churn was observable as a `whnf-idempotent` representation
+    difference, and the landed cure at this rev (kernel stuck sites returning the source expression when nothing
+    foreign is carried, PLAN part 422) removes that observation outright - the campaign is now 10/10 PASS at that
+    depth. The intern-table boundary itself is unchanged and is a memory-bounding choice, not an oversight.
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 5b2751cdd6ffa25113fbc4d1b938cbaea9daaa26
-  # Re-pinned 2026-12-14 to the P9c head 5b2751cdd6ff — CI-CONFIRMED (CI 49274098373 GREEN; five-leg gate
-  # green: corpora all 227, bare ocamlopt 3,483,128 B, locgate 537/938/1475/1617 code-only). Landing chain
-  # beneath: the P9d M3 eviction landings (parts 366+) atop the P9b reshaping. Prior pin (head-labeled):
-  # re-pinned 2026-12-12 to the P-5d head ae27ea119fe8 — CI-CONFIRMED (CI 48978920272 GREEN; five-leg gate green:
+rev: 5943ac4d75402e666891f78cae2ad02e4fa798a0
+  # Re-pinned 2026-12-14c to the P9f-cure head 5943ac4d7540 — CI-CONFIRMED (CI 49423912719 GREEN, 0 failed steps;
+  # five-leg gate green: runtest 0, corpora all 227, bare ocamlopt 3,487,400 B, locgate 537/939/1476/1617
+  # code-only; crowbar 10,000,000 runs per family rc=0, 10/10 PASS). Landing chain beneath: the P9c head
+  # 5b2751cdd6ff (CI 49274098373 GREEN) atop the P9d M3 eviction landings (parts 366+) atop the P9b reshaping.
+  # Prior pin (head-labeled): re-pinned 2026-12-12 to the P-5d head ae27ea119fe8 — CI-CONFIRMED (CI 48978920272 GREEN; five-leg gate green:
   # runtest 64/64, corpora all 227, bare ocamlopt 3,481,680 B, locgate 527/922/1449/1561 code-only). Landing chain
   # beneath: fc11620378ff (P6a, CI 48969837100 GREEN) and 609413da47bb (P8b, CI 48952679364 GREEN). Earlier pin
   # history follows.

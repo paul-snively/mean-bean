@@ -1,17 +1,19 @@
 # DRAFT — upstream submission candidate for checkers/mean.yaml (lean-kernel-arena).
-# NOT PUBLISHED: publishing requires explicit owner sign-off (see ../README.md); owner gate 2026-12-10 holds
-# submission until the purity conversions land (PLAN part 291).
-# Refreshed 2026-12-14 at `main`'s landed head 5b2751cdd6ff (P9c divergence-#3 cure, PLAN part 419; CI
-# 49274098373 GREEN; atop the P9d M3 last-use eviction landings, PLAN parts 366+, which touched mean-tier
-# code: M3 last-use name eviction ran with 82% of names released on the 84,681-line grh slice, and the
-# space_overhead 25 default physics, part 380). Footprint at THIS rev: 1,300 kernel raw / 938 code-only +
-# 864 mean-tier raw / 679 code-only = 2,164 raw / 1,617 code-only; locgate GREEN against 1,550/760/2,000/
-# 2,000 on the code-only metric (raw reported; owner ruling 2026-12-10). Purity at this head
-# (scripts/purity-check.sh, report mode): mean tier 141 occurrences (validated caches under invariants,
-# owner ruling 11a), kernel 40 (the shared functor, ledgered with bean), `Obj.magic` ZERO in mean,
+# NOT YET PUBLISHED. Owner gate 2026-12-10 held submission until the purity conversions landed (PLAN part 291);
+# the owner's ruling of 2026-12-14 (PLAN part 422) is that submission goes ahead AFTER the P9f cure lands — it
+# has, at the rev below, with the gate and CI green. Opening the PRs is still an owner-visible act.
+# Refreshed 2026-12-14c at `main`'s landed head 5943ac4d7540 (P9f cure: kernel whnf stuck sites return the source
+# expression when nothing foreign is carried, PLAN part 422; CI 49423912719 GREEN, 0 failed steps; atop the P9c
+# divergence-#3 cure 5b2751cdd6ff, PLAN part 419, CI 49274098373 GREEN; atop the P9d M3 last-use eviction
+# landings, PLAN parts 366+, which touched mean-tier code: M3 last-use name eviction ran with 82% of names
+# released on the 84,681-line grh slice, and the space_overhead 25 default physics, part 380). Footprint at THIS
+# rev: 1,302 kernel raw / 939 code-only + 864 mean-tier raw / 679 code-only = 2,166 raw / 1,618 code-only;
+# locgate GREEN against 1,550/760/2,000/2,000 on the code-only metric (raw reported; owner ruling 2026-12-10).
+# Purity at this head (scripts/purity-check.sh, report mode): mean tier 141 occurrences (validated caches under
+# invariants, owner ruling 11a), kernel 40 (the shared functor, ledgered with bean), `Obj.magic` ZERO in mean,
 # `Obj.obj` 1. Divergence #3 (bean.yaml item (b)) is cured kernel-side at this head; mean's readable-cone
-# adjudications flipped 1 -> 0 with leanchecker exit 0. Rev block re-pinned 2026-12-14 to 5b2751cdd6ff +
-# CI 49274098373. Prior refresh (numbers below keep their ae27ea119fe8 labels): 2026-12-12 at
+# adjudications flipped 1 -> 0 with leanchecker exit 0. Rev block re-pinned 2026-12-14c to 5943ac4d7540 +
+# CI 49423912719. Prior refresh (numbers below keep their ae27ea119fe8 labels): 2026-12-12 at
 # `main`'s landed head ae27ea119fe8 (P-5d bean tail-purity — mean-side code untouched;
 # PLAN part 339; CI 48978920272 GREEN) atop fc11620378ff (P6a mean scanner purity: mean purity occurrences 142 ->
 # 140 and mean tier 638 -> 639 code-only, the cold name-ordinality table converted to a pure map in a ref; PLAN
@@ -190,12 +192,23 @@ description: |
   is not. If the arena's own per-test limit is stricter than the `timeout` declared here (the schema:
   "where the test sets a time limit too, the smaller one applies"), mean's heaviest accepts (fueled-chain
   ~150 s in the 4 GB lane) could be recorded `timeout` rather than `accepted`.
+
+  Known limitation (representation identity, disclosed per the owner ruling of 2026-12-14): bean interns
+    every expression it builds and recycles each intern table at 1,000,000 entries, so after a recycle two
+    structurally identical expressions can be different physical nodes; physical node identity is therefore not a
+    maintained invariant past that boundary. Judgment is content-based throughout and no verdict depends on it: at
+    10,000,000 fuzz runs per family the intern-recycle churn was observable as a `whnf-idempotent` representation
+    difference, and the landed cure at this rev (kernel stuck sites returning the source expression when nothing
+    foreign is carried, PLAN part 422) removes that observation outright - the campaign is now 10/10 PASS at that
+    depth. The intern-table boundary itself is unchanged and is a memory-bounding choice, not an oversight.
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 5b2751cdd6ffa25113fbc4d1b938cbaea9daaa26
-  # Re-pinned 2026-12-14 to the P9c head 5b2751cdd6ff — CI-CONFIRMED (CI 49274098373 GREEN; five-leg gate
-  # green incl. all 227 pins; locgate kernel 938 / kernel+mean 1,617 code-only). Chain beneath: the P9d M3
+rev: 5943ac4d75402e666891f78cae2ad02e4fa798a0
+  # Re-pinned 2026-12-14c to the P9f-cure head 5943ac4d7540 — CI-CONFIRMED (CI 49423912719 GREEN, 0 failed steps;
+  # five-leg gate green incl. all 227 pins; locgate kernel 939 / kernel+mean 1,618 code-only; the shared kernel
+  # carries the P9f cure, mean's own tier is unchanged by it). Chain beneath: the P9c head 5b2751cdd6ff
+  # (CI 49274098373 GREEN) atop the P9d M3
   # eviction landings (parts 366+). Prior pin (head-labeled): re-pinned 2026-12-12 to the P-5d head
   # ae27ea119fe8 — CI-CONFIRMED (CI 48978920272 GREEN; five-leg gate green
   # incl. all 227 pins; locgate kernel 922 / kernel+mean 1,561 code-only). Chain beneath: fc11620378ff (P6a mean

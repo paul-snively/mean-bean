@@ -5,7 +5,45 @@ All rows below are exit-code measurements at the landed head `5b2751cdd6ffa25113
 locgate 537/938/1475/1617 code-only; gap tags 0). Nothing in this file has been published or landed
 beyond main; the submission HOLD (part 291) stands until you answer Q1.
 
+## OPEN DECISIONS 2026-12-15 09:3xZ (newest first — parts 424/425/426; the 2026-12-14 answers below stand)
+
+P9e finished re-measuring the grh battery at the landed cure head `5943ac4d7540`. Two verdict-direction
+changes were found and **measured-attributed to the cure landing itself** (same-session bisection; the M3d-era
+control rebuild reproduces its 2026-12-12 record within 0.05 % peak, so this is not host drift):
+
+- **bean** on grh `compact_slice632966` @4 GB: pre-cure builds **accept** (119–124 s, 3.12–3.19 GB); landed is
+  **134** (367–422 s, 3.72 GB, **+527 MB**). Peak scales with the cap (134 @4 GB, 134 @4.5 GB, 124 @5 GB
+  without OOM); no tested envelope yet accepts at the landed head.
+- **mean** on the same slice @4 GB: pre-cure builds **accept** (445–462 s, 1.71 GB); landed is **124** — no
+  verdict even at the sanctioned 900 s wall (three independent legs, peaks 1.86–2.07 GB agree ≤ 0.1 %).
+
+Both are resource boundaries (124/134-class), **never wrong verdicts**; no pinned fixture changed (227 hold;
+gate + CI green). Sutherland proved **scale-driven** (150k prefix accepts both checkers < 7 s / < 0.42 GB;
+600k wall-fails at 900 s). Mean's 900k-line peaks are now 1.61–2.24 GB (was 2.84–3.62) — the P5 memory goal
+met, paid in wall. Full tables: PLAN parts 424–426; ledgers `/tmp/opencode/p9e/rows{,2,3,4,5}.tsv`.
+
+**Your three admissible answers (I am taking none):**
+1. **Restate and ship** — disclose the new physics (cure-attributed) in both drafts' grh paragraphs; no perf work.
+2. **Reprice the cure** — the flip is now attributed to `5943ac4d7540`, so any reshaping (e.g. narrower
+   source-expr return, memo changes) is a deliberate semantic choice on the P9f soundness win — owner-only.
+3. **Re-envelope with an explicit cap** — unproven: bean spends whatever cap it is given. To test bean's
+   acceptability at a bigger lane, `touch /tmp/opencode/p9e/RUN_BATTERY6` and I run the prepared 6 GB / 1800 s
+   probe uncontended. (≥9 GB rehearsal legs stay SKIPPED per your 2026-12-14 ruling.)
+
+**Submission posture:** both manifests re-pinned to `5943ac4d7540`, staged locally (`/tmp/opencode/arena_upstream`
+branch `add-bean-mean-ocaml`, blobs byte-identical to `upstream-draft/checkers/*.yaml`), on your standing
+**"Not yet — hold"** (2026-12-15 01:0xZ). The two grh paragraphs are frozen STOP-AND-ASK subjects until you pick
+1/2/3. Remaining DONE clauses: your ruling → grh paragraphs updated + YAMLs re-validated → your PR review
+(submit or decline) → DONE + delete automation `aut_24bfc072e001UGlrQ7iYMyIOiN`.
+
 ## ANSWERS RECORDED 2026-12-14 18:0xZ (owner, live answers — these now govern)
+
+**Status 19:5xZ: the cure has LANDED** — `main` = `5943ac4d75402e666891f78cae2ad02e4fa798a0` (was
+`5b2751cdd6ff`), five-leg gate green locally (runtest 0 · corpora 0 "all 227 pinned fixtures match" · bare
+ocamlopt 0, binary 3,487,400 B · locgate 0: kernel 939 / bean tier 537 / k+b 1476 / k+m 1618 code-only), and the
+crowbar campaign at the honest 10 M/family depth is **rc=0, 10/10 PASS with `whnf-idempotent` included**. CI on
+the pushed head is running (run `49423912719`); the `rev:` re-pin of both drafts and the PR opening wait for that
+to come back green.
 
 - **Q1 / cure path (part 421): ruled (D2) + (C).** Land the sound kernel variant (thread `(src, carried)`; a
   stuck spine with no foreign eliminations is returned as the source expr, no re-interning) and disclose the
