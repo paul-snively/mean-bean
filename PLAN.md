@@ -16026,6 +16026,33 @@ CI attempt 3 note (pre-retag dice sample at `9e31386af7a6`): GREEN — recorded;
   all dated measurement history moved to PLAN.md, disclosures kept compressed), schema-revalidated
   against the arena's checker.json, pushed to the PR branch as `acb5993` (rev pin unchanged),
   replies posted, both review threads resolved. PR OPEN pending maintainer reaction.
+- Later same day: **owner closed PR #468** to revise the submissions personally, then rewrote both
+  descriptions in their own voice (de Bruijn-criterion mission statement; bean = Stdlib-only ≤2,000-LOC
+  auditable verifier, mean = same kernel + small pinned TCB for performance engineering, measurements
+  delegated to the entrant repo). **Resubmitted** as owner directed: pushed `1f2e7f0` to the fork branch,
+  PR reopened with a note to maintainers (disclosures remain published in the repo). Mechanical fixes
+  applied on the owner's text before push: entrant name typo (`**lean**`→`**mean**` in mean.yaml), one
+  missing period, and removal of a dangling "all numbers above" phrase from the `rev:` comments.
+  All verifier-side DONE items remain green at main.
+  nomeata on the revised descriptions: **"Much better, thanks!"** — then flagged two stray files
+  (`resolve.graphql`, `schema_checker.json`) that crept into the resubmission commit via `git add -A`
+  in the staging clone (my review-thread-resolution snippet + a local schema copy). Removed in
+  `a41e574`; PR diff now exactly `checkers/bean.yaml` + `checkers/mean.yaml`; maintainer informed.
+  Discipline going forward: helper/scratch files live OUTSIDE any submission clone; explicit
+  `git add <paths>`, never `-A`.
+- **Arena CI un-parked (owner: "the Arena PR's CI does have to pass").** Logs fetched from the arena
+  run (`actions/runs/49877519090` — public-repo logs ARE downloadable via the API; the earlier "admin-gated"
+  conclusion was a `--log-failed` quirk, now corrected). Both entrants died in step 9 `lka.py build-checker`:
+  **bean**: my build line compiled from the repo root → `Unbound module Kernel` at `bean/bean_backend.ml:12`
+  (kernel `.cmi` not visible across directories). **mean**: `opam install` → "Opam has not been initialised"
+  + `dune: command not found` (their nix shell provides ocaml/opam/gmp but no initialized opam switch).
+  Fixed build recipes (descriptions untouched): bean now mirrors the audited firewall exactly (flat dir:
+  `cp kernel.ml + bean three files -> bean_build/; ocamlopt -O2 -o bean kernel.ml bean_backend.ml
+  bean_scanner.ml bean.ml`; verified locally: 3,487,816 B binary, firewall-scale); mean bootstraps opam
+  idempotently (`opam init -a -y || true; eval $(opam env) || true; opam install -y dune zarith hc yojson
+  domainslib; eval $(opam env)`). Faithful reproduction in the arena's own `nix develop` env launched
+  locally (`./lka.py build-checker bean && ./lka.py build-checker mean`, log `/tmp/opencode/landrecord/nix_arena_build.log`)
+  — push to the PR branch only after it passes.
 
 ### Part 438 — **OWNER-FACING STATE at 21:0xZ: everything green, queue drained; only owner-gated items remain**
 
