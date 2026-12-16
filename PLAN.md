@@ -16014,6 +16014,18 @@ CI attempt 3 note (pre-retag dice sample at `9e31386af7a6`): GREEN — recorded;
 - 2026-12-16 00:03Z: OPEN, merge BLOCKED, 0 comments, 0 review requests, **no CI check-runs attached**
   (the arena does not auto-run workflows on checker PRs — human triage). Nothing actionable on our side;
   do not ping maintainers without owner instruction.
+- 00:33Z: record-only landing `de20929d4cde` (this monitor log + part 439 completion + preamble);
+  five-leg gate green (`rows_gate_record.tsv`, corpora 1576.33 s all 227 MATCH); CI 49684400010 **GREEN**.
+- 01:02Z: OPEN, 0 comments, 0 reviews — unchanged. All internal DONE items verified green at main;
+  loop mode = lightweight per-tick PR status check + landing-record hygiene.
+- 01:37Z: **owner terminated the loop** ("terminate the automation and any other subprocesses"):
+  automation `aut_24bfc072e001UGlrQ7iYMyIOiN` deleted; no active automations or measurement processes remain.
+- 08:08Z (UTC): maintainer **nomeata reviewed** — general "clean up the submitted files, keep the
+  description human readable", inline bean.yaml:84 ("inner monologue?") and :123 ("less slop").
+  Resolved same day (owner instruction): both YAMLs rewritten clean (bean 405→91 lines, mean 310→76;
+  all dated measurement history moved to PLAN.md, disclosures kept compressed), schema-revalidated
+  against the arena's checker.json, pushed to the PR branch as `acb5993` (rev pin unchanged),
+  replies posted, both review threads resolved. PR OPEN pending maintainer reaction.
 
 ### Part 438 — **OWNER-FACING STATE at 21:0xZ: everything green, queue drained; only owner-gated items remain**
 
