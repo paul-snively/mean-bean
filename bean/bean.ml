@@ -16,8 +16,7 @@ let () =
     else (try open_in file with Sys_error e -> Printf.eprintf "bean: %s\n" e; exit 2) in let sc = S.create () in
   let lineno = ref 0 in let rec loop () = (* tail-recursive: no stack growth on 17M-line exports *)
     match input_line ic with
-    | line -> incr lineno;
-        if line <> "" then S.process sc line; loop () | exception End_of_file -> () in (try
+    | line -> incr lineno; if line <> "" then S.process sc line; loop () | exception End_of_file -> () in (try
      loop ();
      exit 0
    with

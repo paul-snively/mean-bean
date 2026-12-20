@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Materialize the pinned upstream test fixtures listed in fixtures.lock.
 # Idempotent: skips work when the target is already fetched at the pinned hash.
+# Two source modes (PLAN part 441):
+#   mode=tarball (default): fetch the release asset and verify its sha256.
+#   mode=ledger: the target was materialized from a board git checkout build (see
+#   fixtures.lock); verify every file against tests/corpora/arena.sha256.tsv.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -9,11 +13,32 @@ lock="$root/fixtures.lock"
 
 get() { sed -n "s/^$1=//p" "$lock" | head -n 1; }
 
+mode="$(get mode)"; mode="${mode:-tarball}"
+target="$(get target)"
+dest="$root/$target"
+
+if [ "$mode" = ledger ]; then
+  commit="$(get commit)"
+  ledger="$root/$(get ledger)"
+  stamp="$dest/.pinned-$commit"
+  if [ -e "$stamp" ]; then
+    echo "fixtures: $target already materialized at commit ${commit:0:12} — verifying ledger"
+  elif [ ! -d "$dest" ]; then
+    echo "fetch-fixtures: $target missing; this source materializes from a board checkout build" >&2
+    echo "  (git clone leanprover/lean-kernel-arena at $commit, run the board build, copy the" >&2
+    echo "  fixture tree per fixtures.lock; no release tarball covers this fixture set)" >&2
+    exit 1
+  fi
+  [ -f "$ledger" ] || { echo "fetch-fixtures: ledger $ledger missing" >&2; exit 1; }
+  (cd "$dest" && awk -F'\t' '!/^#/ && $1!="rel" {print $2 "  " $1}' "$ledger" | sha256sum -c --quiet)
+  touch "$stamp"
+  echo "fixtures: $target verified against ledger ($(find "$dest" -name '*.ndjson' | wc -l) ndjson files)"
+  exit 0
+fi
+
 url="$(get url)"
 sha256="$(get sha256)"
-target="$(get target)"
 tag="$(get tag)"
-dest="$root/$target"
 stamp="$dest/.pinned-$sha256"
 
 if [ -e "$stamp" ]; then

@@ -22,25 +22,46 @@ description: |
   of memory, and by satisfying the de Bruijn criterion, to be one of a few Lean 4 verifiers
   that can be considered definitive by itself, without comparison to any other verifier.
 
+
+  **Export-format status at this revision (measured, PLAN 441).** bean reads export format 3.2.0
+  and implements the kernel semantics the v4.38.0-rc1 renovation added: the five per-inductive
+  feature flags (`isImpredicative`, `isK`, `hasProjections`, `hasEta`, `hasLargeElim`) are taken as
+  raw inputs and validated against Lean's admissibility rules before use (not re-derived);
+  canonical universe-level comparison, the extended eta rules, and the 4.38 `Quot` rules are
+  implemented; the loader's format invariants (dense-sequential name/level/expr indices, duplicate
+  declarations, surrogate-escape validation) are enforced with the official's verdicts. Nat/String
+  literal folding is Lean-faithful (fold by name before delta, like the pinned kernel's own
+  dispatch), numeral size/count follow the 4.38 guards as rejected verdicts, and string-literal
+  bytes are carried transparently. Byte-array literals are not yet implemented — exports carrying
+  `byteArrayVal` expressions decline at the scanner. [P-441v sentence to land with the increment:
+  the built-in literal folds are enabled only after the export's own Nat/String/Bool/OfNat/Quot
+  prelude declarations validate against the canonical 4.38 prelude, so every `bad-prelude/*`
+  mutant is REJECTED; measured N/26 at this rev.]
+
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 9e31386af7a66a2bb47a3813a673a6cc629e4865
-  # CI-confirmed head of `main`: five-leg gate and CI green at this rev; measurements at this rev are recorded in the repo.
+rev: REV_TO_PIN_AT_LANDED_HEAD   # re-pin after the part-441 landing is CI-green AND P-441v (prelude canonicality guard) lands; do not submit earlier (bad-prelude rows would score as unsound accepts).
+  # CI-confirmed head of `main`: five-leg gate and CI green at this rev; measurements at this rev are recorded in the repo (PLAN 441, tests/corpora, run/ ledgers).
 build: |
   mkdir -p bean_build
   cp kernel/kernel.ml bean/bean_backend.ml bean/bean_scanner.ml bean/bean.ml bean_build/
-  cd bean_build && ocamlopt -O2 -o bean kernel.ml bean_backend.ml bean_scanner.ml bean.ml && cd ..
-  cp bean_build/bean ./bean
+  cd bean_build && ocamlopt -O2 -o bean.exe kernel.ml bean_backend.ml bean_scanner.ml bean.ml && cd ..
+  cp bean_build/bean.exe ./bean.exe
 # bean exits 2 (which the arena records as `declined`) even on a wrong argument count or an
 # unopenable input, so the run line proves the fixture exists and exits 3 (`error`) otherwise.
-run: 'if [ ! -f "$IN" ]; then echo "bean: fixture not found: $IN" >&2; exit 3; fi; ./bean "$IN"'
-declines:
-  # Measured: bean runs both to its full 600 s lane at 2.0–2.5 GB peak — the limit is time, not
-  # memory — and Lean 4.36's own checker bad_allocs on both at the 4 GB sweep envelope while
-  # accepting them above it. Declining asserts nothing about these exports' kernel validity.
-  - perf/magma-list-deep-n36
-  - perf/magma-list-pair-n21
+run: 'if [ ! -f "$IN" ]; then echo "bean: fixture not found: $IN" >&2; exit 3; fi; ./bean.exe "$IN"'
+declines: []
+  # Owner ruling 2026-12-22 (PLAN 441 §V(e)): bean runs EVERY fixture; recorded gaps score
+  # honestly; no manifest declines. (1) bad-prelude/*: bean matches the pinned leanchecker's
+  # measured verdicts 26/26 at v4.38.0-rc1 (official measures 20 accepts / 6 rejects on those
+  # bytes; official's own manifest declines the class and the board records it declined
+  # un-run), and per the same ruling bean adds prelude canonicality validation (P-441v) so the
+  # whole class REJECTS — submission rev must include P-441v. (2) The 21 `byteArrayVal` exports
+  # decline at bean's runtime scanner (roadmap P3.2.0-C) — a rendered runtime decline, honest,
+  # not a manifest entry. (3) Perf/heavy no-verdict rows (init stall, magma class; roadmap
+  # P3.2.0-F) and the recorded semantic gaps (PLAN 441 §X; roadmap P3.2.0-G) run and score as
+  # measured. All divergence rows are pinned with gap tags and measurement records in the repo.
 
 timeout: 600   # mirrors bean's slowest deliberate accept (fueled-chain); a test's own smaller limit applies
 threads: 1

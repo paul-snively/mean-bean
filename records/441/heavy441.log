@@ -1,0 +1,14 @@
+h-init-b rc=124 wall=370s
+h-init-m rc=124 wall=370s
+h-reach-b rc=124 wall=221s
+h-reach-m rc=124 wall=220s
+h-std-b rc=124 wall=600s
+h-std-m rc=124 wall=601s
+h-conleche-b rc=124 wall=600s
+h-conleche-m rc=124 wall=600s
+h-nse-b rc=1 wall=80s
+h-nse-m rc=1 wall=98s
+h-cslib-b rc=1 wall=27s
+h-cslib-m rc=1 wall=38s
+h-mathlib-b rc=1 wall=16s
+h-mathlib-m rc=1 wall=24s

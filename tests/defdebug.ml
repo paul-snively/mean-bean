@@ -42,10 +42,10 @@ let rec check_apps env ctx e =
       check_apps env ctx f;
       check_apps env ctx a;
       (try
-         let tf = K.whnf env (K.infer env ctx f) in
+         let tf = K.whnf env (K.infer env false ctx f) in
          (match K.as_pi env tf with
          | (_, dom, _) ->
-             let ta = K.infer env ctx a in
+             let ta = K.infer env false ctx a in
              if not (K.is_def_eq env ta dom) then
                Printf.printf "APP FAIL@\n  f   = %s\n  a   = %s\n  ta  = %s\n  dom = %s\n" (dump f)
                  (dump a) (dump ta) (dump dom)
@@ -91,7 +91,7 @@ let () =
    | Some vid ->
        Printf.printf "value (ie%d) = %s\n%!" vid (dump (g vid));
        (try
-          let tb = K.infer sc.env [] (g vid) in
+          let tb = K.infer sc.env false [] (g vid) in
           Printf.printf "inferred    = %s\n%!" (dump tb);
           check_apps sc.env [] (g vid);
           Printf.printf "defeq       = %b\n%!" (K.is_def_eq sc.env tb (g ty_id))

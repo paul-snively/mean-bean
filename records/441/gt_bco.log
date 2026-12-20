@@ -1,0 +1,96 @@
+RESULT g-bugs-closure-level-subst             rc=1    wall=1.0s last_err=
+RESULT g-bugs-const-level-arity               rc=1    wall=1.0s last_err=
+RESULT g-bugs-constlevels                     rc=1    wall=1.0s last_err=
+RESULT g-bugs-ctor-num-fields                 rc=1    wall=1.0s last_err=
+RESULT g-bugs-def-undeclared-universe-imax    rc=1    wall=1.0s last_err=
+RESULT g-bugs-def-undeclared-universe         rc=1    wall=1.0s last_err=
+RESULT g-bugs-eta-ctor-alias                  rc=1    wall=1.0s last_err=
+RESULT g-bugs-host-name-shadow                rc=1    wall=1.0s last_err=
+RESULT g-bugs-inductive-forged-all            rc=1    wall=1.0s last_err=
+RESULT g-bugs-inductive-split-all             rc=1    wall=1.0s last_err=
+RESULT g-bugs-inductive-universe-offset       rc=1    wall=1.0s last_err=
+RESULT g-bugs-k-rec-conv                      rc=1    wall=1.0s last_err=
+RESULT g-bugs-large-elim-index-occurs         rc=1    wall=1.0s last_err=
+RESULT g-bugs-large-elim-param                rc=1    wall=1.0s last_err=
+RESULT g-bugs-large-elim-prop-bool            rc=1    wall=1.0s last_err=
+RESULT g-bugs-level-imax-as-max               rc=1    wall=1.0s last_err=
+RESULT g-bugs-level-imax-leq                  rc=1    wall=1.0s last_err=
+RESULT g-bugs-level-imax-normalization        rc=1    wall=1.0s last_err=
+RESULT g-bugs-loose-bvar-value                rc=1    wall=1.0s last_err=
+RESULT g-bugs-nat-div-zero                    rc=1    wall=1.0s last_err=
+RESULT g-bugs-nat-log2-not-native-bad         rc=1    wall=1.0s last_err=
+RESULT g-bugs-nat-log2-not-native             rc=0    wall=1.0s last_err=
+RESULT g-bugs-nat-pow-huge                    rc=1    wall=1.0s last_err=
+RESULT g-bugs-nat-rec-k-lie                   rc=1    wall=1.0s last_err=
+RESULT g-bugs-nat-rec-rules                   rc=1    wall=1.0s last_err=
+RESULT g-bugs-nat-shift-huge                  rc=0    wall=1.0s last_err=
+RESULT g-bugs-nested-in-nonuniform            rc=1    wall=1.0s last_err=
+RESULT g-bugs-nested-name-capture             rc=1    wall=1.0s last_err=
+RESULT g-bugs-nested-negative                 rc=1    wall=1.0s last_err=
+RESULT g-bugs-nested-rec-hijack               rc=1    wall=1.0s last_err=
+RESULT g-bugs-nested-rec-rule-nfields         rc=1    wall=1.0s last_err=
+RESULT g-bugs-open-term-cache-context         rc=1    wall=1.0s last_err=
+RESULT g-bugs-orphan-ctor-existing            rc=1    wall=1.0s last_err=
+RESULT g-bugs-orphan-rec                      rc=1    wall=1.0s last_err=
+RESULT g-bugs-pi-closure-context              rc=1    wall=1.0s last_err=
+RESULT g-bugs-proj-non-structure              rc=1    wall=1.0s last_err=
+RESULT g-bugs-proj-of-imax-prop               rc=1    wall=1.0s last_err=
+RESULT g-bugs-proj-of-param-prop              rc=1    wall=1.0s last_err=
+RESULT g-bugs-proj-type-name-mismatch         rc=1    wall=1.0s last_err=
+RESULT g-bugs-quot-bad-type                   rc=1    wall=1.0s last_err=
+RESULT g-bugs-rec-k-lie                       rc=1    wall=1.0s last_err=
+RESULT g-bugs-rec-rule-ill-founded            rc=1    wall=1.0s last_err=
+RESULT g-bugs-rec-rule-wrong-arg              rc=1    wall=1.0s last_err=
+RESULT g-bugs-string-fold-instance            rc=1    wall=1.0s last_err=
+RESULT g-bugs-str-lit-utf8-bad                rc=1    wall=1.0s last_err=
+RESULT g-bugs-str-lit-utf8                    rc=0    wall=1.0s last_err=
+RESULT g-bugs-unit-rec-rule                   rc=1    wall=1.0s last_err=
+RESULT g-corner-cases-let-value-type-mismatch rc=1    wall=1.0s last_err=
+RESULT g-corner-cases-level-index-out-of-order rc=1    wall=1.0s last_err=uncaught exception: line 3: Level index 2 out of order, expected 1
+RESULT g-corner-cases-nested-arg-names-ctor   rc=1    wall=1.0s last_err=
+RESULT g-corner-cases-nested-arg-under-var-head rc=1    wall=1.0s last_err=
+RESULT g-corner-cases-nested-duplicate-aux    rc=1    wall=1.0s last_err=
+RESULT g-corner-cases-nested-nonuniform-param rc=1    wall=1.0s last_err=
+RESULT g-corner-cases-nested-redex-aux        rc=0    wall=1.0s last_err=
+RESULT g-corner-cases-positivity-whnf         rc=1    wall=1.0s last_err=
+RESULT g-corner-cases-proof-param-swap        rc=1    wall=1.0s last_err=
+RESULT g-corner-cases-sparse-name-index       rc=1    wall=1.0s last_err=uncaught exception: line 2: Name index 2 out of order, expected 1
+RESULT g-corner-cases-vanishing-occurrence    rc=0    wall=1.0s last_err=
+RESULT g-other-extra-rec                      rc=1    wall=1.0s last_err=
+RESULT g-other-inductive-type-ill-typed       rc=1    wall=1.0s last_err=
+RESULT g-other-inductive-undeclared-universe  rc=1    wall=1.0s last_err=
+RESULT g-other-mutual-index-member            rc=1    wall=1.0s last_err=
+RESULT g-other-mutual-structure-member        rc=0    wall=1.0s last_err=
+RESULT g-other-name-invalid-byte              rc=1    wall=1.0s last_err=uncaught exception: line 2: string is not valid UTF-8 (byte 29)
+RESULT g-other-name-lone-surrogate            rc=1    wall=1.0s last_err=uncaught exception: line 2: string escapes a surrogate without its pair (byte 29)
+RESULT g-other-names-same-spelling            rc=0    wall=1.0s last_err=
+RESULT g-other-name-utf8-surrogate            rc=1    wall=1.0s last_err=uncaught exception: line 2: string is not valid UTF-8 (byte 29)
+RESULT g-other-nat-lit-add-bad                rc=1    wall=1.0s last_err=
+RESULT g-other-nat-lit-add                    rc=0    wall=1.0s last_err=
+RESULT g-other-nat-lit-ble                    rc=0    wall=1.0s last_err=
+RESULT g-other-nat-lit-offset-whnf            rc=0    wall=1.0s last_err=
+RESULT g-other-nat-lit-open-op                rc=0    wall=1.0s last_err=
+RESULT g-other-nat-lit-sub                    rc=0    wall=1.0s last_err=
+RESULT g-other-nested-arg-names-ctor-ill-typed rc=1    wall=1.0s last_err=
+RESULT g-other-nested-binder-index            rc=0    wall=1.0s last_err=
+RESULT g-other-nested-container-universe      rc=1    wall=1.0s last_err=
+RESULT g-other-nested-empty-container         rc=0    wall=1.0s last_err=
+RESULT g-other-nested-index-type-param        rc=1    wall=1.0s last_err=
+RESULT g-other-nested-phantom-ill-typed       rc=1    wall=1.0s last_err=
+RESULT g-other-nested-pi-arg-nested           rc=0    wall=1.0s last_err=
+RESULT g-other-nested-via-second-mutual       rc=0    wall=1.0s last_err=
+RESULT g-other-orphan-ctor                    rc=1    wall=1.0s last_err=
+RESULT g-other-proj-of-prop                   rc=1    wall=1.0s last_err=
+RESULT g-other-proof-param-ok                 rc=0    wall=1.0s last_err=
+RESULT g-other-str-cesu8-surrogate-pair       rc=1    wall=1.0s last_err=uncaught exception: line 10293: string is not valid UTF-8 (byte 20)
+RESULT g-other-str-escape-bmp                 rc=0    wall=1.0s last_err=
+RESULT g-other-str-escape-short               rc=0    wall=1.0s last_err=
+RESULT g-other-str-escape-surrogate-pair      rc=0    wall=1.0s last_err=
+RESULT g-other-str-invalid-bytes              rc=1    wall=1.0s last_err=uncaught exception: line 10293: string is not valid UTF-8 (byte 20)
+RESULT g-other-str-lone-low-surrogates        rc=1    wall=1.0s last_err=uncaught exception: line 10293: string escapes a surrogate without its pair (byte 20)
+RESULT g-other-str-lone-surrogate             rc=1    wall=1.0s last_err=uncaught exception: line 10293: string escapes a surrogate without its pair (byte 20)
+RESULT g-other-str-lone-surrogates            rc=1    wall=1.0s last_err=uncaught exception: line 10293: string escapes a surrogate without its pair (byte 20)
+RESULT g-other-str-nul                        rc=1    wall=1.0s last_err=
+RESULT g-other-str-overlong                   rc=1    wall=1.0s last_err=uncaught exception: line 10293: string is not valid UTF-8 (byte 20)
+RESULT g-other-str-reversed-surrogate-pair    rc=1    wall=1.0s last_err=uncaught exception: line 10293: string escapes a surrogate without its pair (byte 20)
+RESULT g-other-str-utf8-surrogates            rc=1    wall=1.0s last_err=uncaught exception: line 10293: string is not valid UTF-8 (byte 20)

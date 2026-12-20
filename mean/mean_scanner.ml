@@ -60,11 +60,14 @@ module Scan (B : Kernel.BACKEND) = struct
   module NM = Map.Make (String)
   type t = { names : Names.t; lvls : Lvls.t; exprs : Exprs.t; mutable env : K.Env.t;
              mutable ord : int; mutable watermark : int; mutable drained : int;
-             name_ord : int NM.t ref }
+             name_ord : int NM.t ref; mutable fmt : string
+             (* P-441u LeanExport/Parse.lean: name/level/expr indices must be dense-sequential
+                (`idx == table.size`) or the loader REJECTS ("... out of order, expected N") *)
+             ; mutable ni : int; mutable li : int; mutable ei : int }
   let create () =
     let sc = { names = Names.create (); lvls = Lvls.create (); exprs = Exprs.create ();
                env = K.Env.empty; ord = 0; watermark = 0; drained = 0;
-               name_ord = ref NM.empty } in
+               name_ord = ref NM.empty; fmt = ""; ni = 1; li = 1; ei = 0 } in
     (* Lean name id 0 = anonymous binder: referenced, never emitted as `in` *)
     Names.set sc.names 0 "";
     (* level 0 is implicit Zero *)
@@ -73,12 +76,19 @@ module Scan (B : Kernel.BACKEND) = struct
 
   (* {"in":N,"str":{pre,str}} | {"in":N,"num":{pre,i}}; pre 0 is anonymous *)
   let add_name sc id o =
+    if id <> sc.ni then raise (Bad ("Name index " ^ string_of_int id ^ " out of order, expected " ^ string_of_int sc.ni));
+    sc.ni <- sc.ni + 1;
     let pre, s = match (assoc "str" o, assoc "num" o) with
       | Some e, _ -> (jnum (fld "pre" e), jstr (fld "str" e))
       | _, Some e -> (jnum (fld "pre" e), string_of_int (jnum (fld "i" e)))
       | _ -> raise (Scan "name entry without str/num") in
+    (* lean4#16877 (4.38): names must be valid Unicode text; the 4.36 WTF-8 tolerance
+       (Q12/PLAN 395) is gone. Mirrors bean_scanner.ml:152; PLAN 440. *)
+    if not (String.is_valid_utf_8 s) then raise (Bad "name is not valid Unicode text");
     Names.set sc.names id (if pre = 0 then s else Names.get sc.names pre "name" ^ "." ^ s)
   let add_level sc id o =
+    if id <> sc.li then raise (Bad ("Level index " ^ string_of_int id ^ " out of order, expected " ^ string_of_int sc.li));
+    sc.li <- sc.li + 1;
     let pair mk v =
       match jarr v with
       | [a; b] -> mk (Lvls.get sc.lvls (jnum a) "level") (Lvls.get sc.lvls (jnum b) "level")
@@ -90,19 +100,29 @@ module Scan (B : Kernel.BACKEND) = struct
         ; ("max", pair K.Level.max); ("imax", pair K.Level.imax) ] in
     Lvls.set sc.lvls id l (* smart constructors keep every stored level canonical *)
 
-  (* Nat desugars only after genuine Nat/zero/succ are in the env (checked) *)
-  let nat_gate sc = (match K.Env.lookup sc.env "Nat" with Some (Decl.Inductive _) -> true | _ -> false)
-    && (match K.Env.lookup sc.env "Nat.zero", K.Env.lookup sc.env "Nat.succ" with
-        | Some (Decl.Constructor { ind = i1; _ }), Some (Decl.Constructor { ind = i2; _ }) ->
-            Name.equal i1 "Nat" && Name.equal i2 "Nat" | _ -> false)
+  (* P-441q (measured 2026-12-21, pinned leanchecker): Lean parses Nat literals with NO
+     environment gate (literal type is the blind const `Nat`); bad-prelude Nat mutants are
+     ACCEPTED officially, so mean must not decline them — broken references fail kernel-side
+     as `unknown constant` (reject) instead. *)
   let levels_of sc o = List.map (fun id -> Names.get sc.names (jnum id) "name") (jarr (fld "levelParams" o))
   let unsafe o k = (match fld k o with `String "true" | `Bool true -> true | _ -> false)
+  (* export 3.2.0 (lean4#16595): the five per-inductive feature flags, raw inputs validated by the kernel
+     (derive_inductive) before use. 3.1.0 exports carry NONE (flags = None: everything DERIVED);
+     a half-declared group is malformed (mirrors bean_scanner.ml; PLAN 441). *)
+  let flags5 o =
+    let one k = match assoc k o with Some (`Bool b) -> Some b
+      | Some (`String "true") -> Some true | Some (`String "false") -> Some false | _ -> None in
+    let f = List.map one ["isImpredicative"; "isK"; "hasProjections"; "hasEta"; "hasLargeElim"] in
+    match f with
+    | [Some a; Some b; Some c; Some d; Some e] -> Some (a, b, c, d, e)
+    | [None; None; None; None; None] -> None
+    | _ -> raise (Scan "inductive feature flags are partially declared")
   let reserved n = Name.equal n "Quot" || Name.equal n "Quot.mk"
     || Name.equal n "Quot.lift" || Name.equal n "Quot.ind"
   let add_decl sc n d =
     if K.Env.lookup sc.env n <> None then raise (Bad ("duplicate declaration " ^ n));
     if (match d with Decl.Quot _ -> false | _ -> reserved n) then
-      raise (Scan (n ^ " is reserved for the primitive quotient type"));
+      raise (Bad (n ^ " is reserved for the primitive quotient type")); (* P-441q: Lean rejects this *)
     sc.env <- (B.set_scan_stamp (-1); let e = K.add_checked sc.env n d in B.set_scan_stamp 1; e)
 
   (* baseline-faithful checkers, executed later under the scheduler *)
@@ -127,9 +147,11 @@ module Scan (B : Kernel.BACKEND) = struct
     let types = jarr (fld "types" o) and ctors = jarr (fld "ctors" o) and recs = jarr (fld "recs" o) in
     let nm k j = Names.get sc.names (jnum (fld k j)) "name" in
     let tids = List.map (fun t -> jnum (fld "name" t)) types in
+    let tnames = List.map (fun t -> nm "name" t) types in
     let c3 c = (nm "name" c, Exprs.get sc.exprs (jnum (fld "type" c)) "expr", jnum (fld "numFields" c)) in
     List.iter (fun d -> if unsafe d "isUnsafe" then raise (Bad "unsafe declaration is rejected")) (types @ ctors @ recs);
-    (* K privileges, index-awareness, FLAT layout: all DERIVED kernel-side *)
+    (* 4.36 (3.1.0) semantics: K privileges, index-awareness, FLAT layout all DERIVED kernel-side;
+       3.2.0 export flags enter via flags5 and are validated before use (PLAN 441) *)
     let items =
       List.map (fun t -> ( nm "name" t
           , Decl.Inductive { ty = Exprs.get sc.exprs (jnum (fld "type" t)) "expr"
@@ -138,8 +160,13 @@ module Scan (B : Kernel.BACKEND) = struct
               ; ctors = Array.of_list (List.filter (fun c -> fld "induct" c = fld "name" t) ctors
                   |> List.map (fun c -> let (cn, cty, nf) = c3 c in
                       { Decl.ctor_name = cn; Decl.ctor_type = cty; Decl.n_fields = nf }))
-              ; is_prop = false; is_k_target = false; subsingleton = false; is_rec = false }) ) types
-      @ List.map (fun c -> let (cn, cty, nf) = c3 c in ( cn
+              ; is_prop = false; is_k_target = false; subsingleton = false; is_rec = false
+              ; imp = false; large_elim = false; has_projs = false; has_eta = false
+              ; flags = flags5 t }) ) types
+      @ List.map (fun c -> let (cn, cty, nf) = c3 c in
+          (* ctor lines attach only to a type in their own block (bean_scanner.ml:238; PLAN 440) *)
+          if not (List.mem (nm "induct" c) tnames) then
+            raise (Bad "constructor outside its inductive block"); ( cn
           , Decl.Constructor { levels = levels_of sc c; ind = nm "induct" c ; ty = cty ; n_fields = nf }) ) ctors
       @ List.map (fun r -> let ids = List.map jnum (jarr (fld "all" r)) in
           if ids = [] then raise (Bad "recursor without inductive (the export names no inductive for it)");  (* Lean: "unknown constant". A recursor declaration that covers nothing is a defect in the export, the same class the next line already rejects for a malformed list — and bean already classifies it that way (bean_scanner.ml:228). mean abstaining where bean and leanchecker both reject is a divergence, not a hedge (PLAN part 273). *)
@@ -180,7 +207,7 @@ module Scan (B : Kernel.BACKEND) = struct
       | Some (Decl.Inductive { ctors; _ }) when Array.length ctors = 1 -> ()
       | _ -> raise (Scan "quotients require a genuine single-ctor Eq in the environment") end;
     let ls = levels_of sc q in let ty = Exprs.get sc.exprs (jnum (fld "type" q)) "expr" in
-    K.check_quot (jstr (fld "kind" q)) ls ty;
+    K.check_quot sc.fmt (jstr (fld "kind" q)) ls ty;
     add_decl sc n (Decl.Quot { levels = ls; ty = ty });
     [n]
 
@@ -220,13 +247,14 @@ module Scan (B : Kernel.BACKEND) = struct
       help sc o
     end else drain sc
   let add_expr sc id o =
+    if id <> sc.ei then raise (Bad ("Expr index " ^ string_of_int id ^ " out of order, expected " ^ string_of_int sc.ei));
+    sc.ei <- sc.ei + 1;
     let cs = ref ([] : string list) and ids = ref ([] : int list) in
     let eb b k = (try ids := jnum (fld k b) :: !ids with _ -> ());
       Exprs.get sc.exprs (jnum (fld k b)) "expr" in
     let binder mk b = mk (Names.get sc.names (jnum (fld "name" b)) "name") (eb b "type") (eb b "body") in
     let natlit v =
       (match NM.find_opt "Nat" !(sc.name_ord) with Some o -> help sc o | None -> ());
-      if not (nat_gate sc) then raise (Scan "Nat literal before genuine Nat is in the environment");
       (* mean claims every decimal literal: Zarith carries the value *)
       match B.mk_nat_lit (jstr v) with
       | Some e -> e
@@ -272,11 +300,14 @@ module Scan (B : Kernel.BACKEND) = struct
   let reg_simple sc lnum kind v extra =
     let n = Names.get sc.names (jnum (fld "name" v)) "name" in
     reg sc lnum kind v [n] extra [try_num v "type"; try_num v "value"]
-  (* Surrogate repair for Yojson's strict lexer (the surro3 audit, PLAN part 395; owner 12a pre-ruling
-     "match the reference"): lean 4.36.0 accepts lone surrogate escapes AND raw CESU-8 bytes alike
-     (every form exit 0), while Yojson rejects an unpaired \uD8xx escape at lexing. Rewrite
-     lone-surrogate escapes to the same WTF-8 bytes the raw path passes through — bean's decoder emits
-     identical bytes — then parse. Valid pairs and all other text pass through untouched. *)
+  (* P-441t (measured 2026-12-22, pinned leanchecker v4.38.0-rc1): the 4.38 loader VALIDATES
+     surrogate escapes — a lone high or low surrogate escape is REJECTED at load ("string escapes a
+     surrogate without its pair"; other/str-* battery official rc=1, str-escape-surrogate-pair rc=0).
+     The PLAN-395 repair (4.36-era: lone escapes accepted) is retired: mean now raises Bad (exit 1)
+     for unpaired surrogate escapes, matching the official verdict; Yojson's own lexer would also
+     choke, so the repair only existed to emulate the old lenient behavior. Valid pairs and all
+     other text pass through untouched; RAW malformed bytes stay byte-transparent (official rejects
+     those kernel-side on their defects; verdicts measured to match on every raw str-* fixture). *)
   let repair_surrogates (txt : string) =
     let n = String.length txt in
     if not (String.contains txt '\\') then txt else
@@ -289,10 +320,6 @@ module Scan (B : Kernel.BACKEND) = struct
           and d = hex_d txt.[i + 3] in
         if a >= 0 && b >= 0 && c >= 0 && d >= 0 then (a * 16 + b) * 256 + c * 16 + d else -1
       else -1 in
-    let put3 buf v =
-      Buffer.add_char buf (Char.chr (0xE0 + (v lsr 12)));
-      Buffer.add_char buf (Char.chr (0x80 + ((v lsr 6) land 0x3f)));
-      Buffer.add_char buf (Char.chr (0x80 + (v land 0x3f))) in
     let buf = Buffer.create (n + 8) in
     let rec go i =
       if i >= n then Buffer.contents buf
@@ -303,12 +330,13 @@ module Scan (B : Kernel.BACKEND) = struct
       else match hex4 (i + 2) with
         | -1 -> (Buffer.add_char buf txt.[i]; Buffer.add_char buf txt.[i + 1]; go (i + 2))
         | v ->
-          if v >= 0xdc00 && v <= 0xdfff then (put3 buf v; go (i + 6))
+          if v >= 0xdc00 && v <= 0xdfff then
+            raise (Bad "string escapes a surrogate without its pair")
           else if v >= 0xd800 && v <= 0xdbff then begin
             match hex4 (i + 8) with
             | lo when lo >= 0xdc00 && lo <= 0xdfff ->
               Buffer.add_string buf (String.sub txt i 12); go (i + 12)
-            | _ -> (put3 buf v; go (i + 6))
+            | _ -> raise (Bad "string escapes a surrogate without its pair")
           end
           else (Buffer.add_string buf (String.sub txt i 6); go (i + 6))
     in go 0
@@ -345,7 +373,8 @@ module Scan (B : Kernel.BACKEND) = struct
           (* "meta" lines are ignored: corpora are pinned by fixtures.lock; the grh
              exports' meta records Lean 4.35.0 while our ground truth is 4.36 — the
              kernel's own rules are version-stable across this gap (diff-verified). *)
-          ; ("meta", fun _ -> ()) ]
+          ; ("meta", fun v -> sc.fmt <- (match assoc "format" v with
+               Some f -> jstr (fld "version" f) | None -> "")) ]
     | _ -> raise (Scan "NDJSON line is not an object")
 
   (* deferred execution loop. block=true (EOF drain) waits for in-flight work

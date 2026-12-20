@@ -82,6 +82,8 @@ let mk_nat_ind =
     ; is_prop = false
     ; is_k_target = false
     ; subsingleton = false; is_rec = false
+
+    ; imp = false; large_elim = false; has_projs = false; has_eta = false; flags = None
     }
 
 let wrap_ty = TB.mk_const "Wrap" []
@@ -100,6 +102,8 @@ let mk_wrap_ind =
     ; is_prop = false
     ; is_k_target = false
     ; subsingleton = false; is_rec = false
+
+    ; imp = false; large_elim = false; has_projs = false; has_eta = false; flags = None
     }
 
 (* Prop-valued single-ctor structure carrying a data field: legal to declare
@@ -121,6 +125,8 @@ let mk_eqp_ind =
     ; is_prop = true
     ; is_k_target = false
     ; subsingleton = false; is_rec = false
+
+    ; imp = false; large_elim = false; has_projs = false; has_eta = false; flags = None
     }
 
 let ctor levels ind ty n_fields = D.Constructor { levels; ind; ty; n_fields }
@@ -236,9 +242,9 @@ let reduction_tests =
   ; qtest "infer-whnf-sort" 400 p_expr (gen_expr 4) (fun e ->
         (* kernel soundness: every inferred type is itself typeable, and its
            inferred kind whnf's to a Sort *)
-        match K.infer env0 [] e with
+        match K.infer env0 false [] e with
         | exception Kernel.TypeError _ -> true
-        | t -> (match K.infer env0 [] t with
+        | t -> (match K.infer env0 false [] t with
                 | exception Kernel.TypeError _ -> false
                 | k -> (match TB.view (K.whnf env0 k) with TB.Sort _ -> true | _ -> false)))
   ]
@@ -277,7 +283,7 @@ let iota_spot () =
       (motive :: zcase :: scase :: args)
   in
   (* typing: infer accepts the whole application with type (m major) = Eqp *)
-  assert (K.is_def_eq env0 (K.infer env0 [] (rec_app [ major ])) eqp_ty);
+  assert (K.is_def_eq env0 (K.infer env0 false [] (rec_app [ major ])) eqp_ty);
   let r1 = K.whnf env0 (rec_app [ major ]) in
   let expected = TB.mk_app (TB.mk_app scase zero) (rec_app [ zero ]) in
   assert (K.is_def_eq env0 r1 expected);
@@ -360,7 +366,7 @@ let quot_spot () =
   (* Quot is stuck; mk builds a stuck quotient term; infer types mk fully *)
   let qstuck = quot_c lv0 a_ty (TB.mk_const "R" []) in
   assert (TB.expr_eq (K.whnf env_q qstuck) qstuck);
-  assert (K.is_def_eq env_q (K.infer env_q [] mk_app_q) qstuck);
+  assert (K.is_def_eq env_q (K.infer env_q false [] mk_app_q) qstuck);
   (* iota (quot.h quot_reduce_rec): lift ... (mk _ _ a) ~> f a *)
   assert (K.is_def_eq env_q (K.whnf env_q (lift_app mk_app_q))
              (TB.mk_app (TB.mk_const "fid" []) (TB.mk_const "a0" [])));
@@ -382,11 +388,11 @@ let zeta_spot () =
              (TB.mk_lam "x" nat (TB.mk_app succ_ (TB.mk_bvar 0))));
   (* the let variable infers at its declared type *)
   assert (K.is_def_eq env0
-             (K.infer env0 [] (TB.mk_lam "x" nat (TB.mk_let "y" nat (TB.mk_bvar 0) (TB.mk_bvar 0))))
+             (K.infer env0 false [] (TB.mk_lam "x" nat (TB.mk_let "y" nat (TB.mk_bvar 0) (TB.mk_bvar 0))))
              (TB.mk_pi "x" nat nat))
 
 let infer_accept () =
-  let ty_of e = K.infer env0 [] e in
+  let ty_of e = K.infer env0 false [] e in
   let chk nm expect e =
     if not (K.is_def_eq env0 (ty_of e) expect) then
       Alcotest.failf "infer %s : wrong type (%s)" nm (pp_expr (ty_of e))
@@ -414,7 +420,7 @@ let infer_accept () =
 
 let infer_reject () =
   let bad nm e =
-    match K.infer env0 [] e with
+    match K.infer env0 false [] e with
     | exception Kernel.TypeError _ -> ()
     | _ -> Alcotest.failf "kernel accepted a bad term: %s (%s)" nm (pp_expr e)
   in
@@ -464,6 +470,8 @@ let decl_reject () =
        ; is_prop = false
        ; is_k_target = true
        ; subsingleton = false; is_rec = false
+
+       ; imp = false; large_elim = false; has_projs = false; has_eta = false; flags = None
        });
   bad "duplicate level parameter"
     (D.Axiom { levels = [ "u"; "u" ]; ty = TB.mk_sort (TB.mk_param_level "u") });
@@ -477,6 +485,8 @@ let decl_reject () =
        ; is_prop = false
        ; is_k_target = false
        ; subsingleton = false; is_rec = false
+
+       ; imp = false; large_elim = false; has_projs = false; has_eta = false; flags = None
        });
   bad "inductive type not sort-valued"
     (D.Inductive
@@ -488,6 +498,8 @@ let decl_reject () =
        ; is_prop = false
        ; is_k_target = false
        ; subsingleton = false; is_rec = false
+
+       ; imp = false; large_elim = false; has_projs = false; has_eta = false; flags = None
        });
   bad "duplicate constructor"
     (D.Inductive
@@ -501,6 +513,8 @@ let decl_reject () =
        ; is_prop = false
        ; is_k_target = false
        ; subsingleton = false; is_rec = false
+
+       ; imp = false; large_elim = false; has_projs = false; has_eta = false; flags = None
        });
   (* and a universe-polymorphic axiom is accepted with its param in scope *)
   K.check_decl env0 (D.Axiom { levels = [ "u" ]; ty = TB.mk_sort (TB.mk_param_level "u") })
@@ -607,8 +621,8 @@ let rec gen_inhab d =
 
 let typing_laws =
   [ qtest "subject-reduction" 300 p_expr (gen_inhab 4) (fun e ->
-        let t1 = K.infer env0 [] e in
-        let t2 = K.infer env0 [] (K.whnf env0 e) in
+        let t1 = K.infer env0 false [] e in
+        let t2 = K.infer env0 false [] (K.whnf env0 e) in
         K.is_def_eq env0 t1 t2)
   ]
 

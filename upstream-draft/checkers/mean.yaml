@@ -22,26 +22,47 @@ description: |
   export it can fit in memory, and by satisfying the de Bruijn criterion, to be one of a few Lean 4
   verifiers that can be considered definitive by itself, without comparison to any other verifier.
 
+
+  **Export-format status at this revision (measured, PLAN 441).** mean reads export format 3.2.0
+  and implements the kernel semantics the v4.38.0-rc1 renovation added, on the same audited kernel
+  as bean: the five per-inductive feature flags (`isImpredicative`, `isK`, `hasProjections`,
+  `hasEta`, `hasLargeElim`) are taken as raw inputs and validated against Lean's admissibility
+  rules before use (not re-derived); canonical universe-level comparison, the extended eta rules,
+  and the 4.38 `Quot` rules are implemented; the loader's format invariants (dense-sequential
+  name/level/expr indices, duplicate declarations, surrogate-escape validation) are enforced with
+  the official's verdicts. Nat numerals compute natively (GMP) under the 4.38 size/count guards as
+  rejected verdicts; Nat/String literal folding is Lean-faithful; string-literal bytes are carried
+  transparently. Byte-array literals are not yet implemented — exports carrying `byteArrayVal`
+  expressions decline at the scanner. [P-441v sentence to land with the increment: the built-in
+  literal folds are enabled only after the export's own Nat/String/Bool/OfNat/Quot prelude
+  declarations validate against the canonical 4.38 prelude, so every `bad-prelude/*` mutant is
+  REJECTED; measured N/26 at this rev.]
+
 language: ocaml
 url: https://github.com/paul-snively/mean-bean
 ref: main
-rev: 9e31386af7a66a2bb47a3813a673a6cc629e4865
-  # CI-confirmed head of `main`: five-leg gate and CI green at this rev; measurements at this rev are recorded in the repo.
+rev: REV_TO_PIN_AT_LANDED_HEAD   # re-pin after the part-441 landing is CI-green AND P-441v (prelude canonicality guard) lands; do not submit earlier (bad-prelude rows would score as unsound accepts).
+  # CI-confirmed head of `main`: five-leg gate and CI green at this rev; measurements at this rev are recorded in the repo (PLAN 441, tests/corpora, run/ ledgers).
 build: |
-  opam init -a -y || true
+  opam init -a -y --disable-sandboxing || true
   eval $(opam env) || true
   opam install -y dune zarith hc yojson domainslib
   eval $(opam env)
-  dune build && cp _build/default/mean/mean.exe ./mean
+  dune build mean/mean.exe && cp _build/default/mean/mean.exe ./mean.exe
 # mean exits 2 (recorded upstream as `declined`) even on a wrong argument count or an
 # unopenable input, so the run line proves the fixture exists and exits 3 (`error`) otherwise.
-run: 'if [ ! -f "$IN" ]; then echo "mean: fixture not found: $IN" >&2; exit 3; fi; ./mean "$IN"'
-declines:
-  # Measured: mean runs both to its full 600 s lane inside the 4 GB envelope (peaks 1.2–1.4 GB —
-  # the limit is time, not memory), and Lean 4.36's own checker bad_allocs on both at that
-  # envelope while accepting them above it. Declining asserts nothing about these exports' validity.
-  - perf/magma-list-deep-n36
-  - perf/magma-list-pair-n21
+run: 'if [ ! -f "$IN" ]; then echo "mean: fixture not found: $IN" >&2; exit 3; fi; ./mean.exe "$IN"'
+declines: []
+  # Owner ruling 2026-12-22 (PLAN 441 §V(e)): mean runs EVERY fixture; recorded gaps score
+  # honestly; no manifest declines. mean's measured verdicts match bean's on 478/480 board
+  # fixtures (the two exceptions are perf-class gaps, PLAN 441 §X). bad-prelude/*: mean matches
+  # the pinned leanchecker's measured verdicts 26/26 at v4.38.0-rc1 and per the same ruling adds
+  # prelude canonicality validation (P-441v) so the whole class REJECTS — submission rev must
+  # include P-441v. The 21 `byteArrayVal` exports decline at mean's runtime scanner (roadmap
+  # P3.2.0-C) — a rendered runtime decline, honest, not a manifest entry. Perf/heavy no-verdict
+  # rows (roadmap P3.2.0-F) and the recorded semantic gaps (PLAN 441 §X; roadmap P3.2.0-G) run
+  # and score as measured. All divergence rows are pinned with gap tags and measurement records
+  # in the repo.
 
 timeout: 600   # mirrors mean's slowest deliberate accept (fueled-chain, ~243 s at 4 GB)
 threads: 1

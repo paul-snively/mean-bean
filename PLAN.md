@@ -1,5 +1,16 @@
 # mean-bean: a functorized Lean 4 kernel with two auditable frontends
 
+**Exactness law (owner law, 2026-12-21):** bean and mean must produce exactly the verdict
+the official Lean kernel produces for a given input — accept where Lean accepts, reject where
+Lean rejects, and decline/timeout-decline only where the official kernel itself produces no
+verdict within the harness envelope (the `bad-prelude/*` pattern; heavyweight exports that
+bad_alloc or out-run the lane budget are the same class). Divergences are bugs to fix (or
+already-recorded gaps), never choices to make. Fixture pins, gap tags, and manifest declines
+are derived from Lean's measured verdict — never offered as options to the owner. Adjudicate
+with the pinned ground-truth toolchain; state measurements, never guesses. Codified in
+`~/.config/opencode/AGENTS.md` (with the carrier law: shell/python are carriers only; probe,
+differential, mutation, and diagnostic logic is OCaml).
+
 Design source: the 16 documents in `gemini/` (canon.md … well-duh.md) — local
 design notes, not committed to this repo.
 
@@ -482,6 +493,66 @@ Continuous fuzzing + counterexample laundering:
   PRs to lean-kernel-arena) so the community runs the differential for us.
 
 ## Status (live)
+
+**AS OF 2026-12-22 23:5xZ (part 441), read this first.** **bean AND MEAN NOW SPEAK 4.38/3.2.0 —
+the re-registration record is drafted and gated on the owner.** Parts 440–441 landed: 3.2.0 flag
+consumption, `infer_only`, the attach-family fix, strict positivity (P-441p, `nested-negative`
+CLOSED), Lean-faithful name-keyed folding (P-441q), byte-transparent String literals (P-441r),
+the 4.38 numeral size/count guards as rejected verdicts (P-441s), loader-side surrogate-escape
+validation (P-441t), and dense-index validation (P-441u). The corpus is re-vendored at board
+commit 270bb12 (480 arena fixtures + 47 frozen local controls, per-fixture sha256 provenance in
+`tests/corpora/arena.sha256.tsv`; 476/480 byte-identical to the live board at 54aba962). The
+full-board differential against the pinned official (430 direct + 46 live-CI + 4 direct byte-
+adjudicated ground-truth rows, `records/441/table443.tsv`): bean exact on **401/480**; the 79 divergences
+are recorded gap tags (31 false rejects, 7 false accepts, 21 byte-array-literal declines, 18 perf
+no-verdicts, 1 blessed official-timeout). Board semantics are decoded: fixture `outcome` is the
+board's declared expectation, not a measurement — the board records official itself as DECLINING
+all 26 `bad-prelude/*` without running them, while the pinned official measures 20 accepts / 6
+rejects; bean matches the measured official 26/26. **Owner ruling 2026-12-22 (part 441 §V(e)):
+prelude validation** — bean/mean will canonically validate the prelude before enabling the
+built-in literal folds and thereby REJECT all 26 `bad-prelude/*` mutants (roadmap P-441v); the
+20 fixtures where the pinned official measures an accept are the blessed divergence class under
+this ruling (the board's own CI records official as declining the class without running it, and
+all 26 declare outcome=reject). Manifests carry NO `declines`: bean/mean run every fixture and
+the recorded gaps score honestly (owner ruling, same question). Arena resubmission NOT submitted
+(owner gate, parts 291/439; submission rev must be at or after P-441v lands).
+
+**AS OF 2026-12-20 18:0xZ (part 440), read this first.** **THE ARENA RENOVATION DELETED bean AND
+MEAN — diagnosed, four soundness holes repaired, the 3.2.0 gap measured.** Three facts, all measured
+against `leanprover/lean-kernel-arena` master and a local 4.38.0-rc1 toolchain:
+1. **Deletion cause**: upstream merge `69a62f6` ("Merge the kernel renovation", 2026-12-19 14:32Z,
+   nomeata) moved the Arena to Lean **v4.38.0-rc1** and export format **3.2.0** and removed every
+   checker that does not read 3.2.0 — `checkers/bean.yaml` and `checkers/mean.yaml` included, with the
+   note "Only the checkers that support the new export format are kept … The others can come back once
+   they support it." Eight entrants have already re-registered (kefir #505, rpylean #512, slean #516,
+   diesis, lean-ember, aitp, sokonanoda, sprigpi); bean/mean have not.
+2. **Second, independent cause**: at the last pre-renovation board (release `round-2026-12`, published
+   13 minutes before that merge) bean and mean **errored on all 276 tests with exit 126,
+   `sh: line 1: ./bean: Is a directory`**. The harness clones the entrant repo *into* the checker work
+   directory, where `bean/` and `mean/` are source directories; the manifest `build:`/`run:` pair
+   produced and invoked `./bean` — a name collision with our own tree. **The manifests as merged by
+   PR #468 cannot run in-harness at all**; the fix is to build and invoke `./bean.exe` / `./mean.exe`.
+3. **The Arena documents four false accepts by bean at the pinned rev `9e31386`** (test PRs #473 and
+   #485, merged `3a51b57`). Four repairs land here, each measured against `leanchecker` at both
+   4.38.0-rc1 and 4.36.0: **`Nat.div x 0 = 0`** (was `x` — a live false accept, `bugs/nat-div-zero`);
+   **constructor lines may only attach to an inductive in their own block** (`bugs/orphan-ctor-existing`);
+   **names must be valid Unicode text** (lean4#16877; `other/name-invalid-byte`, `name-lone-surrogate`,
+   `name-utf8-surrogate` — Q12's WTF-8 pass-through was a 4.36 fact); **universe parameters hidden
+   inside a `max`/`imax` are checked** (`bugs/def-undeclared-universe-imax`). Corpus 227 → 233 pins, all
+   green; `nat_props`'s zarith oracle corrected (it asserted the old false div rule).
+   **Not fixed here:** the nested-occurrence positivity gap (`bugs/nested-negative`, guard design recorded
+   in the kernel comment) and the `bad-prelude/` numeral-folding family — both are upstream `declines`
+   candidates, not silently hidden accepts. *(Superseded by part 441: `nested-negative` closed by P-441p
+   with an honest measured reject; the `bad-prelude` folding resolved by P-441q — the pinned official
+   4.38 MEASURES 20 accepts / 6 rejects there and bean matches all 26; the board presentation is an
+   owner call, part 441 §V(e) — DECIDED 2026-12-22: prelude validation, roadmap P-441v.)*
+4. **Re-registration is drafted but NOT submitted** (owner gate, part 291/439): bean and mean cannot
+   meaningfully rejoin the renovated board yet. bean faithfully implements the 4.36 kernel and the
+   3.1.0 export; under 4.38 exports its derived-recursor discipline collides with the renovation's
+   declared flags — measured: bean **false-rejects `init`, `init-prelude`, `cslib`, `mathlib`** at
+   `PProd.rec` (4.36 declares PProd in `Sort (max (max 1 u) v)`, 4.38 in `Sort (max u v)` with
+   `hasLargeElim := true`). The increments needed are listed in part 440 §D.
+
 
 **AS OF 2026-12-15 23:5xZ (part 439 completion), read this first.** **WRAP-UP EXECUTED end-to-end under
 the owner's directive.** main = `d92f14457a53d3209cc307c36db1cf2050ee1f89` (flip retag + docs-accuracy
@@ -15952,6 +16023,305 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
   12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
 
+### Part 441 — **LEAN-FAITHFUL FOLDING, NUMERAL GUARDS, LOADER VALIDATIONS; FULL-BOARD GROUND TRUTH + CORPUS RE-VENDOR (480 PINS)** (2026-12-21 10:0xZ–22 23:5xZ)
+
+Governing law for this part: the **exactness law** (owner, 2026-12-21; codified in AGENTS.md,
+quoted at the head of this file): match the pinned official kernel's verdict exactly; declines
+only where the official itself renders no verdict in the envelope; adjudicate with
+`elan run leanprover/lean4:v4.38.0-rc1 leanchecker`; state measurements. All measurements below
+use that pinned toolchain (leanchecker 4.38.0-rc1) unless stated. Carrier law respected
+throughout: OCaml analyzers (`sweepdiff442.ml`, `ledger441.ml`, `expected441.ml`, `beanprof443`
+probes), shell only launches and records.
+
+**A–K. The 3.2.0 landing, infer_only, the attach-family wall, and the init stall anatomy.**
+(Split into the record pieces; full measurement detail in the working draft carried alongside
+this part.) Export 3.2.0 flag consumption landed (five per-inductive feature flags read as raw
+inputs and validated, not re-derived); format-version-aware `canon_quot` fixes the 4.38 Quot-sort
+wall; the subst-align heuristic deleted; `infer_only` mirrors 4.36 `type_checker.cpp` inference
+phases exactly; the attach-family wall root-caused and fixed via FVar satellite-type home tags
+(lctx-faithful alignment); full-FVar infer rewrite attempted, reverted, superseded. The `init`
+stall was profiled (beanprof443 counter profile + stuck-region attribution by call site and CPU
+phase): structural evaluator-inefficiency class, not a semantic bug; cure variants measured,
+none clears the gap → roadmap **P3.2.0-F** (kernel evaluator redesign), with wall/RSS recorded
+(official ACCEPT 42.0 s live CI; bean/mean no-verdict at the 600 s lane). Strict positivity
+descent (P-441p) **closes the PLAN-440 `bugs/nested-negative` gap**: bean now REJECTS it exactly
+like the official (p441 §L; corpus pin `reject`, no gap tag).
+
+**Q. P-441q — Lean-faithful numeral folding (landed).** bean/mean fold Nat/String operations by
+NAME before delta-unfold (Lean's own `type_checker.cpp` dispatch), literal types are the blind
+const `Nat`/`String`, and there is **no prelude-shape gate**: measured at v4.38.0-rc1, the
+official accepts 20 of the 26 `bad-prelude/*` mutants and rejects 6 (forged-bool-swapped-beq-
+false, forged-quot-def-prereq, forged-quot-mk-axiom-prereq, nat-univ-poly-lit, unsafe-nat-false,
+unsafe-string-false); bean matches all 26 (re-verified on the fresh board sweep). Ruling-12a
+grind machinery (`pow_big`/`grind_shift`, 10M `small_count`) retired for fold ops.
+
+**R. Byte bounds exactness.** Nat size caps mirror Lean's `nat_size_in_bytes` exactly:
+`8 * ceil(numbits/64)` (bean mirrors GMP limb bit-length through its base-10^9 limbs; mean via
+`Z.numbits`). The earlier `Array.length * 8` formula was a real bug (bean limbs are 30-bit).
+
+**S. P-441s — the Lean 4.38 numeral guard contract as REJECTED VERDICTS (landed).** The 4.38
+kernel caps numeral size at `LEAN_NAT_MAX_SIZE` = 128 MB and guards counts at UINT32; bean/mean
+implement the same guards as **rejects** (not declines): 128 MB `nat_cap_bytes` size pre-checks
+and result caps for add/sub/mul/succ, `uint32_count` guards on pow/shift exponents (pow count
+guard runs FIRST), `reduce_shiftLeft` keeps the `0 <<< k = 0` law (zero base skips both guards),
+`infer_lit` caps source literals. Measured: `0^10^18` and `1^10^18` REJECT (bean rc=1 in <1 s,
+official rc=1 <10 s); `bugs/nat-pow-huge` now matches official; `bugs/nat-shift-huge` stays an
+exact accept. `tests/nat_props.ml` rewritten from the ruling-12a "never refuses" contract to the
+guard contract (`Val`/`Reject` verdicts, guard spot rows incl. the m04 rows; `Kernel.TypeError`
+caught as a verdict).
+
+**T. P-441r — byte-transparent String literals (landed).** bean/mean `mk_str_lit` drop the
+whole-literal UTF-8 validity gate: raw malformed literal BYTES are carried as data exactly as
+the official carries them; the official's verdicts on the `other/str-*` battery come from the
+loader or from kernel-side defects, and bean reproduces every verdict (measured 12/12 after P-
+441t; 9 flipped from decline/accept to match-reject with P-441r alone).
+
+**U. P-441t — surrogate-escape validation (landed).** Lean's NDJSON loader VALIDATES surrogate
+escapes: an unpaired high/low `\uD8xx`/`\uDCxx` JSON escape is REJECTED at load (`uncaught
+exception: line 10293: string escapes a surrogate without its pair`, other/str-lone-surrogate
+official rc=1). bean's JSON unescape previously emitted WTF-8 (false accept on str-lone-
+surrogate); mean's PLAN-395 `repair_surrogates` (built under the 4.36-era lenient finding) did
+the same. Both scanners now raise `Bad` (exit 1) for unpaired escapes, mirroring the verdict;
+paired escapes still fold to the scalar; raw malformed BYTES stay byte-transparent (all raw
+str-* fixtures still verdict-match).
+
+**U'. P-441u — dense-index validation (landed).** `LeanExport/Parse.lean` REJECTS non-dense
+export tables: each name/level/expr `add` requires `idx == table.size` ("Name index 2 out of
+order, expected 1"). bean/mean scanners now enforce the three dense-sequential counters with the
+official message shape (`Bad` → exit 1). Measured: `corner-cases/sparse-name-index` and
+`corner-cases/level-index-out-of-order` flip bean AND mean from false accept to reject matching
+official; dense exports (init-prelude, nat-lit-*, bad-prelude) unaffected (spot-measured).
+
+**V. Board semantics: declared outcomes vs measured official (measured 2026-12-21/22).**
+(a) The board's per-fixture `outcome` is the YAML-declared EXPECTATION, not a measurement. All 26
+`bad-prelude/*` declare outcome=reject while the pinned official MEASURES 20 accept / 6 reject on
+identical bytes. (b) `checkers/official.yaml` lists `bad-prelude/*` under official's own
+`declines`, and the board CI records official as declined (exit 2) WITHOUT RUNNING it there — the
+official is exempt from its own declared outcomes. (c) Board scoring: declined and timeout are
+ignored (scored "like declined"); outcome `either` never scores; YAML-declined fixtures are not
+run. A checker reproducing the official's MEASURED behavior is therefore scored UNSOUND on the 20
+accepted mutants, while official is not. (d) The live board (results.json, rev 54aba962,
+2026-12-21T23:08Z) supplies official CI verdict/wall/RSS for every fixture, joined as ground
+truth with a byte-identity gate against the checkout. (e) **OWNER RULING 2026-12-22: prelude
+validation (reject all 26).** bean/mean will canonically validate the prelude before enabling the
+built-in Nat/String literal folds (hyperlean's design; slean's stated template "the kernel's
+built-in shortcuts are enabled only once the export's own definitions check out", part 440 §E)
+and thereby REJECT every `bad-prelude/*` mutant — roadmap **P-441v** (prelude canonicality
+guard, backends). Under this ruling the 20 mutants the pinned official measures as accepts
+become a blessed divergence class (recorded, not hidden): the board declares outcome=reject for
+all 26 and its own CI records official as declining the class without running it, so validation
+is the verdict true to the board's position, and the divergence from raw-measured official is
+owned by the ruling itself. Corpus pins for the class carry tag
+`prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)` and flip accept→reject when P-441v
+lands. Second ruling (same ruling session, gap-row question): the manifests carry NO `declines`
+— bean/mean run every fixture and the recorded-gap rows score honestly on the board.
+
+**W. Corpus re-vendor at board commit 270bb12 (landed).** `tests/corpora/arena/` re-vendored
+from the board checkout `270bb12e7c6d…` (#510, 2026-12-21), flat board layout, **480 fixtures /
+105 MB** (seven category trees + init-prelude; seven heavy exports unvendored — init 379 MB,
+con-leche 670 MB, cslib 2.6 GB, mathlib 6.3 GB, std 668 MB, navier-stokes-euler 1.5 GB,
+reachability 19 MB — live-CI verdicts + `records/441/heavy441.log` bean/mean measurements instead). The
+round-2026-12 release tarball is unfit as a pin: it predates #510 and 84 fixtures byte-differ
+from the live board. New provenance ledger `tests/corpora/arena.sha256.tsv`: per-fixture sha256,
+class (`repo` = 68 .ndjson bytes stored in the board git tree; `built` = 412 materialized by the
+board build), and byte-identity audit vs the live board (rev 54aba962): **476/480 identical**;
+the 4 differing perf fixtures (args-before-unfold-tree, discarded-argument-chain,
+ite-taken-branch, proj-app-lazy-delta) were directly adjudicated at the pinned toolchain
+(`records/441/gt_perf441.log`: accept, timeout(>90 s), accept, accept) and agree with the live-CI
+verdicts on both byte sets. `fixtures.lock` re-pinned (mode=ledger + commit pin);
+`scripts/fetch-fixtures.sh` grew the ledger-verify mode (sha256sum -c carrier).
+
+**X. Full-board differential sweep + ground-truth join (measured 2026-12-22).** Uncontended
+480-fixture sweeps of bean and mean on the post-P-441t/u binaries (`records/441/boardfull3_{bean,mean}.
+log`, carrier runner `records/441/batt_run.sh`; the two dense-index fixtures re-measured on the final
+binary after the mid-sweep rebuild — P-441u only fires on malformed tables, spot-verified). OCaml
+join (`sweepdiff442.ml`) against official ground truth (430 direct pinned-toolchain measurements
++ 46 live-CI byte-identical adjudications + 4 byte-mismatch direct adjudications) produced
+`records/441/table443.tsv`. Board-scoring census (480): OK 373, UNSOUND 24 (bad-prelude measured-accept
+class + the five genuine false-accept rows), INCOMPLETE 31, ignored 41, either 11. Exactness
+census vs measured official: **OK 401 / DIVERGE 79** (bean; mean OK 400). Divergence classes
+(concrete lists in the `expected.tsv` tags): gap-false-reject 31 (levelImax 109-116/123-125,
+unitLike 128-131/134, eta 136-138, NTree/PTree/mutual renovation cases, other/{mutual-structure-
+member, names-same-spelling, nested-binder-index, nested-empty-container, nested-via-second-
+mutual}, perf/{magma-string-n4, magma-string-pair-n9, unit-like-eta-nested}); gap-false-accept 7
+(bugs/string-fold-instance — OfNat instance must resolve before Nat/Char literal folding;
+corner-cases/{nested-arg-names-ctor, nested-arg-under-var-head, nested-duplicate-aux} (outcome
+`either`); renovation/bad/{016_SBoolRules — recursor reduction rules must not exist without
+hasLargeElim, 053_KRecNotK, 054_KRecK — recursor `k` field must equal the `isK` flag);
+gap-byteArrayVal 21 (byte-array literals unimplemented, scanner DECLINE — the only unimplemented
+expression key; P3.2.0-C); gap-perf 13 + gap-perf-vs-reject 5 (official verdicts inside board
+envelope, bean no-verdict; P3.2.0-F); official-no-verdict 1 (perf/discarded-argument-chain:
+official times out on BOTH byte sets — blessed class). bean/mean agree on 478/480 verdicts
+(mean: gf3-matrix-product accepts where bean times out; magma-list-deep-n21 times out where bean
+accepts at 61 s — both P3.2.0-F findings).
+
+**X-h. Heavy-corpus measurements (unvendored; 2026-12-22, `records/441/heavy441.log` bean+mean lanes
+370–600 s; official verdicts live CI).** init: bean/mean timeout@370 s vs official ACCEPT 20.0 s
+(P3.2.0-F). std: timeout@600 s vs official ACCEPT 34.6 s / 0.73 GB (P3.2.0-F). reachability:
+timeout@220 s vs official DECLINED (no official verdict — blessed class). con-leche: timeout@600 s
+vs official DECLINED (blessed). **cslib: bean REJECT@27 s and mean REJECT@38 s at `List.Perm.pmap`
+(declaration line 606857) vs official ACCEPT 184.4 s / 2.51 GB — FALSE REJECT. mathlib: bean
+REJECT@16 s and mean REJECT@24 s at `List.Perm.pmap` (line 450890) vs official ACCEPT 649.2 s /
+5.73 GB — FALSE REJECT.** navier-stokes-euler (4.34.0-rc2 export, format 3.1.0; board
+outcome=accept, official DECLINED): bean REJECT@80 s / mean REJECT@98 s at `List.Perm.pmap`
+(line 541705) — same failure site in the older formulation. All three exports fail at the same
+core theorem `List.Perm.pmap`, bean and mean reporting the identical line (shared-kernel defect);
+`init-prelude`, which bean/mean ACCEPT, does not contain the declaration, so the gate corpus
+never exercises it. New roadmap **P3.2.0-H**: forensics on bean's check of the `List.Perm.pmap`
+proof pattern (indexed-`Perm` recursor application; 3.2.0 and 3.1.0 variants both affected).
+
+**Y. Corpus gate pins regenerated (480 + 47 local controls).** `tests/corpora/expected.tsv`
+regenerated from X (policy + generator in `expected441.ml`): want = bean's measured verdict
+(accept 223 / reject 217 / decline 21 / timeout 19 arena rows); untagged exact-match 376 rows;
+lane policy: timeout pins in the default 2 GB / 30 s lane (the sweep wall kill proves runtime
+> 30 s — deterministic), slow-ok only for accepts with measured wall > 10 s (perf/{beta-ladder,
+discarded-argument-match, grind-ring-5, magma-list-deep-n21} + the existing local control). The
+`local/` 47 frozen controls (PLAN 276) were RE-ADJUDICATED against the pinned toolchain
+(`records/441/gt_local441.log`, 2026-12-22): 11 controls are 4.36-era exports that the v4.38.0-rc1 loader
+itself REJECTS at load ("unknown key" at the legacy `isRec`/`isReflexive` inductive-record keys —
+4.38 validates the five feature-flag keys instead). bean/mean keep their 4.36-era leniency and
+ACCEPT 10 of them: those pins stay `accept` with tag
+`gap-436-export-keys(official-4.38-rc1-loader-rejects-isRec;bean-legacy-lenient;P3.2.0-I)`; the
+11th (`nat-add-open-core-proof`) bean/mean already REJECT (P-441u dense-index) — pin flips to
+`reject`, verdict-match. Roadmap **P3.2.0-I**: mirror 4.38 loader key validation (retire or gate
+the 4.36-era leniency; owner call on 3.1.0-corpus backward compatibility). Corpcheck cross-check (table ↔ tree) green by
+construction (rel sets diff-matched); gate runs recorded in `records/441/corpcheck441b_ledger.tsv` (all 527 match).
+
+**Gates at this part (2026-12-22, final tree with P-441t/u compiled).** `dune build` green;
+`dune runtest` green (4 suites, 65 [OK], incl. the rewritten nat_props guard-contract battery);
+locgate green (kernel 1081 / bean 1647 / mean 1778 code-only, budgets 1550/2000/2000);
+purity-check green (306 audited occurrences); ocamlopt-check green (bean bare-ocamlopt);
+**corpcheck green: `corpcheck: all 527 pinned fixtures match` (rc=0)** — the first pass (rc=1)
+surfaced exactly one stale pin, adjudicated per §Y before landing. The part's measurement record
+is `records/441/`: the ground-truth join (`table443.tsv`), the bean/mean board sweeps
+(`boardfull3_{bean,mean}.log`), official battery logs (`gt_*.log`, 400+ pinned-toolchain
+RESULT rows incl. `gt_perf441.log` + `gt_local441.log`), heavy-lane measurements
+(`heavy441.log`), the corpcheck ledgers, the carrier confs + `batt_run.sh`, and the OCaml
+analyzers (`tools/`). Tooling records, outside either verifier's audited footprint.
+
+**Supersessions.** Part 440's "Not fixed here" paragraph (nested-negative + bad-prelude declines
+candidacy) is superseded: nested-negative fixed by P-441p; bad-prelude folding resolved by
+P-441q (verdict-match 26/26 vs measured official) and the board presentation DECIDED per §V(e)
+(owner ruling 2026-12-22: prelude validation, P-441v). Part 440 §C's `bad-prelude` census (15
+mismatch) reflects the pre-P-441q bean; current census in §X. The PLAN-395 surrogate-repair
+finding (4.36 leniency) is superseded by P-441t (4.38 loader validation, measured).
+
+**Roadmap after this part.** **P-441v: prelude canonicality guard** (owner ruling §V(e)):
+canonically validate Nat/String/Bool/OfNat/Quot prelude declarations before enabling the built-in
+literal folds, so every `bad-prelude/*` mutant REJECTS; pins flip accept→reject on landing (20
+rows). **P3.2.0-H: `List.Perm.pmap` false rejects** (cslib/mathlib 3.2.0 + nse 3.1.0 class, §X-h).
+**P3.2.0-I: 4.38 loader key validation** (§Y local-control re-adjudication).
+P3.2.0-C: byte-array literal expressions (21 decline rows).
+P3.2.0-F: kernel evaluator redesign (init stall, 18 perf no-verdict rows). P3.2.0-G: recursor
+admissibility validations (016/053/054 class) + OfNat-instance resolution before literal folding
+(string-fold-instance) + the 31 false-reject renovation rules (level arithmetic `imax` canonical-
+ization, eta/mutual-nested rules). Manifest rewrite per the drafted text — NO declines (owner
+ruling); resubmission gated on the owner AND on P-441v landing.
+
+### Part 440 — **ARENA RENOVATION POST-MORTEM + FOUR SOUNDNESS REPAIRS LANDED; 3.2.0 GAP MEASURED** (2026-12-20 12:0xZ–18:0xZ)
+
+**A. Why bean and mean left the board (both causes measured, neither is our CI).**
+- Upstream `69a62f6` "Merge the kernel renovation" (2026-12-19 14:32Z) renamed the corpus
+  (`tests/good|bad` → `tests/bugs|other|corner-cases|bad-prelude|renovation`), pinned
+  `tests/lean-toolchain` = `leanprover/lean4:v4.38.0-rc1`, and deleted `checkers/bean.yaml` +
+  `checkers/mean.yaml` together with every other checker that cannot read export format 3.2.0. The
+  commit body: "Only the checkers that support the new export format are kept (the official one, and
+  the four entrants that had already been updated). The others can come back once they support it."
+  Re-registrations since: kefir #505, rpylean #512, slean #516, diesis, lean-ember, aitp,
+  sokonanoda, sprigpi (registered partial, with heavy `declines`).
+- The round-2026-12 results (`releases/download/round-2026-12/…-tests.tar.gz` + `results.json`, read
+  from `/tmp/opencode/arena_round12`) show bean and mean rows `error` on **all 276 tests**, exit 126,
+  stderr `sh: line 1: ./bean: Is a directory`. `lka.py setup_source_directory` clones (or copies) the
+  entrant repository into `_build/checkers/<name>/`, so the repo's own `bean/` and `mean/` source
+  directories occupy exactly the paths our `run:` line invoked. `bean.exe`/`mean.exe` cannot collide.
+- Reproduction of the harness mechanics locally: `python3 lka.py build-test --cache …` then
+  `python3 lka.py build-checker <name>` / `lka.py run --checker <name>` (arena clone at
+  `/tmp/opencode/arena_investigate`, master head `270bb12`).
+
+**B. Repairs landed (all four measured at both toolchains; corpus pins added).**
+| Repair | Site | Fixture (new pin) | bean/mean before → after | leanchecker 4.38 / 4.36 |
+|---|---|---|---|---|
+| `Nat.div x 0 = 0` (was `x`) | `bean/bean_backend.ml:282`, `mean/mean_backend.ml:191` | `local/bad/bugs/nat-div-zero.ndjson` | accept → **reject** | reject / reject |
+| ctor must attach inside its own block | `bean/bean_scanner.ml` `handle_ind`, `mean/mean_scanner.ml` | `local/bad/bugs/orphan-ctor-existing-block.ndjson` | accept → **reject** ("constructor outside its inductive block") | reject ("unknown constant 'rogue'") |
+| names must be valid UTF-8/Unicode text | `bean/bean_scanner.ml` `add_name`, `mean/mean_scanner.ml` | `local/bad/other/name-{invalid-byte,lone-surrogate,utf8-surrogate}.ndjson` | accept → **reject** ("name is not valid Unicode text") | reject ("string is not valid UTF-8", "escapes a surrogate without its pair") |
+| level params inside `max`/`imax` checked | `kernel/kernel.ml` `check_levels` (recursive on `AImax`) | `local/bad/bugs/undeclared-universe-imax-param.ndjson` | accept → **reject** | reject |
+Truth tests for the div rule: `theorem t : Nat.div 7 0 = 0 := rfl` compiles on 4.36.0 and
+4.38.0-rc1, `= 7` fails on both; `Nat.mod 7 0 = 7` compiles on both (`= 0` fails) — so bean's
+`mod` arm was already right and only the `div` arm was wrong. `tests/nat_props.ml`'s oracle carried
+the same false rule and is corrected (the battery was green on the bug, which is why the corpus gate
+never saw it). Gates at this working head: five legs green (locgate bean tier 542, kernel 941,
+kernel+bean 1483, kernel+mean 1624; bare-ocamlopt firewall OK; corpcheck **233/233** pins; dune
+runtest green after the oracle fix).
+- **Known gap, not papered over**: `bugs/nested-negative` (`Bad.mk : Fn Bad Prop -> Bad`) is still
+  accepted. Lean flattens the nested occurrence to an auxiliary `Fn_1` whose constructor field is
+  `Bad -> Prop` and runs `check_positivity` there; bean's `nested_ind` stops at the occurrence.
+  A measured attempt (positivity descent into the occurrence's args) does not catch it and would risk
+  false rejects on legitimate nesting, so it is not shipped; upstream this test is an explicit
+  `declines` entry with the reason stated in `kernel/kernel.ml`'s positivity comment.
+  *(Superseded by part 441: the strict positivity descent (P-441p) closed this gap — bean now
+  REJECTS `bugs/nested-negative` exactly like the pinned official, measured.)*
+
+**C. Measurement against the renovated board (local 4.38.0-rc1 via elan; corpus built with
+`lka.py build-test`).**
+- Static fixtures (`tests/{bugs,other,bad-prelude}/*.ndjson`, 68 tests): **52 match** (reject/accept
+  or permitted decline-on-reject), **16 mismatch** — 15 `bad-prelude/*` accepts (forged-nat-{beq,div,
+  gcd,land,mod,mul,pow,shiftleft,sub,xor}-false, nat-add-native, nat-in-prop-lit,
+  nat-swapped-ctor-order-lit, str-empty-type-lit, str-wrong-ctor-lit) plus `bugs/nested-negative`.
+  bean's own guards *do* reject `forged-bool-swapped-beq-false`, `unsafe-nat-false`,
+  `unsafe-string-false`, `nat-univ-poly-lit`, `forged-quot-mk-axiom-prereq` and honestly decline six
+  Nat-declaration mutants; `official` declines all of `bad-prelude/*` ("the official kernel assumes a
+  benign prelude and, by design, makes no guarantees if that assumption is violated").
+- Built 4.38 exports (partial, while `build-test` ran): `bugs/` 44/47 verdict-matching (the three
+  exceptions: `nested-negative` accept, `nat-shift-huge` and `str-lit-utf8` **false rejects** — both
+  die at `PProd.rec`, see §D); `corner-cases/` all 11 within their `outcome: either` latitude;
+  `bad-prelude/` 11/26 as above.
+- `renovation/` group (169 exports generated with `OUT=… lake env lean Renovation.lean`): bean
+  **89/169** correct — 55 `good` tests bean rejects (derived recursors do not match flag-driven ones:
+  "recursor level parameter count mismatch for 'ImpTrue.rec': #1 expected, #0 provided") and 24 `bad`
+  tests bean accepts (bean ignores the flags: `bad_inductive { isImpredicative := true } via {}`
+  type-checks when the flag is not policed). Byte-array-literal tests are declined cleanly (bean's
+  expression decoder has no `byteArrayVal` key → `Scan` → exit 2).
+- Big exports at 4.38: `init-prelude`, `init`, `cslib`, `mathlib` **rejected by bean at `PProd.rec`**
+  ("#2 expected, #3 provided"), `con-leche` at "projection from a non-structure type". These are the
+  board's flagship `good` fixtures; without §D they are undeclinable-without-loss.
+
+**D. What 3.2.0 support requires (roadmap, each increment gate-verified separately).**
+The Arena's contract (`tests/renovation.yaml`): the per-inductive flags
+`isImpredicative,isK,hasProjections,hasEta,hasLargeElim` "a checker must check and must not recompute";
+plus canonical universe levels (lean4#15198, `Lean/Level.lean normalize`, Géran's canonical form),
+extended eta (#15371–15374), `Quot` in `Sort (max 1 u)` (#15023) and byte-array literals (#16917).
+- **P3.2.0-A flags in the recursor synthesis** (kernel): read the five flags per type; use them where
+  bean currently derives (motive level params for `isImpredicative`, `Sort (max 1 l)` motive lifting
+  for `hasLargeElim`, eta/K privileges), and *validate* them against bean's derived admissibility — the
+  rules are visible in leanchecker's own messages: "inductive datatype marked as impredicative must
+  always live in Prop", "mutually defined inductive types must all have the same impredicativity tag",
+  "universe level of type_of(arg #N) of 'C.intro' is too big", "type is incorrectly marked as having
+  large elimination: …", "Invalid recursor X.rec". This is the increment that unlocks `init`,
+  `init-prelude`, `cslib`, `mathlib` (the PProd case) and most of `renovation/`.
+- **P3.2.0-B canonical level comparison** (kernel `Level`: port `normalize`/`normLt`/explicit-subsumption,
+  ~90 lines; kernel budget has 609 code-only lines head, bean footprint 517).
+- **P3.2.0-C extended eta + Quot-in-Sort** (kernel defeq/quot seams).
+- **P3.2.0-D byte-array literals** (scanner `byteArrayVal` + `ByteArray.ofList` canonical chain,
+  hex-quoted-string validation rules `badByteArrayVal`).
+- **P3.2.0-E prelude canonicality for the numeral fold** (backends): bean folds Nat ops by *name*;
+  slean's stated design is the honest template — "the kernel's built-in shortcuts are enabled only once
+  the export's own definitions check out". Until then `bad-prelude/*` (and `bugs/nested-negative`) are
+  declared upstream `declines`, with the reason published in the manifest description.
+  *(Superseded by part 441: P-441q folds the canonical ops Lean-faithfully and matches the MEASURED
+  official verdicts on all 26 `bad-prelude/*` — official accepts 20 / rejects 6 at 4.38.0-rc1 while the
+  board's own CI records official as declining the class without running it. Board presentation DECIDED
+  (owner ruling 2026-12-22, part 441 §V(e)): prelude validation, roadmap P-441v; `nested-negative` closed by P-441p.)*
+- Manifest shape for any re-registration: `./bean.exe`/`./mean.exe` build+run (no collision), new
+  CI-confirmed `rev:`, `declines` as measured name lists/globs (`declines` supports globs; `official`
+  itself declines `bad-prelude/*`), and a description that states the supported Lean kernel version
+  plainly instead of implying full 4.38 coverage.
+
+**E. Environment recorded.** elan installed at `~/.elan`; toolchains `leanprover/lean4:v4.38.0-rc1`
+and `v4.36.0`; `leanchecker`/`leanexport` from the pinned toolchain via `elan run leanprover/…`.
+Arena clone `/tmp/opencode/arena_investigate` (master `270bb12`), renovation project generated with
+`OUT=… lake build Renovation.Meta && OUT=… LEAN_ABORT_ON_PANIC=1 lake env lean Renovation.lean`,
+scanners `/tmp/opencode/scan_arena.py` and `/tmp/opencode/scan_built.py`.
+
 ### Part 439 — **OWNER RULINGS 2026-12-15 22:4xZ: (2) retag `loop-unfolded-once-bad` to slow-ok; (3) named capped 7.4 GB crowbar leg is the STANDING GATE LEG** — executed; (1) upstream submission still open
 
 **Ruling (2) executed:** pin row retagged `local/bad/perf/loop-unfolded-once-bad.ndjson reject slow-ok`
@@ -16052,7 +16422,19 @@ CI attempt 3 note (pre-retag dice sample at `9e31386af7a6`): GREEN — recorded;
   idempotently (`opam init -a -y || true; eval $(opam env) || true; opam install -y dune zarith hc yojson
   domainslib; eval $(opam env)`). Faithful reproduction in the arena's own `nix develop` env launched
   locally (`./lka.py build-checker bean && ./lka.py build-checker mean`, log `/tmp/opencode/landrecord/nix_arena_build.log`)
-  — push to the PR branch only after it passes.
+  — push to the PR branch only after it passes. **Reproduction passed** (both `ARENA_BEAN_BUILD_OK` and
+  `ARENA_MEAN_BUILD_OK` in the arena's own `nix develop`); fixed recipes pushed to the PR branch as
+  `e44bf97` (explicit `git add` of the two YAMLs only); arena CI re-watch in flight on that head.
+  mean-bean main landed meanwhile at `e538e12af943` (gate2 5/5 green: corpora all 227 MATCH @; its own
+  CI watching).
+- **Arena CI round 2 (maintainer approved run on `e44bf97`): `Checker: bean` SUCCESS** — bean ran the
+  arena test battery clean. `Checker: mean` failed one stage deeper: opam bootstrap fine, but bare
+  `dune build` compiles the whole repo incl. test executables needing dev-only crowbar/alcotest/qcheck
+  (absent from a fresh runner switch; my first local verification was masked by my own ~/.opam). Fixed:
+  build line targets `dune build mean/mean.exe`; `opam init --disable-sandboxing` (runner sandbox
+  warning). Re-verified in the arena harness under a FRESH HOME (no masking possible): both entrants
+  `lka.py build-checker` OK. Pushed `c006ec1`, approval re-requested, watching. Lesson stored (Strata):
+  when reproducing CI, isolate HOME/opam state or the reproduction lies.
 
 ### Part 438 — **OWNER-FACING STATE at 21:0xZ: everything green, queue drained; only owner-gated items remain**
 

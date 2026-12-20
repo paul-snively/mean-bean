@@ -1,203 +1,490 @@
-good/init-prelude.ndjson	accept	
-good/corner-cases/proof-param-ok.ndjson	accept	
-good/other/level-index-out-of-order.ndjson	accept	
-good/other/nat-lit-add.ndjson	accept	
-good/other/nat-lit-ble.ndjson	accept	
-good/other/nat-lit-sub.ndjson	accept	
-good/other/sparse-name-index.ndjson	accept	
-good/perf/app-lam.ndjson	accept	
-good/perf/args-before-unfold.ndjson	accept	
-good/perf/beta-ladder.ndjson	accept	
-good/perf/church-numerals.ndjson	accept	
-good/perf/discarded-argument-match.ndjson	accept	
-good/perf/discarded-argument.ndjson	accept	
-good/perf/folded-constant-first.ndjson	accept	
-good/perf/folded-constant-last.ndjson	accept	
-good/perf/fueled-chain.ndjson	accept	slow-ok
-good/perf/grind-ring-5.ndjson	accept	slow-ok
-good/perf/identical-nesting.ndjson	accept	
-good/perf/irrelevance-before-evaluation.ndjson	accept	
-good/perf/let-ladder.ndjson	accept	
-good/perf/magma-list-deep-n21.ndjson	accept	slow-ok
-good/perf/magma-list-deep-n36.ndjson	timeout	beyond-harness-(lean-4.36-OOMs-at-4GB);slow-ok
-good/perf/magma-list-pair-n21.ndjson	timeout	beyond-harness-(lean-4.36-bad_alloc);slow-ok
-good/perf/magma-list-pair-n7.ndjson	accept	slow-ok
-good/perf/repeated-subproblem.ndjson	accept	
-good/perf/shared-subterm.ndjson	accept	
-good/perf/shift-cascade.ndjson	accept	
-good/perf/unroll-versus-evaluate.ndjson	accept	
-good/tutorial/001_basicDef.ndjson	accept	
-good/tutorial/003_arrowType.ndjson	accept	
-good/tutorial/004_dependentType.ndjson	accept	
-good/tutorial/005_constType.ndjson	accept	
-good/tutorial/006_betaReduction.ndjson	accept	
-good/tutorial/007_betaReduction2.ndjson	accept	
-good/tutorial/008_forallSortWhnf.ndjson	accept	
-good/tutorial/013_thmProof.ndjson	accept	
-good/tutorial/015_levelComp1.ndjson	accept	
-good/tutorial/016_levelComp2.ndjson	accept	
-good/tutorial/017_levelComp3.ndjson	accept	
-good/tutorial/018_levelParams.ndjson	accept	
-good/tutorial/020_levelComp4.ndjson	accept	
-good/tutorial/021_levelComp5.ndjson	accept	
-good/tutorial/022_imax1.ndjson	accept	
-good/tutorial/023_imax2.ndjson	accept	
-good/tutorial/024_levelMaxComm.ndjson	accept	
-good/tutorial/025_levelMaxAssoc.ndjson	accept	
-good/tutorial/026_levelMaxIdem.ndjson	accept	
-good/tutorial/027_levelMaxAbsorb.ndjson	accept	
-good/tutorial/028_inferVar.ndjson	accept	
-good/tutorial/029_defEqLambda.ndjson	accept	
-good/tutorial/030_peano1.ndjson	accept	
-good/tutorial/031_peano2.ndjson	accept	
-good/tutorial/032_peano3.ndjson	accept	
-good/tutorial/033_letType.ndjson	accept	
-good/tutorial/034_letTypeDep.ndjson	accept	
-good/tutorial/035_letRed.ndjson	accept	
-good/tutorial/036_empty.ndjson	accept	
-good/tutorial/037_boolType.ndjson	accept	
-good/tutorial/038_twoBool.ndjson	accept	
-good/tutorial/039_andType.ndjson	accept	
-good/tutorial/040_prodType.ndjson	accept	
-good/tutorial/041_pprodType.ndjson	accept	
-good/tutorial/042_pUnitType.ndjson	accept	
-good/tutorial/043_eqType.ndjson	accept	
-good/tutorial/044_natDef.ndjson	accept	
-good/tutorial/045_rbTreeDef.ndjson	accept	
-good/tutorial/055_reduceCtorParam.mk.ndjson	accept	
-good/tutorial/058_predWithTypeField.ndjson	accept	
-good/tutorial/059_typeWithTypeField.ndjson	accept	
-good/tutorial/060_typeWithTypeFieldPoly.ndjson	accept	
-good/tutorial/062_emptyRec.ndjson	accept	
-good/tutorial/063_boolRec.ndjson	accept	
-good/tutorial/064_twoBoolRec.ndjson	accept	
-good/tutorial/065_andRec.ndjson	accept	
-good/tutorial/066_prodRec.ndjson	accept	
-good/tutorial/067_pprodRec.ndjson	accept	
-good/tutorial/068_punitRec.ndjson	accept	
-good/tutorial/069_eqRec.ndjson	accept	
-good/tutorial/070_nRec.ndjson	accept	
-good/tutorial/071_rbTreeRef.ndjson	accept	
-good/tutorial/072_boolPropRec.ndjson	accept	
-good/tutorial/074_existsRec.ndjson	accept	
-good/tutorial/075_typeSingletonRecReduction.ndjson	accept	
-good/tutorial/076_sortElimPropRec.ndjson	accept
-good/tutorial/077_sortElimProp2Rec.ndjson	accept	
-good/tutorial/078_boolRecEqns.ndjson	accept	
-good/tutorial/079_prodRecEqns.ndjson	accept	
-good/tutorial/080_nRecReduction.ndjson	accept	
-good/tutorial/081_listRecReduction.ndjson	accept	
-good/tutorial/082_RBTree.id_spec.ndjson	accept	
-good/tutorial/083_And.right.ndjson	accept	
-good/tutorial/084_Prod.snd.ndjson	accept	
-good/tutorial/085_PProd.snd.ndjson	accept	
-good/tutorial/086_PSigma.snd.ndjson	accept	
-good/tutorial/089_projProp1.ndjson	accept	
-good/tutorial/091_projProp3.ndjson	accept	
-good/tutorial/095_projDataIndexRec.ndjson	accept	
-good/tutorial/098_projRed.ndjson	accept	
-good/tutorial/099_ruleK.ndjson	accept	
-good/tutorial/102_aNatLit.ndjson	accept	
-good/tutorial/103_natLitEq.ndjson	accept	
-good/tutorial/104_proofIrrelevance.ndjson	accept	
-good/tutorial/106_proofIrrelevanceWhnf.ndjson	accept	
-good/tutorial/107_proofIrrelevanceUnderBinder.ndjson	accept	
-good/tutorial/108_unitEta1.ndjson	accept	
-good/tutorial/109_unitEta2.ndjson	accept	
-good/tutorial/110_unitEta3.ndjson	accept	
-good/tutorial/112_structEta.ndjson	accept	
-good/tutorial/114_funEta.ndjson	accept	
-good/tutorial/115_funEtaDep.ndjson	accept	
-good/tutorial/119_reduceCtorParamRefl.mk.ndjson	accept	
-good/tutorial/120_reduceCtorParamRefl2.mk.ndjson	accept	
-good/tutorial/121_rTreeRec.ndjson	accept	
-good/tutorial/122_rtreeRecReduction.ndjson	accept	
-good/tutorial/123_accRecType.ndjson	accept
-good/tutorial/124_accRecReduction.ndjson	accept
-good/tutorial/126_quotMkType.ndjson	accept	
-good/tutorial/127_quotIndType.ndjson	accept	
-good/tutorial/128_quotLiftType.ndjson	accept	
-good/tutorial/129_quotSoundType.ndjson	accept	
-good/tutorial/130_quotLiftReduction.ndjson	accept	
-good/tutorial/131_quotIndReduction.ndjson	accept	
-bad/bugs/constlevels.ndjson	reject	
-bad/bugs/ctor-num-fields.ndjson	reject	
-bad/bugs/k-rec-conv.ndjson	reject	
-bad/bugs/large-elim-param.ndjson	reject	
-bad/bugs/large-elim-prop-bool.ndjson	reject	
-bad/bugs/level-imax-leq.ndjson	reject	
-bad/bugs/level-imax-normalization.ndjson	reject	
-bad/bugs/nat-rec-k-lie.ndjson	reject	
-bad/bugs/nat-rec-rules.ndjson	reject	
-bad/bugs/nested-unused-param.ndjson	reject	
-bad/bugs/orphan-rec.ndjson	reject	
-bad/bugs/proj-non-structure.ndjson	reject	
-bad/bugs/proj-of-imax-prop.ndjson	reject	
-bad/bugs/proj-of-stuck-prop.ndjson	reject	
-bad/bugs/proj-of-subst-prop.ndjson	reject	
-bad/bugs/rec-k-lie.ndjson	reject	
-bad/bugs/rec-missing-ih.ndjson	reject	
-bad/bugs/rec-of-subst-prop.ndjson	reject	
-bad/other/extra-rec.ndjson	reject	
-bad/other/nat-lit-add-bad.ndjson	reject	
-bad/other/orphan-ctor.ndjson	reject	
-bad/other/proj-of-prop.ndjson	reject	
-bad/perf/refute-cheap-first.ndjson	reject	
-bad/perf/refute-cheap-last.ndjson	reject	
-bad/tutorial/002_badDef.ndjson	reject	
-bad/tutorial/009_forallSortBad.ndjson	reject	
-bad/tutorial/010_nonTypeType.ndjson	reject	
-bad/tutorial/011_nonTypeAxiom.ndjson	reject	
-bad/tutorial/012_nonPropThm.ndjson	reject	
-bad/tutorial/014_selfProof.ndjson	reject	
-bad/tutorial/019_tut06_bad01.ndjson	reject	
-bad/tutorial/046_inductBadNonSort.ndjson	reject	
-bad/tutorial/047_inductBadNonSort2.ndjson	reject	
-bad/tutorial/048_inductLevelParam.ndjson	reject	
-bad/tutorial/049_inductTooFewParams.ndjson	reject	
-bad/tutorial/050_inductWrongCtorParams.ndjson	reject	
-bad/tutorial/051_inductWrongCtorResParams.ndjson	reject	
-bad/tutorial/052_inductWrongCtorResLevel.ndjson	reject	
-bad/tutorial/053_inductInIndex.ndjson	reject	
-bad/tutorial/054_indNeg.ndjson	reject	
-bad/tutorial/056_reduceCtorType.mk.ndjson	reject	
-bad/tutorial/057_indNegReducible.ndjson	reject	
-bad/tutorial/061_typeWithTooHighTypeField.mk.ndjson	reject	
-bad/tutorial/073_BogusRecursor.ndjson	reject	
-bad/tutorial/087_projOutOfRange.ndjson	reject	
-bad/tutorial/088_projNotStruct.ndjson	reject	
-bad/tutorial/090_projProp2.ndjson	reject	
-bad/tutorial/092_projProp4.ndjson	reject	
-bad/tutorial/093_projProp5.ndjson	reject	
-bad/tutorial/094_projProp6.ndjson	reject	
-bad/tutorial/096_projIndexData.ndjson	reject	
-bad/tutorial/097_projIndexData2.ndjson	reject	
-bad/tutorial/100_ruleKbad.ndjson	reject	
-bad/tutorial/101_ruleKAcc.ndjson	reject	
-bad/tutorial/105_proofIrrelevanceBad.ndjson	reject	
-bad/tutorial/111_indexedUnitEta.ndjson	reject	
-bad/tutorial/113_indexedStructEta.ndjson	reject	
-bad/tutorial/116_funEtaBad.ndjson	reject	
-bad/tutorial/117_reflOccLeft.ndjson	reject	
-bad/tutorial/118_reflOccInIndex.ndjson	reject	
-bad/tutorial/125_accRecNoEta.ndjson	reject	
-bad/tutorial/132_dup_defs.ndjson	reject	
-bad/tutorial/133_dup_ind_def.ndjson	reject	
-bad/tutorial/134_dup_ctor_def.ndjson	reject	
-bad/tutorial/135_dup_rec_def.ndjson	reject	
-bad/tutorial/136_misnamed_rec_user.ndjson	reject	
-bad/tutorial/137_dup_rec_def2.ndjson	reject	
-bad/tutorial/138_dup_ctor_rec.ndjson	reject	
-bad/tutorial/139_DupConCon.ndjson	reject	
-bad/tutorial/140_falseFromUnsafe.ndjson	reject	
-bad/tutorial/141_falseFromPartial.ndjson	reject	
+bad-prelude/forged-bool-swapped-beq-false.ndjson	reject	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/forged-nat-beq-false.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/forged-nat-div-false.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/forged-nat-gcd-false.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/forged-nat-land-false.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/forged-nat-mod-false.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/forged-nat-mul-false.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/forged-nat-pow-false.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/forged-nat-shiftleft-false.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/forged-nat-sub-false.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/forged-nat-xor-false.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/forged-quot-def-prereq.ndjson	reject	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/forged-quot-mk-axiom-prereq.ndjson	reject	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/nat-add-native.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/nat-as-axiom-lit.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/nat-as-def-lit.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/nat-in-prop-lit.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/nat-one-ctor-lit.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/nat-swapped-ctor-order-lit.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/nat-univ-poly-lit.ndjson	reject	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/nat-wrong-ctor-names-lit.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/nat-zero-ctors-lit.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/str-empty-type-lit.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/str-wrong-ctor-lit.ndjson	accept	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/unsafe-nat-false.ndjson	reject	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/unsafe-string-false.ndjson	reject	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bugs/closure-level-subst.ndjson	reject	
+bugs/const-level-arity.ndjson	reject	
+bugs/constlevels.ndjson	reject	
+bugs/ctor-num-fields.ndjson	reject	
+bugs/def-undeclared-universe.ndjson	reject	
+bugs/def-undeclared-universe-imax.ndjson	reject	
+bugs/eta-ctor-alias.ndjson	reject	
+bugs/host-name-shadow.ndjson	reject	
+bugs/inductive-forged-all.ndjson	reject	
+bugs/inductive-split-all.ndjson	reject	
+bugs/inductive-universe-offset.ndjson	reject	
+bugs/k-rec-conv.ndjson	reject	
+bugs/large-elim-index-occurs.ndjson	reject	
+bugs/large-elim-param.ndjson	reject	
+bugs/large-elim-prop-bool.ndjson	reject	
+bugs/level-imax-as-max.ndjson	reject	
+bugs/level-imax-leq.ndjson	reject	
+bugs/level-imax-normalization.ndjson	reject	
+bugs/loose-bvar-value.ndjson	reject	
+bugs/nat-div-zero.ndjson	reject	
+bugs/nat-log2-not-native.ndjson	accept	
+bugs/nat-log2-not-native-bad.ndjson	reject	
+bugs/nat-pow-huge.ndjson	reject	
+bugs/nat-rec-k-lie.ndjson	reject	
+bugs/nat-rec-rules.ndjson	reject	
+bugs/nat-shift-huge.ndjson	accept	
+bugs/nested-in-nonuniform.ndjson	reject	
+bugs/nested-name-capture.ndjson	reject	
+bugs/nested-negative.ndjson	reject	
+bugs/nested-rec-hijack.ndjson	reject	
+bugs/nested-rec-rule-nfields.ndjson	reject	
+bugs/open-term-cache-context.ndjson	reject	
+bugs/orphan-ctor-existing.ndjson	reject	
+bugs/orphan-rec.ndjson	reject	
+bugs/pi-closure-context.ndjson	reject	
+bugs/proj-non-structure.ndjson	reject	
+bugs/proj-of-imax-prop.ndjson	reject	
+bugs/proj-of-param-prop.ndjson	reject	
+bugs/proj-type-name-mismatch.ndjson	reject	
+bugs/quot-bad-type.ndjson	reject	
+bugs/rec-k-lie.ndjson	reject	
+bugs/rec-rule-ill-founded.ndjson	reject	
+bugs/rec-rule-wrong-arg.ndjson	reject	
+bugs/str-lit-utf8.ndjson	accept	
+bugs/str-lit-utf8-bad.ndjson	reject	
+bugs/string-fold-instance.ndjson	accept	gap-false-accept(PLAN-441)
+bugs/unit-rec-rule.ndjson	reject	
+corner-cases/let-value-type-mismatch.ndjson	reject	
+corner-cases/level-index-out-of-order.ndjson	reject	
+corner-cases/nested-arg-names-ctor.ndjson	accept	gap-false-accept(PLAN-441)
+corner-cases/nested-arg-under-var-head.ndjson	accept	gap-false-accept(PLAN-441)
+corner-cases/nested-duplicate-aux.ndjson	accept	gap-false-accept(PLAN-441)
+corner-cases/nested-nonuniform-param.ndjson	reject	
+corner-cases/nested-redex-aux.ndjson	accept	
+corner-cases/positivity-whnf.ndjson	reject	
+corner-cases/proof-param-swap.ndjson	reject	
+corner-cases/sparse-name-index.ndjson	reject	
+corner-cases/vanishing-occurrence.ndjson	accept	
+init-prelude.ndjson	accept	
+other/extra-rec.ndjson	reject	
+other/inductive-type-ill-typed.ndjson	reject	
+other/inductive-undeclared-universe.ndjson	reject	
+other/mutual-index-member.ndjson	reject	
+other/mutual-structure-member.ndjson	reject	gap-false-reject(PLAN-441)
+other/name-invalid-byte.ndjson	reject	
+other/name-lone-surrogate.ndjson	reject	
+other/name-utf8-surrogate.ndjson	reject	
+other/names-same-spelling.ndjson	reject	gap-false-reject(PLAN-441)
+other/nat-lit-add.ndjson	accept	
+other/nat-lit-add-bad.ndjson	reject	
+other/nat-lit-ble.ndjson	accept	
+other/nat-lit-offset-whnf.ndjson	accept	
+other/nat-lit-open-op.ndjson	timeout	gap-perf(P3.2.0-F)
+other/nat-lit-sub.ndjson	accept	
+other/nested-arg-names-ctor-ill-typed.ndjson	reject	
+other/nested-binder-index.ndjson	reject	gap-false-reject(PLAN-441)
+other/nested-container-universe.ndjson	reject	
+other/nested-empty-container.ndjson	reject	gap-false-reject(PLAN-441)
+other/nested-index-type-param.ndjson	reject	
+other/nested-phantom-ill-typed.ndjson	reject	
+other/nested-pi-arg-nested.ndjson	accept	
+other/nested-via-second-mutual.ndjson	reject	gap-false-reject(PLAN-441)
+other/orphan-ctor.ndjson	reject	
+other/proj-of-prop.ndjson	reject	
+other/proof-param-ok.ndjson	accept	
+other/str-cesu8-surrogate-pair.ndjson	reject	
+other/str-escape-bmp.ndjson	accept	
+other/str-escape-short.ndjson	accept	
+other/str-escape-surrogate-pair.ndjson	accept	
+other/str-invalid-bytes.ndjson	reject	
+other/str-lone-low-surrogates.ndjson	reject	
+other/str-lone-surrogate.ndjson	reject	
+other/str-lone-surrogates.ndjson	reject	
+other/str-nul.ndjson	reject	
+other/str-overlong.ndjson	reject	
+other/str-reversed-surrogate-pair.ndjson	reject	
+other/str-utf8-surrogates.ndjson	reject	
+perf/app-lam.ndjson	accept	
+perf/args-before-unfold.ndjson	accept	
+perf/args-before-unfold-tree.ndjson	accept	
+perf/beta-ladder.ndjson	accept	slow-ok
+perf/church-numerals.ndjson	accept	
+perf/discarded-argument.ndjson	accept	
+perf/discarded-argument-chain.ndjson	timeout	official-no-verdict(PLAN-441)
+perf/discarded-argument-match.ndjson	accept	slow-ok
+perf/folded-constant-first.ndjson	accept	
+perf/folded-constant-last.ndjson	accept	
+perf/fueled-chain.ndjson	timeout	gap-perf(P3.2.0-F)
+perf/gf3-matrix-product.ndjson	timeout	gap-perf(P3.2.0-F)
+perf/grind-field-kernel-cancel.ndjson	timeout	gap-perf(P3.2.0-F)
+perf/grind-ring-5.ndjson	accept	slow-ok
+perf/identical-nesting.ndjson	accept	
+perf/irrelevance-before-evaluation.ndjson	accept	
+perf/irrelevance-refutes.ndjson	accept	
+perf/ite-taken-branch.ndjson	timeout	gap-perf(P3.2.0-F)
+perf/ite-taken-branch-bad.ndjson	timeout	gap-perf-vs-reject(P3.2.0-F)
+perf/let-fold.ndjson	accept	
+perf/let-ladder.ndjson	accept	
+perf/loop-unfolded-once.ndjson	accept	
+perf/loop-unfolded-once-bad.ndjson	reject	
+perf/magma-list-deep-n21.ndjson	accept	slow-ok
+perf/magma-list-deep-n36.ndjson	timeout	gap-perf(P3.2.0-F)
+perf/magma-list-pair-n21.ndjson	timeout	gap-perf(P3.2.0-F)
+perf/magma-list-pair-n7.ndjson	timeout	gap-perf(P3.2.0-F)
+perf/magma-string-n4.ndjson	reject	gap-false-reject(PLAN-441)
+perf/magma-string-pair-n9.ndjson	reject	gap-false-reject(PLAN-441)
+perf/proj-app-lazy-delta.ndjson	accept	
+perf/proj-applied-struct.ndjson	timeout	gap-perf(P3.2.0-F)
+perf/proj-applied-struct-arg-bad.ndjson	timeout	gap-perf-vs-reject(P3.2.0-F)
+perf/proj-applied-struct-bad.ndjson	timeout	gap-perf-vs-reject(P3.2.0-F)
+perf/proj-cheap-struct.ndjson	accept	
+perf/proj-lazy-struct.ndjson	timeout	gap-perf(P3.2.0-F)
+perf/proj-stuck-struct.ndjson	accept	
+perf/prop-struct-projections.ndjson	accept	
+perf/refute-cheap-first.ndjson	reject	
+perf/refute-cheap-last.ndjson	reject	
+perf/repeated-subproblem.ndjson	accept	
+perf/shared-subterm.ndjson	accept	
+perf/shift-cascade.ndjson	accept	
+perf/short-circuit-and.ndjson	timeout	gap-perf(P3.2.0-F)
+perf/short-circuit-and-bad.ndjson	timeout	gap-perf-vs-reject(P3.2.0-F)
+perf/unfold-before-literal.ndjson	timeout	gap-perf(P3.2.0-F)
+perf/unfold-before-literal-bad.ndjson	timeout	gap-perf-vs-reject(P3.2.0-F)
+perf/unfold-before-literal-fallback.ndjson	timeout	gap-perf(P3.2.0-F)
+perf/unit-like-eta-fail.ndjson	accept	
+perf/unit-like-eta-nested.ndjson	reject	gap-false-reject(PLAN-441)
+perf/unroll-versus-evaluate.ndjson	accept	
+renovation/bad/003_PredExists.ndjson	reject	
+renovation/bad/005_PredAnySort.ndjson	reject	
+renovation/bad/007_ImpType.ndjson	reject	
+renovation/bad/008_ImpSort.ndjson	reject	
+renovation/bad/009_ImpFalseLarge.ndjson	reject	
+renovation/bad/010_ImpAndProj.ndjson	reject	
+renovation/bad/012_PredMutB.ndjson	reject	
+renovation/bad/015_SBoolLargeRec.ndjson	reject	
+renovation/bad/016_SBoolRules.ndjson	accept	gap-false-accept(PLAN-441)
+renovation/bad/018_LOr.ndjson	reject	
+renovation/bad/023_LTrueNone.ndjson	reject	
+renovation/bad/025_LAndNoEta.ndjson	reject	
+renovation/bad/026_LRec.ndjson	reject	
+renovation/bad/027_LAcc.ndjson	reject	
+renovation/bad/029_LMutFalseB.ndjson	reject	
+renovation/bad/031_LMixB.ndjson	reject	
+renovation/bad/032_LPolyTwo.ndjson	reject	
+renovation/bad/043_LEqNoK.ndjson	reject	
+renovation/bad/045_KType.ndjson	reject	
+renovation/bad/046_KSort.ndjson	reject	
+renovation/bad/047_KTwo.ndjson	reject	
+renovation/bad/048_KEmpty.ndjson	reject	
+renovation/bad/049_KField.ndjson	reject	
+renovation/bad/050_KIndexField.ndjson	reject	
+renovation/bad/051_KMutFirstB.ndjson	reject	
+renovation/bad/052_KMutSecondB.ndjson	reject	
+renovation/bad/053_KRecNotK.ndjson	accept	gap-false-accept(PLAN-441)
+renovation/bad/054_KRecK.ndjson	accept	gap-false-accept(PLAN-441)
+renovation/bad/058_pNoProjFst.ndjson	reject	
+renovation/bad/059_PTwoCtors.ndjson	reject	
+renovation/bad/060_PNoCtors.ndjson	reject	
+renovation/bad/061_PIndexed.ndjson	reject	
+renovation/bad/064_impAndLeft.ndjson	reject	
+renovation/bad/065_impExistsWit.ndjson	reject	
+renovation/bad/073_nEPairEta.ndjson	reject	
+renovation/bad/074_ENoProj.ndjson	reject	
+renovation/bad/075_ERec.ndjson	reject	
+renovation/bad/081_nEUnitEq.ndjson	reject	
+renovation/bad/082_nEUnitMk.ndjson	reject	
+renovation/bad/084_nPUnitEq.ndjson	reject	
+renovation/bad/090_MaybePropBoxNoEta.ndjson	reject	
+renovation/bad/094_nEPairMajorEta.ndjson	reject	
+renovation/bad/103_NBEta.ndjson	reject	
+renovation/bad/105_NPImpTree.ndjson	reject	
+renovation/bad/117_levelImaxIsNotMax.ndjson	reject	
+renovation/bad/118_levelImaxNotComm.ndjson	reject	
+renovation/bad/119_levelImaxNotAssoc.ndjson	reject	
+renovation/bad/120_levelMaxImaxNotAbsorb.ndjson	reject	
+renovation/bad/121_levelImaxNotRight.ndjson	reject	
+renovation/bad/122_levelImaxNotGeLeft.ndjson	reject	
+renovation/bad/126_levelImaxSuccSelfNot.ndjson	reject	
+renovation/bad/127_levelBasPairOffByOne.ndjson	reject	
+renovation/bad/132_notUnitLikeStruct.ndjson	reject	
+renovation/bad/133_notUnitLikePi.ndjson	reject	
+renovation/bad/135_notUnitLikeNoEta.ndjson	reject	
+renovation/bad/140_etaCtorNoEta.ndjson	reject	
+renovation/bad/141_etaRecNoEta.ndjson	reject	
+renovation/bad/143_quotOfPropNoProofIrrel.ndjson	reject	
+renovation/bad/144_quotLiftNoProofIrrel.ndjson	reject	
+renovation/bad/145_quotLiftDefNoProofIrrel.ndjson	reject	
+renovation/bad/147_quotLiftTrans.ndjson	reject	
+renovation/bad/153_byteArraySizeWrong.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/bad/154_byteArrayGetWrong.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/bad/155_byteArrayGetOutOfBoundsWrong.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/bad/156_byteArrayNe.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/bad/162_stringToByteArrayLatin1.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/bad/165_byteArrayHexUpper.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/bad/166_byteArrayHexOdd.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/bad/167_byteArrayHexNonHex.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/bad/168_byteArrayHexPrefix.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/bad/169_byteArrayNotString.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/good/001_ImpTrue.ndjson	accept	
+renovation/good/002_ImpExists.ndjson	accept	
+renovation/good/004_ImpAnySort.ndjson	accept	
+renovation/good/006_PredAnd.ndjson	accept	
+renovation/good/011_ImpMutB.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/013_LBool.ndjson	accept	
+renovation/good/014_SBool.ndjson	accept	
+renovation/good/017_lBoolElim.ndjson	accept	
+renovation/good/019_SOr.ndjson	accept	
+renovation/good/020_LFalse.ndjson	accept	
+renovation/good/021_LTrueK.ndjson	accept	
+renovation/good/022_LTrueEta.ndjson	accept	
+renovation/good/024_LAnd.ndjson	accept	
+renovation/good/028_SAcc.ndjson	accept	
+renovation/good/030_LMutB.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/033_SPolyTwo.ndjson	accept	
+renovation/good/034_LPolyMax.ndjson	accept	
+renovation/good/035_LPolySucc.ndjson	accept	
+renovation/good/036_LPolyUnit.ndjson	accept	
+renovation/good/037_LNameV.ndjson	accept	
+renovation/good/038_LNameU.ndjson	accept	
+renovation/good/039_LNameU1.ndjson	accept	
+renovation/good/040_KEq.ndjson	accept	
+renovation/good/041_kEqK.ndjson	accept	
+renovation/good/042_SEq.ndjson	accept	
+renovation/good/044_KTrue.ndjson	accept	
+renovation/good/055_PPair.ndjson	accept	
+renovation/good/056_pPairFst.ndjson	accept	
+renovation/good/057_PNoProj.ndjson	accept	
+renovation/good/062_lAndLeft.ndjson	accept	
+renovation/good/063_ImpAnd.ndjson	accept	
+renovation/good/066_PBox.ndjson	accept	
+renovation/good/067_pBoxGet.ndjson	accept	
+renovation/good/068_PAndNoEta.ndjson	accept	
+renovation/good/069_pAndNoEtaRight.ndjson	accept	
+renovation/good/070_pPairEta.ndjson	accept	
+renovation/good/071_pBoxEta.ndjson	accept	
+renovation/good/072_NEPair.ndjson	accept	
+renovation/good/076_PRec.ndjson	accept	
+renovation/good/077_EUnit.ndjson	accept	
+renovation/good/078_eUnitEq.ndjson	accept	
+renovation/good/079_eUnitMk.ndjson	accept	
+renovation/good/080_NEUnit.ndjson	accept	
+renovation/good/083_NPUnit.ndjson	accept	
+renovation/good/085_MaybeProp.ndjson	accept	
+renovation/good/086_projMaybeProp.ndjson	accept	
+renovation/good/087_projMaybePropPast.ndjson	accept	
+renovation/good/088_MaybePropBox.ndjson	accept	
+renovation/good/089_maybePropBoxGet.ndjson	accept	
+renovation/good/091_andMajorEta.ndjson	accept	
+renovation/good/092_andMajorNoWhnf.ndjson	accept	
+renovation/good/093_pPairMajorEta.ndjson	accept	
+renovation/good/095_andMajorEtaIota.ndjson	accept	
+renovation/good/096_PSigmaLike.ndjson	accept	
+renovation/good/097_pSigmaLikePropMajorEta.ndjson	accept	
+renovation/good/098_pSigmaLikeTypeMajorEta.ndjson	accept	
+renovation/good/099_NTree.ndjson	accept	
+renovation/good/100_NTreeSmall.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/101_NBTree.ndjson	accept	
+renovation/good/102_NBProj.ndjson	accept	
+renovation/good/104_NPTree.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/106_levelImaxRightOne.ndjson	accept	
+renovation/good/107_levelImaxRightSucc.ndjson	accept	
+renovation/good/108_levelImaxRightMaxSucc.ndjson	accept	
+renovation/good/109_levelImaxAbsorbRight.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/110_levelImaxAbsorbLeft.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/111_levelImaxSameRight.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/112_levelImaxTwice.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/113_levelImaxDistribLeft.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/114_levelImaxDistribRight.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/115_levelImaxNested.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/116_levelImaxLeMax.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/123_levelImaxSuccSelfMaxOne.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/124_levelBasPair.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/125_levelBasPairLe.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/128_unitLikePi.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/129_unitLikeStruct.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/130_unitLikeProofField.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/131_unitLikeNested.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/134_UnitFieldNoEta.ndjson	accept	
+renovation/good/136_etaCtor.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/137_etaRecStruct.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/138_etaRuleK.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/139_CtorNoEtaT.ndjson	accept	
+renovation/good/142_quotOfPropIsType.ndjson	accept	
+renovation/good/146_quotLiftMk.ndjson	accept	
+renovation/good/148_byteArraySize.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/good/149_byteArraySizeEmpty.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/good/150_byteArrayGet.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/good/151_byteArrayGetHex.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/good/152_byteArrayGetOutOfBounds.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/good/157_byteArrayMk.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/good/158_byteArrayData.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/good/159_byteArrayCasesOn.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/good/160_byteArrayDecide.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/good/161_stringToByteArray.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/good/163_stringToByteArraySize.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/164_byteArrayHexEscaped.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+tutorial/bad/002_badDef.ndjson	reject	
+tutorial/bad/009_forallSortBad.ndjson	reject	
+tutorial/bad/010_nonTypeType.ndjson	reject	
+tutorial/bad/011_nonTypeAxiom.ndjson	reject	
+tutorial/bad/012_nonPropThm.ndjson	reject	
+tutorial/bad/014_selfProof.ndjson	reject	
+tutorial/bad/019_tut06_bad01.ndjson	reject	
+tutorial/bad/046_inductBadNonSort.ndjson	reject	
+tutorial/bad/047_inductBadNonSort2.ndjson	reject	
+tutorial/bad/048_inductLevelParam.ndjson	reject	
+tutorial/bad/049_inductTooFewParams.ndjson	reject	
+tutorial/bad/050_inductWrongCtorParams.ndjson	reject	
+tutorial/bad/051_inductWrongCtorResParams.ndjson	reject	
+tutorial/bad/052_inductWrongCtorResLevel.ndjson	reject	
+tutorial/bad/053_inductInIndex.ndjson	reject	
+tutorial/bad/054_indNeg.ndjson	reject	
+tutorial/bad/056_reduceCtorType.mk.ndjson	reject	
+tutorial/bad/057_indNegReducible.ndjson	reject	
+tutorial/bad/061_typeWithTooHighTypeField.mk.ndjson	reject	
+tutorial/bad/073_BogusRecursor.ndjson	reject	
+tutorial/bad/087_projOutOfRange.ndjson	reject	
+tutorial/bad/088_projNotStruct.ndjson	reject	
+tutorial/bad/089_projProp1.ndjson	reject	
+tutorial/bad/090_projProp2.ndjson	reject	
+tutorial/bad/091_projProp3.ndjson	reject	
+tutorial/bad/092_projProp4.ndjson	reject	
+tutorial/bad/093_projProp5.ndjson	reject	
+tutorial/bad/094_projProp6.ndjson	reject	
+tutorial/bad/096_projIndexData.ndjson	reject	
+tutorial/bad/097_projIndexData2.ndjson	reject	
+tutorial/bad/100_ruleKbad.ndjson	reject	
+tutorial/bad/104_proofIrrelevanceBad.ndjson	reject	
+tutorial/bad/110_indexedUnitEta.ndjson	reject	
+tutorial/bad/112_indexedStructEta.ndjson	reject	
+tutorial/bad/115_funEtaBad.ndjson	reject	
+tutorial/bad/116_reflOccLeft.ndjson	reject	
+tutorial/bad/117_reflOccInIndex.ndjson	reject	
+tutorial/bad/129_dup_defs.ndjson	reject	
+tutorial/bad/130_dup_ind_def.ndjson	reject	
+tutorial/bad/131_dup_ctor_def.ndjson	reject	
+tutorial/bad/132_dup_rec_def.ndjson	reject	
+tutorial/bad/133_misnamed_rec_user.ndjson	reject	
+tutorial/bad/134_dup_rec_def2.ndjson	reject	
+tutorial/bad/135_dup_ctor_rec.ndjson	reject	
+tutorial/bad/136_DupConCon.ndjson	reject	
+tutorial/bad/137_falseFromUnsafe.ndjson	reject	
+tutorial/bad/138_falseFromPartial.ndjson	reject	
+tutorial/good/001_basicDef.ndjson	accept	
+tutorial/good/003_arrowType.ndjson	accept	
+tutorial/good/004_dependentType.ndjson	accept	
+tutorial/good/005_constType.ndjson	accept	
+tutorial/good/006_betaReduction.ndjson	accept	
+tutorial/good/007_betaReduction2.ndjson	accept	
+tutorial/good/008_forallSortWhnf.ndjson	accept	
+tutorial/good/013_thmProof.ndjson	accept	
+tutorial/good/015_levelComp1.ndjson	accept	
+tutorial/good/016_levelComp2.ndjson	accept	
+tutorial/good/017_levelComp3.ndjson	accept	
+tutorial/good/018_levelParams.ndjson	accept	
+tutorial/good/020_levelComp4.ndjson	accept	
+tutorial/good/021_levelComp5.ndjson	accept	
+tutorial/good/022_imax1.ndjson	accept	
+tutorial/good/023_imax2.ndjson	accept	
+tutorial/good/024_levelMaxComm.ndjson	accept	
+tutorial/good/025_levelMaxAssoc.ndjson	accept	
+tutorial/good/026_levelMaxIdem.ndjson	accept	
+tutorial/good/027_levelMaxAbsorb.ndjson	accept	
+tutorial/good/028_inferVar.ndjson	accept	
+tutorial/good/029_defEqLambda.ndjson	accept	
+tutorial/good/030_peano1.ndjson	accept	
+tutorial/good/031_peano2.ndjson	accept	
+tutorial/good/032_peano3.ndjson	accept	
+tutorial/good/033_letType.ndjson	accept	
+tutorial/good/034_letTypeDep.ndjson	accept	
+tutorial/good/035_letRed.ndjson	accept	
+tutorial/good/036_empty.ndjson	accept	
+tutorial/good/037_boolType.ndjson	accept	
+tutorial/good/038_twoBool.ndjson	accept	
+tutorial/good/039_andType.ndjson	accept	
+tutorial/good/040_prodType.ndjson	accept	
+tutorial/good/041_pprodType.ndjson	accept	
+tutorial/good/042_pUnitType.ndjson	accept	
+tutorial/good/043_eqType.ndjson	accept	
+tutorial/good/044_natDef.ndjson	accept	
+tutorial/good/045_rbTreeDef.ndjson	accept	
+tutorial/good/055_reduceCtorParam.mk.ndjson	accept	
+tutorial/good/058_predWithTypeField.ndjson	accept	
+tutorial/good/059_typeWithTypeField.ndjson	accept	
+tutorial/good/060_typeWithTypeFieldPoly.ndjson	accept	
+tutorial/good/062_emptyRec.ndjson	accept	
+tutorial/good/063_boolRec.ndjson	accept	
+tutorial/good/064_twoBoolRec.ndjson	accept	
+tutorial/good/065_andRec.ndjson	accept	
+tutorial/good/066_prodRec.ndjson	accept	
+tutorial/good/067_pprodRec.ndjson	accept	
+tutorial/good/068_punitRec.ndjson	accept	
+tutorial/good/069_eqRec.ndjson	accept	
+tutorial/good/070_nRec.ndjson	accept	
+tutorial/good/071_rbTreeRef.ndjson	accept	
+tutorial/good/072_boolPropRec.ndjson	accept	
+tutorial/good/074_existsRec.ndjson	accept	
+tutorial/good/075_typeSingletonRecReduction.ndjson	accept	
+tutorial/good/076_sortElimPropRec.ndjson	accept	
+tutorial/good/077_sortElimProp2Rec.ndjson	accept	
+tutorial/good/078_boolRecEqns.ndjson	accept	
+tutorial/good/079_prodRecEqns.ndjson	accept	
+tutorial/good/080_nRecReduction.ndjson	accept	
+tutorial/good/081_listRecReduction.ndjson	accept	
+tutorial/good/082_RBTree.id_spec.ndjson	accept	
+tutorial/good/083_And.right.ndjson	accept	
+tutorial/good/084_Prod.snd.ndjson	accept	
+tutorial/good/085_PProd.snd.ndjson	accept	
+tutorial/good/086_PSigma.snd.ndjson	accept	
+tutorial/good/095_projDataIndexRec.ndjson	accept	
+tutorial/good/098_projRed.ndjson	accept	
+tutorial/good/099_ruleK.ndjson	accept	
+tutorial/good/101_aNatLit.ndjson	accept	
+tutorial/good/102_natLitEq.ndjson	accept	
+tutorial/good/103_proofIrrelevance.ndjson	accept	
+tutorial/good/105_proofIrrelevanceWhnf.ndjson	accept	
+tutorial/good/106_proofIrrelevanceUnderBinder.ndjson	accept	
+tutorial/good/107_unitEta1.ndjson	accept	
+tutorial/good/108_unitEta2.ndjson	accept	
+tutorial/good/109_unitEta3.ndjson	accept	
+tutorial/good/111_structEta.ndjson	accept	
+tutorial/good/113_funEta.ndjson	accept	
+tutorial/good/114_funEtaDep.ndjson	accept	
+tutorial/good/118_reduceCtorParamRefl.mk.ndjson	accept	
+tutorial/good/119_reduceCtorParamRefl2.mk.ndjson	accept	
+tutorial/good/120_rTreeRec.ndjson	accept	
+tutorial/good/121_rtreeRecReduction.ndjson	accept	
+tutorial/good/122_accRecType.ndjson	accept	
+tutorial/good/123_quotMkType.ndjson	accept	
+tutorial/good/124_quotIndType.ndjson	accept	
+tutorial/good/125_quotLiftType.ndjson	accept	
+tutorial/good/126_quotSoundType.ndjson	accept	
+tutorial/good/127_quotLiftReduction.ndjson	accept	
+tutorial/good/128_quotIndReduction.ndjson	accept	
 local/bad/bugs/str-lit-utf8-bad.ndjson	reject	
 local/bad/bugs/inductive-forged-all.ndjson	reject	
-local/good/bugs/str-lit-utf8.ndjson	accept	
+local/good/bugs/str-lit-utf8.ndjson	accept	gap-436-export-keys(official-4.38-rc1-loader-rejects-isRec;bean-legacy-lenient;P3.2.0-I)
 local/bad/bugs/inductive-split-all.ndjson	reject	
 local/bad/bugs/quot-bad-type.ndjson	reject	
-local/good/bugs/nat-add-lie-accepted.ndjson	accept	
-local/good/bugs/nat-add-open-core-proof.ndjson	accept	
+local/good/bugs/nat-add-lie-accepted.ndjson	accept	gap-436-export-keys(official-4.38-rc1-loader-rejects-isRec;bean-legacy-lenient;P3.2.0-I)
+local/good/bugs/nat-add-open-core-proof.ndjson	reject	official438-loader-reject(P3.2.0-I;bean-matches-via-dense-index)
 local/bad/bugs/nat-add-lie-consistent.ndjson	reject	
 local/bad/bugs/nat-add-open-lie-proof.ndjson	reject	
 local/bad/bugs/closure-level-subst.ndjson	reject	
@@ -215,13 +502,26 @@ local/bad/bugs/rec-rule-proof-irrel.ndjson	reject
 local/bad/bugs/rec-rule-proof-irrel-nested.ndjson	reject	
 local/bad/bugs/rec-rule-wrong-arg.ndjson	reject	
 local/bad/bugs/unit-rec-rule.ndjson	reject	
+local/bad/bugs/nat-div-zero.ndjson	reject	
+local/bad/bugs/undeclared-universe-imax-param.ndjson	reject	
+local/bad/bugs/orphan-ctor-existing-block.ndjson	reject	
+local/bad/bugs/init-foldlM-proof-swap.ndjson	reject	
+local/bad/bugs/nested-negative-438.ndjson	reject	
+local/bad/bugs/nested-positivity-438.ndjson	reject	
+local/bad/bugs/str-oflist-forged-438.ndjson	reject	
 local/bad/other/inductive-undeclared-universe.ndjson	reject	
+local/bad/other/name-invalid-byte.ndjson	reject	
+local/bad/other/name-lone-surrogate.ndjson	reject	
+local/bad/other/name-utf8-surrogate.ndjson	reject	
 local/bad/perf/loop-unfolded-once-bad.ndjson	reject	slow-ok	
-local/good/bugs/nat-log2-not-native.ndjson	accept	
-local/good/perf/irrelevance-refutes.ndjson	accept	
-local/good/perf/let-fold.ndjson	accept	
-local/good/perf/loop-unfolded-once.ndjson	accept	
-local/good/perf/proj-app-lazy-delta.ndjson	accept	
-local/good/perf/proj-cheap-struct.ndjson	accept	
-local/good/perf/proj-stuck-struct.ndjson	accept	
-local/good/perf/prop-struct-projections.ndjson	accept	
+local/good/bugs/nat-log2-not-native.ndjson	accept	gap-436-export-keys(official-4.38-rc1-loader-rejects-isRec;bean-legacy-lenient;P3.2.0-I)
+local/good/perf/irrelevance-refutes.ndjson	accept	gap-436-export-keys(official-4.38-rc1-loader-rejects-isRec;bean-legacy-lenient;P3.2.0-I)
+local/good/perf/let-fold.ndjson	accept	gap-436-export-keys(official-4.38-rc1-loader-rejects-isRec;bean-legacy-lenient;P3.2.0-I)
+local/good/perf/loop-unfolded-once.ndjson	accept	gap-436-export-keys(official-4.38-rc1-loader-rejects-isRec;bean-legacy-lenient;P3.2.0-I)
+local/good/perf/proj-app-lazy-delta.ndjson	accept	gap-436-export-keys(official-4.38-rc1-loader-rejects-isRec;bean-legacy-lenient;P3.2.0-I)
+local/good/perf/proj-cheap-struct.ndjson	accept	gap-436-export-keys(official-4.38-rc1-loader-rejects-isRec;bean-legacy-lenient;P3.2.0-I)
+local/good/perf/proj-stuck-struct.ndjson	accept	gap-436-export-keys(official-4.38-rc1-loader-rejects-isRec;bean-legacy-lenient;P3.2.0-I)
+local/good/perf/prop-struct-projections.ndjson	accept	gap-436-export-keys(official-4.38-rc1-loader-rejects-isRec;bean-legacy-lenient;P3.2.0-I)
+local/good/bugs/nest-recursive-domain-438.ndjson	accept	
+local/good/bugs/nest-container-box-438.ndjson	accept	
+local/good/bugs/nest-positive-fnp-438.ndjson	accept	

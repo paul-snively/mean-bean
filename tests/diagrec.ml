@@ -91,7 +91,7 @@ let () =
                                     Printf.printf "ctor%d fields %d:\n" j (List.length flds);
                                     List.iter
                                       (fun (dom, v) ->
-                                        let s = (try K.as_sort sc.env (K.infer sc.env [] dom)
+                                        let s = (try K.as_sort sc.env (K.infer sc.env false [] dom)
                                                  with e -> Printf.printf "  infer failure: %s\n" (Printexc.to_string e); K.Level.zero) in
                                         Printf.printf "  dom sort=%s is_zero=%b\n" (lvl s) (K.Level.is_zero s);
                                         ignore (dom, vars, v))

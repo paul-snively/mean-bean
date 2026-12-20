@@ -58,6 +58,8 @@ module Lib (B : Kernel.BACKEND) = struct
             ; is_prop = false
             ; is_k_target = false
             ; subsingleton = false; is_rec = false
+
+            ; imp = false; large_elim = false; has_projs = false; has_eta = false; flags = None
             } )
       ; ("Nat.zero", D.Constructor { levels = []; ind = "Nat"; ty = nat; n_fields = 0 })
       ; ( "Nat.succ"
@@ -86,6 +88,8 @@ module Lib (B : Kernel.BACKEND) = struct
             ; is_prop = false
             ; is_k_target = false
             ; subsingleton = false; is_rec = false
+
+            ; imp = false; large_elim = false; has_projs = false; has_eta = false; flags = None
             } )
       ; ( "Wrap.mk"
         , D.Constructor
@@ -246,8 +250,8 @@ let qtest name count print gen pred =
 let typed_diff () =
   (* helper: infer that reports only TypeError as failure; anything else
      (e.g. mean's oversized-literal guard) propagates loudly *)
-  let inf_b e = match KB.infer LB.env [] e with exception Kernel.TypeError _ -> None | t -> Some t in
-  let inf_m e = match KM.infer LM.env [] e with exception Kernel.TypeError _ -> None | t -> Some t in
+  let inf_b e = match KB.infer LB.env false [] e with exception Kernel.TypeError _ -> None | t -> Some t in
+  let inf_m e = match KM.infer LM.env false [] e with exception Kernel.TypeError _ -> None | t -> Some t in
   [ qtest "defeq-verdict" 400 p_pair gen_pair (fun (a, b) ->
         KB.is_def_eq LB.env a b = KM.is_def_eq LM.env (b2m a) (b2m b))
   ; qtest "whnf-agree" 400 p_expr (gen_expr 4) (fun a ->
@@ -336,8 +340,8 @@ let literals () =
   assert (KM.is_def_eq LM.env (ME.mk_nat (Z.of_int 3)) (b2m (nat_unroll 3)));
   assert (not (KM.is_def_eq LM.env (ME.mk_nat (Z.of_int 3)) (ME.mk_nat (Z.of_int 4))));
   (* infer types a literal exactly like a chain *)
-  assert (KM.is_def_eq LM.env (KM.infer LM.env [] (ME.mk_nat (Z.of_int 5))) LM.nat);
-  assert (KB.is_def_eq LB.env (KB.infer LB.env [] (Option.get (BE.mk_nat_lit "5"))) LB.nat);
+  assert (KM.is_def_eq LM.env (KM.infer LM.env false [] (ME.mk_nat (Z.of_int 5))) LM.nat);
+  assert (KB.is_def_eq LB.env (KB.infer LB.env false [] (Option.get (BE.mk_nat_lit "5"))) LB.nat);
   (* projections iota-reduce through hidden literals *)
   let w = ME.mk_app (ME.mk_const "Wrap.mk" []) (ME.mk_nat (Z.of_int 7)) in
   assert (KM.is_def_eq LM.env (ME.mk_proj "Wrap" 0 w) (ME.mk_nat (Z.of_int 7)));

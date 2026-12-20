@@ -166,29 +166,33 @@ module Make (C : sig end) = struct
     | Other (NatLit v) -> Some v
     | Const ("Nat.zero", []) -> Some Z.zero (* Lean is_nat_lit_ext *)
     | _ -> None
-  let small_count z =
-    if Z.sign z >= 0 && Z.leq z (Z.of_int 10_000_000) then Some (Z.to_int z) else None
-  (* Ruling 2026-12-12a (PLAN 347): no result guards. pow/shiftLeft either compute exactly (Zarith
-     handles counts up to int range in one shot) or grind into a resource failure — the honest
-     analogue of Lean/GMP dying on a result larger than memory (the `gf3-matrix-product` class:
-     GMP allocated until the OCaml heap died; so does mean now, exit 3, and Lean has no verdict
-     there). Owner ruling 2026-12-12b: mean should ~never hit constraints — "give it more memory". *)
-  let pow_big a b =
-    let rec go base acc v = if Z.sign v = 0 then acc else
-      go (Z.mul base base) (if Z.testbit v 0 then Z.mul acc base else acc) (Z.fdiv v (Z.of_int 2)) in
-    go a Z.one b
-  let rec grind_shift r c b = if Z.leq b c then r else grind_shift (Z.add r r) (Z.add c Z.one) b
+  (* P-441s mirror of bean/bean_backend.ml (measured 2026-12-22, pinned leanchecker v4.38.0-rc1):
+     the official kernel caps numerals at 128 MB (LEAN_NAT_MAX_SIZE_DEFAULT, type_checker.cpp:38)
+     and exceeding it is a REJECTED VERDICT, not a resource failure: get_count_arg (UINT32 counts
+     for pow/shiftLeft), pre-computation size checks, result checks for add/sub/mul/succ, and
+     infer_lit caps source literals. The 12a grind machinery is retired for fold ops: under the
+     exactness law (owner 2026-12-21) the official's measured REJECT beats mean's grind-to-OOM
+     (bugs/nat-pow-huge: official rc=1 in <10 s). byte bound: Z.numbits/8 (exact lower bound of
+     the numeral's size; Lean uses its limb-array bound). *)
+  let nat_cap_bytes = 128 * 1024 * 1024
+  let nat_bytes z = 8 * ((Z.numbits z + 63) / 64) (* Lean's mpz_size * 8: 64-bit GMP limbs *)
+  let nat_count_reject op = raise (Kernel.TypeError
+    ("the kernel refused to evaluate `" ^ op ^ "` because its second argument does not fit in a 32-bit unsigned integer"))
+  let nat_size_reject op = raise (Kernel.TypeError
+    ("the kernel refused to evaluate `" ^ op ^ "` because the result would exceed the maximum numeral size; increase the LEAN_NAT_MAX_SIZE environment variable to allow it"))
+  let check_nat_result op v = if nat_bytes v > nat_cap_bytes then nat_size_reject op else v
+  let uint32_count z = if Z.sign z >= 0 && Z.leq z (Z.of_string "4294967295") then Some (Z.to_int z) else None
   let mk_bool b = mk_const (if b then "Bool.true" else "Bool.false") []
   let nat_fold name args =
     match name, List.map as_nat args with
-    | "Nat.succ", [ Some a ] -> N_val (mk_nat (Z.succ a))
+    | "Nat.succ", [ Some a ] -> N_val (mk_nat (check_nat_result "Nat.succ" (Z.succ a)))
     | op, [ Some a; Some b ] ->
         (match op with
-         | "Nat.add" -> N_val (mk_nat (Z.add a b))
-         | "Nat.sub" -> let d = Z.sub a b in N_val (mk_nat (if Z.sign d < 0 then Z.zero else d))
-         | "Nat.mul" -> N_val (mk_nat (Z.mul a b))
+         | "Nat.add" -> N_val (mk_nat (check_nat_result "Nat.add" (Z.add a b)))
+         | "Nat.sub" -> let d = Z.sub a b in N_val (mk_nat (check_nat_result "Nat.sub" (if Z.sign d < 0 then Z.zero else d)))
+         | "Nat.mul" -> N_val (mk_nat (check_nat_result "Nat.mul" (Z.mul a b)))
          | "Nat.gcd" -> N_val (mk_nat (Z.gcd a b))
-         | "Nat.div" when Z.equal b Z.zero -> N_val (mk_nat a) (* Lean Nat.div x 0 = x *)
+         | "Nat.div" when Z.equal b Z.zero -> N_val (mk_nat Z.zero) (* Lean Nat.div x 0 = 0 *)
          | "Nat.mod" when Z.equal b Z.zero -> N_val (mk_nat a) (* Lean Nat.mod x 0 = x *)
          | "Nat.div" -> N_val (mk_nat (Z.div a b))
          | "Nat.mod" -> N_val (mk_nat (Z.rem a b)) (* nonneg operands: Z.rem = Lean Nat.mod *)
@@ -200,28 +204,24 @@ module Make (C : sig end) = struct
          | "Nat.beq" -> N_val (mk_bool (Z.equal a b))
          | "Nat.ble" -> N_val (mk_bool (Z.leq a b))
          | "Nat.pow" ->
-             (match small_count b with
-              | Some k -> N_val (mk_nat (Z.pow a k))
-              (* ruling 12a: counts beyond the plumbing bound still compute — GMP pow for int-range
-                 exponents, square-and-multiply grind beyond; an unrepresentable result OOMs (exit 3),
-                 exactly like Lean/GMP has no verdict on those numbers. *)
-              | None -> if Z.sign a = 0 then N_val (mk_nat Z.zero)
-                        else if Z.equal a Z.one then N_val (mk_nat Z.one)
-                        else if Z.leq b (Z.of_int max_int) then N_val (mk_nat (Z.pow a (Z.to_int b)))
-                        else N_val (mk_nat (pow_big a b)))
+             (match uint32_count b with
+              (* P-441s mirrors reduce_pow: count guard FIRST (1^(2^32) refused too), base 1/0 fast
+                 paths (0^0 = 1 via Z.pow), then size(base) > cap/k, then compute with result cap. *)
+              | None -> nat_count_reject "Nat.pow"
+              | Some k -> if Z.equal a Z.one then N_val (mk_nat Z.one)
+                          else if Z.sign a = 0 && k > 0 then N_val (mk_nat Z.zero)
+                          else if k > 0 && nat_bytes a > nat_cap_bytes / k then nat_size_reject "Nat.pow"
+                          else N_val (mk_nat (check_nat_result "Nat.pow" (Z.pow a k))))
          | "Nat.shiftLeft" ->
-             (match small_count b with
-              | Some k -> N_val (mk_nat (Z.shift_left a k))
-              (* bean/bean_backend.ml measured from tc436's `rfl : 0 <<< 2^64 = 0`: 0 <<< k = 0 for
-                 every k, so a zero base needs no count bound — kept as a fast path (mean once
-                 abstained on `good/bugs/nat-shift-huge`, which bean and leanchecker both accept —
-                 ruling 12a forbids abstention; the fast path is now a law, not a favor). Nonzero
-                 base: shift directly when the count fits int (Zarith allocates or fails on memory
-                 exactly where GMP would), grind (doubling) only for unrepresentable counts. *)
-              | None when Z.sign a = 0 -> N_val (mk_nat Z.zero)
-              | None -> if Z.leq b (Z.of_int max_int) then N_val (mk_nat (Z.shift_left a (Z.to_int b)))
-                        else N_val (mk_nat (grind_shift a Z.one b)))
-         (* tc436:696 shifts unguarded; a shift by >= a's bit-length is 0 *)
+             (match uint32_count b with
+              (* P-441s mirrors reduce_shiftLeft: zero base skips the count guard (measured 4.36/4.38:
+                 `rfl : 0 <<< 2^64 = 0` accepts); nonzero base: count guard (UINT32), then the size
+                 check size(v) + k/8 + 1 <= cap. nat-shift-huge stays an exact accept: its result is
+                 inside the cap, measured official rc=0. *)
+              | Some k -> if Z.sign a = 0 then N_val (mk_nat Z.zero)
+                          else if nat_bytes a + k / 8 + 1 > nat_cap_bytes then nat_size_reject "Nat.shiftLeft"
+                          else N_val (mk_nat (check_nat_result "Nat.shiftLeft" (Z.shift_left a k)))
+              | None -> if Z.sign a = 0 then N_val (mk_nat Z.zero) else nat_count_reject "Nat.shiftLeft")
          | "Nat.shiftRight" -> if Z.leq (Z.of_int (Z.numbits a)) b then N_val (mk_nat Z.zero)
               else N_val (mk_nat (Z.shift_right a (Z.to_int b)))
          | _ -> N_not_lit)
@@ -258,10 +258,17 @@ module Make (C : sig end) = struct
           else mk_app (mk_const "Nat.succ" []) (mk_nat (Z.pred c))))
     | StrLit s -> match str_chain s with Some c -> Some (`Whnf c) | None -> None
   let mk_nat_lit s =
-    if String.length s > 0 && String.for_all (fun c -> c >= '0' && c <= '9') s
-    then Some (mk_nat (Z.of_string s)) else None
+    if String.length s > 0 && String.for_all (fun c -> c >= '0' && c <= '9') s then
+      Some (mk_nat (if nat_bytes (Z.of_string s) > nat_cap_bytes then raise (Kernel.TypeError
+        "numeral size exceeds the maximum; increase the LEAN_NAT_MAX_SIZE environment variable to allow it")
+        else Z.of_string s)) (* P-441s: infer_lit caps source literals *)
+    else None
+  (* P-441r (measured 2026-12-22, pinned leanchecker v4.38.0-rc1): byte-transparent string literals,
+     mirroring Lean's loader: malformed UTF-8 literal bytes reach kernel comparison and reject there
+     (official rc=1 on other/str-*; str-nul's NUL literal is accepted DATA). mean's is_valid_utf_8
+     scan gate declined 8 fixtures the official kernel rejects. Claim: literal length <= 128 MB. *)
   let mk_str_lit s =
-    if String.length s <= 128_000_000 && String.is_valid_utf_8 s
+    if String.length s <= 128_000_000
     then Some (intern (Other (StrLit s))) else None
   (* Lean whnfCore string fold: canonical valid Char.ofNat cons/nil chain -> literal; else None *)
   let str_oflist n = n = "String.ofList"

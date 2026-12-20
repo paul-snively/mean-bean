@@ -1,9 +1,28 @@
-# Pinned upstream test corpora. To bump a source: change tag/url/sha256 here
-# (assets are from GitHub releases of the upstream repo) and commit this file.
-# scripts/fetch-fixtures.sh materializes each source into its target directory.
+# Pinned upstream test corpora. To bump a source: change the fields here and commit this file.
+# scripts/fetch-fixtures.sh materializes/verifies each source into its target directory.
+#
+# Part 441 (2026-12-22) re-vendor: mode=ledger — no board release tarball covers this fixture
+# set (round-2026-12 predates board PR #510/bad-prelude and its bytes differ from the live board
+# on 84 fixtures), so the corpus is pinned to the BOARD GIT COMMIT instead of a release asset:
+# leanprover/lean-kernel-arena commit 270bb12e7c6d22d74a607465e025614ee5924a77 (#510, "Add 23
+# bad-prelude tests...", merged 2026-12-21), exports materialized by the board's own build at
+# that commit. 68 fixtures are .ndjson bytes stored in the board git tree (class=repo); 412 are
+# built from board repo sources by the board build (class=built). Heavy corpus exports excluded
+# from the vendored gate corpus (7 fixtures — init 379 MB, con-leche, cslib, mathlib, std,
+# navier-stokes-euler, reachability; official verdicts from live board CI, bean/mean measurements
+# in run/heavy441.log, perf-gap class P3.2.0-F recorded in PLAN 441).
+# Byte-identity audit (tests/corpora/arena.sha256.tsv): 476/480 vendored fixtures byte-identical
+# to the live board fixture shas (results.json, rev 54aba9629398390e38c9e35a5214bae7d502a1c0,
+# 2026-12-21T23:08Z); the 4 differing perf fixtures (args-before-unfold-tree,
+# discarded-argument-chain, ite-taken-branch, proj-app-lazy-delta) were directly adjudicated at
+# the pinned toolchain (run/gt_perf441.log) and their verdicts match the live CI verdicts.
 source=arena
 repo=leanprover/lean-kernel-arena
-tag=round-2026-09
-url=https://github.com/leanprover/lean-kernel-arena/releases/download/round-2026-09/lean-arena-round-2026-09-tests.tar.gz
-sha256=98a69742b538296c5f413d0527dfeef8c4d1815fe64b12c8623cd33de63bee0d
+mode=ledger
+commit=270bb12e7c6d22d74a607465e025614ee5924a77
+live_audit_rev=54aba9629398390e38c9e35a5214bae7d502a1c0
+ledger=tests/corpora/arena.sha256.tsv
 target=tests/corpora/arena
+# Superseded pin (PLAN parts 267-299 era), kept for history: round-2026-09 tests tarball,
+# sha256 98a69742b538296c5f413d0527dfeef8c4d1815fe64b12c8623cd33de63bee0d. When a future board
+# round release covers this fixture set, restore mode=tarball with tag/url/sha256.

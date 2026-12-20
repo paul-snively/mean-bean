@@ -174,7 +174,8 @@ module Bean_backend : Kernel.BACKEND = struct
   let stamp = ref 0
   (* interning is perf, not semantics: at the cap the table resets — released
      nodes are garbage, stale ids only weaken identity paths (kernel rechecks) *)
-  let arena_cap = 1_000_000
+  let arena_cap = 2_000_000 (* P-441c: init-scale exports exceed 1M App products; intern resets
+    destroy physical identity (Lean's ExprCache amortization) and force re-walks *)
   (* Content hash per node (exact past the intern cap) with an avalanche mixer:
      equal structure implies equal hash, and buckets must not cluster — weak
      mixing turns the kernel's memo probes into long collision chains. *)
@@ -233,9 +234,11 @@ module Bean_backend : Kernel.BACKEND = struct
   type offset = O_zero | O_pred of expr | O_none
 
   (* Lean's reduce_nat name list gates the whnf seam; bean VERIFIES all
-     fourteen primitives. Guards mirror tc436: pow/shiftLeft take small counts
-     (> 10,000,000: DECLINED, never approximated); shiftRight unguarded (huge
-     k: exact 0); Nat.div x 0 = Nat.mod x 0 = x. Non-literals fall through. *)
+     fourteen primitives. P-441s guards mirror tc436 (4.38.0-rc1 as pinned): pow/shiftLeft counts
+     must fit UINT32 (refused = REJECT, `get_count_arg`), numerals are 128 MB size-capped verdicts;
+     shiftRight unguarded (huge k: exact 0); Nat.mod x 0 = x but Nat.div x 0 = 0 (measured by `rfl` under
+     4.36.0 and 4.38.0-rc1; PLAN 440: the old claim was a live false-accept).
+     Non-literals fall through. *)
   let nat_arity n =
     match n with
     | "Nat.succ" -> Some 1
@@ -243,28 +246,38 @@ module Bean_backend : Kernel.BACKEND = struct
     | "Nat.beq" | "Nat.ble" | "Nat.land" | "Nat.lor" | "Nat.xor"
     | "Nat.shiftLeft" | "Nat.shiftRight" -> Some 2
     | _ -> None
-  (* zero is the EMPTY limb array: small_count must recognize it (the pre-12a code abstained on an
-     empty exponent, which the old contract tolerated; 12a demands Lean's exact value — e.g. 0^0 = 1,
-     GMP reduce_nat convention). int_count already handled | 0 -> Some 0; align. *)
-  let small_count v = if Array.length v = 0 then Some 0
-                      else if Array.length v = 1 && v.(0) <= 10_000_000 then Some v.(0) else None
+  (* P-441s: the count guard is now uint32_count (Lean's get_count_arg mirror, defined
+     below with the numeral-size caps); the old 10_000_000 small_count is retired. *)
   (* tc436:643/696: shiftRight unguarded; k beyond any limb array: exact 0 *)
   let int_count v = match Array.length v with
     | 0 -> Some 0
     | 1 -> Some v.(0) | 2 -> Some (v.(1) * Nat.base + v.(0))  (* < 10^18 < max_int *)
     | _ -> None                             (* k >= 10^18 > bits of any a *)
-  (* Ruling 2026-12-12a (PLAN 347): no feasibility DECLINE on unbounded fold results — an unbounded
-     pow/shift either computes exactly or grinds into a resource failure (OOM exit 3 / wall 124).
-     pow_big: square-and-multiply over the exponent's binary expansion (via audited div_mod by 2);
-     squarings double the digit count, so any unrepresentable result OOMs in O(log) steps.
-     grind_shift: doubling loop with a Nat counter — digit count grows linearly, so the class is
-     timeout or OOM, never a declined verdict. Bases 0/1 are exact fast paths (see arms below). *)
-  let pow_big a b =
-    let rec go base acc v = if Nat.is_zero v then acc else
-      let q, r = Nat.div_mod v [| 2 |] in
-      go (Nat.mul base base) (if Nat.is_zero r then acc else Nat.mul acc base) q in
-    go a [| 1 |] b
-  let rec grind_shift r c b = if Nat.cmp c b >= 0 then r else grind_shift (Nat.add r r) (Nat.add c [| 1 |]) b
+  (* P-441s (measured 2026-12-22, pinned leanchecker v4.38.0-rc1): the official kernel enforces a
+     128 MB numeral-size cap (LEAN_NAT_MAX_SIZE_DEFAULT, kernel/type_checker.cpp:38) and that cap is
+     a VERDICT, not a resource event: count args to Nat.pow/Nat.shiftLeft must fit UINT32
+     (get_count_arg, :303); reduce_pow refuses when size(base) > cap/k; reduce_shiftLeft when
+     size(v)+k/8+1 > cap (count guard skipped for a zero base); add/sub/mul/succ check the computed
+     result; infer_lit caps source literals too. bugs/nat-pow-huge: official rc=1 in <10 s where
+     ruling-12a's grind-to-OOM gave bean rc=124 — a timeout divergence, now cured. bean limbs are
+     limb-array mirror in nat_bytes below (base-10^9 limbs vs Lean's 64-bit GMP limbs). Ruling 12a's pow_big/grind_shift grind machinery is retired with it. *)
+  let nat_cap_bytes = 128 * 1024 * 1024
+  (* nat_size_in_bytes mirror: Lean measures mpz_size * 8 (64-bit GMP limbs). bean stores base-10^9
+     limbs (30 bits each): value bits = (n-1)*30 + top-limb bits; 8 * ceil(bits/64) is the same
+     quantity for the same value, so guard outcomes match Lean bit-for-bit. *)
+  let rec limb_bits x k = if x = 0 then k else limb_bits (x lsr 1) (k + 1)
+  let nat_bytes v = match Array.length v with
+    | 0 -> 0
+    | n -> 8 * ((n - 1) * 30 + limb_bits v.(n - 1) 0 + 63) / 64
+  let nat_count_reject op = raise (Kernel.TypeError
+    ("the kernel refused to evaluate `" ^ op ^ "` because its second argument does not fit in a 32-bit unsigned integer"))
+  let nat_size_reject op = raise (Kernel.TypeError
+    ("the kernel refused to evaluate `" ^ op ^ "` because the result would exceed the maximum numeral size; increase the LEAN_NAT_MAX_SIZE environment variable to allow it"))
+  let check_nat_result op v = if nat_bytes v > nat_cap_bytes then nat_size_reject op else v
+  let uint32_count v = match Array.length v with
+    | 0 -> Some 0
+    | 1 -> if v.(0) <= 4294967295 then Some v.(0) else None
+    | _ -> None
   let lit_of v = hc (Nat.to_dec v) nl_t (Other (NatLit v))
 
   let as_nat e = match e.view with
@@ -273,34 +286,34 @@ module Bean_backend : Kernel.BACKEND = struct
     | _ -> None
   let mk_bool b = mk_const (if b then "Bool.true" else "Bool.false") [] let nat_fold name args =
     match name, List.map as_nat args with
-    | "Nat.succ", [ Some a ] -> N_val (lit_of (Nat.add a [| 1 |])) | op, [ Some a; Some b ] -> (match op with
-         | "Nat.add" -> N_val (lit_of (Nat.add a b)) | "Nat.sub" -> N_val (lit_of (Nat.sub a b))
-         | "Nat.mul" -> N_val (lit_of (Nat.mul a b)) | "Nat.beq" -> N_val (mk_bool (Nat.cmp a b = 0))
+    | "Nat.succ", [ Some a ] -> N_val (lit_of (check_nat_result "Nat.succ" (Nat.add a [| 1 |]))) | op, [ Some a; Some b ] -> (match op with
+         | "Nat.add" -> N_val (lit_of (check_nat_result "Nat.add" (Nat.add a b)))
+         | "Nat.sub" -> N_val (lit_of (check_nat_result "Nat.sub" (Nat.sub a b)))
+         | "Nat.mul" -> N_val (lit_of (check_nat_result "Nat.mul" (Nat.mul a b))) | "Nat.beq" -> N_val (mk_bool (Nat.cmp a b = 0))
          | "Nat.ble" -> N_val (mk_bool (Nat.cmp a b <= 0)) | "Nat.gcd" -> N_val (lit_of (Nat.gcd a b))
-         | "Nat.div" when Nat.is_zero b -> N_val (lit_of a) (* Lean Nat.div x 0 = x *)
+         | "Nat.div" when Nat.is_zero b -> N_val (lit_of [||]) (* Lean Nat.div x 0 = 0 *)
          | "Nat.mod" when Nat.is_zero b -> N_val (lit_of a) (* Lean Nat.mod x 0 = x *)
          | "Nat.div" -> N_val (lit_of (fst (Nat.div_mod a b)))
          | "Nat.mod" -> N_val (lit_of (snd (Nat.div_mod a b))) | "Nat.land" -> N_val (lit_of (Nat.logand a b))
          | "Nat.lor" -> N_val (lit_of (Nat.logor a b)) | "Nat.xor" -> N_val (lit_of (Nat.logxor a b))
-         | "Nat.pow" -> (match small_count b with
-             | Some k -> if Nat.cmp a [| 1 |] = 0 then N_val (lit_of [| 1 |])
-                         else if Nat.is_zero a && k > 0 then N_val (lit_of [||])
-                         else N_val (lit_of (Nat.pow_small a k))
-                         (* 0^0 = 1 (Lean's GMP reduce_nat convention — mean/Zarith agrees; a blanket
-                            zero-base fast path would be a bean-only deviation, caught by the
-                            nat_props spot battery at landcheck pass 2). pow_small 0 k terminates in
-                            O(log k) and yields 0 for k>0, so 0^0 just falls through to it. *)
-             (* ruling 12a (PLAN 347): unrepresentable-count pow grinds via square-and-multiply —
-                the OOM is the honest outcome; bases 0/1 are exact fast paths. None => k > 10_000_000 > 0. *)
-             | None -> if Nat.is_zero a then N_val (lit_of [||]) else if Nat.cmp a [| 1 |] = 0
-                       then N_val (lit_of [| 1 |]) else N_val (lit_of (pow_big a b)))
-         | "Nat.shiftLeft" -> (match small_count b with
-             | Some k -> N_val (lit_of (Nat.shift_left a k))
-             (* tc436 measured: the file carries `rfl : 0 <<< 2^64 = 0`. 0 <<< k = 0 for EVERY k,
-                so a base of zero needs no count bound; a nonzero base with an unrepresentable
-                count grinds (result ~0.3k digits — timeout/OOM, never a decline; ruling 12a). *)
-             | None -> if Nat.is_zero a then N_val (lit_of [||])
-                       else N_val (lit_of (grind_shift a [| 1 |] b)))
+          | "Nat.pow" -> (match uint32_count b with
+              (* P-441s mirrors Lean's reduce_pow: count guard FIRST (Lean throws before any base
+                 fast path — 1^(2^32) is refused too), then base 1/0 fast paths (0^0 = 1 stays
+                 Lean's GMP convention via pow_small), then the size(base) > cap/k pre-check
+                 (Lean's `base > 1 && k != 0`), then compute with a final result cap. *)
+              | None -> nat_count_reject "Nat.pow"
+              | Some k -> if Nat.cmp a [| 1 |] = 0 then N_val (lit_of [| 1 |])
+                          else if Nat.is_zero a && k > 0 then N_val (lit_of [||])
+                          else if k > 0 && nat_bytes a > nat_cap_bytes / k then nat_size_reject "Nat.pow"
+                          else N_val (lit_of (check_nat_result "Nat.pow" (Nat.pow_small a k))))
+          | "Nat.shiftLeft" -> (match uint32_count b with
+              (* P-441s mirrors reduce_shiftLeft: the zero base skips the count guard (measured
+                 4.36 and 4.38: `rfl : 0 <<< 2^64 = 0` accepts); nonzero base gets the count guard
+                 then the size check size(v) + k/8 + 1 <= cap. *)
+              | Some k -> if Nat.is_zero a then N_val (lit_of [||])
+                          else if nat_bytes a + k / 8 + 1 > nat_cap_bytes then nat_size_reject "Nat.shiftLeft"
+                          else N_val (lit_of (check_nat_result "Nat.shiftLeft" (Nat.shift_left a k)))
+              | None -> if Nat.is_zero a then N_val (lit_of [||]) else nat_count_reject "Nat.shiftLeft")
          | "Nat.shiftRight" -> (match int_count b with
              | Some k -> N_val (lit_of (Nat.shift_right a k)) | None -> N_val (lit_of [||])) | _ -> N_not_lit)
     | _ -> N_not_lit
@@ -340,8 +353,19 @@ module Bean_backend : Kernel.BACKEND = struct
           else mk_app (mk_const "Nat.succ" []) (lit_of (Nat.pred c))))
     | StrLit s -> match str_chain s with Some c -> Some (`Whnf c) | None -> None
 
-  let mk_nat_lit s = Option.map (fun v -> lit_of v) (Nat.of_dec s) let mk_str_lit s =
-    if String.length s > 1_000_000 || not (String.is_valid_utf_8 s) then None
+  let mk_nat_lit s = Option.map (fun v ->
+    if nat_bytes v > nat_cap_bytes then raise (Kernel.TypeError
+      "numeral size exceeds the maximum; increase the LEAN_NAT_MAX_SIZE environment variable to allow it")
+    else lit_of v) (Nat.of_dec s) (* P-441s: infer_lit mirror — source literals are size-capped too *)
+  (* P-441r (measured 2026-12-22, pinned leanchecker v4.38.0-rc1): Lean's export loader treats
+     string literals as byte data — malformed UTF-8 reaches TYPE CHECKING and is rejected there by
+     literal comparison (other/str-* battery: official rc=1 quoting the literal; str-nul shows the
+     NUL literal accepted as DATA, the decl rejected for a real type mismatch). bean mirrors this
+     byte-transparency: the is_valid_utf_8 scan gate used to DECLINE 8 other/str-* fixtures that the
+     official kernel REJECTS — same direction, wrong verdict class; now they reject kernel-side on
+     their actual defects. bean's claims: literal length <= 1 MB (no board fixture approaches it). *)
+  let mk_str_lit s =
+    if String.length s > 1_000_000 then None
     else Some (hc s sl_t (Other (StrLit s)))
   (* Lean whnfCore string fold: `String.ofList` over a canonical cons/nil chain
      of valid Char.ofNat scalars (OfNat elaboration peeled exactly) folds to a

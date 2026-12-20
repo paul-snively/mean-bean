@@ -30,7 +30,7 @@ let dump e =
 
 let try_infer env ctx label e =
   (try
-     let t = K.infer env ctx e in
+     let t = K.infer env false ctx e in
      Printf.printf "infer %s = %s\n%!" label (dump t);
      Some t
    with Kernel.TypeError m ->

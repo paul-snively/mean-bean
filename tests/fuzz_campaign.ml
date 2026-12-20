@@ -47,14 +47,14 @@ module Lib (B : Kernel.BACKEND) = struct
           [| { D.ctor_name = "Nat.zero"; ctor_type = nat; n_fields = 0 }
            ; { D.ctor_name = "Nat.succ"; ctor_type = B.mk_pi "n" nat nat; n_fields = 1 }
           |]
-      ; is_prop = false; is_k_target = false; subsingleton = false; is_rec = false }
+      ; is_prop = false; is_k_target = false; subsingleton = false; is_rec = false ; imp = false; large_elim = false; has_projs = false; has_eta = false; flags = None }
 
   let wrap_ty = B.mk_const "Wrap" []
   let mk_wrap_ind =
     D.Inductive
       { ty = sort1; levels = []; n_params = 0; n_indices = 0
       ; ctors = [| { D.ctor_name = "Wrap.mk"; ctor_type = B.mk_pi "f" nat wrap_ty; n_fields = 1 } |]
-      ; is_prop = false; is_k_target = false; subsingleton = false; is_rec = false }
+      ; is_prop = false; is_k_target = false; subsingleton = false; is_rec = false ; imp = false; large_elim = false; has_projs = false; has_eta = false; flags = None }
 
   let ctor levels ind ty n_fields = D.Constructor { levels; ind; ty; n_fields }
 
@@ -188,10 +188,10 @@ let () =
       then failf "whnf changed a verdict: %s vs %s" (show_b a) (show_b b));
   add_test ~name:"infer-whnf-sort" [g_term] (fun t ->
       let e = bb t in
-      match Bn.K.infer Bn.env0 [] e with
+      match Bn.K.infer Bn.env0 false [] e with
       | exception Kernel.TypeError _ -> ()
       | ty ->
-          (match Bn.K.infer Bn.env0 [] ty with
+          (match Bn.K.infer Bn.env0 false [] ty with
            | exception Kernel.TypeError _ ->
                failf "well-typed term got un-typeable type: %s" (show_b t)
            | k -> (match BE.view (Bn.K.whnf Bn.env0 k) with
@@ -234,7 +234,7 @@ let () =
         Bn.D.Inductive
           { ty = (if is_prop then Bn.sort0 else Bn.sort1); levels = []; n_params = 0; n_indices = 0
           ; ctors = [| { Bn.D.ctor_name = "Fz.mk"; ctor_type = tele; n_fields = nf } |]
-          ; is_prop; is_k_target = false; subsingleton = false; is_rec = false }
+          ; is_prop; is_k_target = false; subsingleton = false; is_rec = false ; imp = false; large_elim = false; has_projs = false; has_eta = false; flags = None }
       in
       let guard f =
         try Ok (f ())
@@ -251,7 +251,7 @@ let () =
             | Ok env2 ->
                 (* the ctor CONSTANT's inferred type must be its telescope
                    (the constant itself is not defeq to a Pi/inductive head) *)
-                (match guard (fun () -> Bn.K.infer env2 [] (BE.mk_const "Fz.mk" [])) with
+                (match guard (fun () -> Bn.K.infer env2 false [] (BE.mk_const "Fz.mk" [])) with
                  | Error m -> failf "Fz.mk does not infer (nf=%d): %s" nf m
                  | Ok ty ->
                      if not (Bn.K.is_def_eq env2 ty tele)
@@ -261,7 +261,7 @@ let () =
                   let inst = BE.mk_app (BE.mk_const "Fz.mk" []) Bn.zero in
                   let inst = if nf = 2 then BE.mk_app inst Bn.zero else inst in
                   let p = BE.mk_proj "Fz" 0 inst in
-                  (match guard (fun () -> Bn.K.infer env2 [] p) with
+                  (match guard (fun () -> Bn.K.infer env2 false [] p) with
                    | Error _ ->
                        if is_prop then ()
                        else failf "data (Sort 1) field projection rejected, nf=%d" nf

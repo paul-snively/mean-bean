@@ -1,0 +1,7 @@
+corpcheck: perf/beta-ladder.ndjson got=accept 7.16s peak=1263808kB
+corpcheck: perf/discarded-argument-match.ndjson got=accept 10.70s peak=40276kB
+corpcheck: perf/grind-ring-5.ndjson got=accept 23.04s peak=1273972kB
+corpcheck: perf/magma-list-deep-n21.ndjson got=accept 63.94s peak=1615268kB
+corpcheck: local/good/bugs/nat-add-open-core-proof.ndjson expected=accept got=reject
+corpcheck: local/bad/perf/loop-unfolded-once-bad.ndjson got=reject 14.96s peak=996220kB
+corpcheck: 1 failure(s)
