@@ -1,0 +1,30 @@
+corpcheck: bad-prelude/forged-nat-beq-false.ndjson expected=accept got=reject
+corpcheck: bad-prelude/forged-nat-div-false.ndjson expected=accept got=reject
+corpcheck: bad-prelude/forged-nat-gcd-false.ndjson expected=accept got=reject
+corpcheck: bad-prelude/forged-nat-land-false.ndjson expected=accept got=reject
+corpcheck: bad-prelude/forged-nat-mod-false.ndjson expected=accept got=reject
+corpcheck: bad-prelude/forged-nat-mul-false.ndjson expected=accept got=reject
+corpcheck: bad-prelude/forged-nat-pow-false.ndjson expected=accept got=reject
+corpcheck: bad-prelude/forged-nat-shiftleft-false.ndjson expected=accept got=reject
+corpcheck: bad-prelude/forged-nat-sub-false.ndjson expected=accept got=reject
+corpcheck: bad-prelude/forged-nat-xor-false.ndjson expected=accept got=reject
+corpcheck: bad-prelude/nat-add-native.ndjson expected=accept got=reject
+corpcheck: bad-prelude/nat-as-axiom-lit.ndjson expected=accept got=reject
+corpcheck: bad-prelude/nat-as-def-lit.ndjson expected=accept got=reject
+corpcheck: bad-prelude/nat-in-prop-lit.ndjson expected=accept got=reject
+corpcheck: bad-prelude/nat-one-ctor-lit.ndjson expected=accept got=reject
+corpcheck: bad-prelude/nat-swapped-ctor-order-lit.ndjson expected=accept got=reject
+corpcheck: bad-prelude/nat-wrong-ctor-names-lit.ndjson expected=accept got=reject
+corpcheck: bad-prelude/nat-zero-ctors-lit.ndjson expected=accept got=reject
+corpcheck: bad-prelude/str-empty-type-lit.ndjson expected=accept got=reject
+corpcheck: bad-prelude/str-wrong-ctor-lit.ndjson expected=accept got=reject
+corpcheck: perf/beta-ladder.ndjson got=accept 28.47s peak=1263764kB
+corpcheck: perf/discarded-argument-match.ndjson got=accept 3.48s peak=36956kB
+corpcheck: perf/grind-ring-5.ndjson got=accept 66.22s peak=1553460kB
+corpcheck: perf/magma-list-deep-n21.ndjson got=accept 98.70s peak=1583472kB
+corpcheck: perf/magma-string-n4.ndjson expected=reject got=timeout
+corpcheck: local/good/bugs/nat-add-lie-accepted.ndjson expected=accept got=reject
+corpcheck: local/bad/bugs/nat-add-lie-consistent.ndjson expected=reject got=accept
+corpcheck: BAD fixture accepted without gap tag: local/bad/bugs/nat-add-lie-consistent.ndjson
+corpcheck: local/bad/perf/loop-unfolded-once-bad.ndjson got=reject 13.84s peak=676136kB
+corpcheck: 24 failure(s)

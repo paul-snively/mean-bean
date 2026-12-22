@@ -1,0 +1,9 @@
+arena/bad-prelude/nat-add-native               bean=1 mean=1  bean: rejected: non-canonical prelude: Nat.add is not the canonical prelude declaration (at line 170)
+local/good/bugs/nat-add-lie-accepted           bean=1 mean=1  bean: rejected: non-canonical prelude: Nat.add is not the canonical prelude declaration (at line 473)
+local/bad/bugs/nat-add-lie-consistent          bean=1 mean=1  bean: rejected: non-canonical prelude: Nat.add is not the canonical prelude declaration (at line 473)
+local/good/bugs/nat-add-open-core-proof        bean=1 mean=1  bean: rejected: Expr index 368 out of order, expected 367 (at line 482)
+local/bad/bugs/nat-add-open-lie-proof          bean=1 mean=1  bean: rejected: non-canonical prelude: Nat.add is not the canonical prelude declaration (at line 473)
+arena/bugs/nat-log2-not-native                 bean=0 mean=0  
+local/good/bugs/nat-log2-not-native            bean=0 mean=0  
+local/bad/bugs/nat-log2-not-native-bad         bean=1 mean=1  bean: rejected: argument type mismatch (at line 794)
+arena/init-prelude                             bean=0 mean=0  

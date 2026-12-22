@@ -1,0 +1,2 @@
+Lean default kernel rejects the solution: while replaying declaration 'Quot':
+Invalid quotient constant Quot.mk

@@ -1,0 +1,2 @@
+Lean default kernel rejects the solution: while replaying declaration 'k':
+(kernel) incorrect number of universe levels parameters for 'Nat', #1 expected, #0 provided

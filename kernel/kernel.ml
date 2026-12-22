@@ -722,11 +722,20 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         (* Lean whnf: whnf_core, then reduce_nat, then unfold_definition — the literal fold must precede delta, else `Nat.add (lit a) (lit b)`
            walks literal-many unfold/iota steps (10^9 for 1111111110 + 1) *)
         match B.nat_arity n with
+        (* P-441v gate: a fold-table name applied to all-literal args runs the built-in fold only over a
+           canonical declaration (see the gate block). If the export's declaration CONTRADICTS the built-in
+           the application REJECTS — it must not fall back to delta: official 4.38 decides exactly these
+           (name, literals) applications with name-keyed reduce_nat (built-in arithmetic), NEVER with the
+           export's body, so delta-over-forged-body would ACCEPT export-consistent lies that the pinned
+           official measures as reject (local/bad/bugs/nat-add-lie-consistent: `Nat.add := λx y. lit 0` +
+           `rfl : Nat.add 123456789 987654321 = 0`, official rc=1, measured 2026-12-22) *)
         | Some k when k = List.length elims && all_args elims -> begin
-            match B.nat_fold n (List.map (fun e -> whnf env (unarg e)) elims) with
-            | B.N_val e -> step_head env e []
-            | B.N_not_lit ->
-              const_head env src carried n ls head elims
+            if fold_canonical env n then
+              match B.nat_fold n (List.map (fun e -> whnf env (unarg e)) elims) with
+              | B.N_val e -> step_head env e []
+              | B.N_not_lit ->
+                const_head env src carried n ls head elims
+            else raise (TypeError ("non-canonical prelude: " ^ n ^ " is not the canonical prelude declaration"))
           end
         | _ -> begin if B.str_oflist n && List.length elims = 1 && all_args elims && oflist_canonical env n
             then (match B.str_fold n [whnf env (unarg (List.hd elims))] with
@@ -751,6 +760,77 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                     | _ -> false end
                 | SProj _ -> false) args
           | _ -> false end | _ -> false
+  (* ---- P-441v PRELUDE CANONICALITY GATE (owner ruling 2026-12-22, PLAN part 441 §V(e)).
+     bean's built-in literal machinery assumes the export's prelude IS the canonical one: the
+     name-keyed Nat arithmetic fold (Lean 4.38 whnf runs reduce_nat BEFORE delta) and the Nat/String
+     literal objects, whose type the backend supplies as a bare `Nat`/`String` const. The pinned
+     official applies reduce_nat with NO environment gate — that is exactly why it ACCEPTS 20 of the
+     board's 26 bad-prelude/* mutants (records/441 §Q). Under the ruling bean/mean validate the
+     prelude before trusting the shortcuts. Canonical shapes pinned from init-prelude.ndjson at
+     4.38.0-rc1; every mutant's deviation is in records/443/census443.md.
+     Failure directions are deliberate. The FOLD gate rejects (not merely loses the shortcut) when a
+     fold-table name meets all-literal args over a contradicting declaration: official decides exactly
+     those applications by name-keyed reduce_nat, so neither folding the built-in nor unfolding the
+     forged body can mirror it, and bean refuses instead — bean-accept/official-reject is excluded
+     structurally (a fold-site reject mirrors an official decision that is either accept — the blessed
+     bad-prelude class — or reject — matched). The LITERAL gate rejects only literals whose type is
+     provably broken in that export. Declarations OUTSIDE the fold condition are untouched: their own
+     bodies decide, exactly as official unfolds them. *)
+  and sort_is_type ty = match B.view ty with
+    | B.Sort l -> Level.leq l (Level.succ Level.zero) && Level.leq (Level.succ Level.zero) l | _ -> false
+  and const_is n e = match B.view e with B.Const (m, []) -> Name.equal m n | _ -> false
+  (* a ctor's declared type is nargs Pi binders over the inductive constant (ctor_type is a TELeSCOPE,
+     not an application: bean's `peel` only splits App elims, so the binders must be walked) *)
+  and binder_shape e nargs res =
+    let rec go k t = if k = 0 then const_is res t else match B.view t with
+      | B.Pi (_, _, c) -> go (k - 1) c | _ -> false in
+    go nargs e
+  (* Nat : Type, no level params/params/indices, exactly [Nat.zero : Nat, Nat.succ : Nat → Nat] in
+     export order — the shape the literal machinery builds literals from *)
+  and nat_canonical env = match Env.lookup env "Nat" with
+    | Some (Decl.Inductive i) ->
+        i.levels = [] && i.n_params = 0 && i.n_indices = 0 && not i.is_prop && sort_is_type i.ty
+        && Array.length i.ctors = 2
+        && Name.equal i.ctors.(0).ctor_name "Nat.zero" && i.ctors.(0).n_fields = 0
+        && const_is "Nat" i.ctors.(0).ctor_type
+        && Name.equal i.ctors.(1).ctor_name "Nat.succ" && i.ctors.(1).n_fields = 1
+        && binder_shape i.ctors.(1).ctor_type 1 "Nat"
+    | _ -> false
+  (* String : Type, no params/indices/level params, exactly one ctor String.ofByteArray taking
+     (ByteArray, ByteArray.IsValidUTF8 ·) — the shape bean's str fold rebuilds through *)
+  and string_canonical env = match Env.lookup env "String" with
+    | Some (Decl.Inductive i) ->
+        i.levels = [] && i.n_params = 0 && i.n_indices = 0 && sort_is_type i.ty
+        && Array.length i.ctors = 1
+        && Name.equal i.ctors.(0).ctor_name "String.ofByteArray" && i.ctors.(0).n_fields = 2
+        && binder_shape i.ctors.(0).ctor_type 2 "String"
+    | _ -> false
+  (* A name-keyed fold is trusted only when the export's declaration for that name cannot
+     contradict the built-in: UNDECLARED (Lean's name-keyed dispatch: nothing to contradict), a
+     Constructor of a canonical Nat (zero/succ are how literals are built), or a Definition whose
+     body actually computes. The 4.38 canonical op bodies all have a δ-reducible head (Nat.brecOn /
+     match_ / dite / ite applications; the 3.1.0-era ones head on Nat.rec) — while every forged op
+     bean measures has a trivial head: a closed literal (λx y. lit 0), a constructor (Nat.zero,
+     Bool.false), a bare bound variable, or an axiom/opaque/theorem shadow. *)
+  and fold_canonical env n = match Env.lookup env n with
+    | None -> true
+    | Some (Decl.Constructor _) -> nat_canonical env
+    | Some (Decl.Definition { body; _ }) -> begin
+        let rec head_of k e = match B.view e with
+          | B.Lam (_, _, b) when k > 0 -> head_of (k - 1) b | _ -> e in
+        match B.view (head_of 2 body) with
+        | B.Const (m, _) -> (match Env.lookup env m with
+            | Some (Decl.Definition _) -> true | Some (Decl.Recursor _) -> true | _ -> false)
+        | B.App _ | B.Proj _ | B.Let _ -> true
+        | _ -> false end
+    | _ -> false
+  (* a literal is only honest when the type its backend-supplied `other_type` names is canonical *)
+  and literal_canonical env o = match B.other_show o with
+    | Some `Nat _ -> nat_canonical env | Some `Str _ -> string_canonical env | None -> true
+  and literal_message o = match B.other_show o with
+    | Some `Nat _ -> "Nat literal: the export's Nat is not the canonical prelude Nat"
+    | Some `Str _ -> "String literal: the export's String is not the canonical prelude String"
+    | None -> "cannot infer hidden node"
   (* the lookup-driven Const step: delta-unfold, ctor-proj iota, recursor iota, or stuck *)
   and const_head env src carried n ls head elims = match Env.lookup env n with
     (* Lean 4.38 has_value() = is_definition() (declaration.h:235; "Theorems ... now they are
@@ -815,7 +895,11 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                   | Some ty' -> step is (ty' :: vals) | None -> raise (TypeError "universe level arity mismatch") end
               | None -> raise (TypeError ("unknown constant " ^ n)) end
           | B.Other o -> begin match B.other_type o with
-              | Some ty -> step is (ty :: vals) | None -> raise (TypeError "cannot infer hidden node") end end
+              (* P-441v: a Nat/String literal is only typed by the bare prelude const when the export's
+                 Nat/String really is the canonical prelude inductive (owner ruling 2026-12-22) *)
+              | Some ty -> if literal_canonical env o then step is (ty :: vals)
+                  else raise (TypeError (literal_message o))
+              | None -> raise (TypeError "cannot infer hidden node") end end
       | VRaw (B.App (f, a), ctx) :: is -> step (V (f, ctx) :: KFun (a, ctx) :: is) vals
       | VRaw (B.Lam (x, dom, body), ctx) :: is -> step (V (dom, ctx) :: KLam1 (x, dom, body, ctx) :: is) vals
       | VRaw (B.Pi (x, dom, cod), ctx) :: is -> step (V (dom, ctx) :: KPi0 (x, dom, cod, ctx) :: is) vals

@@ -1,0 +1,2 @@
+Lean default kernel rejects the solution: while replaying declaration 'Quot.mk':
+(kernel) constant has already been declared 'Quot'

@@ -1,0 +1,5 @@
+Lean default kernel rejects the solution: while replaying declaration 'bad_bool_eq':
+(kernel) declaration type mismatch, 'bad_bool_eq' has type
+  Eq (Nat.beq 0 0) (Nat.beq 0 0)
+but it is expected to have type
+  Eq Bool.false Bool.true

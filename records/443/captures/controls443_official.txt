@@ -1,0 +1,4 @@
+local/bad/bugs/nat-add-lie-consistent          official_rc=1
+local/bad/bugs/nat-add-open-lie-proof          official_rc=1
+local/good/bugs/nat-add-open-core-proof        official_rc=1
+local/good/bugs/nat-add-lie-accepted           official_rc=1

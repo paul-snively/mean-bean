@@ -1,0 +1,98 @@
+== Bool  [inductive-type]
+   levelParams: []
+   isK: false
+   hasEta: false
+   hasProjections: false
+   isImpredicative: false
+   hasLargeElim: true
+   isUnsafe: false
+   type: Sort succ(0)
+== Bool.false  [ctor]
+   levelParams: []
+   isUnsafe: false
+   type: Bool
+== Bool.true  [ctor]
+   levelParams: []
+   isUnsafe: false
+   type: Bool
+== Nat  [inductive-type]
+   levelParams: []
+   isK: false
+   hasEta: false
+   hasProjections: false
+   isImpredicative: false
+   hasLargeElim: true
+   isUnsafe: false
+   type: Sort succ(0)
+== Nat.zero  [ctor]
+   levelParams: []
+   isUnsafe: false
+   type: Nat
+== Nat.succ  [ctor]
+   levelParams: []
+   isUnsafe: false
+   type: Πn : Nat. Nat
+== Nat.ble  [def]
+   levelParams: []
+   hints: {"regular":1}
+   safety: safe
+   type: Π?44 : Nat. Π?259 : Nat. Bool
+   value: λ?258 : Nat. λ?259 : Nat. Nat.brecOn{succ(0)} [λ?258 : Nat. Π?259 : Nat. Bool , #1 , Nat.ble._f , #0]
+== Nat.add  [def]
+   levelParams: []
+   hints: {"regular":1}
+   safety: safe
+   type: Π?44 : Nat. Πn : Nat. Nat
+   value: λ?635 : Nat. λ?634 : Nat. Nat.brecOn{succ(0)} [λ?634 : Nat. Πn : Nat. Nat , #0 , Nat.add._f , #1]
+== Nat.mul  [def]
+   levelParams: []
+   hints: {"regular":2}
+   safety: safe
+   type: Π?44 : Nat. Πn : Nat. Nat
+   value: λ?639 : Nat. λ?638 : Nat. Nat.brecOn{succ(0)} [λ?634 : Nat. Πn : Nat. Nat , #0 , Nat.mul._f , #1]
+== Nat.pow  [def]
+   levelParams: []
+   hints: {"regular":3}
+   safety: safe
+   type: Π?44 : Nat. Πn : Nat. Nat
+   value: λm : Nat. λ?643 : Nat. Nat.brecOn{succ(0)} [λ?643 : Nat. Nat , #0 , Nat.pow._f [#1]]
+== Nat.beq  [def]
+   levelParams: []
+   hints: {"regular":1}
+   safety: safe
+   type: Π?44 : Nat. Π?259 : Nat. Bool
+   value: λ?797 : Nat. λ?798 : Nat. Nat.brecOn{succ(0)} [λ?258 : Nat. Π?259 : Nat. Bool , #1 , Nat.beq._f , #0]
+== Nat.sub  [def]
+   levelParams: []
+   hints: {"regular":3}
+   safety: safe
+   type: Π?44 : Nat. Πn : Nat. Nat
+   value: λ?1930 : Nat. λ?1929 : Nat. Nat.brecOn{succ(0)} [λ?634 : Nat. Πn : Nat. Nat , #0 , Nat.sub._f , #1]
+== Nat.mod  [def]
+   levelParams: []
+   hints: {"regular":7}
+   safety: safe
+   type: Π?44 : Nat. Πn : Nat. Nat
+   value: λ?2211 : Nat. λ?2212 : Nat. Nat.mod.match_1{succ(0)} [λ?1864 : Nat. λ?643 : Nat. Nat , #1 , #0 , λ?1873 : Nat. OfNat.ofNat{0} [Nat , lit 0 , instOfNatNat [lit 0]] , λn : Nat. λ?1877 : Nat. λ?1881 : Eq{succ(0)} [Nat , #1 , Nat.succ [#0]]. λm : Nat. ite{succ(0)} [Nat , LE.le{0} [Nat , instLENat , #0 , #3] , Nat.decLe [#0 , #3] , Nat.modCore [#3 , #0] , #3]]
+== Nat.div  [def]
+   levelParams: []
+   hints: {"regular":6}
+   safety: safe
+   type: Π?44 : Nat. Πn : Nat. Nat
+   value: λx : Nat. λy : Nat. dite{succ(0)} [Nat , LT.lt{0} [Nat , instLTNat , OfNat.ofNat{0} [Nat , lit 0 , instOfNatNat [lit 0]] , #0] , Nat.decLt [OfNat.ofNat{0} [Nat , lit 0 , instOfNatNat [lit 0]] , #0] , λhy : LT.lt{0} [Nat , instLTNat , OfNat.ofNat{0} [Nat , lit 0 , instOfNatNat [lit 0]] , #0]. Nat.div.go [#1 , #0 , Nat.succ [#2] , #2 , Nat.lt_succ_self [#2]] , λ?2958 : Not [LT.lt{0} [Nat , instLTNat , OfNat.ofNat{0} [Nat , lit 0 , instOfNatNat [lit 0]] , #0]]. OfNat.ofNat{0} [Nat , lit 0 , instOfNatNat [lit 0]]]
+== String  [inductive-type]
+   levelParams: []
+   isK: false
+   hasEta: true
+   hasProjections: true
+   isImpredicative: false
+   hasLargeElim: true
+   isUnsafe: false
+   type: Sort succ(0)
+== String.ofList  [def]
+   levelParams: []
+   hints: {"regular":14}
+   safety: safe
+   type: Πdata : List{0} [Char]. String
+   value: λdata : List{0} [Char]. String.ofByteArray [List.utf8Encode [#0] , String.ofList._proof_1 [#0]]
+16 declaration(s)
