@@ -739,7 +739,8 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      shadow core names (measured 2026-12-07: the reference beta-reduces a forged `String.ofList :=
      fun _ => lit`; delta must unfold that shadow). canonical = lams, then String.ofByteArray over a spine whose List.utf8Encode head takes the innermost bound var first (wf rejects arity/dangling). *)
   and oflist_canonical env n = match Env.lookup env n with
-    | Some (Decl.Definition { body; _ }) | Some (Decl.Opaque { body; _ }) -> begin
+    (* only a Definition has a δ value in Lean 4.38, so only one can carry the canonical body *)
+    | Some (Decl.Definition { body; _ }) -> begin
         let rec unlam e = match B.view e with B.Lam (_, _, b) -> unlam b | _ -> e in
         let hd, args = peel (unlam body) in match B.view hd with
           | B.Const (h, _) when Name.equal h "String.ofByteArray" ->
@@ -752,10 +753,10 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
           | _ -> false end | _ -> false
   (* the lookup-driven Const step: delta-unfold, ctor-proj iota, recursor iota, or stuck *)
   and const_head env src carried n ls head elims = match Env.lookup env n with
-    (* def/opaque/THEOREM bodies unfold (Lean 4.36 has_value includes theorems;
-       betaReduction/defEqLambda pin this); !delta_on keeps whnf_core whnfCore-faithful *)
-    | Some (Decl.Definition { levels; body; _ } | Decl.Opaque { levels; body; _ }
-        | Decl.Theorem { levels; body; _ }) when !delta_on -> begin
+    (* Lean 4.38 has_value() = is_definition() (declaration.h:235; "Theorems ... now they are
+       treated like opaque declarations"): only DEFINITION bodies unfold, and is_delta requires it
+       (type_checker.cpp:572). Opaque and Theorem heads are delta-stuck; !delta_on = whnfCore. *)
+    | Some (Decl.Definition { levels; body; _ }) when !delta_on -> begin
         match instantiate_levels body levels ls with
         | Some body' -> step_head env body' elims
         | None -> stuck src carried head elims (* arity mismatch: stuck *)
@@ -822,8 +823,17 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
       | VRaw (B.Proj (n, i, base), ctx) :: is -> step (V (base, ctx) :: KProj (n, i, base, ctx) :: is) vals
       | VRaw (_, _) :: _ -> assert false (* only compound views are ever wrapped *)
       | KStore (e, ctx) :: is -> k1 (fun t vs -> Memo.add memo (e, ctx) t; step is (t :: vs))
-      | KFun (a, ctx) :: is -> k1 (fun tf vs -> let _, dom, cod = in_ctx ctx (fun () -> as_pi env tf) in
-            step (V (a, ctx) :: KArg (dom, cod, a, ctx) :: is) vs) | KArg (dom, cod, a, ctx) :: is -> k1 (fun ta vs ->
+      | KFun (a, ctx) :: is -> k1 (fun tf vs ->
+            (* Lean infer_app's infer_only branch (4.38 type_checker.cpp:177-210, else arm at 193-208): it infers the type of the
+               FUNCTION spine only and then instantiates the codomains — argument types are never inferred or
+               checked when infer_only is set. bean mirrors it: io mode consumes the codomain directly (KArg's
+               io path short-circuited the check and instantiated the same codomain, so the argument infer it
+               triggered was pure cost — measured 2026-12-22: perf/args-before-unfold-tree 128.75 s with the
+               descent vs 0.27 s without; perf/loop-unfolded-once-bad 63.62 s vs 7.58 s). *)
+            if io then begin let (_, _, cod) = in_ctx ctx (fun () -> as_pi env tf) in
+              step is (subst_bvar0 cod a :: vs) end
+            else let (_, dom, cod) = in_ctx ctx (fun () -> as_pi env tf) in
+              step (V (a, ctx) :: KArg (dom, cod, a, ctx) :: is) vs) | KArg (dom, cod, a, ctx) :: is -> k1 (fun ta vs ->
             (* P-2 purity: the anchor chain threaded as values. Identical short-circuit law: the first check
                runs; the lift/re-derive pair runs only if it failed and only in the deep-context case; the lift
                runs before the re-derivation; neither runs when the k/m shape test fails. No refs. *)
@@ -880,12 +890,25 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   and is_prop env ctx e = Level.is_zero (as_sort env (infer env true ctx e)) and is_def_eq env a b = enter ();
     Fun.protect ~finally:(fun () -> decr rec_depth) (fun () -> let rec loop pending = match pending with
       | [] -> true | (l, r) :: rest -> if same l r then loop rest
+          (* Lean is_def_eq_core ENTRY order (4.38 type_checker.cpp:1246-1266): quick_is_def_eq,
+             Bool.true reflection, then is_def_eq_proof_irrel — ALL before whnf_core/lazy_delta.
+             PI at the entry is what stops a Prop pair from being descended into: measured 2026-12-22,
+             the bean-only `@List α =?= @Quot (List α) (List.Perm α)` carrier pair (probe442/ms_dbg4.err
+             DZ442) is never formed by official, which closes the membership-Prop pair on its types.
+             quick_is_def_eq (835-857) decides same-kind Lambda/Pi/Sort pairs BEFORE PI, so those pairs
+             never reach PI here (bean's structural handlers for them are in decompose, and whnf_core is
+             the identity on Lam/Pi/Sort heads). Measured 2026-12-22 on perf/args-before-unfold-tree:
+             PI in the fallback 0.20 s; PI at the entry 130.88 s; entry PI with the same-kind gate
+             128.75 s — the cost was the entry infer itself, cured by the infer_only law below (0.27 s). *)
+          else if bool_refl l r || (match (B.view l, B.view r) with
+                | (B.Lam _, B.Lam _) | (B.Pi _, B.Pi _) | (B.Sort _, B.Sort _) -> false
+                | _ -> proof_irrel l r) then loop rest
           else begin let l' = whnf_core env l in let r' = whnf_core env r in
             if not (same l l') || not (same r r') then loop ((l', r') :: rest) else lazy_delta l' r' rest end
-    (* Lean has_value (type_checker.cpp): def/opaque/theorem heads are unfoldable; bean stores no hints, so every such head has a body. *)
+    (* Lean has_value (type_checker.cpp): only a Definition has a value (4.38 declaration.h:235);
+       opaque/theorem heads are delta-stuck, so lazy_delta leaves them for decompose. *)
     and dval env n ls = match Env.lookup env n with
-      | Some (Decl.Definition { levels; body; _ } | Decl.Opaque { levels; body; _ }
-          | Decl.Theorem { levels; body; _ }) -> instantiate_levels body levels ls
+      | Some (Decl.Definition { levels; body; _ }) -> instantiate_levels body levels ls
       | _ -> None
     and lazy_delta l r rest =
       (* Lean type_checker.cpp lazy_delta_reduction: unfold a valued side (ties:
@@ -926,9 +949,10 @@ let value h es = match B.view h with
                | B.Const (m, []) -> Name.equal m "Bool.true" | _ -> false) | _ -> false) | _ -> false
     and decompose l r rest =
       (* l, r are whnf-normal: App/Proj structure sits in the elim stacks *)
-      (* Lean's reflection shortcut is a cheap syntactic test, so it stays at the entry; infer-based proof irrelevance is the last resort *)
-      if bool_refl l r then loop rest
-      else begin let h1, s1 = peel l in let h2, s2 = peel r in
+      (* Reflection and proof irrelevance are ENTRY-stage tests in Lean 4.38 (is_def_eq_core
+         1259-1266); they already ran on this exact pair, because lazy_delta reaches decompose only
+         when whnf_core changed neither side. *)
+      let h1, s1 = peel l in let h2, s2 = peel r in
         match (B.view h1, B.view h2) with
       | (B.Lam (_, d1, b1), B.Lam (_, d2, b2)) ->
           (* Lean is_def_eq_binding: same fresh id opens both sides — alpha via rigid locally-nameless vars. Lambda binder DOMAINS are not compared:
@@ -943,9 +967,11 @@ loop
           let f = fresh_id () in let hn = "e@" ^ string_of_int (List.length !ambient_ctx) in loop ((subst_bvar0 b (mk_fvar f hn d), B.mk_app r (mk_fvar f hn d)) :: rest)
       | _, B.Lam (_, d, b) when s2 = [] ->
           let f = fresh_id () in let hn = "e@" ^ string_of_int (List.length !ambient_ctx) in loop ((B.mk_app l (mk_fvar f hn d), subst_bvar0 b (mk_fvar f hn d)) :: rest) | _ ->
-          (* Lean order at the stuck pair: congruence first; failure is not yet non-defeq — try structure-eta, unit-like, proof-irrelevance *)
+          (* Lean order at the stuck pair: congruence first; failure is not yet non-defeq — try
+             structure-eta, then unit-like (is_def_eq_core 1305-1330). Proof irrelevance is not a
+             fallback in Lean: it decided the pair already at the entry. *)
           let fallback () =
-            if eta_struct env l r || eta_struct env r l || unit_like env l r || proof_irrel l r
+            if eta_struct env l r || eta_struct env r l || unit_like env l r
             then loop rest
             else raise NotDefEq in if head_eq h1 h2 then
             (try loop (zip_elims s1 s2 @ rest)
@@ -956,7 +982,7 @@ loop
             match
               (B.offset (B.view h1) (List.map unarg s1), B.offset (B.view h2) (List.map unarg s2)) with
             | (B.O_zero, B.O_zero) -> loop rest
-            | (B.O_pred a, B.O_pred b) -> loop ((a, b) :: rest) | _ -> fallback () end else fallback () end
+            | (B.O_pred a, B.O_pred b) -> loop ((a, b) :: rest) | _ -> fallback () end else fallback ()
     and eta_struct env l r =
       (* Lean try_eta_struct_core: r fully applied `mk params fields` over an eta-eligible inductive —
          3.1.0: derived structure (1 ctor, 0 indices, non-recursive); 3.2.0: the declared has_eta flag

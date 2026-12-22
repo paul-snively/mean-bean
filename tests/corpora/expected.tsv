@@ -525,3 +525,5 @@ local/good/perf/prop-struct-projections.ndjson	accept	gap-436-export-keys(offici
 local/good/bugs/nest-recursive-domain-438.ndjson	accept	
 local/good/bugs/nest-container-box-438.ndjson	accept	
 local/good/bugs/nest-positive-fnp-438.ndjson	accept	
+local/good/bugs/delta442-list-perm-pmap.ndjson	accept	
+local/good/bugs/propirrel442-multiset-pmap.ndjson	accept	

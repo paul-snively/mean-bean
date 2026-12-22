@@ -137,9 +137,10 @@ module Scan (B : Kernel.BACKEND) = struct
     let decl = match kind with
       | "axiom" -> Decl.Axiom { levels; ty }
       | "thm" -> Decl.Theorem { levels; ty; body = value () }
-      | _ -> let body = value () in
-          if (match assoc "hints" d with Some (`String h) -> String.equal h "opaque" | _ -> false)
-          then Decl.Opaque { levels; ty; body } else Decl.Definition { levels; ty; body }
+      (* kind follows the export tag, not the hint (4.38 is_delta = has_value() =
+         is_definition(); a `def` with "hints":"opaque" is still delta-unfoldable) *)
+      | "opaque" -> Decl.Opaque { levels; ty; body = value () }
+      | _ -> Decl.Definition { levels; ty; body = value () }
     in add_decl sc name decl; [name]
 
   (* an "inductive" line is a whole mutual/nested block: types+ctors+recs *)

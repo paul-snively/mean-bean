@@ -240,9 +240,12 @@ module Scan (B : Kernel.BACKEND) = struct
     let value () = get sc.exprs (jnum (fld "value" d)) "expr" in let decl = match kind with
       | "axiom" -> Decl.Axiom { levels; ty }
       | "thm" -> Decl.Theorem { levels; ty; body = value () }
-      | _ -> let body = value () in
-          if (match assoc "hints" d with Some (Jstr h) -> String.equal h "opaque" | _ -> false)
-          then Decl.Opaque { levels; ty; body } else Decl.Definition { levels; ty; body }
+      (* the KIND is the export tag, never the hint (measured 2026-12-22 on
+         tutorial/good/006_betaReduction et al., official rc=0): 4.38 is_delta tests only
+         has_value() = is_definition() (type_checker.cpp:572, declaration.h:235), so a `def`
+         carrying "hints":"opaque" is still delta-unfoldable; hints order lazy_delta only. *)
+      | "opaque" -> Decl.Opaque { levels; ty; body = value () }
+      | _ -> Decl.Definition { levels; ty; body = value () }
     in add_decl sc name decl
 
   (* an "inductive" line is a whole mutual/nested block: types+ctors+recs *)

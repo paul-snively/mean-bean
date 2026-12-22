@@ -1,0 +1,4 @@
+Fatal error: allocation failure during minor GC
+timeout: the monitored command dumped core
+Command terminated by signal 6
+wall=157.01 s peak=5728060 kB
