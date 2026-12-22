@@ -16121,6 +16121,10 @@ resolution + the 31 false-reject renovation rules (and now also the helper-seman
 **P3.2.0-F** kernel evaluator redesign (environment/cache residency split at cslib scale; the
 heavy-export no-verdict lanes unchanged from Part 442).
 
+**Landed:** `main` = `f7fd4fb43aba3b912e3b64df1a5d553b28fa9b90` (jj `zxymkwwm`), parent
+`fff08f4db0b6` (Part 442), pushed to origin 2026-12-22; gate legs and their numbers are in
+`records/443/trace443.md` §5–§8.
+
 ### Part 442 — **P3.2.0-H CLOSED: THE 4.38 δ LAW, PROOF-IRRELEVANCE AT THE `is_def_eq` ENTRY, KIND-FROM-TAG, AND THE `infer_only` LAW; TWO CONTROLS PINNED** (2026-12-22)
 
 Governing law: the exactness law. Every pin below is DERIVED from a pinned-toolchain measurement

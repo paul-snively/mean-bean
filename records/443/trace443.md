@@ -128,3 +128,11 @@ official rc=1): forged-bool-swapped-beq-false, forged-quot-def-prereq, forged-qu
 nat-univ-poly-lit, unsafe-nat-false, unsafe-string-false, plus the controls lie-consistent /
 open-core-proof / open-lie-proof. Gap closed: `local/good/bugs/nat-add-lie-accepted` (§4a, §5).
 No bean-accept/official-reject divergence exists on any measured fixture (§4a structural exclusion).
+
+## 9. Landed
+
+`main` = `f7fd4fb43aba3b912e3b64df1a5d553b28fa9b90` (jj `zxymkwwm`), parent `fff08f4db0b6` (Part 442
+tip), pushed to origin 2026-12-22. Working tree at landing: kernel gate block + fold-site/literal
+sites in `kernel/kernel.ml`, flipped `tests/corpora/expected.tsv` (21 rows), PLAN Part 443 section,
+this record (`records/443/`: trace, census ×3, tools/canon443.ml, captures/ — 46 artifacts incl.
+README).
