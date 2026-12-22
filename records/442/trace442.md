@@ -251,3 +251,18 @@ here, and splitting it is the first task of P3.2.0-F at cslib scale.
 
 The uncompacted controls re-measured with the final build: `perm442.ndjson` rc=0 @1.44 s peak
 162 124 kB; `msproof3.ndjson` rc=0 @1.46 s peak 164 796 kB.
+
+## 8. Landing
+
+Landed on `main` = `2bf57584c1729d86cb740d3c85078d5854c5bfec` (jj change `wqskqrtt`), pushed to
+`origin` 2026-12-22, parent `4c863bf14048` (Part 441). Legs, in landing order, all green on the
+committed tree: `dune build` rc=0 → `dune runtest` rc=0 (65 `[OK]`) → locgate rc=0 →
+purity-check rc=0 → ocamlopt-check rc=0 → corpcheck rc=0 (529/529, 762.29 s). PLAN: Part 442
+section inserted; §X-h superseded in place; roadmap line updated (P3.2.0-H closed, heavy
+no-verdict rows re-tagged to P3.2.0-F).
+
+Still open after this part (unchanged owner gates): **P-441v** prelude canonicality guard (Arena
+resubmission stays gated on it AND on owner authorization), **P3.2.0-I** 4.38 loader key
+validation, **P3.2.0-C** byte-array literals, **P3.2.0-G** recursor admissibility + OfNat
+resolution + renovation rules, **P3.2.0-F** kernel-evaluator redesign — now carrying the cslib and
+mathlib no-verdict lanes and the residency/cache split as its first measured task.

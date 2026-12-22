@@ -16155,6 +16155,10 @@ split live there). Remaining: **P-441v** prelude canonicality guard (20 pins fli
 P3.2.0-G recursor admissibility + OfNat-instance resolution + the 31 false-reject renovation
 rules.
 
+**Landed:** `main` = `2bf57584c1729d86cb740d3c85078d5854c5bfec` (jj `wqskqrtt`), parent
+`4c863bf14048` (Part 441), pushed to origin 2026-12-22; gate legs and their numbers are in
+`records/442/trace442.md` §6 and §8.
+
 ### Part 441 — **LEAN-FAITHFUL FOLDING, NUMERAL GUARDS, LOADER VALIDATIONS; FULL-BOARD GROUND TRUTH + CORPUS RE-VENDOR (480 PINS)** (2026-12-21 10:0xZ–22 23:5xZ)
 
 Governing law for this part: the **exactness law** (owner, 2026-12-21; codified in AGENTS.md,
