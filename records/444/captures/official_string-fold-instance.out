@@ -1,0 +1,5 @@
+Lean default kernel rejects the solution: while replaying declaration 'bad':
+(kernel) declaration type mismatch, 'bad' has type
+  Eq (String.ofList (List.cons (Char.ofNat 65) List.nil)) (String.ofList (List.cons (Char.ofNat 65) List.nil))
+but it is expected to have type
+  Eq (String.ofList (List.cons (Char.ofNat 65) List.nil)) (String.ofList (List.cons (Char.ofNat 65) List.nil))

@@ -504,7 +504,8 @@ commit 270bb12 (480 arena fixtures + 47 frozen local controls, per-fixture sha25
 `tests/corpora/arena.sha256.tsv`; 476/480 byte-identical to the live board at 54aba962). The
 full-board differential against the pinned official (430 direct + 46 live-CI + 4 direct byte-
 adjudicated ground-truth rows, `records/441/table443.tsv`): bean exact on **401/480**; the 79 divergences
-are recorded gap tags (31 false rejects, 7 false accepts, 21 byte-array-literal declines, 18 perf
+are recorded gap tags (31 false rejects, 7 false accepts — the four board-scored unsound accepts
+CLOSED by part 444, leaving 3 unboarded corner-cases —, 21 byte-array-literal declines, 18 perf
 no-verdicts, 1 blessed official-timeout). Board semantics are decoded: fixture `outcome` is the
 board's declared expectation, not a measurement — the board records official itself as DECLINING
 all 26 `bad-prelude/*` without running them, while the pinned official measures 20 accepts / 6
@@ -515,7 +516,10 @@ pinned official measures an accept are the blessed divergence class under this r
 CI records official as declining the class without running it, and all 26 declare outcome=reject); 21
 pins flipped accept→reject — the 20 blessed rows plus `nat-add-lie-accepted`, whose fold-leniency
 accept gap closed; the 401/480 differential census above is the part 441 snapshot, the current ledger is
-part 443 §H). Manifests carry NO `declines`: bean/mean run every fixture and
+part 443 §H, advanced by part 444: bean exact **405/480** (mean 404/480) — the four board-scored
+unsound accepts are measured rejects (P3.2.0-G legs 1+2), leaving 75 divergences (31 false rejects,
+3 unboarded corner-case false accepts, 21 byte-array declines, 18 perf no-verdicts, 2 blessed
+no-verdict rows). Manifests carry NO `declines`: bean/mean run every fixture and
 the recorded gaps score honestly (owner ruling, same question). Arena resubmission NOT submitted
 (owner gate, parts 291/439; submission rev must be at or after P-441v lands — **P-441v landed with
 part 443**).
@@ -16026,6 +16030,68 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
   12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
 
+### Part 444 — **P3.2.0-G LEGS 1+2 LANDED: THE FOUR BOARD-SCORED UNSOUND ACCEPTS BECOME MEASURED REJECTS; bean EXACT 405/480** (2026-12-22)
+
+Governing law: the exactness law; the soundness side of P3.2.0-G (owner priority 2026-12-22:
+fix wrong verdicts, unsound accepts first). The four board-scored UNSOUND rows of the Part 441 §Q
+join — `arena/bugs/string-fold-instance` and `arena/renovation/bad/{016_SBoolRules, 053_KRecNotK,
+054_KRecK}` — were bean/mean ACCEPTS against a measured official REJECT. All four official verdicts
+re-measured on this part (`batt_gt444.conf` + carrier runner, `records/444/captures/official444.log`:
+rc=1 each; messages `captures/official_<name>.out`), all four now REJECT on bean AND mean at the
+same lines (`captures/beanmean444.log`), and the four pins were flipped `accept
+gap-false-accept(PLAN-441)` → `reject` with P-444 closure tags. Full record: `records/444/`
+(`trace444.md`, `census444.md`, carrier confs, `tools/canon443.ml` extended with recursor
+summaries, `captures/`).
+
+**A. Leg 1 — recursor flag admissibility (both scanners).** `grep -rl 'Invalid recursor'` on the
+pinned toolchain shows the throw is loader-side (`src/Lean/Replay.lean` line 192: 4.38 REGENERATES
+each recursor from the validated inductive and requires the stored one to be EQUAL). bean/mean
+`handle_ind` now enforce the two export-observable equalities: the declared recursor `k` flag must
+equal every covered type's declared `isK` (`053_KRecNotK` k:true vs isK:false; `054_KRecK` the
+inverse), and non-empty computation `rules` require `hasLargeElim` (`016_SBoolRules`: 2 rules under
+`hasLargeElim:false`). Both laws are vacuous exactly where 4.38 is vacuous for 3.1.0 exports (no
+five-flag group, no recursor `k` key) — every 3.1.0 row re-verified unchanged.
+
+**B. Leg 2 — OfNat-instance resolution before the str literal fold (shared kernel).** The
+`String.ofList` whnf fold previously read the char from the OfNat INDEX argument. `string-fold-instance`
+abuses that: `seven : OfNat Nat 65 := OfNat.mk Nat 65 (OfNat.ofNat Nat 7 …)` — Lean resolves the
+instance (`OfNat.ofNat Nat n inst` δ-reduces to `inst.ofNat`), so the fixture's two sides are "\a"
+vs "A" and official rejects; bean had folded both to "A". New kernel rule at the fold site
+(`oflist_chars_canonical`): the fold may run only over a canonical cons/nil spine whose every
+element is a bare literal or `Char.ofNat (OfNat.ofNat Nat lit inst)` with the instance resolving,
+under the export's env, to the SAME `lit`; a contradicting element loses the shortcut and the
+export's bodies decide (kernel then rejects on the real mismatch). The index-reading fold is kept
+— it is load-bearing: `local/good/bugs/str-lit-utf8` (official ACCEPT, `rfl` over an
+`instOfNatNat`-resolvable chain) re-measured rc=0.
+
+**C. Design iteration recorded.** The first gate draft reused the kernel helper `const_is`, which
+requires a `Const` with EMPTY level args — false for `List.cons`/`Char.ofNat`/`OfNat.ofNat`, all of
+which carry level params in 3.2.0 exports — and flipped the good fixture `str-lit-utf8` to reject.
+OCaml-side probes localized it to the spine match; fixed with a name-only `cname` helper inside the
+gate (`const_is` untouched). Law recorded: prelude-shape gates match heads by NAME, levels are
+checked separately.
+
+**D. Sweeps and gates.** Corpcheck run 1 GREEN, single pass: `corpcheck: all 529 pinned fixtures
+match` (rc=0) — no collateral flips across 127 recursor-bearing 3.2.0 blocks or the str battery;
+mean sweep `529 fixtures, 0 divergences from bean pins`; `dune runtest --force` rc=0 (4 groups,
+65 tests); locgate GREEN (kernel 1151/1550 code-only, +22 for both gates; bean footprint 1730/2000;
+mean 1862/2000); purity GREEN (307); ocamlopt GREEN. Perf solo on the final binary, all inside
+Part 443 baselines: grind-ring-5 32.98 s @1 554 004 kB accept; beta-ladder 7.19 s; magma-string-n4
+10.97 s; magma-string-pair-n9 11.22 s; cslib prefix bean 33.58 s / 2 361 500 kB rc=0, mean 47.10 s /
+1 804 908 kB rc=0.
+
+**E. Census and roadmap.** On the 441 §Q join (bean 401 / mean 400 exact of 480): bean **405**, mean
+**404**; divergence classes now 31 false rejects, 3 unboarded corner-case false accepts, 21
+byte-array declines, 18 perf no-verdicts, 2 blessed no-verdicts. Board-scoring join: UNSOUND 4 → 0
+(OK 394 → 398). Live-corpus wrong verdicts 35 → 31 — all remaining wrong verdicts are FALSE
+REJECTS (renovation rules: level-`imax` canonicalization, eta/mutual-nested). Remaining roadmap:
+**P3.2.0-G renovation leg**, P3.2.0-C byte-array literals, P3.2.0-I loader keys, P3.2.0-F evaluator
+redesign. Arena resubmission remains owner-gated (P-441v precondition satisfied; the
+acceptance-expectation gap is now the false-reject class).
+
+**Landed:** pending fill-in (jj describe → new → bookmark set main → git push; hash recorded in
+`records/444/trace444.md` §9 and this line).
+
 ### Part 443 — **P-441v LANDED: PRELUDE CANONICALITY GUARD; ALL 26 `bad-prelude/*` REJECT; 21 PINS FLIP; THE SOUNDNESS SIDE CLOSED BY MEASUREMENT** (2026-12-22)
 
 Governing law: the exactness law. Every pin flip below is DERIVED from measurements on this part's
@@ -16117,7 +16183,9 @@ resubmission remains gated on the owner AND on P-441v landing — **the P-441v g
 
 **Roadmap after this part.** **P-441v CLOSED here.** Remaining: **P3.2.0-I** 4.38 loader key validation;
 **P3.2.0-C** byte-array literals (21 decline rows); **P3.2.0-G** recursor admissibility + OfNat-instance
-resolution + the 31 false-reject renovation rules (and now also the helper-semantics question from §G);
+resolution + the 31 false-reject renovation rules (**legs 1+2 CLOSED by Part 444** — the four
+board-scored unsound accepts measured reject on bean AND mean, 4 pins flipped; only the renovation
+false-rejects remain) (and now also the helper-semantics question from §G);
 **P3.2.0-F** kernel evaluator redesign (environment/cache residency split at cslib scale; the
 heavy-export no-verdict lanes unchanged from Part 442).
 
@@ -16256,7 +16324,8 @@ split live there). Remaining: **P-441v CLOSED by Part 443** (prelude canonicalit
 pins flipped accept→reject),
 **P3.2.0-I** 4.38 loader key validation, P3.2.0-C byte-array literals (21 decline rows),
 P3.2.0-G recursor admissibility + OfNat-instance resolution + the 31 false-reject renovation
-rules.
+rules (**legs 1+2 CLOSED by Part 444**: recursor `k`/rules validation in both scanners, the
+OfNat-instance gate on the `String.ofList` fold; 4 pins flipped accept→reject).
 
 **Landed:** `main` = `2bf57584c1729d86cb740d3c85078d5854c5bfec` (jj `wqskqrtt`), parent
 `4c863bf14048` (Part 441), pushed to origin 2026-12-22; gate legs and their numbers are in
@@ -16386,7 +16455,9 @@ mutual}, perf/{magma-string-n4, magma-string-pair-n9, unit-like-eta-nested}); ga
 (bugs/string-fold-instance — OfNat instance must resolve before Nat/Char literal folding;
 corner-cases/{nested-arg-names-ctor, nested-arg-under-var-head, nested-duplicate-aux} (outcome
 `either`); renovation/bad/{016_SBoolRules — recursor reduction rules must not exist without
-hasLargeElim, 053_KRecNotK, 054_KRecK — recursor `k` field must equal the `isK` flag);
+hasLargeElim, 053_KRecNotK, 054_KRecK — recursor `k` field must equal the `isK` flag; these four
+board-scored rows CLOSED by Part 444 — recursor `k`/rules validation in both scanners plus the
+OfNat-instance gate on the `String.ofList` fold, all four measured reject on bean AND mean);
 gap-byteArrayVal 21 (byte-array literals unimplemented, scanner DECLINE — the only unimplemented
 expression key; P3.2.0-C); gap-perf 13 + gap-perf-vs-reject 5 (official verdicts inside board
 envelope, bean no-verdict; P3.2.0-F); official-no-verdict 1 (perf/discarded-argument-chain:

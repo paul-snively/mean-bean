@@ -1,0 +1,8 @@
+bean_string-fold-instance rc=1 wall=0s
+bean_016_SBoolRules rc=1 wall=0s
+bean_053_KRecNotK rc=1 wall=0s
+bean_054_KRecK rc=1 wall=0s
+mean_string-fold-instance rc=1 wall=0s
+mean_016_SBoolRules rc=1 wall=0s
+mean_053_KRecNotK rc=1 wall=0s
+mean_054_KRecK rc=1 wall=0s

@@ -151,6 +151,9 @@ module Scan (B : Kernel.BACKEND) = struct
     let tnames = List.map (fun t -> nm "name" t) types in
     let c3 c = (nm "name" c, Exprs.get sc.exprs (jnum (fld "type" c)) "expr", jnum (fld "numFields" c)) in
     List.iter (fun d -> if unsafe d "isUnsafe" then raise (Bad "unsafe declaration is rejected")) (types @ ctors @ recs);
+    (* P-444: declared feature flags keyed by type name id, for the recursor flag-consistency check
+       below (derive_inductive kernel-side validates each declared flag before use; mirrors bean). *)
+    let tflags = List.map2 (fun t id -> (id, flags5 t)) types tids in
     (* 4.36 (3.1.0) semantics: K privileges, index-awareness, FLAT layout all DERIVED kernel-side;
        3.2.0 export flags enter via flags5 and are validated before use (PLAN 441) *)
     let items =
@@ -184,6 +187,23 @@ module Scan (B : Kernel.BACKEND) = struct
                    && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub s 1 (String.length s - 1))) in
           if not (if nmot > 1 then ok_name else Name.equal name pfx) then
             raise (Bad "recursor with an unexpected name");
+          (* P3.2.0-G leg 1 (part 444; part 441 §Q; 4.38 Replay.lean:188-193): exported recursor `k`
+             flag == covered inductives' isK; computation `rules` require hasLargeElim. Vacuous for
+             3.1.0 exports (no flags, no `k` key). Mirrors bean_scanner.ml. *)
+          (match assoc "k" r with
+            | Some (`Bool true) | Some (`String "true") -> Some true
+            | Some (`Bool false) | Some (`String "false") -> Some false | _ -> None)
+          |> Option.iter (fun k -> List.iter (fun id -> match List.assoc id tflags with
+              | Some (_, ik, _, _, _) when ik <> k ->
+                  raise (Bad ("Invalid recursor " ^ name
+                  ^ ": the k flag differs from the inductive's declared isK"))
+              | _ -> ()) ids);
+          if (match assoc "rules" r with Some (`List xs) -> xs <> [] | _ -> false)
+          then List.iter (fun id -> match List.assoc id tflags with
+              | Some (_, _, _, _, le) when not le ->
+                  raise (Bad ("Invalid recursor " ^ name
+                  ^ ": computation rules require hasLargeElim"))
+              | _ -> ()) ids;
           let rules = if nmot <= 1 then [||] else Array.of_list (List.map (fun ru ->
               ( nm "ctor" ru, jnum (fld "nfields" ru)
               , Exprs.get sc.exprs (jnum (fld "rhs" ru)) "expr" )) (jarr (fld "rules" r))) in

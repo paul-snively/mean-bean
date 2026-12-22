@@ -69,7 +69,7 @@ bugs/rec-rule-ill-founded.ndjson	reject
 bugs/rec-rule-wrong-arg.ndjson	reject	
 bugs/str-lit-utf8.ndjson	accept	
 bugs/str-lit-utf8-bad.ndjson	reject	
-bugs/string-fold-instance.ndjson	accept	gap-false-accept(PLAN-441)
+bugs/string-fold-instance.ndjson	reject	ofnat-instance-resolves-before-literal-fold(P-444;official-measured-reject-2026-12-22)
 bugs/unit-rec-rule.ndjson	reject	
 corner-cases/let-value-type-mismatch.ndjson	reject	
 corner-cases/level-index-out-of-order.ndjson	reject	
@@ -179,7 +179,7 @@ renovation/bad/009_ImpFalseLarge.ndjson	reject
 renovation/bad/010_ImpAndProj.ndjson	reject	
 renovation/bad/012_PredMutB.ndjson	reject	
 renovation/bad/015_SBoolLargeRec.ndjson	reject	
-renovation/bad/016_SBoolRules.ndjson	accept	gap-false-accept(PLAN-441)
+renovation/bad/016_SBoolRules.ndjson	reject	recursor-rules-require-hasLargeElim(P-444;official-measured-reject-2026-12-22)
 renovation/bad/018_LOr.ndjson	reject	
 renovation/bad/023_LTrueNone.ndjson	reject	
 renovation/bad/025_LAndNoEta.ndjson	reject	
@@ -197,8 +197,8 @@ renovation/bad/049_KField.ndjson	reject
 renovation/bad/050_KIndexField.ndjson	reject	
 renovation/bad/051_KMutFirstB.ndjson	reject	
 renovation/bad/052_KMutSecondB.ndjson	reject	
-renovation/bad/053_KRecNotK.ndjson	accept	gap-false-accept(PLAN-441)
-renovation/bad/054_KRecK.ndjson	accept	gap-false-accept(PLAN-441)
+renovation/bad/053_KRecNotK.ndjson	reject	recursor-k-flag-must-match-declared-isK(P-444;official-measured-reject-2026-12-22)
+renovation/bad/054_KRecK.ndjson	reject	recursor-k-flag-must-match-declared-isK(P-444;official-measured-reject-2026-12-22)
 renovation/bad/058_pNoProjFst.ndjson	reject	
 renovation/bad/059_PTwoCtors.ndjson	reject	
 renovation/bad/060_PNoCtors.ndjson	reject	

@@ -255,6 +255,10 @@ module Scan (B : Kernel.BACKEND) = struct
     let tids = List.map (fun t -> jnum (fld "name" t)) types in
     let tnames = List.map (fun t -> nm "name" t) types in
     List.iter (fun d -> if unsafe d "isUnsafe" then raise (Bad "unsafe declaration is rejected")) (types @ ctors @ recs);
+    (* P-444: the declared feature flags keyed by type name id, for the recursor flag-consistency
+       check below (derive_inductive kernel-side validates each declared flag against Lean's
+       admissibility rules before the kernel uses it). *)
+    let tflags = List.map2 (fun t id -> (id, flags5 t)) types tids in
     (* 4.36 (3.1.0) semantics: K privileges, index-awareness and the FLAT (flattened multi-motive)
        layout are all DERIVED by the kernel. 3.2.0 export feature flags enter through flags5 below and
        are validated before use (kernel derive_inductive; PLAN 441). *)
@@ -295,6 +299,24 @@ module Scan (B : Kernel.BACKEND) = struct
                    && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub s 1 (String.length s - 1))) in
           if not (if nmot > 1 then ok_name else Name.equal name pfx) then
             raise (Bad "recursor with an unexpected name");
+          (* P3.2.0-G leg 1 (part 444; adjudicated part 441 §Q; 4.38 Replay.lean:188-193 — the stored
+             recursor must equal the one the kernel generates from the validated inductive): the exported
+             `k` flag equals the covered inductives' isK, and computation `rules` are admissible only with
+             hasLargeElim. Fixtures renovation/bad/{016_SBoolRules, 053_KRecNotK, 054_KRecK}, official
+             "Invalid recursor ..." rc=1. 3.1.0 exports declare neither flags nor a `k` key: vacuous. *)
+          (match assoc "k" r with
+            | Some (Jstr "true") -> Some true | Some (Jstr "false") -> Some false | _ -> None)
+          |> Option.iter (fun k -> List.iter (fun id -> match List.assoc id tflags with
+              | Some (_, ik, _, _, _) when ik <> k ->
+                  raise (Bad ("Invalid recursor " ^ name
+                  ^ ": the k flag differs from the inductive's declared isK"))
+              | _ -> ()) ids);
+          if (match assoc "rules" r with Some (Jarr xs) -> xs <> [] | _ -> false)
+          then List.iter (fun id -> match List.assoc id tflags with
+              | Some (_, _, _, _, le) when not le ->
+                  raise (Bad ("Invalid recursor " ^ name
+                  ^ ": computation rules require hasLargeElim"))
+              | _ -> ()) ids;
           (* flat exports carry computation rules (ctor, field count, closed RHS);
              the kernel type-checks each one, never trusts it *)
           let rules = if nmot <= 1 then [||] else Array.of_list (List.map (fun ru ->

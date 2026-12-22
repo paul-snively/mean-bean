@@ -738,8 +738,11 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
             else raise (TypeError ("non-canonical prelude: " ^ n ^ " is not the canonical prelude declaration"))
           end
         | _ -> begin if B.str_oflist n && List.length elims = 1 && all_args elims && oflist_canonical env n
-            then (match B.str_fold n [whnf env (unarg (List.hd elims))] with
-              | Some e -> step_head env e [] | None -> const_head env src carried n ls head elims)
+            then (let a = whnf env (unarg (List.hd elims)) in
+                  if oflist_chars_canonical env a then
+                    match B.str_fold n [a] with
+                    | Some e -> step_head env e [] | None -> const_head env src carried n ls head elims
+                  else const_head env src carried n ls head elims)
             else const_head env src carried n ls head elims end
       end | B.Other o -> (match B.expand_other o with Some e' -> step_head env e' elims | None -> stuck src carried head elims)
       | B.BVar k -> (match zeta_bvar !ambient_ctx k with Some v -> step_head env v elims | None -> stuck src carried head elims)
@@ -760,6 +763,33 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                     | _ -> false end
                 | SProj _ -> false) args
           | _ -> false end | _ -> false
+  (* P3.2.0-G leg 2 (part 441 §Q: `bugs/string-fold-instance`): the str fold reads the char value from
+     the OfNat INDEX argument, but Lean resolves the instance — `OfNat.ofNat Nat lit inst` δ-reduces to
+     `inst.0@OfNat` and THAT value is the character (the fixture's `seven = OfNat.mk Nat 65 (lit 7)` has
+     value 7; official rejects with a literal read of 65). Gate: every Char element the fold would read
+     must resolve, under the export's env, to the same Nat literal the fold reads — a contradicting
+     instance loses the shortcut and the export's own bodies decide (mirrors str_fold's cons/nil spine:
+     3-arg List.cons chains ending in List.nil; elements Char.ofNat lit or Char.ofNat (OfNat.ofNat Nat
+     lit inst)). *)
+  and oflist_chars_canonical env e =
+    let cname n x = match B.view x with B.Const (m, _) -> Name.equal m n | _ -> false in
+    let lit_node x = match B.view x with B.Other o -> Some o | _ -> None in
+    let el_char x = match peel x with
+      | h, [SArg a] when cname "Char.ofNat" h -> begin
+          match lit_node a with
+          | Some _ -> true
+          | None -> begin match peel a with
+              | h3, [SArg t; SArg lit; SArg _inst] when cname "OfNat.ofNat" h3 && cname "Nat" t ->
+                  (match lit_node lit with
+                    | Some o_lit -> (match B.view (whnf env a) with
+                        B.Other o_res -> B.def_eq_other o_lit o_res | _ -> false)
+                    | None -> false)
+              | _ -> false end end
+      | _ -> false in
+    let rec spine x = match peel x with
+      | h, [SArg _ty; SArg hd; SArg tl] when cname "List.cons" h -> el_char hd && spine tl
+      | h, _ -> cname "List.nil" h
+    in spine e
   (* ---- P-441v PRELUDE CANONICALITY GATE (owner ruling 2026-12-22, PLAN part 441 §V(e)).
      bean's built-in literal machinery assumes the export's prelude IS the canonical one: the
      name-keyed Nat arithmetic fold (Lean 4.38 whnf runs reduce_nat BEFORE delta) and the Nat/String
