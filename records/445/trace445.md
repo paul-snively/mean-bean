@@ -98,4 +98,5 @@ byte-array declines, 18 perf no-verdicts, 2 blessed no-verdicts; gap-false-accep
 Board-scoring join unchanged (either-rows excluded). Next roadmap item: P3.2.0-G renovation leg
 (31 false rejects).
 
-**Landed:** (filled by record fixup)
+**Landed:** code+records commit `34b28d767ee71281e5ee8225a2faeabbceeaee0d` (jj `lwkmnqqr`), parent
+`296e01d4aca7` (Part 444 record fixup); pushed to origin 2026-12-22 with this fixup on top.

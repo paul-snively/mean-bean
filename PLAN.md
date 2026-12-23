@@ -16107,7 +16107,9 @@ owner-gated (P-441v precondition satisfied; the acceptance-expectation gap is th
 class). Honest gaps recorded in `records/445/census445.md`: mutual-block sibling-ctor references in
 ctor types are not yet caught (no board fixture has that shape).
 
-**Landed:** (filled by record fixup below)
+**Landed:** `main` = `34b28d767ee71281e5ee8225a2faeabbceeaee0d` (jj `lwkmnqqr`), parent
+`296e01d4aca7` (Part 444 record fixup); the record fixup carrying this hash is pushed on top,
+2026-12-22.
 
 ### Part 444 — **P3.2.0-G LEGS 1+2 LANDED: THE FOUR BOARD-SCORED UNSOUND ACCEPTS BECOME MEASURED REJECTS; bean EXACT 405/480** (2026-12-22)
 
