@@ -111,6 +111,8 @@ Bugs found and fixed during the port:
 
 ## 6. Gates
 
+Landed: main = 59bab049e1cfdc432d7d260b6eabd73b72c48951 (jj lunpsztr), pushed 2026-12-23.
+
 - Corpcheck (final binary, run 2): `corpcheck: all 529 pinned fixtures match`, rc=0
   (`/tmp/opencode/corpcheck446_run2.log`). (Run 1 on an intermediate pre-linearization build
   showed 2 failures — magma-string timeouts from the quadratic `collect` machinery; superseded.)

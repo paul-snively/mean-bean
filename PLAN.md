@@ -16107,7 +16107,9 @@ Honest gaps recorded in `records/446/census446.md`: canonical path ordering ride
 `Name.compare` order (verdict-safe under it, unpoliced pathologically); 4.38 level-mvar branches
 are dead code in bean (no level mvars in exports) and were not ported.
 
-**Landed:** pending push this part; record `records/446/`.
+**Landed:** `main` = `59bab049e1cfdc432d7d260b6eabd73b72c48951` (jj `lunpsztr`), parent
+`a1fb485757be` (Part 445 record fixup), pushed 2026-12-23; the record fixup carrying this hash
+is pushed on top.
 
 ### Part 445 — **P3.2.0-G LEG 3 LANDED: THE THREE CORNER-CASE FALSE ACCEPTS BECOME MEASURED REJECTS; bean EXACT 408/480** (2026-12-22)
 
