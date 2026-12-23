@@ -1,0 +1,14 @@
+  kernel/kernel.ml             raw 1823  code 1288
+kernel: raw 1823 code 1288
+
+  bean/bean_backend.ml         raw  397  code  293
+  bean/bean_scanner.ml         raw  363  code  266
+  bean/bean.ml                 raw   28  code   20
+bean tier: raw 788 code 579
+
+  mean/mean_backend.ml         raw  293  code  205
+  mean/mean.ml                 raw   72  code   53
+  mean/mean_scanner.ml         raw  408  code  329
+  mean/mean_shared.ml          raw  148  code  124
+mean tier: raw 921 code 711
+

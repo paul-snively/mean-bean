@@ -380,7 +380,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     let equal (g, i, j, cx, x, a, b) (h, k, l, cy, y, c, d) =
       g = h && i = k && j = l && cx = cy && (x == y || ctx_equal x y) && same a c && same b d
     let hash (g, i, j, cx, _, _, _) = ((g * 1000003) lxor (i * 49157) lxor (j * 7919) lxor cx) land max_int end module PM = Map.Make (Int)
-  let wmap = ref PM.empty and cmap = ref PM.empty and dmap = ref PM.empty and fmap = ref PM.empty
+  let wmap = ref PM.empty and cmap = ref PM.empty and dmap = ref PM.empty and fmap = ref PM.empty and ulmap = ref PM.empty and ulmap_n = ref 0
   let wmap_n = ref 0 and cmap_n = ref 0 and dmap_n = ref 0 and fmap_n = ref 0
   let peel_n = ref 0
   let infer_p = ref PM.empty and infer_n = ref 0
@@ -453,6 +453,12 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   let failed_before a b = let k = dq_key a b in
     (try ignore (pm_find fmap (DK.hash k) DK.equal k); true with Not_found -> false)
   let cache_failure a b = let k = dq_key a b in pm_add fmap fmap_n memo_cap (DK.hash k) k ()
+  (* Lean m_unit_like (type_checker.h:43-45: is_unit_like memoizes BOTH signs). The unit-like test recurses
+     through shared field subterms and Lean re-answers it after every failing is_def_eq, so an unmemoized
+     port re-walks the same types exponentially (measured: one unit-like query = 12,582,911 core walks,
+     37.7M whnf steps, 17 s, where the pinned official decides the fixture in <1 s). Key shape is WK's:
+     (env-gen, ambient ctx, term) — Env.add is the only env mutation and it bumps the generation. *)
+  let memo_unit_like f t = let k = if B.node_closed t then (!memo_gen, 0, [], t) else (!memo_gen, ctx_hash !ambient_ctx, !ambient_ctx, t) in match pm_find ulmap (WK.hash k) WK.equal k with r -> r | exception Not_found -> let r = f t in pm_add ulmap ulmap_n memo_cap (WK.hash k) k r; r
 
   (* ---- declarations & environment ---- *)
   module Decl = struct type ctor = { ctor_name : name; ctor_type : B.expr; n_fields : int }
@@ -1181,10 +1187,8 @@ loop
           (* Lean order at the stuck pair: congruence first; failure is not yet non-defeq — try
              structure-eta, then unit-like (is_def_eq_core 1305-1330). Proof irrelevance is not a
              fallback in Lean: it decided the pair already at the entry. *)
-          let fallback () =
-            if eta_struct env l r || eta_struct env r l || unit_like env l r
-            then loop rest
-            else raise NotDefEq in if head_eq h1 h2 then
+          let fallback () = if eta_rec env l r || eta_rec env r l || eta_struct env l r || eta_struct env r l
+            || unit_like env l r then loop rest else raise NotDefEq in if head_eq h1 h2 then
             (try loop (zip_elims s1 s2 @ rest)
              with NotDefEq -> fallback ()) else if all_args s1 && all_args s2
                && (match (B.view h1, B.view h2) with B.Other _, B.Other _ -> false | _ -> true) then begin
@@ -1194,41 +1198,54 @@ loop
               (B.offset (B.view h1) (List.map unarg s1), B.offset (B.view h2) (List.map unarg s2)) with
             | (B.O_zero, B.O_zero) -> loop rest
             | (B.O_pred a, B.O_pred b) -> loop ((a, b) :: rest) | _ -> fallback () end else fallback ()
+    and fill_tel env ty k acc = if k = 0 then List.rev acc else let _, d, c = as_pi env ty in let x = mk_fvar (fresh_id ()) "e@" d in fill_tel env (whnf env (subst_bvar0 c x)) (k - 1) (x :: acc)
+    and eta_rec env t s =
+      (* Lean eta_expand_iota_reduce_recursor (4.38 type_checker.cpp:876-902, issue 12520): a PARTIAL
+         application of a recursor over a K-target or has_eta structure — fill the telescope slots the major
+         needs with fresh fvars, iota-reduce the completed application, and compare `t` applied to those SAME
+         fresh vars with the reduct (the eta step: Lean opens the re-lambda'd reduct with the fresh vars, so
+         applying both sides to identical fvars is the same comparison). Arity = the slot count bean's own iota
+         paths consume (iota_rec: params+1+nctors+indices; flat_iota: params+motives+minors), i.e. Lean's
+         major_idx (rec_val.nparams+nmotives+nminors+nindices): a full or over-applied rec is not a candidate. *)
+      let h, es = peel s in match (B.view h, all_args es) with
+      | (B.Const (n, _), true) -> begin match Env.lookup env n with Some (Decl.Recursor r) -> begin match Env.lookup env r.ind with
+          | Some (Decl.Inductive { n_params = np; n_indices = ni; ctors; is_k_target; has_eta; _ }) when is_k_target || has_eta ->
+            let k = (if r.n_motives > 1 then r.n_params + r.n_motives + r.n_minors else np + 1 + Array.length ctors + ni) + 1 - List.length es in
+            if k < 1 then false else ( try let fs = fill_tel env (whnf env (infer env true !ambient_ctx s)) k [] in is_def_eq env (mk_apps t fs) (whnf env (mk_apps s fs)) with TypeError _ -> false)
+          | _ -> false end | _ -> false end | _ -> false
     and eta_struct env l r =
       (* Lean try_eta_struct_core: r fully applied `mk params fields` over an eta-eligible inductive —
          3.1.0: derived structure (1 ctor, 0 indices, non-recursive); 3.2.0: the declared has_eta flag
          (4.38 type_checker.cpp:926) (PLAN 441); types defeq and each field arg defeq to proj_i(l) *)
-      let rh, rel = peel r in if not (all_args rel) then false
-      else match B.view rh with
-        | B.Const (c, _) -> begin match Env.lookup env c with
-            | Some (Decl.Constructor { ind; _ }) -> begin match Env.lookup env ind with
-                | Some (Decl.Inductive { n_params = np; ctors; has_eta; _ }) ->
-                  if not (Array.length ctors = 1 && has_eta) then false
-                  else let nf = ctors.(0).n_fields in
-                  if List.length rel <> np + nf then false
-                  else ( try
-                      let tl = infer env true !ambient_ctx l in
-                      let tr = infer env true !ambient_ctx r in
-                      is_def_eq env tl tr
-                      && List.for_all2 (fun i a -> is_def_eq env (B.mk_proj ind i l) a)
-                           (List.init nf Fun.id) (List.map unarg (drop_n np rel))
-                    with TypeError _ -> false)
-              | _ -> false
-              end
-              | _ -> false
-          end
-          | _ -> false
+      let rh, rel = peel r in if not (all_args rel) then false else match B.view rh with
+      | B.Const (c, _) -> begin match Env.lookup env c with Some (Decl.Constructor { ind; _ }) -> begin match Env.lookup env ind with
+          | Some (Decl.Inductive { n_params = np; ctors; has_eta; _ }) when Array.length ctors = 1 && has_eta ->
+            let nf = ctors.(0).n_fields in let npf = np + nf in let na = List.length rel in
+            if na > npf then false else ( try let tl = infer env true !ambient_ctx l in let tr = infer env true !ambient_ctx r in
+              let fs = fill_tel env tr (npf - na) [] in let l' = mk_apps l fs in
+              is_def_eq env tl tr && List.for_all2 (fun i a -> is_def_eq env (B.mk_proj ind i l') a) (List.init nf Fun.id) (List.map unarg (drop_n np (rel @ List.map (fun x -> SArg x) fs))) with TypeError _ -> false)
+          | _ -> false end | _ -> false end | _ -> false
     and unit_like env l r =
-      (* Lean is_def_eq_unit_like: l's type whnf's to an eta-eligible inductive whose sole ctor has no
-         fields (3.1.0 derived structure; 3.2.0 has_eta — 4.38 type_checker.cpp:1213) — any two
-         inhabitants are defeq *)
-      try match B.view (fst (peel (whnf env (infer env true !ambient_ctx l)))) with
-        | B.Const (n, _) -> begin match Env.lookup env n with
-            | Some (Decl.Inductive { ctors; has_eta; _ })
-                when has_eta && ctors.(0).n_fields = 0 ->
-                is_def_eq env (whnf env (infer env true !ambient_ctx l)) (infer env true !ambient_ctx r) | _ -> false
-          end | _ -> false
-      with TypeError _ -> false
+      (* Lean is_def_eq_unit_like (4.38 type_checker.cpp:1239): l's WHNFED TYPE is unit-like and
+         l r have defeq types — any two inhabitants of a unit-like type are defeq. *)
+      try let tl = whnf env (infer env true !ambient_ctx l) in unit_like_core env tl && is_def_eq env tl (infer env true !ambient_ctx r) with TypeError _ -> false
+    and unit_like_core env t = memo_unit_like (fun t ->
+      (* Lean is_unit_like_core (4.38 type_checker.cpp:1195): whnf t; peel arrow binders (each
+         instantiated with a fresh fvar, whnf'd); the final codomain must be a has_eta structure
+         constant (tc:1213) applied to a spine; its ctor type instantiated at the spine levels and
+         params (telescope stripped by SPINE LENGTH, tc:1220); every instantiated field domain must
+         be Prop or unit-like (fields opened with fresh fvars, tc:1224-1231). The 4.36-era
+         zero-field case is the vacuous one; recursion descends through field subterms. *)
+      let rec arrows ty = match B.view ty with | B.Pi (_, d, cod) -> arrows (whnf env (subst_bvar0 cod (mk_fvar (fresh_id ()) "u@" d))) | _ -> ty in
+      let h, es = peel (arrows (whnf env t)) in match (B.view h, all_args es) with
+      | (B.Const (n, ls), true) -> begin match Env.lookup env n with Some (Decl.Inductive { ctors; has_eta = true; _ }) ->
+          begin match Env.lookup env ctors.(0).ctor_name with Some (Decl.Constructor { levels; ty = cty; _ }) ->
+            begin match instantiate_levels cty levels ls with | None -> false | Some r0 ->
+              let args = List.map unarg es in let np = List.length args in
+              let rec walk i r = match B.view r with | B.Pi (_, d, cod) -> if i < np then walk (i + 1) (subst_bvar0 cod (List.nth args i))
+                else if is_prop env !ambient_ctx d || unit_like_core env d then walk (i + 1) (whnf env (subst_bvar0 cod (mk_fvar (fresh_id ()) "u@" d))) else false
+                | _ -> true in (try walk 0 r0 with TypeError _ -> false) end
+              | _ -> false end | _ -> false end | _ -> false) t
     and head_eq h1 h2 = match (B.view h1, B.view h2) with
       | B.BVar i, B.BVar j -> i = j | B.FVar (i, _, _), B.FVar (j, _, _) -> i = j
       | B.Sort l1, B.Sort l2 -> level_eq l1 l2

@@ -516,12 +516,15 @@ pinned official measures an accept are the blessed divergence class under this r
 CI records official as declining the class without running it, and all 26 declare outcome=reject); 21
 pins flipped accept→reject — the 20 blessed rows plus `nat-add-lie-accepted`, whose fold-leniency
 accept gap closed; the 401/480 differential census above is the part 441 snapshot, the current ledger is
-part 443 §H, advanced by parts 444, 445 and 446: bean exact **419/480** (mean 419/480) — the four board-scored
+part 443 §H, advanced by parts 444, 445, 446 and 447: bean exact **427/480** (mean 427/480) — the four board-scored
 unsound accepts are measured rejects (P3.2.0-G legs 1+2), the three corner-case false accepts are
-measured rejects (leg 3: nested-flattening laws), and the level-`imax` false-reject class (11 rows,
+measured rejects (leg 3: nested-flattening laws), the level-`imax` false-reject class (11 rows,
 renovation/good 109–116/123–125) is closed by the 4.38 level decision port (leg 4: `src/Lean/Level.lean`
 normalize + Géran Canonical form; mean's historical −1 row `perf/magma-list-deep-n21` also closes),
-leaving 61 divergences (20 false rejects,
+and the unitLike+eta false-reject class (8 rows, renovation/good 128–131/136–138 +
+`perf/unit-like-eta-nested`) is closed by the 4.38 defeq-rule port (`is_unit_like_core`,
+partial-ctor `try_eta_struct`, `eta_expand_iota_reduce_recursor`, `m_unit_like` memo; leg 5),
+leaving 53 divergences (12 false rejects,
 21 byte-array declines, 18 perf no-verdicts, 2 blessed
 no-verdict rows). Manifests carry NO `declines`: bean/mean run every fixture and
 the recorded gaps score honestly (owner ruling, same question). Arena resubmission NOT submitted
@@ -16033,6 +16036,63 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   worker pool per core; a 62 GB box with 7 GB available is the true wall). Retry `conleche2.sh` queued
   behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
   12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
+
+### Part 447 — **P3.2.0-G LEG 5 LANDED: THE 4.38 defeq RULES CLOSE THE unitLike+eta FALSE REJECTS; bean EXACT 427/480** (2026-12-23)
+
+* **Scope**: the 8 remaining unitLike/eta rows of the 441 gap list — renovation/good
+  128–131 (`unitLikePi/Struct/ProofField/Nested`), 136–138 (`etaCtor/etaRecStruct/etaRuleK`),
+  `perf/unit-like-eta-nested`. Ground truth measured first with the pinned toolchain
+  (`records/447/batt_gt447.conf` → `captures/official447.log`): all 9 rows (targets + control
+  `perf/unit-like-eta-fail`) **rc=0** under `leanchecker` 4.38.0-rc1.
+* **Port (kernel/kernel.ml only, shared functor)**: `unit_like_core` = full 4.38
+  `is_unit_like_core` (type_checker.cpp:1195-1233: arrow peel with fresh fvars; codomain must be a
+  has_eta Const at a spine; ctor telescope stripped by SPINE LENGTH; every field domain Prop or
+  unit-like recursively), replacing the 4.36-era `Unit`-named shortcut; `unit_like` =
+  `is_def_eq_unit_like`@1239; `eta_rec` = `eta_expand_iota_reduce_recursor`@876-902 (issue 12520)
+  hooked into the defeq fallback before eta-struct, arity by Lean's `major_idx` rule;
+  `eta_struct` extended with the 4.38 partial-ctor padding (try_eta_struct_core:933-943); shared
+  `fill_tel` telescope opener. Fallback order: eta_rec (both orientations) → eta_struct (both) →
+  unit_like. Raw diff +52/−35; LOC net **0** (kernel 1288, same as Part 446's landed figure).
+* **The mean-sweep finding**: sweep run 1 (pre-pin-flip era binary) showed 528/529 pins with one
+  divergence — `unit-like-eta-nested` mean timeout 30 s / 1.04 GB where bean took 18 s and the
+  official <1 s. An instrumented scratch kernel localized it: ONE unit-like query = 12,582,911
+  `unit_like_core` walks / 37.7M whnf — the port had omitted Lean's `m_unit_like` memo
+  (type_checker.h:43-45, memoizes both signs). Fix: `memo_unit_like` (PM table keyed
+  (env-gen, ctx, term), self-clearing at `memo_cap`). Post-fix: bean 18 s → 0.01 s, mean timeout →
+  0.01 s. This is the first false reject the MEAN sweep itself caught.
+* **Pins**: 8 rows flip `reject gap-false-reject(PLAN-441)` → `accept` with closure tags
+  `unit-like-438(P-447;…)` / `eta-438(P-447;…)`; 12 `gap-false-reject` rows remain. corpcheck run 1
+  (pre-flip): exactly 8 mismatches — precisely the 8 targets. Run 2 (flipped pins): 529/529. Run 3
+  (final memo-fixed binary): 529/529 (`records/447/captures/corpcheck447_run{2,3}.log`; run 1's
+  scratch log lost to a tmp-wipe). Mean sweep run 2: **529 fixtures, 0 divergences**
+  (`captures/meansweep447_run2.log`). bean battery: 9 targets rc=0 + 12 reject controls rc=1 + 7
+  eta/K accept controls rc=0 (`captures/bean447.log`) — no false accepts.
+* **Gates**: locgate GREEN — bean tier 579/760, kernel **1288**/1550, bean footprint 1867/2000,
+  mean footprint **1999**/2000 (per-file census `captures/loc447.txt`); runtest 65/65; purity
+  306 → 308 occurrences (+2: the `ulmap`/`ulmap_n` refs), report mode; ocamlopt GREEN. Solo perf at
+  Part 446 levels on both sides: bean grind-ring-5 32.36 s / beta-ladder 7.01 s / magma-string-n4
+  10.74 s reject / magma-string-pair-n9 10.97 s reject; mean grind 43.18 s / beta-ladder 10.59 s —
+  no regression. Census: bean exact **427/480**, mean **427/480**; divergences 61 → 53 (12 false
+  rejects, 21 byte-array declines, 18 perf no-verdicts, 2 blessed).
+* **Record corrections found while investigating mean LOC (recorded here, NO code change)**:
+  (i) `mean/dune` declares `domainslib` but mean's audited code contains **zero** `Domainslib`
+  occurrences — the declared TCB is phantom; the actual concurrency is raw `Domain.spawn`/
+  `Domain.join` + `Mutex`/`Condition` in `mean_shared.ml` (31 lock/wait lines; the purity gate
+  header bans exactly these). (ii) PLAN's "K≤4 workers pre-instantiated, `-K` opt-in" (line
+  ~14952) is stale: `git log -G 'let k = '` returns exactly ONE commit (`2e4600e`, Integration B1,
+  landed the scheduler ALREADY at `k = 1`); the budgeted `-K` opt-in (3100) was PARKED (3164);
+  `mean.ml` takes no flag or env — k is fixed at 1. (iii) `probe-drafts/meanpure.patch` (the Q8
+  deletion increment, sha256-pinned in PLAN ~6228) is no longer in the tree — re-derive from the
+  pinned hashes if the deletion fallback is chosen. NEXT (Part 448, queued for the owner's word):
+  **mean concurrency conformance** = pre-registered "change 3" — Domainslib Pool + opt-in `-K` in
+  the owner's push shape (waves over ready declarations; no `Mutex`/`Condition`, no awaits),
+  measured precedent: rb 2.08× at K=4, probe C v2 `-K 1/2` full-corpus parity; K-ladder gate leg
+  (line-exact mean verdicts at each K) added with it; the audit leg must count `Domainslib.`
+  occurrences (PLAN 5801-5817) before that clause is enforceable. Q8 "deletion" is the fallback
+  route, measured 193/193 at its era.
+* **Landed**: this change = kernel/kernel.ml (+52/−35 raw), tests/corpora/expected.tsv (8 pins),
+  records/447/ (batt_gt447, batt447, captures/, tools/loc447.ml, trace447.md, census447.md).
+  Landed hashes filled by the record fixup.
 
 ### Part 446 — **P3.2.0-G LEG 4 LANDED: THE 4.38 LEVEL DECISION PORT CLOSES THE 11 `imax` FALSE REJECTS; bean EXACT 419/480** (2026-12-23)
 

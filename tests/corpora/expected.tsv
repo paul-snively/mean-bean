@@ -169,7 +169,7 @@ perf/unfold-before-literal.ndjson	timeout	gap-perf(P3.2.0-F)
 perf/unfold-before-literal-bad.ndjson	timeout	gap-perf-vs-reject(P3.2.0-F)
 perf/unfold-before-literal-fallback.ndjson	timeout	gap-perf(P3.2.0-F)
 perf/unit-like-eta-fail.ndjson	accept	
-perf/unit-like-eta-nested.ndjson	reject	gap-false-reject(PLAN-441)
+perf/unit-like-eta-nested.ndjson	accept	unit-like-438(P-447;official-measured-accept-2026-12-23)
 perf/unroll-versus-evaluate.ndjson	accept	
 renovation/bad/003_PredExists.ndjson	reject	
 renovation/bad/005_PredAnySort.ndjson	reject	
@@ -317,14 +317,14 @@ renovation/good/116_levelImaxLeMax.ndjson	accept	level-normalization-438-canonic
 renovation/good/123_levelImaxSuccSelfMaxOne.ndjson	accept	level-normalization-438-canonical(P-446;official-measured-accept-2026-12-23)
 renovation/good/124_levelBasPair.ndjson	accept	level-normalization-438-canonical(P-446;official-measured-accept-2026-12-23)
 renovation/good/125_levelBasPairLe.ndjson	accept	level-normalization-438-canonical(P-446;official-measured-accept-2026-12-23)
-renovation/good/128_unitLikePi.ndjson	reject	gap-false-reject(PLAN-441)
-renovation/good/129_unitLikeStruct.ndjson	reject	gap-false-reject(PLAN-441)
-renovation/good/130_unitLikeProofField.ndjson	reject	gap-false-reject(PLAN-441)
-renovation/good/131_unitLikeNested.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/128_unitLikePi.ndjson	accept	unit-like-438(P-447;official-measured-accept-2026-12-23)
+renovation/good/129_unitLikeStruct.ndjson	accept	unit-like-438(P-447;official-measured-accept-2026-12-23)
+renovation/good/130_unitLikeProofField.ndjson	accept	unit-like-438(P-447;official-measured-accept-2026-12-23)
+renovation/good/131_unitLikeNested.ndjson	accept	unit-like-438(P-447;official-measured-accept-2026-12-23)
 renovation/good/134_UnitFieldNoEta.ndjson	accept	
-renovation/good/136_etaCtor.ndjson	reject	gap-false-reject(PLAN-441)
-renovation/good/137_etaRecStruct.ndjson	reject	gap-false-reject(PLAN-441)
-renovation/good/138_etaRuleK.ndjson	reject	gap-false-reject(PLAN-441)
+renovation/good/136_etaCtor.ndjson	accept	eta-438(P-447;official-measured-accept-2026-12-23)
+renovation/good/137_etaRecStruct.ndjson	accept	eta-438(P-447;official-measured-accept-2026-12-23)
+renovation/good/138_etaRuleK.ndjson	accept	eta-438(P-447;official-measured-accept-2026-12-23)
 renovation/good/139_CtorNoEtaT.ndjson	accept	
 renovation/good/142_quotOfPropIsType.ndjson	accept	
 renovation/good/146_quotLiftMk.ndjson	accept	
