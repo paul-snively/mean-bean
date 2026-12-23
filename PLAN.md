@@ -16089,8 +16089,8 @@ REJECTS (renovation rules: level-`imax` canonicalization, eta/mutual-nested). Re
 redesign. Arena resubmission remains owner-gated (P-441v precondition satisfied; the
 acceptance-expectation gap is now the false-reject class).
 
-**Landed:** pending fill-in (jj describe → new → bookmark set main → git push; hash recorded in
-`records/444/trace444.md` §9 and this line).
+**Landed:** `main` = `2c0a4fe0a8dc99f8f6d7c413679dac59ed3ba65b` (jj `ywptvtvt`), parent
+`7f13ceb26241` (Part 443 record fixup), pushed to origin 2026-12-22.
 
 ### Part 443 — **P-441v LANDED: PRELUDE CANONICALITY GUARD; ALL 26 `bad-prelude/*` REJECT; 21 PINS FLIP; THE SOUNDNESS SIDE CLOSED BY MEASUREMENT** (2026-12-22)
 
