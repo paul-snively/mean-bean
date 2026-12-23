@@ -1,0 +1,9 @@
+Fetch pinned fixtures	2026-12-23T21:06:09.5453007Z fixtures: tests/corpora/arena missing; downloading pinned transport asset arena-270bb12.tar.zst
+Fetch pinned fixtures	2026-12-23T21:06:10.3868417Z fixtures: tests/corpora/arena verified against ledger (480 ndjson files)
+Test (unit + property + differential)	2026-12-23T21:07:23.8470773Z [32mTest Successful[0m in 2.565s. 7 tests run.
+Test (unit + property + differential)	2026-12-23T21:07:29.0395041Z [32mTest Successful[0m in 7.733s. 21 tests run.
+Test (unit + property + differential)	2026-12-23T21:07:29.9751853Z [32mTest Successful[0m in 6.871s. 21 tests run.
+Test (unit + property + differential)	2026-12-23T21:07:57.4290305Z [32mTest Successful[0m in 36.169s. 16 tests run.
+Gate — pinned Arena corpus verdicts (bean ⇄ expected.tsv)	2026-12-23T21:22:35.5964415Z corpcheck: perf/discarded-argument-match.ndjson got=accept 6.17s peak=37324kB
+Gate — pinned Arena corpus verdicts (bean ⇄ expected.tsv)	2026-12-23T21:22:35.5967237Z corpcheck: all 529 pinned fixtures match
+Firewall — LOC budget (locgate binary; code-only metric, raw reported)	2026-12-23T21:22:36.4755179Z locgate: GREEN (metric: code-only per owner ruling 2026-12-10; raw reported only)

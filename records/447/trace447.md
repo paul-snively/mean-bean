@@ -132,4 +132,8 @@ the new rules sit in dense lines within kernel.ml's existing ≤416-char style.
 `main` = `b441c0e70055…` (jj `b441c0e7`, git hash as pushed 2026-12-23): kernel/kernel.ml
 (+52/−35 raw), tests/corpora/expected.tsv (8 pin flips), records/447/ (this trace, census447,
 batt447/batt_gt447 confs, captures/, tools/loc447.ml), PLAN Part 447 section + header ledger row
-(419 → 427/480). Record fixup on top fills this hash.
+(419 → 427/480). Record fixup on top fills this hash. CI on the two 447 pushes (51434461241,
+51434302873) was red at the "Fetch pinned fixtures" infra leg — a corpus-transport defect
+predating 447 (red on every push since Part 441), never a verdict failure; fixed same-day by
+Part 448, after which CI 51437819889 ran every leg green, including corpcheck 529/529 on CI
+hardware.

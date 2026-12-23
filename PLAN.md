@@ -16062,12 +16062,16 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   asset is transport only, not a new source of truth.
 * **Verification**: scratch materialization test (repo skeleton without `arena/`): download →
   asset sha256 OK → **480/480 ndjson ledger-verified**, rc=0, tree 105 MB — byte-identical
-  restore. Idempotent fast path on the real tree rc=0. CI legs on the landing push: watch +
-  capture green (`records/448/captures/`), first green CI since 2026-12-16. Stale cache entry
-  left in place (different key; unreferenced); first green run's post-step seeds the current-key
-  cache for subsequent runs.
+  restore; idempotent fast path rc=0 (`records/448/captures/fetch448_scratch.log`). CI run
+  **51437819889** (head `832af7bf`): **GREEN, 17m40s** — the fixture leg downloaded the asset,
+  ledger-verified 480 files, then every previously-skipped leg ran and passed: runtest (7+21+21+16),
+  **corpcheck all 529 pinned fixtures match on CI hardware**, ocamlopt, locgate GREEN
+  (`records/448/captures/ci448_view.log`, `ci448_steps.log`). First green CI since `e538e12af9`
+  (2026-12-16). Stale cache entry left in place (different key; unreferenced); this run's
+  post-step seeds the current-key cache for subsequent runs.
 * **Landed**: scripts/fetch-fixtures.sh (ledger-mode asset fallback), fixtures.lock (asset_url +
-  asset_sha256 fields), records/448/. Landed hash and CI run id filled by the record fixup.
+  asset_sha256 fields), records/448/. Landed **`832af7bf`** on `main` (git `832af7bf1321…`,
+  pushed 2026-12-23; CI 51437819889 GREEN); this record fixup fills the hash.
   NEXT stays: Part 449 = mean concurrency conformance (Domainslib
   Pool + opt-in `-K`, owner's push shape; corrections recorded in Part 447), then the 12
   remaining false-reject rows.
@@ -16118,7 +16122,8 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   landed the scheduler ALREADY at `k = 1`); the budgeted `-K` opt-in (3100) was PARKED (3164);
   `mean.ml` takes no flag or env — k is fixed at 1. (iii) `probe-drafts/meanpure.patch` (the Q8
   deletion increment, sha256-pinned in PLAN ~6228) is no longer in the tree — re-derive from the
-  pinned hashes if the deletion fallback is chosen. NEXT (Part 448, queued for the owner's word):
+  pinned hashes if the deletion fallback is chosen. NEXT (renumbered: Part 448 became the CI
+  fixture-leg fix the same day; mean conformance is Part 449, queued for the owner's word):
   **mean concurrency conformance** = pre-registered "change 3" — Domainslib Pool + opt-in `-K` in
   the owner's push shape (waves over ready declarations; no `Mutex`/`Condition`, no awaits),
   measured precedent: rb 2.08× at K=4, probe C v2 `-K 1/2` full-corpus parity; K-ladder gate leg
