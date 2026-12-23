@@ -16092,7 +16092,8 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   route, measured 193/193 at its era.
 * **Landed**: this change = kernel/kernel.ml (+52/−35 raw), tests/corpora/expected.tsv (8 pins),
   records/447/ (batt_gt447, batt447, captures/, tools/loc447.ml, trace447.md, census447.md).
-  Landed hashes filled by the record fixup.
+  Landed **`b441c0e7`** on `main` (git `b441c0e70055…`, pushed 2026-12-23); this record fixup
+  fills the hash.
 
 ### Part 446 — **P3.2.0-G LEG 4 LANDED: THE 4.38 LEVEL DECISION PORT CLOSES THE 11 `imax` FALSE REJECTS; bean EXACT 419/480** (2026-12-23)
 

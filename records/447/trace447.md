@@ -126,3 +126,10 @@ locgate (audited, `_build/default/locgate/locgate.exe`): bean tier 579/760, kern
 mean footprint **1999**/2000. Per-file census: `captures/loc447.txt` (tool
 `records/447/tools/loc447.ml`, reproducing locgate's code-only rule). Packing: comments free;
 the new rules sit in dense lines within kernel.ml's existing ≤416-char style.
+
+## 8. Landed
+
+`main` = `b441c0e70055…` (jj `b441c0e7`, git hash as pushed 2026-12-23): kernel/kernel.ml
+(+52/−35 raw), tests/corpora/expected.tsv (8 pin flips), records/447/ (this trace, census447,
+batt447/batt_gt447 confs, captures/, tools/loc447.ml), PLAN Part 447 section + header ledger row
+(419 → 427/480). Record fixup on top fills this hash.
