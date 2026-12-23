@@ -516,9 +516,10 @@ pinned official measures an accept are the blessed divergence class under this r
 CI records official as declining the class without running it, and all 26 declare outcome=reject); 21
 pins flipped accept→reject — the 20 blessed rows plus `nat-add-lie-accepted`, whose fold-leniency
 accept gap closed; the 401/480 differential census above is the part 441 snapshot, the current ledger is
-part 443 §H, advanced by part 444: bean exact **405/480** (mean 404/480) — the four board-scored
-unsound accepts are measured rejects (P3.2.0-G legs 1+2), leaving 75 divergences (31 false rejects,
-3 unboarded corner-case false accepts, 21 byte-array declines, 18 perf no-verdicts, 2 blessed
+part 443 §H, advanced by parts 444 and 445: bean exact **408/480** (mean 407/480) — the four board-scored
+unsound accepts are measured rejects (P3.2.0-G legs 1+2) and the three corner-case false accepts are
+measured rejects (leg 3: nested-flattening laws), leaving 72 divergences (31 false rejects,
+21 byte-array declines, 18 perf no-verdicts, 2 blessed
 no-verdict rows). Manifests carry NO `declines`: bean/mean run every fixture and
 the recorded gaps score honestly (owner ruling, same question). Arena resubmission NOT submitted
 (owner gate, parts 291/439; submission rev must be at or after P-441v lands — **P-441v landed with
@@ -16030,6 +16031,84 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
   12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
 
+### Part 445 — **P3.2.0-G LEG 3 LANDED: THE THREE CORNER-CASE FALSE ACCEPTS BECOME MEASURED REJECTS; bean EXACT 408/480** (2026-12-22)
+
+Governing law: the exactness law; owner priority order 2026-12-22 — wrong verdicts: soundness side
+first (Parts 443–444), then the three corner-case false accepts (this part), then the 31
+false-reject renovation rules. All three targets carry board `outcome: either`
+(`arena/corner-cases/{nested-arg-names-ctor, nested-arg-under-var-head, nested-duplicate-aux}`);
+the pinned toolchain measures **official rc=1 on all three** (`batt_gt45.conf` carrier battery,
+`records/445/captures/official45.log`; messages: `unknown constant 'T.base'`, `unknown constant
+'T'`, `Invalid inductive type MdNest`), so the pins flip `accept gap-false-accept(PLAN-441)` →
+`reject` — derived, never chosen. bean and mean now reject all three, at the same fixture lines,
+via three laws in the **shared kernel** (zero scanner changes; nothing plumbed for `numNested` — a
+count law was ruled out by forensics, see D3).
+
+**A. Law 1 — constructor types are checked before the block's constructors exist**
+(`derive_inductive`). 4.38 type-checks a block's `ctor_type` expressions before declaring its
+constructors, so `mk : Phantom T T.base → T` (fixture 1, a 4.36-era export 4.38 refuses) fails with
+the unknown-constant error. bean mirrors the check syntactically: a constructor type must not
+reference any constructor constant of its own block (`bean: rejected: constructor 'T.mk' refers to
+a constructor of the type being declared`). Forensics (`tools/canon445.ml`): the same fixture's
+recursor citing foreign ctors is LEGITIMATE — the legal twin `corner-cases/nested-redex-aux`
+(official ACCEPT) has `rec_1/rec_2` with `List.nil/cons` rules.
+
+**B. Law 2 — auxiliary nested kinds are param-closed; occurrence collection is SYNTACTIC**
+(new `scan_nested` + kind check in `descend_nested`). 4.38 flattening (`replace_all_nested`)
+collects nested occurrences from ctor terms without whnf — including occurrences hidden inside
+unused `let` values — and builds each aux family `C ds` BEFORE the block's types are registered;
+if the family's own type mentions a declared type (`Fam T : T → Type`, fixture 2, in `J.mk`'s
+substituted body) the kernel hits unknown-constant at flattening. bean now walks each field domain
+syntactically (App/Pi/Let/Lam/Proj), descends saturated `C ds` occurrences with `name`-mentioning
+param args, and before expanding a family checks that its kind instantiated at the params contains
+no occurrence of the declared type (`auxiliary nested type 'Fam' mentions the type being
+declared`). Containers whose instantiated kinds close over params (`Array Syntax`, `List …`,
+Prod/Fn at full params) pass — re-measured rc=0 bean AND mean on `init-prelude` (whose `Lean.Syntax`
+block legitimately carries numNested 2 aux motives), `nested-redex-aux`, `other/nested-pi-arg-nested`,
+`renovation/good/{099_NTree, 101_NBTree, 102_NBProj}`, `perf/loop-unfolded-once`,
+`good/bugs/{nest-container-box-438, nest-positive-fnp-438}`.
+
+**C. Law 3 — flat aux motives are pairwise distinct** (`check_recursors`). Flattening dedups aux
+families by structural equality, so no Lean-generated flat layout can record two identical motives;
+fixture 3 (lean4#17268 shape, `numNested: 2`) hand-writes `motive_2 = motive_3 = List MdNest` over
+two identical `List MdNest` fields — bean rejects (`flat recursor motives repeat: flattened
+auxiliary types must be distinct`) at the same line the official failure points at.
+
+**D. Design iterations recorded.** (D1) The first positivity draft moved the occurrence guard
+pre-whnf but dropped the post-whnf re-check: `corner-cases/vanishing-occurrence` (official ACCEPT —
+the occurrence sits in a beta-redex argument whnf erases; pinned ACCEPT) flipped to reject; corpcheck
+run 1 caught it (`1 failure(s)`, `captures/corpcheck445_run1.log`). Fix: keep the pre-whnf guard AND
+restore the post-whnf check — a whnf-erased occurrence makes the field NON-recursive (false), while
+`corner-cases/positivity-whnf` (occurrence in an arrow domain under the head, not erasable) stays
+rejected per its pin. (D2) `numNested` count law ruled out: `init-prelude`'s `Lean.Syntax` declares
+numNested 2 while its top-level ctor types show one direct nested occurrence class (`Preresolved`,
+whose own field is `List …`); any naive derived-count law would break the corpus — Law 3 catches the
+duplicate-aux shape structurally instead. (D3) `has_occ`/`List.skipn` type/stdlib slips caught at
+build time (kernel helpers are name-then-expr curried; no `skipn` in the pinned stdlib usage here).
+
+**E. Sweeps and gates.** Corpcheck run 2 GREEN single pass: `corpcheck: all 529 pinned fixtures
+match` (rc=0); mean sweep `529 fixtures, 0 divergences from bean pins`; `dune runtest --force` rc=0
+(4 groups, 65 tests); locgate GREEN (kernel 1195/1550 code-only, +44 for the three laws; bean
+footprint 1774/2000; mean 1906/2000); purity GREEN (307); ocamlopt GREEN. Perf solo on the final
+binary, all at Part 444 levels: grind-ring-5 32.88 s @1 552 908 kB accept; beta-ladder 7.16 s;
+magma-string-n4 10.95 s; magma-string-pair-n9 11.17 s; cslib prefix bean 33.52 s / 2 364 368 kB
+rc=0, mean 46.78 s / 1 828 952 kB rc=0.
+
+**F. Census and roadmap.** On the 441 §Q join (bean 401 / mean 400 exact of 480): bean **408**, mean
+**407**; divergence classes now 31 false rejects, 21 byte-array declines, 18 perf no-verdicts, 2
+blessed no-verdicts — the gap-false-accept class is EMPTY (the 444 `gap-false-accept(PLAN-441)` tag
+is retired from `expected.tsv`). Live-corpus wrong verdicts 31, all FALSE REJECTS. Remaining
+roadmap: **P3.2.0-G renovation leg** (level-`imax` canonicalization 109–116/123–125, unitLike
+128–131/134, eta 136–138, NTree/PTree/mutual cases, `other/{mutual-structure-member,
+names-same-spelling, nested-binder-index, nested-empty-container, nested-via-second-mutual}`,
+`perf/{magma-string-n4, magma-string-pair-n9, unit-like-eta-nested}`), P3.2.0-C byte-array
+literals, P3.2.0-I loader keys, P3.2.0-F evaluator redesign. Arena resubmission remains
+owner-gated (P-441v precondition satisfied; the acceptance-expectation gap is the false-reject
+class). Honest gaps recorded in `records/445/census445.md`: mutual-block sibling-ctor references in
+ctor types are not yet caught (no board fixture has that shape).
+
+**Landed:** (filled by record fixup below)
+
 ### Part 444 — **P3.2.0-G LEGS 1+2 LANDED: THE FOUR BOARD-SCORED UNSOUND ACCEPTS BECOME MEASURED REJECTS; bean EXACT 405/480** (2026-12-22)
 
 Governing law: the exactness law; the soundness side of P3.2.0-G (owner priority 2026-12-22:
@@ -16454,7 +16533,8 @@ member, names-same-spelling, nested-binder-index, nested-empty-container, nested
 mutual}, perf/{magma-string-n4, magma-string-pair-n9, unit-like-eta-nested}); gap-false-accept 7
 (bugs/string-fold-instance — OfNat instance must resolve before Nat/Char literal folding;
 corner-cases/{nested-arg-names-ctor, nested-arg-under-var-head, nested-duplicate-aux} (outcome
-`either`); renovation/bad/{016_SBoolRules — recursor reduction rules must not exist without
+`either`; CLOSED by Part 445 — the nested-flattening laws, all three measured reject on bean AND
+mean); renovation/bad/{016_SBoolRules — recursor reduction rules must not exist without
 hasLargeElim, 053_KRecNotK, 054_KRecK — recursor `k` field must equal the `isK` flag; these four
 board-scored rows CLOSED by Part 444 — recursor `k`/rules validation in both scanners plus the
 OfNat-instance gate on the `String.ofList` fold, all four measured reject on bean AND mean);

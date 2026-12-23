@@ -1,0 +1,6 @@
+bean_nested-arg-names-ctor rc=1 wall=0s
+bean_nested-arg-under-var-head rc=1 wall=0s
+bean_nested-duplicate-aux rc=1 wall=0s
+mean_nested-arg-names-ctor rc=1 wall=0s
+mean_nested-arg-under-var-head rc=1 wall=0s
+mean_nested-duplicate-aux rc=1 wall=0s

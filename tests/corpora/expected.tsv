@@ -73,9 +73,9 @@ bugs/string-fold-instance.ndjson	reject	ofnat-instance-resolves-before-literal-f
 bugs/unit-rec-rule.ndjson	reject	
 corner-cases/let-value-type-mismatch.ndjson	reject	
 corner-cases/level-index-out-of-order.ndjson	reject	
-corner-cases/nested-arg-names-ctor.ndjson	accept	gap-false-accept(PLAN-441)
-corner-cases/nested-arg-under-var-head.ndjson	accept	gap-false-accept(PLAN-441)
-corner-cases/nested-duplicate-aux.ndjson	accept	gap-false-accept(PLAN-441)
+corner-cases/nested-arg-names-ctor.ndjson	reject	ctor-types-checked-before-constructors(P-445;official-measured-reject-2026-12-22)
+corner-cases/nested-arg-under-var-head.ndjson	reject	aux-nested-kind-must-not-mention-declared-type(P-445;official-measured-reject-2026-12-22)
+corner-cases/nested-duplicate-aux.ndjson	reject	flat-aux-motives-must-be-distinct(P-445;official-measured-reject-2026-12-22)
 corner-cases/nested-nonuniform-param.ndjson	reject	
 corner-cases/nested-redex-aux.ndjson	accept	
 corner-cases/positivity-whnf.ndjson	reject	

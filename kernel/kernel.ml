@@ -1257,8 +1257,13 @@ loop
      positive occurrence" (field `Bad -> Prop`). bean reproduces the verdict by descending positivity into
      C's instantiated field domains before accepting the occurrence. Termination = aux dedup (same (C, Ds) key
      reused, cf `is_equal(p.first, Iparams, true)`) plus a hard expansion budget as belt-and-braces. *)
-  let rec positivity env name np ni ivls ps seen t = let t = whnf env t in if not (has_occ name t) then false
-    else match B.view t with
+  let rec positivity env name np ni ivls ps seen t =
+    if not (has_occ name t) then false
+    else (scan_nested env name np ni ivls ps seen t; let t = whnf env t in
+      (* P-445 (corner-cases/vanishing-occurrence, official ACCEPT): an occurrence that whnf erases
+         (beta-redex argument) makes the field NON-recursive — false, not a violation *)
+      if not (has_occ name t) then false
+      else match B.view t with
       | B.Pi (_, dom, cod) -> if has_occ name dom
           then raise (TypeError "constructor field has a non-positive occurrence")
           else positivity env name np ni ivls ps seen (subst_bvar0 cod (mk_fvar (fresh_id ()) "x" dom))
@@ -1267,21 +1272,54 @@ loop
           then let h, es = peel t in match B.view h with
             | B.Const (c, _) -> descend_nested env name np ni ivls ps seen c (List.map unarg es); true
             | _ -> true
-          else raise (TypeError "constructor field has a non-valid occurrence")
+          else raise (TypeError "constructor field has a non-valid occurrence"))
   (* aux descent: expand `C Ds` like Lean's aux ctor — open C's ctor telescope with params at Ds, positivity-check
      every FIELD domain (the ctor result is the aux return: never positivity-checked, cf is_valid_ind_app(t, idx)). *)
   and descend_nested env name np ni ivls ps seen c dargs = match Env.lookup env c with
-    | Some (Decl.Inductive { n_params = np'; ctors; _ }) ->
+    | Some (Decl.Inductive { n_params = np'; ctors; ty = cty; _ }) ->
         let ds = first_n np' dargs in
-        if List.length seen > 1000 then raise (TypeError "nested positivity descent budget")
+        (* P3.2.0-G leg 3 (part 445; corner-cases/nested-arg-under-var-head, official "unknown constant 'T'"):
+           4.38 flattening builds the auxiliary family `C ds` BEFORE the block's types are registered; if the
+           family's own TYPE mentions a declared type (param-dependent result: `Fam T : T -> Type`), the kernel
+           hits unknown-constant during flattening. Families whose result is closed under the params
+           (List/Array/Prod/Fn-at-full-params ...) instantiate to param-free kinds and pass. *)
+        let kind = List.fold_left (fun r pv -> let _, _, cod = as_pi env r in subst_bvar0 cod pv) cty ds in
+        if has_occ name kind then raise (TypeError
+          ("auxiliary nested type '" ^ c ^ "' mentions the type being declared"))
+        else if List.length seen > 1000 then raise (TypeError "nested positivity descent budget")
         else if List.exists (fun (cn, ks) -> Name.equal cn c && List.length ks = List.length ds
                  && List.for_all2 (fun a b -> same a b) ks ds) seen then ()
         else let seen' = (c, ds) :: seen in
           Array.iter (fun (ctor : Decl.ctor) ->
             (* open_telescope: doms = param doms only; the FIELD domains come back in the fields list *)
             let _, _, flds = open_telescope env ctor.ctor_type ds in
-            List.iter (fun (dom, _) -> ignore (positivity env name np ni ivls ps seen' dom)) flds
+            List.iter (fun (dom, _) ->
+              (* 4.38 collects nested occurrences SYNTACTICALLY (replace_all_nested), including ones a whnf
+                 would erase inside `let` values — scan before positivity, mirroring the collection order *)
+              scan_nested env name np ni ivls ps seen' dom;
+              ignore (positivity env name np ni ivls ps seen' dom)) flds
           ) ctors
+    | _ -> ()
+  (* Part 445: syntactic nested-occurrence walk mirroring Lean's replace_all_nested collection (NOT
+     whnf-driven): every occurrence `C Ds` — head a previously-declared inductive with ≥1 param, saturated,
+     param args mentioning the declared type, no loose locals — descends through descend_nested, where the
+     aux-kind check runs; every App/Pi/Let/Lam/Proj subterm is walked too. *)
+  and scan_nested env name np ni ivls ps seen t =
+    (let h, es = peel t in match B.view h with
+      | B.Const (c, _) when not (Name.equal c name) && all_args es -> begin
+          match Env.lookup env c with
+          | Some (Decl.Inductive { n_params = np'; _ }) when np' > 0 && np' <= List.length es ->
+              let dargs = List.map unarg es in let ds = first_n np' dargs in
+              if List.exists (fun a -> has_occ name a) ds && not (List.exists has_loose_bvars ds)
+              then descend_nested env name np ni ivls ps seen c dargs
+          | _ -> () end
+      | _ -> ());
+    match B.view t with
+    | B.App (f, a) -> scan_nested env name np ni ivls ps seen f; scan_nested env name np ni ivls ps seen a
+    | B.Lam (_, _, b) -> scan_nested env name np ni ivls ps seen b
+    | B.Pi (_, d, b) -> scan_nested env name np ni ivls ps seen d; scan_nested env name np ni ivls ps seen b
+    | B.Let (_, _, v, b) -> scan_nested env name np ni ivls ps seen v; scan_nested env name np ni ivls ps seen b
+    | B.Proj (_, _, s) -> scan_nested env name np ni ivls ps seen s
     | _ -> ()
   (* The ONE constructor of Inductive records (add_checked/add_block): every special-case flag DERIVED — Prop-ness, ctor field counts (arity minus
      n_params, Lean declare_constructors), subsingleton, K-target, and is_rec (a ctor field occurrence of the inductive — blocks structure-eta, cf.
@@ -1289,7 +1327,22 @@ loop
   (* Declared-flag path (lean4#16595): each flag is CHECKED against the admissibility rules Lean's
      add_inductive_fn enforces (kernel/inductive.cpp: init_projs_eta, init_K_target, check_large_elim and
      the impredicativity gates) and then USED. A flag may always be off; an inadmissible one rejects. *)
-  let derive_inductive env name mutual (i : Decl.ind) = let is_prop = is_prop_kind env i.ty in
+  let derive_inductive env name mutual (i : Decl.ind) =
+    (* P3.2.0-G leg 3 (part 445; corner-cases/nested-arg-names-ctor, official "unknown constant 'T.base'"):
+       4.38 checks a block's CONSTRUCTOR types before the constructors are declared — a constructor type
+       referencing a constructor constant of the same block (`mk : Phantom T T.base -> T`) rejects. *)
+    let cnames = Array.map (fun (c : Decl.ctor) -> c.ctor_name) i.ctors in
+    let rec refs_ctor e = match B.view e with
+      | B.Const (n, _) -> Array.exists (fun cn -> Name.equal cn n) cnames
+      | B.App (f, a) -> refs_ctor f || refs_ctor a
+      | B.Lam (_, _, b) -> refs_ctor b
+      | B.Pi (_, d, b) -> refs_ctor d || refs_ctor b
+      | B.Let (_, _, v, b) -> refs_ctor v || refs_ctor b
+      | B.Proj (_, _, s) -> refs_ctor s
+      | _ -> false in
+    Array.iter (fun (c : Decl.ctor) -> if refs_ctor c.ctor_type then raise (TypeError
+      ("constructor '" ^ c.ctor_name ^ "' refers to a constructor of the type being declared"))) i.ctors;
+    let is_prop = is_prop_kind env i.ty in
     let _, ps, _, _, result = ind_telescope env i in let ctors = Array.map
         (fun (c : Decl.ctor) -> let _, _, flds = open_telescope env c.ctor_type ps in
           { c with n_fields = List.length flds }) i.ctors in let is_rec = Array.exists
@@ -1428,6 +1481,17 @@ loop
         check_levels r.ty r.levels; ignore (infer env false [] r.ty); (* Lean (1): the recursor type is well typed *)
         let doms, _, _ = pi_chain env r.ty [] in let nmin = List.length doms - i.n_params - r.n_motives - 1 in
         if nmin < 0 then raise (TypeError "flat recursor telescope too short") else begin
+          (* P3.2.0-G leg 3 (part 445; corner-cases/nested-duplicate-aux, official "Invalid inductive type MdNest"):
+             flattening dedups auxiliary families by STRUCTURAL equality, so no Lean-generated flat layout can
+             record two identical motives; a duplicate (`motive_2 = motive_3 = List MdNest` over two identical
+             fields) contradicts the regenerated block and rejects. *)
+          let rec drop k d = if k <= 0 then d else match d with [] -> [] | _ :: tl -> drop (k - 1) tl in
+          let mdoms = first_n r.n_motives (drop i.n_params doms) in
+          (let nm = List.length mdoms in
+           for a = 0 to nm - 1 do for b = a + 1 to nm - 1 do
+             if same (List.nth mdoms a) (List.nth mdoms b) then raise (TypeError
+               "flat recursor motives repeat: flattened auxiliary types must be distinct")
+           done done);
           (* open the recursor telescope once: param slots take the inductive's own param vars; motives and minors become FVars (shared lhs/reduct) *)
           (* P-3 purity: the telescope open threaded as values — append-order args preserved exactly
              (args @ [v] each step), same as_pi/fresh_id evaluation order; e is the post-open tail (unused) *)

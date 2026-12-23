@@ -1,0 +1,1 @@
+bean: rejected: constructor 'T.mk' refers to a constructor of the type being declared (at line 182)

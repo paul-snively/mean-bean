@@ -1,0 +1,8 @@
+corpcheck: corner-cases/vanishing-occurrence.ndjson expected=accept got=reject
+corpcheck: perf/beta-ladder.ndjson got=accept 22.45s peak=1266180kB
+corpcheck: perf/discarded-argument-match.ndjson got=accept 7.18s peak=37068kB
+corpcheck: perf/grind-ring-5.ndjson got=accept 31.52s peak=1553000kB
+corpcheck: perf/magma-list-deep-n21.ndjson got=accept 59.96s peak=1581684kB
+corpcheck: local/bad/perf/loop-unfolded-once-bad.ndjson got=reject 6.79s peak=678344kB
+corpcheck: 1 failure(s)
+CORPCHECK rc=1

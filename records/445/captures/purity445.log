@@ -1,0 +1,125 @@
+purity-check: mode=report
+purity: kernel   occurrences=53
+    37:  let lv_tab1 = Hashtbl.create 4096
+    38:  let lv_tab2 = Hashtbl.create 4096
+    39:  let lv_sz = ref 0
+    40:  let lv_get1 hk = (try Hashtbl.find lv_tab1 hk with Not_found -> [])
+    41:  let lv_get2 hk = (try Hashtbl.find lv_tab2 hk with Not_found -> [])
+    46:          if !lv_sz < 2_000_000 then (incr lv_sz; Hashtbl.replace lv_tab1 hk ((a, r) :: lv_get1 hk)); r
+    53:          if !lv_sz < 2_000_000 then (incr lv_sz; Hashtbl.replace lv_tab2 hk ((a, b, r) :: lv_get2 hk)); r
+    105:     descent. Output order identical to the head-cons accumulation of the ref version. *)
+    154:  let lv_tab3 = Hashtbl.create 1024
+    155:  let lv_get3 hk = (try Hashtbl.find lv_tab3 hk with Not_found -> [])
+    160:          if !lv_sz < 2_000_000 then (incr lv_sz; Hashtbl.replace lv_tab3 hk ((l1, l2, r) :: lv_get3 hk)); r
+    231:  let fresh_ctr = ref 0
+    232:  let set_fresh_base b = fresh_ctr := b
+    262:  let ambient_ctx = ref ([] : B.expr list)
+    264:  let delta_on = ref true
+    265:  let with_delta b k = let s = !delta_on in delta_on := b; Fun.protect ~finally:(fun () -> delta_on := s) k
+    266:  let in_ctx ctx k = let save = !ambient_ctx in ambient_ctx := ctx; Fun.protect ~finally:(fun () -> ambient_ctx := save) k
+    267:  let memo_gen = ref 0
+    286:  let wmap = ref PM.empty and cmap = ref PM.empty and dmap = ref PM.empty and fmap = ref PM.empty
+    287:  let wmap_n = ref 0 and cmap_n = ref 0 and dmap_n = ref 0 and fmap_n = ref 0
+    288:  let peel_n = ref 0
+    289:  let infer_p = ref PM.empty and infer_n = ref 0
+    294:  let smap = ref PM.empty and smap_n = ref 0
+    309:     Hashtbl.replace (no duplicate keys, no bucket scans). A collision loses a cached hit, never an
+    314:    if !cnt > cap then (cnt := 0; tbl := PM.empty);
+    316:    tbl := PM.add h (k, v) !tbl
+    322:  let rec_depth = ref 0
+    405:    module Tbl = Hashtbl.Make (struct type t = B.expr * int
+    473:     (079: rec lparams [u_1,u,v] := [param u,0,0] — the u must survive). *)
+    486:  let peel_p = ref PM.empty
+    552:  module Memo = Hashtbl.Make (PtrKey) module Intern = Hashtbl.Make (PtrKey)
+    568:  let pi_open = ref ([] : (B.expr * B.expr * B.expr list) list) let pi_member l r cx = List.exists (fun (a, b, y) ->
+    611:                   names takes the LAST match — preserved), no ref, no := *)
+    703:            (* P-2 purity: last-match scan of the flat rules, tail-recursive — same semantics, no ref *)
+    730:           official measures as reject (local/bad/bugs/nat-add-lie-consistent: `Nat.add := λx y. lit 0` +
+    751:     shadow core names (measured 2026-12-07: the reference beta-reduces a forged `String.ofList :=
+    1043:          else begin cache_failure l r; loop ((l', r') :: rest) end and pi_depth = ref 0
+    1047:      let openf () = pi_open := (l, r, !ambient_ctx) :: !pi_open in
+    1052:        Fun.protect ~finally:(fun () -> pi_open := List.tl !pi_open) (fun () ->
+    1524:          (* array rule: frozen array via Array.init — same value as the old Array.make (immutable [] shared) *)
+purity: bean     occurrences=105
+    /home/psnively/mean-bean/bean/bean_backend.ml:4:   decimal-limb, policed against GMP by the bean<->mean differential. Build:
+    /home/psnively/mean-bean/bean/bean_backend.ml:21:  let level_hash l = Hashtbl.hash l
+    /home/psnively/mean-bean/bean/bean_backend.ml:40:        let st = ref 0 in while !st < n - 1 && s.[!st] = '0' do incr st done;
+    /home/psnively/mean-bean/bean/bean_backend.ml:41:        let a = Array.init ((n - !st + 8) / 9) (fun _ -> 0) and pos = ref n in for i = 0 to Array.length a - 1 do
+    /home/psnively/mean-bean/bean/bean_backend.ml:43:          a.(i) <- int_of_string (String.sub s (!pos - len) len); pos := !pos - len
+    /home/psnively/mean-bean/bean/bean_backend.ml:49:       differing limb; zero ref cells. cmp_go's arg order is the natural (a, b). *)
+    /home/psnively/mean-bean/bean/bean_backend.ml:57:      let k = max (Array.length a) (Array.length b) in let t = Array.init (k + 1) (fun _ -> 0) and c = ref 0 in for i = 0 to k do
+    /home/psnively/mean-bean/bean/bean_backend.ml:59:                + (if i < Array.length b then b.(i) else 0) in t.(i) <- s mod base; c := s / base
+    /home/psnively/mean-bean/bean/bean_backend.ml:65:        let k = Array.length a in let t = Array.init k (fun _ -> 0) and br = ref 0 in for i = 0 to k - 1 do
+    /home/psnively/mean-bean/bean/bean_backend.ml:67:          if d < 0 then (t.(i) <- d + base; br := 1) else (t.(i) <- d; br := 0) done; norm t
+    /home/psnively/mean-bean/bean/bean_backend.ml:73:          let car = ref 0 in for j = 0 to nb - 1 do
+    /home/psnively/mean-bean/bean/bean_backend.ml:74:            let cur = t.(i + j) + a.(i) * b.(j) + !car in t.(i + j) <- cur mod base; car := cur / base
+    /home/psnively/mean-bean/bean/bean_backend.ml:75:          done; t.(i + nb) <- t.(i + nb) + !car
+    /home/psnively/mean-bean/bean/bean_backend.ml:83:      let t = Array.init (Array.length a + 1) (fun _ -> 0) and c = ref 0 in for i = 0 to Array.length a - 1 do
+    /home/psnively/mean-bean/bean/bean_backend.ml:84:        let cur = a.(i) * k + !c in t.(i) <- cur mod base; c := cur / base
+    /home/psnively/mean-bean/bean/bean_backend.ml:85:      done; t.(Array.length a) <- !c; norm t
+    /home/psnively/mean-bean/bean/bean_backend.ml:87:      let q = Array.init (Array.length a) (fun _ -> 0) and r = ref 0 in for i = Array.length a - 1 downto 0 do
+    /home/psnively/mean-bean/bean/bean_backend.ml:88:        let cur = !r * base + a.(i) in q.(i) <- cur / k; r := cur mod k
+    /home/psnively/mean-bean/bean/bean_backend.ml:90:      let t = Array.init (Array.length b + 1) (fun _ -> 0) and c = ref 0 in for i = 0 to Array.length b - 1 do
+    /home/psnively/mean-bean/bean/bean_backend.ml:91:        let cur = b.(i) * q + !c in t.(i) <- cur mod base; c := cur / base
+    /home/psnively/mean-bean/bean/bean_backend.ml:92:      done; t.(Array.length b) <- !c;
+    /home/psnively/mean-bean/bean/bean_backend.ml:93:      let k = ref (Array.length b + 1) in while !k > 1 && t.(!k - 1) = 0 do decr k done;
+    /home/psnively/mean-bean/bean/bean_backend.ml:95:      else begin let s = ref 0 in
+    /home/psnively/mean-bean/bean/bean_backend.ml:96:        for i = !k - 1 downto 0 do if !s = 0 then s := compare t.(i) rem.(i) done; !s <= 0 end
+    /home/psnively/mean-bean/bean/bean_backend.ml:99:        let q = Array.init (Array.length a) (fun _ -> 0) and rem = ref [||] in for i = Array.length a - 1 downto 0 do
+    /home/psnively/mean-bean/bean/bean_backend.ml:100:          rem := add (mul_small !rem base) [| a.(i) |];  (* invariant: rem < b *)
+    /home/psnively/mean-bean/bean/bean_backend.ml:101:          let lo = ref 0 and hi = ref base in while !hi - !lo > 1 do
+    /home/psnively/mean-bean/bean/bean_backend.ml:102:            let mid = (!lo + !hi) / 2 in if le_mul b mid !rem then lo := mid else hi := mid
+    /home/psnively/mean-bean/bean/bean_backend.ml:103:          done; q.(i) <- !lo; rem := sub !rem (mul_small b !lo) done; (norm q, !rem) end let gcd a b =
+    /home/psnively/mean-bean/bean/bean_backend.ml:106:      let r = ref [| 1 |] and bb = ref a and n = ref k in while !n > 0 do
+    /home/psnively/mean-bean/bean/bean_backend.ml:107:        if !n land 1 = 1 then r := mul !r !bb;
+    /home/psnively/mean-bean/bean/bean_backend.ml:108:        n := !n lsr 1; if !n > 0 then bb := mul !bb !bb
+    /home/psnively/mean-bean/bean/bean_backend.ml:113:      let out = ref [] and r = ref a in while Array.length !r > 0 do
+    /home/psnively/mean-bean/bean/bean_backend.ml:114:        let q, rm = div_small !r b26 in out := (if Array.length rm = 0 then 0 else rm.(0)) :: !out; r := q
+    /home/psnively/mean-bean/bean/bean_backend.ml:120:        t.(i) <- f (if i < Array.length xa then xa.(i) else 0)
+    /home/psnively/mean-bean/bean/bean_backend.ml:128:        let t = Array.init (n + q + 1) (fun _ -> 0) and carry = ref 0 in for i = 0 to n - 1 do
+    /home/psnively/mean-bean/bean/bean_backend.ml:129:          t.(i + q) <- ((b.(i) lsl r) lor !carry) land (b26 - 1);
+    /home/psnively/mean-bean/bean/bean_backend.ml:130:          carry := (if r = 0 then 0 else b.(i) lsr (26 - r)) land (b26 - 1)
+    /home/psnively/mean-bean/bean/bean_backend.ml:131:        done; t.(n + q) <- !carry; of_bin (Array.to_list t) end let shift_right a k =
+    /home/psnively/mean-bean/bean/bean_backend.ml:136:          t.(i - q) <- b.(i) lsr r lor hi
+purity: mean     occurrences=149
+    /home/psnively/mean-bean/mean/mean_backend.ml:38:  let level_hash l = Hashtbl.hash l
+    /home/psnively/mean-bean/mean/mean_backend.ml:59:  let scan_stamp = ref (-1)
+    /home/psnively/mean-bean/mean/mean_backend.ml:60:  let set_scan_stamp i = scan_stamp := i
+    /home/psnively/mean-bean/mean/mean_backend.ml:90:    | Sort l -> hmix 17 (Hashtbl.hash l) | Const (n, ls) -> hmix 19 (Hashtbl.hash (n, ls))
+    /home/psnively/mean-bean/mean/mean_backend.ml:93:    | Proj (n, i, e') -> hmix (hmix 41 e'.node.hash) (Hashtbl.hash (n, i))
+    /home/psnively/mean-bean/mean/mean_backend.ml:94:    | Other (NatLit z) -> hmix 43 (Hashtbl.hash z) | Other (StrLit s) -> hmix 43 (Hashtbl.hash s)
+    /home/psnively/mean-bean/mean/mean.ml:25:    let lineno = ref 0 in
+    /home/psnively/mean-bean/mean/mean.ml:35:            sc.watermark <- !lineno;
+    /home/psnively/mean-bean/mean/mean.ml:58:  let k = 1 in Shared.k_workers := k;
+    /home/psnively/mean-bean/mean/mean.ml:61:  let hs = Array.init k (fun i -> Domain.spawn (fun () -> match i with
+    /home/psnively/mean-bean/mean/mean.ml:64:  (try Array.iter (fun h -> Domain.join h) hs with
+    /home/psnively/mean-bean/mean/mean_scanner.ml:29:  type t = { mutable a : V.t array }
+    /home/psnively/mean-bean/mean/mean_scanner.ml:33:      let cap = ref (2 * Array.length t.a) in while !cap <= i do cap := 2 * !cap done;
+    /home/psnively/mean-bean/mean/mean_scanner.ml:34:      let old = t.a in t.a <- Array.init !cap (fun j -> if j < Array.length old then old.(j) else V.dummy)
+    /home/psnively/mean-bean/mean/mean_scanner.ml:36:    t.a.(i) <- v
+    /home/psnively/mean-bean/mean/mean_scanner.ml:55:  let consts_t = Hashtbl.create 8192 and refs_t = Hashtbl.create 8192
+    /home/psnively/mean-bean/mean/mean_scanner.ml:61:  type t = { names : Names.t; lvls : Lvls.t; exprs : Exprs.t; mutable env : K.Env.t;
+    /home/psnively/mean-bean/mean/mean_scanner.ml:62:             mutable ord : int; mutable watermark : int; mutable drained : int;
+    /home/psnively/mean-bean/mean/mean_scanner.ml:63:             name_ord : int NM.t ref; mutable fmt : string
+    /home/psnively/mean-bean/mean/mean_scanner.ml:66:             ; mutable ni : int; mutable li : int; mutable ei : int }
+    /home/psnively/mean-bean/mean/mean_scanner.ml:70:               name_ord = ref NM.empty; fmt = ""; ni = 1; li = 1; ei = 0 } in
+    /home/psnively/mean-bean/mean/mean_scanner.ml:80:    sc.ni <- sc.ni + 1;
+    /home/psnively/mean-bean/mean/mean_scanner.ml:91:    sc.li <- sc.li + 1;
+    /home/psnively/mean-bean/mean/mean_scanner.ml:126:    sc.env <- (B.set_scan_stamp (-1); let e = K.add_checked sc.env n d in B.set_scan_stamp 1; e)
+    /home/psnively/mean-bean/mean/mean_scanner.ml:217:    sc.env <- (B.set_scan_stamp (-1); let e = K.add_block sc.env items in B.set_scan_stamp 1; e);
+    /home/psnively/mean-bean/mean/mean_scanner.ml:239:      sc.drained <- sc.drained + 1;
+    /home/psnively/mean-bean/mean/mean_scanner.ml:240:      List.iter (fun (n, p) -> sc.env <- K.Env.add sc.env n (Obj.obj p)) items
+    /home/psnively/mean-bean/mean/mean_scanner.ml:272:    sc.ei <- sc.ei + 1;
+    /home/psnively/mean-bean/mean/mean_scanner.ml:273:    let cs = ref ([] : string list) and ids = ref ([] : int list) in
+    /home/psnively/mean-bean/mean/mean_scanner.ml:274:    let eb b k = (try ids := jnum (fld k b) :: !ids with _ -> ());
+    /home/psnively/mean-bean/mean/mean_scanner.ml:287:        ; ("const", fun c -> let n = Names.get sc.names (jnum (fld "name" c)) "name" in cs := n :: !cs;
+    /home/psnively/mean-bean/mean/mean_scanner.ml:297:    Hashtbl.replace consts_t id !cs; Hashtbl.replace refs_t id !ids
+    /home/psnively/mean-bean/mean/mean_scanner.ml:301:    let seen = Hashtbl.create 64 and cts = Hashtbl.create 16 in
+    /home/psnively/mean-bean/mean/mean_scanner.ml:302:    let todo = ref roots in
+    /home/psnively/mean-bean/mean/mean_scanner.ml:306:          todo := rest;
+    /home/psnively/mean-bean/mean/mean_scanner.ml:307:          if fid >= 0 && not (Hashtbl.mem seen fid) then begin
+    /home/psnively/mean-bean/mean/mean_scanner.ml:308:            Hashtbl.replace seen fid ();
+    /home/psnively/mean-bean/mean/mean_scanner.ml:309:            (try List.iter (fun c -> Hashtbl.replace cts c ()) (Hashtbl.find consts_t fid) with Not_found -> ());
+    /home/psnively/mean-bean/mean/mean_scanner.ml:310:            (try todo := List.fold_left (fun a x -> x :: a) !todo (Hashtbl.find refs_t fid) with Not_found -> ())
+    /home/psnively/mean-bean/mean/mean_scanner.ml:314:    Hashtbl.fold (fun c () a -> c :: a) cts []
+purity-check: total audited occurrences=307

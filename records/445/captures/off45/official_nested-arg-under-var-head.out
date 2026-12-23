@@ -1,0 +1,2 @@
+Lean default kernel rejects the solution: while replaying declaration 'T':
+(kernel) unknown constant 'T'
