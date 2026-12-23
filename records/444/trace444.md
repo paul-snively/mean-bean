@@ -129,4 +129,6 @@ now: 31 false rejects, **3** false accepts (corner-cases, unboarded), 21 byte-ar
 rejects). Arena resubmission remains owner-gated; the acceptance-expectation gap is now the
 false-reject class plus the unboarded corner-cases.
 
-**Landed:** (filled after jj push)
+**Landed:** `main` = `2c0a4fe0a8dc99f8f6d7c413679dac59ed3ba65b` (jj `ywptvtvt`), parent
+`7f13ceb26241` (Part 443 record fixup); landing-record fixup (PLAN Landed line + this section)
+`e5e8822b7fafab24f55ba24b6f92f4908c7ff856`; both pushed to origin 2026-12-22.
