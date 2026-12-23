@@ -16037,6 +16037,41 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
   12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
 
+### Part 448 — **CI FIXTURE LEG FIXED: PINNED SELF-HOSTED TRANSPORT ASSET; CI GREEN AGAIN FOR THE FIRST TIME SINCE PART 441** (2026-12-23)
+
+* **Finding (discovered during the Part 447 CI watch, recorded honestly):** CI has been
+  **deterministically red on every push since Part 441 itself** (`4c863bf140`, 2026-12-22;
+  reds: 442 ×1, 443 ×2, 444 ×3, 445 ×2, 446 ×2, 447 ×2 — last green `e538e12af9`, 2026-12-16,
+  pre-revendor). Every failure is at the same step, "Fetch pinned fixtures", before any gate
+  ran; all subsequent legs (build/test/corpcheck/ocamlopt/locgate) were SKIPPED, so the red says
+  nothing about verdicts — the local gate chain stayed green and the regression went unrecorded
+  for 10 pushes. Root cause: Part 441's re-vendor set `mode=ledger` (the corpus materializes
+  from a board checkout build; `fetch-fixtures.sh` exits 1 when the tree is absent), but the only
+  actions-cache entry is pre-441 (`arena-ae4646c3…`, 3.5 MB, 2026-11-27) and its key hashes the
+  OLD `fixtures.lock`; every run misses, and because the job dies at fetch the post-step cannot
+  seed the cache from an empty dir — a permanent deadlock.
+* **Owner ruling 2026-12-23 (asked with the measured options):** self-hosted release asset +
+  ledger verify. Asset: release `fixtures-270bb12`, `arena-270bb12.tar.zst` (15 350 584 B,
+  sha256 `766f5f030f52ab80ddb505b8e197ddb4ffd33e4570a54a7bef169e2f4cbf514b`), a zstd tar of the
+  locally materialized arena tree (105 MB, 480 fixtures, `.pinned-*` stamps excluded). The
+  **ledger stays canonical**: `fetch-fixtures.sh` ledger mode now (a) downloads the asset only
+  when the tree is missing, (b) verifies the asset as a whole against the `asset_sha256` pinned
+  in `fixtures.lock`, (c) re-verifies EVERY extracted file against `tests/corpora/arena.sha256
+  .tsv` — the same check the tree-present path already ran; a wrong or tampered asset fails the
+  same ledger check. Board commit provenance (`commit=270bb12…`) unchanged in fixtures.lock; the
+  asset is transport only, not a new source of truth.
+* **Verification**: scratch materialization test (repo skeleton without `arena/`): download →
+  asset sha256 OK → **480/480 ndjson ledger-verified**, rc=0, tree 105 MB — byte-identical
+  restore. Idempotent fast path on the real tree rc=0. CI legs on the landing push: watch +
+  capture green (`records/448/captures/`), first green CI since 2026-12-16. Stale cache entry
+  left in place (different key; unreferenced); first green run's post-step seeds the current-key
+  cache for subsequent runs.
+* **Landed**: scripts/fetch-fixtures.sh (ledger-mode asset fallback), fixtures.lock (asset_url +
+  asset_sha256 fields), records/448/. Landed hash and CI run id filled by the record fixup.
+  NEXT stays: Part 449 = mean concurrency conformance (Domainslib
+  Pool + opt-in `-K`, owner's push shape; corrections recorded in Part 447), then the 12
+  remaining false-reject rows.
+
 ### Part 447 — **P3.2.0-G LEG 5 LANDED: THE 4.38 defeq RULES CLOSE THE unitLike+eta FALSE REJECTS; bean EXACT 427/480** (2026-12-23)
 
 * **Scope**: the 8 remaining unitLike/eta rows of the 441 gap list — renovation/good

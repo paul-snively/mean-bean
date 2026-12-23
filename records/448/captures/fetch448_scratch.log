@@ -1,0 +1,6 @@
+fixtures: tests/corpora/arena missing; downloading pinned transport asset arena-270bb12.tar.zst
+fixtures: tests/corpora/arena verified against ledger (480 ndjson files)
+download-run rc=0
+fixtures: tests/corpora/arena already materialized at commit 270bb12e7c6d — verifying ledger
+fixtures: tests/corpora/arena verified against ledger (480 ndjson files)
+idempotent-run rc=0

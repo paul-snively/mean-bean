@@ -24,10 +24,24 @@ if [ "$mode" = ledger ]; then
   if [ -e "$stamp" ]; then
     echo "fixtures: $target already materialized at commit ${commit:0:12} — verifying ledger"
   elif [ ! -d "$dest" ]; then
-    echo "fetch-fixtures: $target missing; this source materializes from a board checkout build" >&2
-    echo "  (git clone leanprover/lean-kernel-arena at $commit, run the board build, copy the" >&2
-    echo "  fixture tree per fixtures.lock; no release tarball covers this fixture set)" >&2
-    exit 1
+    # Part 448 (owner ruling 2026-12-23): transport fallback. The ledger stays canonical;
+    # the release asset is a pinned COPY (board commit 270bb12 materialization), downloaded
+    # and sha256-verified as a whole, then every extracted file is re-verified against
+    # arena.sha256.tsv below — a bad asset fails the same ledger check as any bad tree.
+    asset_url="$(get asset_url)"; asset_sha="$(get asset_sha256)"
+    if [ -n "$asset_url" ] && [ -n "$asset_sha" ]; then
+      echo "fixtures: $target missing; downloading pinned transport asset ${asset_url##*/}"
+      tmpa="$(mktemp -d)"; trap 'rm -rf "$tmpa"' EXIT
+      curl -fsSL -o "$tmpa/asset.tar.zstd" "$asset_url"
+      echo "$asset_sha  $tmpa/asset.tar.zstd" | sha256sum -c --quiet
+      mkdir -p "$dest"
+      tar --zstd -xf "$tmpa/asset.tar.zstd" -C "$dest/.."
+    else
+      echo "fetch-fixtures: $target missing; this source materializes from a board checkout build" >&2
+      echo "  (git clone leanprover/lean-kernel-arena at $commit, run the board build, copy the" >&2
+      echo "  fixture tree per fixtures.lock; no release tarball covers this fixture set)" >&2
+      exit 1
+    fi
   fi
   [ -f "$ledger" ] || { echo "fetch-fixtures: ledger $ledger missing" >&2; exit 1; }
   (cd "$dest" && awk -F'\t' '!/^#/ && $1!="rel" {print $2 "  " $1}' "$ledger" | sha256sum -c --quiet)

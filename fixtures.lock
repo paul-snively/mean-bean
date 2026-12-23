@@ -23,6 +23,12 @@ commit=270bb12e7c6d22d74a607465e025614ee5924a77
 live_audit_rev=54aba9629398390e38c9e35a5214bae7d502a1c0
 ledger=tests/corpora/arena.sha256.tsv
 target=tests/corpora/arena
+# Part 448 (owner ruling 2026-12-23): pinned transport asset (self-hosted release; the ledger
+# above remains canonical — every extracted file is re-verified against it; a wrong asset fails
+# the ledger check). Regenerated from the local materialization at commit 270bb12, .pinned-*
+# stamp files excluded.
+asset_url=https://github.com/paul-snively/mean-bean/releases/download/fixtures-270bb12/arena-270bb12.tar.zst
+asset_sha256=766f5f030f52ab80ddb505b8e197ddb4ffd33e4570a54a7bef169e2f4cbf514b
 # Superseded pin (PLAN parts 267-299 era), kept for history: round-2026-09 tests tarball,
 # sha256 98a69742b538296c5f413d0527dfeef8c4d1815fe64b12c8623cd33de63bee0d. When a future board
 # round release covers this fixture set, restore mode=tarball with tag/url/sha256.
