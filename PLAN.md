@@ -516,9 +516,12 @@ pinned official measures an accept are the blessed divergence class under this r
 CI records official as declining the class without running it, and all 26 declare outcome=reject); 21
 pins flipped accept→reject — the 20 blessed rows plus `nat-add-lie-accepted`, whose fold-leniency
 accept gap closed; the 401/480 differential census above is the part 441 snapshot, the current ledger is
-part 443 §H, advanced by parts 444 and 445: bean exact **408/480** (mean 407/480) — the four board-scored
-unsound accepts are measured rejects (P3.2.0-G legs 1+2) and the three corner-case false accepts are
-measured rejects (leg 3: nested-flattening laws), leaving 72 divergences (31 false rejects,
+part 443 §H, advanced by parts 444, 445 and 446: bean exact **419/480** (mean 419/480) — the four board-scored
+unsound accepts are measured rejects (P3.2.0-G legs 1+2), the three corner-case false accepts are
+measured rejects (leg 3: nested-flattening laws), and the level-`imax` false-reject class (11 rows,
+renovation/good 109–116/123–125) is closed by the 4.38 level decision port (leg 4: `src/Lean/Level.lean`
+normalize + Géran Canonical form; mean's historical −1 row `perf/magma-list-deep-n21` also closes),
+leaving 61 divergences (20 false rejects,
 21 byte-array declines, 18 perf no-verdicts, 2 blessed
 no-verdict rows). Manifests carry NO `declines`: bean/mean run every fixture and
 the recorded gaps score honestly (owner ruling, same question). Arena resubmission NOT submitted
@@ -16030,6 +16033,81 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   worker pool per core; a 62 GB box with 7 GB available is the true wall). Retry `conleche2.sh` queued
   behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
   12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
+
+### Part 446 — **P3.2.0-G LEG 4 LANDED: THE 4.38 LEVEL DECISION PORT CLOSES THE 11 `imax` FALSE REJECTS; bean EXACT 419/480** (2026-12-23)
+
+Renovation leg 1 of the false-reject classes (owner priority order 2026-12-22: wrong verdicts
+after soundness and corner cases): the level-`imax` class `renovation/good/{109–116, 123–125}`.
+The pinned toolchain measures **official rc=0 on all 11** (`batt_gt446.conf` battery,
+`records/446/captures/official446.log`) while bean rejected them at the ctor-field gate (`body
+type mismatch` / `constructor field universe level too big`); the pins flip `reject
+gap-false-reject(PLAN-441)` → `accept` with closure tag `level-normalization-438-canonical(P-446)`,
+derived from measurement.
+
+**A. Diagnosis.** Bean's level machinery was a 4.36 `src/kernel/level.cpp` port whose `geq` was
+deliberately incomplete on raw imax nodes (bound an imax only via its RHS — pinned by the old
+`geq-kernel-spots` unit test, battery `/tmp/opencode/leqctl`, 2026-12-05). 4.38 moved the level
+decision procedures into Lean (`src/Lean/Level.lean`, the 4.37 rewrite after Géran, "A Canonical
+Form for Universe Levels"): `lean_level_geq u v = u==v || geq_go (normalize u) (normalize v) ||
+Canonical.normalize v ≤ Canonical.normalize u` and `lean_level_is_equiv` = raw ||
+normalize==normalize || Canonical==Canonical; the C++ kernel delegates (`k438_level.cpp`), with
+call sites unchanged (`is_geq` at `inductive.cpp:468`, `is_equivalent` at Sort defeq
+`type_checker.cpp:815`, is_prop = normalizes-to-zero `type_checker.cpp:373`). The Canonical branch
+is exactly where the absorption/distribution laws the fixtures assert become provable.
+
+**B. The port (shared kernel Level functor, zero scanner changes).** `norm438` = Lean `normalize`
+(cheap short-circuit, normLt-ordered max flattening with explicit-universe subsumption and
+per-segment offset rebuild — offsets never distribute into imax; imax via `never_zero` → max, else
+the `mkIMaxAux` rules); the Géran `Canonical` sublevel maps (`c_aux` normalizeAux with
+path-conditioned C/V nodes and imax RHS splitting, `subsumption`, `c_le` = NormLevel.le, `c_eq`);
+`geq` and `eq` as the three-branch 4.38 procedures (geq memoized; `c_normalize` memoized on a
+typed `cv_tab`). BUILD constructors switched to the 4.38 smart constructors (`max`/`imax` =
+mkLevelMaxCore/mkLevelIMaxCore; `subst_param` = substParams re-running them; `succ` raw); the 4.36
+atom machinery (atomize/of_atoms/atom_cmp, memoized succ/max, `geq_core`, atom-based
+`check_levels`/`is_not_zero`) deleted — `check_levels` walks the raw level tree (same law),
+kernel `is_not_zero` = `Level.never_zero` (`k438_level.cpp:151–160`). bean and mean share all of
+it (`kernel/kernel.ml`).
+
+**C. Design iterations recorded (trace446 §4).** (C1) `c_le` non-subset branch looped (`go cur m`
+instead of `go cur rest`) — a hung run, fixed. (C2) `norm438` seed passed the raw level instead of
+`get_level_offset start` — offset double-count, fixed. (C3) max flattening used `@` appends —
+quadratic on deep left-nested chains (corpcheck run1: magma-string fixtures timed out, 11 s
+baselines → envelope; `magma-list-deep-n21` 185 s); linearized with a reversed accumulator → run2
+GREEN and magma-list-deep-n21 185 s → 61.01 s. (C4) `norm_cheap` recursed per succ (200k+ parser
+chains) — routed through iterative `peel_succ`. (C5) `c_normalize` memoization briefly dropped for
+LOC (mean budget), reinstated LOC-neutral by generalizing `memo1` to take its table.
+(C6) `level_laws.013` (`kernel geq spots`) FAILED on the port as expected: the test pinned 4.36
+incompleteness. Re-adjudicated against pinned 4.38 with a fresh surface battery
+(`records/446/captures/leqctl446/k*.lean`): k1/k6 ACCEPT, k2–k5/k7 REJECT — the k6 law
+`max 0 v ≤ succ (imax u v)` (the exact fact 4.36 rejected) now HOLDS, and the test asserts the
+4.38 verdicts.
+
+**D. Sweeps and gates.** Corpcheck run 2 GREEN single pass: `corpcheck: all 529 pinned fixtures
+match` (rc=0). mean sweep `529 fixtures, 0 divergences from bean pins`. 38-fixture level sweep
+(11 targets bean=0 mean=0; 22 reject-pinned level/imax fixtures across renovation/bad 117–122,
+126–127, bugs, other, corner-cases, tutorial/bad stay bean=1 mean=1; good controls 106–108,
+015–016 stay accept) — no false accepts introduced. `dune runtest --force` rc=0 (65 tests, updated
+level laws + new Canonical deep-nesting assertions). locgate GREEN: kernel 1288/1550 (+93 code
+lines for the port, minus the deleted 4.36 machinery), bean footprint 1867/2000, mean 1999/2000
+(tightest tier). purity GREEN (306, down from 307 — the ref-based succ/max memoizers are gone);
+ocamlopt GREEN. Solo perf on the final bean binary, all at Part 445 levels: grind-ring-5 32.55 s
+@1 549 304 kB accept; beta-ladder 7.19 s accept; magma-string-n4 10.86 s reject; magma-string-pair-n9
+11.06 s reject; cslib prefix bean 33.18 s @2 379 884 kB rc=0.
+
+**E. Census and roadmap.** bean **419/480**, mean **419/480** (mean's historical −1 row
+`perf/magma-list-deep-n21`, 441-era mean=124, now measures mean accept 80.32 s = official accept).
+Divergences 61: **20 false rejects**, 21 byte-array declines, 18 perf no-verdicts, 2 blessed.
+Remaining renovation classes (roadmap order): unitLike 128–131 + eta 136–138 +
+`perf/unit-like-eta-nested`; NTree/PTree/mutual `{011_ImpMutB, 030_LMutB, 100_NTreeSmall,
+104_NPTree}`; `other/{mutual-structure-member, names-same-spelling, nested-binder-index,
+nested-empty-container, nested-via-second-mutual}`; `perf/{magma-string-n4, magma-string-pair-n9}`
+(defeq-depth, not levels); `163_stringToByteArraySize`. Then P3.2.0-C byte-array literals,
+P3.2.0-I loader keys, P3.2.0-F evaluator redesign. Arena resubmission remains owner-gated.
+Honest gaps recorded in `records/446/census446.md`: canonical path ordering rides bean's interned
+`Name.compare` order (verdict-safe under it, unpoliced pathologically); 4.38 level-mvar branches
+are dead code in bean (no level mvars in exports) and were not ported.
+
+**Landed:** pending push this part; record `records/446/`.
 
 ### Part 445 — **P3.2.0-G LEG 3 LANDED: THE THREE CORNER-CASE FALSE ACCEPTS BECOME MEASURED REJECTS; bean EXACT 408/480** (2026-12-22)
 

@@ -1,0 +1,6 @@
+k2.lean:2:2: error: Invalid universe level in constructor `K2.mk1`: Parameter has type
+  Type 1
+at universe level
+  3
+which is not less than or equal to the inductive type's resulting universe level
+  max 2 ((imax u v) + 1)

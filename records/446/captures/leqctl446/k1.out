@@ -1,0 +1,3 @@
+k1.lean:1:0: warning: `K1`: universes `u`, `v` only occur together. This usually means there is a `max` expression in the type where none of these universes appear on their own.
+
+Note: This linter can be disabled with `set_option linter.checkUnivs false`

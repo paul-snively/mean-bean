@@ -1,0 +1,2 @@
+Lean default kernel rejects the solution: while replaying declaration 'levelImaxNotGeLeft':
+(kernel) universe level of type_of(arg #1) of 'levelImaxNotGeLeft.mk' is too big for the corresponding inductive datatype

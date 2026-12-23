@@ -1,0 +1,5 @@
+Lean default kernel rejects the solution: while replaying declaration 'levelBasPairOffByOne':
+(kernel) declaration type mismatch, 'levelBasPairOffByOne' has type
+  Type u
+but it is expected to have type
+  Type (max (imax (u + 1) u) 1)

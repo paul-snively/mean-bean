@@ -13,12 +13,11 @@ open QCheck2
 
 let rec string_of_level l =
   let open K.Level in
-  let sa a =
-    let k = match a.kind with AZero -> "0" | AParam p -> p | AImax (u, v) ->
-      "imax(" ^ string_of_level u ^ ", " ^ string_of_level v ^ ")" in
-    if a.shift = 0 then k else "S^" ^ string_of_int a.shift ^ " " ^ k
-  in
-  String.concat " | " (List.map sa (atomize l))
+  match view l with
+  | TB.LZero -> "0" | TB.LParam p -> p
+  | TB.LSucc x -> "S(" ^ string_of_level x ^ ")"
+  | TB.LMax (a, b) -> "max(" ^ string_of_level a ^ ", " ^ string_of_level b ^ ")"
+  | TB.LIMax (u, v) -> "imax(" ^ string_of_level u ^ ", " ^ string_of_level v ^ ")"
 
 let pp_expr e =
   let rec go d e =
@@ -156,23 +155,24 @@ let level_tests =
   ; qtest "leq-max-left" 400 p_level2 (pair lv lv) (fun (a, b) -> L.leq (L.norm a) (L.max a b))
   ; qtest "leq-antisym" 400 p_level2 (pair lv_if lv_if) (fun (a, b) ->
       not (L.leq a b && L.leq b a) || L.eq (L.norm a) (L.norm b))
-  (* transitivity is quantified imax-free — see the gen_level_imaxfree note; the
-     kernel's geq is deliberately incomplete on raw imax nodes. *)
+  (* transitivity is quantified imax-free — see the gen_level_imaxfree note; kept for the
+     historical 4.36 incompleteness coverage (4.38's geq is complete on imax). *)
   ; qtest "leq-trans" 400 p_level3 (triple lv_if lv_if lv_if)
       (fun (a, b, c) -> not (L.leq a b && L.leq b c) || L.leq a c)
   ; qtest "subst-param-atom" 400 p_name_level (pair gen_lvl_name lv) (fun (p, l) ->
       L.eq (L.subst_param (L.param p) p l) (L.norm l))
-  (* kernel geq ground truth on raw imax nodes — every verdict below is a
-     leanchecker 4.36 control (inductive ctor universe check = the kernel's only
-     is_geq call site; battery /tmp/opencode/leqctl/k*.lean, 2026-12-05). These
-     lock the deliberate incompleteness: an imax bounds via its RHS only. *)
+  (* kernel geq ground truth on raw imax nodes — every verdict below is a pinned-4.38 control
+     (ctor universe check = the kernel's only is_geq call site; battery records/446/captures/
+     leqctl446/k*.lean measured 2026-12-23: k1 ACCEPT, k2-k5 REJECT, k6 ACCEPT, k7 REJECT).
+     4.38's canonical decision proves the imax laws 4.36 could not: v ≤ succ (imax u v) now
+     HOLDS (k6), where 4.36's RHS-only incompleteness rejected. *)
   ; Alcotest.test_case "geq-kernel-spots" `Quick (fun () ->
       let u = L.param "u" and v = L.param "v" in
       let r = L.imax (L.imax u v) (L.succ L.zero) in
       (L.geq r L.zero && L.geq r (L.succ L.zero)
       && not (L.geq r (L.succ u)) && not (L.geq r (L.succ v))
       && not (L.geq r (L.max (L.succ v) (L.succ L.zero)))
-      && not (L.leq (L.max L.zero v) (L.succ (L.imax u v))))
+      && L.leq (L.max L.zero v) (L.succ (L.imax u v)))
       |> Alcotest.check Alcotest.bool "kernel geq spots" true) ]
 
 (* ---------- substitution engine ---------- *)
@@ -260,9 +260,8 @@ let deep_levels () =
   assert (not (K.Level.leq ln (TB.mk_zero_level ())));
   assert (K.Level.eq (K.Level.norm !l) ln);
   (* deep Max nesting with few distinct params: 100k raw nesting stresses the
-     iterative atomize/rebuild; leq stays trivial because real-world levels
-     have few atoms (the quadratic covers-check is fine for atom counts of
-     dozens, which is what exports contain) *)
+     recursive 4.38 normalize/Canonical path; equality of the flattened form is
+     decided by the Canonical branch (nesting order is canonicalisation-internal) *)
   let m = ref (TB.mk_param_level "p0") in
   for i = 1 to 100_000 do
     m := TB.mk_max_level !m (TB.mk_param_level ("p" ^ string_of_int (i mod 4)))
@@ -270,7 +269,8 @@ let deep_levels () =
   let mn = K.Level.norm !m in
   assert (K.Level.leq !m mn && K.Level.leq mn !m);
   assert (K.Level.eq mn (K.Level.norm mn));
-  assert (List.length (K.Level.atomize mn) = 4)
+  let m4 = K.Level.(max (max (param "p0") (param "p1")) (max (param "p2") (param "p3"))) in
+  assert (K.Level.eq mn m4)
 
 let () =
   Alcotest.run "kernel"

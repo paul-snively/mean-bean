@@ -1,0 +1,6 @@
+k7.lean:2:2: error: Invalid universe level in constructor `K7.mk6`: Parameter has type
+  Type (v + 1)
+at universe level
+  v + 3
+which is not less than or equal to the inductive type's resulting universe level
+  (imax u v) + 1

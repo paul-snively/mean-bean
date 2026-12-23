@@ -1,0 +1,6 @@
+k5.lean:2:2: error: Invalid universe level in constructor `K5.mk4`: Parameter has type
+  Type (v + 1)
+at universe level
+  v + 3
+which is not less than or equal to the inductive type's resulting universe level
+  max 2 ((imax u v) + 1)

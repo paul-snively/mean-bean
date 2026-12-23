@@ -1,0 +1,5 @@
+Lean default kernel rejects the solution: while replaying declaration 'levelImaxNotComm':
+(kernel) declaration type mismatch, 'levelImaxNotComm' has type
+  Type (imax v u)
+but it is expected to have type
+  Type (imax u v)

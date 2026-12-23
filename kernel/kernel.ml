@@ -35,34 +35,21 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
      false negatives recompute (no harm), false positives are impossible. Lean gets this
      for free via arena hash-consing of levels. *)
   let lv_tab1 = Hashtbl.create 4096
-  let lv_tab2 = Hashtbl.create 4096
   let lv_sz = ref 0
-  let lv_get1 hk = (try Hashtbl.find lv_tab1 hk with Not_found -> [])
-  let lv_get2 hk = (try Hashtbl.find lv_tab2 hk with Not_found -> [])
-  let memo1 tag a f =
+  let memo1 tab tag a f =
     let hk = (tag, L.level_hash a) in
     let rec chk = function
       | [] -> let r = f () in
-          if !lv_sz < 2_000_000 then (incr lv_sz; Hashtbl.replace lv_tab1 hk ((a, r) :: lv_get1 hk)); r
+          if !lv_sz < 2_000_000 then (incr lv_sz;
+            Hashtbl.replace tab hk ((a, r) :: (try Hashtbl.find tab hk with Not_found -> []))); r
       | (x, r) :: more -> if x == a then r else chk more in
-    chk (lv_get1 hk)
-  let memo2 tag a b f =
-    let hk = (tag, L.level_hash a lxor L.level_hash b) in
-    let rec chk = function
-      | [] -> let r = f () in
-          if !lv_sz < 2_000_000 then (incr lv_sz; Hashtbl.replace lv_tab2 hk ((a, b, r) :: lv_get2 hk)); r
-      | (x, y, r) :: more -> if x == a && y == b then r else chk more in
-    chk (lv_get2 hk)
+    chk (try Hashtbl.find tab hk with Not_found -> [])
   let hash = L.level_hash
-  (* Canonical levels mirroring the 4.36 checker exactly (src/kernel/level.cpp at
-     v4.36.0 + Lean/Level.lean): mk_imax is raw except for Lean's smart rules (collapse to max only if rhs is never-zero; imax u 0 = 0; imax 0 u =
-     imax 1 u = u; imax u u = u); normalize keeps IMax as its own node with recursively normalized components, re-wrapped by outer succ offsets (never
-     distributed into imax); max flattens to sorted atoms, dedups equal bases to
-     the max offset, and drops explicit universes subsumed by an arg with offset >=. is_equivalent (kernel level defeq) is raw-structural or
-     normalize==normalize; is_geq is a separate decision procedure. bean used to
-     flatten imax(u,v) to max unless the rhs was a literal zero: divergence #4. *)
-  type atom_kind = AZero | AParam of Name.t | AImax of L.level * L.level
-  type atom = { shift : int; kind : atom_kind }
+  let view = L.level_view
+  (* BUILD constructors mirror the 4.38 smart constructors (src/kernel/level.cpp mk_max/mk_imax and
+     the Lean-side mkLevelMaxCore/mkLevelIMaxCore used by substParams); DECISION procedures mirror
+     src/Lean/Level.lean (port below). Construction absorption is only ever semantic — every verdict
+     runs through the complete decision procedures. *)
   let rec eqv a b = match (L.level_view a, L.level_view b) with
     | LZero, LZero -> true | LParam p, LParam q -> Name.equal p q | LSucc x, LSucc y -> eqv x y
     | LMax (a1, b1), LMax (a2, b2) | LIMax (a1, b1), LIMax (a2, b2) -> eqv a1 a2 && eqv b1 b2 | _ -> false
@@ -74,105 +61,215 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
   (* P-1 purity: tail-recursive succ peel (parser unary chains can run 200k+) — ocamlopt compiles the
      tail call into a jump; same iterative behavior, no refs *)
   let peel_succ l = let rec go x k = match L.level_view x with LSucc y -> go y (k + 1) | _ -> (x, k) in go l 0
-  let atom_eq a b = a.shift = b.shift && match (a.kind, b.kind) with
-    | AZero, AZero -> true | AParam p, AParam q -> Name.equal p q
-    | AImax (a1, b1), AImax (a2, b2) -> eqv a1 a2 && eqv b1 b2 | _ -> false
-  (* total order for the canonical max rebuild; nesting order is bean's own and verdict-neutral: equality goes through eqv after canonicalization *)
-  let atom_cmp a b = match (a.kind, b.kind) with
-    | AZero, AZero -> compare a.shift b.shift | AZero, _ -> -1 | _, AZero -> 1
-    | AParam p, AParam q -> let c = Name.compare p q in if c <> 0 then c else compare a.shift b.shift
-    | AParam _, AImax _ -> -1 | AImax _, AParam _ -> 1 | AImax (a1, b1), AImax (a2, b2) ->
-        let c = compare (L.level_hash a1) (L.level_hash a2) in
-        if c <> 0 then c else
-        let c = compare (L.level_hash b1) (L.level_hash b2) in
-        if c <> 0 then c else compare a.shift b.shift
   (* P-1 purity: tail-recursive (k can be 200k+ on unary chains coming from parsers) — jump loop, no refs *)
   let succ_repeat x k = let rec go r i = if i <= 0 then r else go (L.mk_succ_level r) (i - 1) in go x k
-  (* per-atom offsets (Lean addOffset): succ^k wraps the atom base. Atoms arriving here already survived the normalize rules, so the raw imax
-     rebuild is faithful. *)
-  let build_atom a =
-    let base = match a.kind with AZero -> zero | AParam p -> L.mk_param_level p
-      | AImax (u, v) -> L.mk_imax_level u v in succ_repeat base a.shift
-  (* P-1 purity: build Max(a1, Max(a2, ... Max(a_{n-1}, a_n)...)) — List.fold_left is the stdlib's
-     tail-recursive loop; identical accumulation order, no refs *)
-  let build_max ats = match ats with
-    | [] -> zero | _ -> let rev = List.rev ats in
-        List.fold_left (fun t a -> L.mk_max_level (build_atom a) t) (build_atom (List.hd rev)) (List.tl rev)
-  (* canonicalization mutual cycle; every recursive step sees a strict subterm, so termination follows structural descent *)
-  (* P-1 purity: the canonicalization worklist threaded as values (stack and output are data, not state);
-     each step is a tail call — ocamlopt compiles it into the same loop the while version was. Mutual cycle
-     with norm unchanged: every recursive step sees a strict subterm, so termination follows structural
-     descent. Output order identical to the head-cons accumulation of the ref version. *)
-  let rec atomize_go stack out = match stack with
-      | [] -> out
-      | (x, k) :: rest -> (match L.level_view x with
-           | LZero -> atomize_go rest ({ shift = k; kind = AZero } :: out)
-           | LParam p -> atomize_go rest ({ shift = k; kind = AParam p } :: out) | LSucc x' -> atomize_go ((x', k + 1) :: rest) out
-           | LMax (a, b) -> atomize_go ((a, k) :: (b, k) :: rest) out
-           | LIMax (u, v) -> let nu = norm u in let nv = norm v in
-               if never_zero nv then atomize_go ((nu, k) :: (nv, k) :: rest) out
-               else match L.level_view nv with
-                 | LZero -> atomize_go rest ({ shift = k; kind = AZero } :: out) | _ -> match L.level_view nu with
-                     | LZero -> atomize_go ((nv, k) :: rest) out
-                     | LSucc _ when is_one nu -> atomize_go ((nv, k) :: rest) out
-                     | _ -> if eqv nu nv then atomize_go ((nu, k) :: rest) out
-                            else atomize_go rest ({ shift = k; kind = AImax (nu, nv) } :: out))
-  and atomize l = atomize_go [ (l, 0) ] []
-  and norm l = memo1 0 l (fun () -> of_atoms (atomize l))
-  (* rebuild: sort, structural dedup, absorb subsumed atoms exactly per Lean's
-     normalize rules (equal base keeps the max offset; explicit universes are dropped when some arg has offset >=; an imax is absorbed only by a
-     structurally equal imax), then right-nest the max. Offsets stay per-atom and never distribute into imax. *)
-  and of_atoms ats = let s = List.sort atom_cmp ats in
-    let ats = List.fold_left (fun acc a -> if List.exists (atom_eq a) acc then acc else a :: acc) [] s in
-    let ats = List.filter (fun a -> not (List.exists (fun b -> b != a && atom_covers a b) ats)) ats in
-    if ats = [] then zero else build_max ats
-  and atom_covers a b = match (a.kind, b.kind) with
-    | AZero, _ -> a.shift <= b.shift | AParam p, AParam q -> Name.equal p q && a.shift <= b.shift
-    | AParam _, _ -> false | AImax (a1, b1), AImax (a2, b2) -> eqv a1 a2 && eqv b1 b2 && a.shift <= b.shift
-    | AImax _, _ -> false
-  and max a b = memo2 1 a b (fun () -> of_atoms (atomize a @ atomize b))
-  (* smart imax: mirrors 4.36 mk_imax, incl. the is_one rule *)
-  and imax a b = if never_zero b then max a b
-    else if (match L.level_view b with LZero -> true | _ -> false) then zero
-    else if (match L.level_view a with LZero -> true | _ -> false) then b
-    else if is_one a then b
-    else if eqv a b then a
-    else L.mk_imax_level a b
-  (* the ONE leq for the whole kernel: faithful port of level.cpp is_geq_core (4.36): l2=max needs BOTH branches; l1=max is covered by EITHER; l2=imax
-     needs both components; l1=imax >= its rhs; equal bases / zero rhs base compare offsets; equal offsets > 0 recurse on bases. Inputs are normalized
-     with normalized subterms, so core recursion matches Lean's renormalizing inner calls. *)
-  let rec geq_core l1 l2 = if eqv l1 l2 then true
-    else if (match L.level_view l2 with LZero -> true | _ -> false) then true
-    else match L.level_view l2 with
-      | LMax (a2, b2) -> geq_core l1 a2 && geq_core l1 b2 | _ -> (match L.level_view l1 with
-          | LMax (a1, b1) when geq_core a1 l2 || geq_core b1 l2 -> true
-          | _ -> match L.level_view l2 with
-              | LIMax (a2, b2) -> geq_core l1 a2 && geq_core l1 b2 | _ -> match L.level_view l1 with
-                  | LIMax (_, b1) -> geq_core b1 l2 | _ -> let x1, k1 = peel_succ l1 in let x2, k2 = peel_succ l2 in
-                      if eqv x1 x2 || (match L.level_view x2 with LZero -> true | _ -> false) then k1 >= k2
-                      else if k1 = k2 && k1 > 0 then geq_core x1 x2 else false)
+  (* P3.2.0-G renovation leg (part 446): the 4.38 DECISION procedures for levels — a faithful port
+     of src/Lean/Level.lean @ v4.38.0-rc1 (the 4.37 rewrite after Géran, "A Canonical Form for
+     Universe Levels"): lean_level_geq u v = u==v || geq_go u.normalize v.normalize || Canonical
+     .normalize v .le Canonical.normalize u; lean_level_is_equiv u v = u==v || normalize u ==
+     normalize v || Canonical.normalize (normalize u) == Canonical.normalize (normalize v). The
+     Canonical branch is where the imax absorption/distribution laws live. The kernel calls
+     is_geq at the ctor-field level gate (inductive.cpp:468) and is_equivalent at Sort defeq
+     (type_checker.cpp:815); the 4.36 geq_core this replaces could not prove them. *)
+  let view_is_zero l = match L.level_view l with LZero -> true | _ -> false
+  let get_offset l = snd (peel_succ l)
+  let get_level_offset l = fst (peel_succ l)
+  let ctor_to_nat l = match L.level_view l with
+    | LZero -> 0 | LParam _ -> 1 | LSucc _ -> 3 | LMax _ -> 4 | LIMax _ -> 5
+  (* normLt: Lean's total order for the normalize rebuild (Name.lt is lexicographic; bean names are
+     already fully qualified strings, so Name.compare is the same order) *)
+  let rec norm_lt_aux l1 k1 l2 k2 = match (L.level_view l1, L.level_view l2) with
+    | (LSucc x, _) -> norm_lt_aux x (k1 + 1) l2 k2
+    | (_, LSucc y) -> norm_lt_aux l1 k1 y (k2 + 1)
+    | (LMax (a1, b1), LMax (a2, b2)) | (LIMax (a1, b1), LIMax (a2, b2)) ->
+        if eqv l1 l2 then k1 < k2
+        else if not (eqv a1 a2) then norm_lt_aux a1 0 a2 0 else norm_lt_aux b1 0 b2 0
+    | (LParam p, LParam q) -> if Name.equal p q then k1 < k2 else Name.compare p q < 0
+    | _ -> if eqv l1 l2 then k1 < k2 else ctor_to_nat l1 < ctor_to_nat l2
+  let norm_lt a b = norm_lt_aux a 0 b 0
+  (* isAlreadyNormalizedCheap: succ-peel is iterative (parser succ chains run 200k+) *)
+  let norm_cheap l = match L.level_view (fst (peel_succ l)) with LZero | LParam _ -> true | _ -> false
+  (* mkIMaxAux (normalize-side imax rules: imax u 0 = 0; imax 0 u = u; imax 1 u = u; imax u u = u) *)
+  let imax_aux u v = match L.level_view v with
+    | LZero -> zero | _ -> match L.level_view u with
+        | LZero -> v
+        | LSucc x -> (match L.level_view x with LZero -> v | _ ->
+            if eqv u v then u else L.mk_imax_level u v)
+        | _ -> if eqv u v then u else L.mk_imax_level u v
+  (* accMax / mkMaxAux: offsets are pushed INSIDE the max segments; equal bases keep the max offset *)
+  let acc_max result prev off =
+    if view_is_zero result then succ_repeat prev off else L.mk_max_level result (succ_repeat prev off)
+  let rec norm438 l = memo1 lv_tab1 4 l (fun () ->
+    if norm_cheap l then l else
+    let k = get_offset l in
+    match L.level_view (get_level_offset l) with
+    | LMax (a, b) ->
+        (* flatten with a reversed accumulator: cons-only, linear in chain size
+           (Lean's `a.toList ++ b.toList` rebuild is quadratic on deep left nestings) *)
+        let rec collect x acc = match L.level_view x with
+          | LMax (p, q) -> collect p (collect q acc)
+          | _ -> let rec flat x acc = match L.level_view x with
+                   | LMax (p, q) -> flat p (flat q acc) | _ -> x :: acc in flat (norm438 x) acc in
+        let norm_cmp x y = if norm_lt x y then -1 else if norm_lt y x then 1 else 0 in
+        let lvls = List.sort norm_cmp (collect a (collect b [])) in
+        let rec skip xs i = match xs with
+          | x :: rest -> if view_is_zero (get_level_offset x) then skip rest (i + 1) else (i, xs)
+          | [] -> (i, xs) in
+        let (first_ne, after) = skip lvls 0 in
+        let max_expl = if first_ne = 0 then 0 else get_offset (List.nth lvls (first_ne - 1)) in
+        let rec sub_aux xs = match xs with
+          | x :: rest -> get_offset x >= max_expl || sub_aux rest | [] -> false in
+        let subsumed = first_ne > 0 && sub_aux after in
+        let (start, rest) =
+          if subsumed then (Stdlib.(List.hd after), Stdlib.(List.tl after))
+          else if first_ne = 0 then (Stdlib.(List.hd lvls), Stdlib.(List.tl lvls))
+          else (List.nth lvls (first_ne - 1), after) in
+        let rec max_aux rest prev prevK result = match rest with
+          | x :: tl -> let curr = get_level_offset x and currK = get_offset x in
+              if eqv curr prev then max_aux tl curr currK result
+              else max_aux tl curr currK (acc_max result prev (k + prevK))
+          | [] -> acc_max result prev (k + prevK) in
+        max_aux rest (get_level_offset start) (get_offset start) zero
+    | LIMax (l1, l2) ->
+        if never_zero l2 then succ_repeat (norm438 (L.mk_max_level l1 l2)) k
+        else succ_repeat (imax_aux (norm438 l1) (norm438 l2)) k
+    | _ -> l)
+  (* Canonical (Géran) sublevel map: paths (sorted name lists) to nodes C(const) + V(var,offset);
+     Std.TreeMap roles are plain sorted assoc lists (paths and vars stay sorted by Name.compare). *)
+  type vnode = { vn : Name.t; vk : int }
+  type cnode = { cnst : int; cvars : vnode list }
+  type cmap = (Name.t list * cnode) list
+  let rec cmp_list a b = match (a, b) with
+    | ([], []) -> 0 | ([], _) -> -1 | (_, []) -> 1
+    | (x :: xs, y :: ys) -> let c = Name.compare x y in if c <> 0 then c else cmp_list xs ys
+  let rec var_add v k xs = match xs with
+    | [] -> [{ vn = v; vk = k }]
+    | x :: rest -> let c = Name.compare v x.vn in
+        if c < 0 then { vn = v; vk = k } :: xs
+        else if c = 0 then { vn = v; vk = Stdlib.max k x.vk } :: rest
+        else x :: var_add v k rest
+  let rec map_alter p f m = match m with
+    | [] -> (match f None with None -> [] | Some n -> [(p, n)])
+    | (q, n) :: rest -> let c = cmp_list p q in
+        if c = 0 then (match f (Some n) with None -> rest | Some n' -> (p, n') :: rest)
+        else if c < 0 then (match f None with None -> m | Some n' -> (p, n') :: m)
+        else (q, n) :: map_alter p f rest
+  let add_const k p acc =
+    if k = 0 || (k = 1 && p <> []) then acc (* C(0) is void; C(1) under a condition set is implied by any V *)
+    else map_alter p (function None -> Some { cnst = k; cvars = [] }
+      | Some n -> Some { n with cnst = Stdlib.max k n.cnst }) acc
+  let add_var v k p acc = map_alter p (function None -> Some { cnst = 0; cvars = var_add v k [] }
+    | Some n -> Some { n with cvars = var_add v k n.cvars }) acc
+  let rec ordered_insert v p = match p with
+    | [] -> Some [v]
+    | b :: rest -> let c = Name.compare v b in
+        if c < 0 then Some (v :: b :: rest) else if c = 0 then None
+        else match ordered_insert v rest with Some q -> Some (b :: q) | None -> None
+  (* normalizeAux *)
+  let rec c_aux l p k acc = match L.level_view l with
+    | LZero -> add_const k p acc
+    | LSucc x -> c_aux x p (k + 1) acc
+    | LMax (a, b) -> c_aux b p k (c_aux a p k acc)
+    | LIMax (u, v) -> (match L.level_view v with
+        | LZero -> add_const k p acc
+        | LSucc w -> c_aux w p (k + 1) (c_aux u p k acc)
+        | LMax (w1, w2) -> c_aux (L.mk_imax_level u w2) p k (c_aux (L.mk_imax_level u w1) p k acc)
+        | LIMax (w1, w2) -> c_aux (L.mk_imax_level u w2) p k (c_aux (L.mk_imax_level w1 w2) p k acc)
+        | LParam w -> (match ordered_insert w p with
+            | Some p' -> c_aux u p' k (add_var w k p' (add_const k p acc))
+            | None -> c_aux u p k (if k = 0 then acc else add_var w k p acc)))
+    | LParam w -> (match ordered_insert w p with
+        | Some p' -> add_var w k p' (add_const k p acc)
+        | None -> if k = 0 then acc else add_var w k p acc)
+  let node_empty n = n.cnst = 0 && n.cvars = []
+  let max_off n = List.fold_left (fun m v -> Stdlib.max m v.vk) 0 n.cvars
+  (* subsumeBy: C(E,L) dominated by C(F,K) (F⊆E, L≤K) or V(F,x,K) (F⊆E, L≤K+1); V by same var
+     with ≥ offset; `same` (self/submap fold) lets a node's V discharge its own C but not its vars *)
+  let rec subsume_vars xs ys = match (xs, ys) with
+    | ([], _) -> [] | (_, []) -> xs
+    | (x :: a, y :: b) -> let c = Name.compare x.vn y.vn in
+        if c < 0 then x :: subsume_vars a (y :: b)
+        else if c > 0 then subsume_vars (x :: a) b
+        else if x.vk <= y.vk then subsume_vars a b else x :: subsume_vars a b
+  let subsume_by same n1 n2 =
+    let n1 = if n1.cnst = 0 || ((same || n1.cnst > n2.cnst) && (n2.cvars = [] || n1.cnst > max_off n2 + 1))
+      then n1 else { n1 with cnst = 0 } in
+    if same || n2.cvars = [] then n1 else { n1 with cvars = subsume_vars n1.cvars n2.cvars }
+  let rec subset p q = match (p, q) with (* p ⊆ q over sorted paths *)
+    | ([], _) -> true | (_, []) -> false
+    | (x :: xs, y :: ys) -> let c = Name.compare x y in
+        if c < 0 then false else if c = 0 then subset xs ys else subset p ys
+  let minimize acc p1 n1 = List.fold_left
+    (fun n (p2, n2) -> if subset p2 p1 then subsume_by (List.length p1 = List.length p2) n n2 else n) n1 acc
+  let subsumption acc = List.fold_left (fun acc' (p1, n1) ->
+    let n = minimize acc p1 n1 in
+    map_alter p1 (fun _ -> if node_empty n then None else Some n) acc') acc acc
+  let cv_tab : (int * int, (L.level * cmap) list) Hashtbl.t = Hashtbl.create 1024
+  let c_normalize l = memo1 cv_tab 1 l (fun () -> subsumption (c_aux l [] 0 []))
+  (* NormLevel.le (Theorem 39): l₁ ≤ l₂ iff every sublevel of l₁ is discharged by l₂'s entries *)
+  let c_le m1 m2 = List.for_all (fun (p1, n1) ->
+    let rec go cur m = match m with
+      | [] -> false
+      | (p2, n2) :: rest -> if subset p2 p1 then
+          let n = subsume_by false cur n2 in if node_empty n then true else go n rest
+        else go cur rest in
+    go n1 m2) m1
+  let c_eq m1 m2 = List.length m1 = List.length m2 &&
+    List.for_all2 (fun (p1, n1) (p2, n2) -> cmp_list p1 p2 = 0 && n1.cnst = n2.cnst &&
+      List.length n1.cvars = List.length n2.cvars &&
+      List.for_all2 (fun x y -> Name.equal x.vn y.vn && x.vk = y.vk) n1.cvars n2.cvars) m1 m2
+  (* geq.go on normalized levels (4.38; no re-normalizing inner calls) *)
+  let rec geq_go u v = if eqv u v then true else
+    let k () = match L.level_view v with
+      | LIMax (v1, v2) -> geq_go u v1 && geq_go u v2
+      | _ -> let v' = get_level_offset v in
+          (eqv (get_level_offset u) v' || view_is_zero v') && get_offset u >= get_offset v in
+    match (L.level_view u, L.level_view v) with
+    | (_, LZero) -> true
+    | (_, LMax (v1, v2)) -> geq_go u v1 && geq_go u v2
+    | (LMax (u1, u2), _) -> geq_go u1 v || geq_go u2 v || k ()
+    | (LIMax (_, u2), _) -> geq_go u2 v
+    | (LSucc x, LSucc y) -> geq_go x y
+    | _ -> k ()
   let lv_tab3 = Hashtbl.create 1024
   let lv_get3 hk = (try Hashtbl.find lv_tab3 hk with Not_found -> [])
   let geq l1 l2 =
     let hk = (L.level_hash l1 lxor L.level_hash l2) in
     let rec chk = function
-      | [] -> let r = geq_core (norm l1) (norm l2) in
+      | [] -> let r = eqv l1 l2 || geq_go (norm438 l1) (norm438 l2)
+          || c_le (c_normalize l2) (c_normalize l1) in
           if !lv_sz < 2_000_000 then (incr lv_sz; Hashtbl.replace lv_tab3 hk ((l1, l2, r) :: lv_get3 hk)); r
       | (x, y, r) :: more -> if x == l1 && y == l2 then r else chk more in
     chk (lv_get3 hk)
   let leq l1 l2 = geq l2 l1
-  (* is_equivalent: raw structural, else canonical==canonical (exactly Lean's) *)
-  let eq a b = eqv a b || eqv (norm a) (norm b)
-  let succ l = memo1 3 l (fun () -> of_atoms (List.map (fun a -> { a with shift = a.shift + 1 }) (atomize l)))
+  (* is_equivalent (lean_level_is_equiv): raw structural, else normalize==normalize, else Canonical==Canonical *)
+  let eq a b = eqv a b || (let na = norm438 a in let nb = norm438 b in
+    eqv na nb || c_eq (c_normalize na) (c_normalize nb))
+  let succ l = L.mk_succ_level l
   let is_zero l = eq l zero let param = L.mk_param_level
-  (* instantiation mirrors C++ replace + update_max -> smart mk_imax/mk_max: a
-     substituted imax re-runs the smart rules on its substituted components *)
-  let rec subst_param l p repl = let expand a = match a.kind with
-      | AZero -> [ a ] | AParam q -> if Name.equal p q then
-            List.map (fun b -> { b with shift = b.shift + a.shift }) (atomize repl) else [ a ]
-      | AImax (c1, c2) -> List.map (fun b -> { b with shift = b.shift + a.shift })
-            (atomize (imax (subst_param c1 p repl) (subst_param c2 p repl)))
-    in of_atoms (List.concat_map expand (atomize l)) end
+  (* 4.38 smart max (level.cpp mk_max / mkLevelMaxCore): absorb only when semantically justified *)
+  let rec is_explicit l = match L.level_view l with
+    | LZero -> true | LSucc x -> (match L.level_view x with LParam _ -> false | _ -> is_explicit x) | _ -> false
+  let max a b = if eqv a b then a
+    else if view_is_zero a then b else if view_is_zero b then a
+    else let subsumes u v = (is_explicit v && get_offset u >= get_offset v)
+        || (match L.level_view u with LMax (u1, u2) -> eqv v u1 || eqv v u2 | _ -> false) in
+      if subsumes a b then a else if subsumes b a then b
+      else if eqv (get_level_offset a) (get_level_offset b) then if get_offset a >= get_offset b then a else b
+      else L.mk_max_level a b
+  (* 4.38 smart imax (level.cpp mk_imax / mkLevelIMaxCore) *)
+  let imax a b = if never_zero b then max a b
+    else if view_is_zero b then b (* imax u 0 = 0 *)
+    else if view_is_zero a || is_one a then b (* imax 0 u = imax 1 u = u *)
+    else if eqv a b then a else L.mk_imax_level a b
+  let norm = norm438
+  (* instantiation mirrors 4.38 substParams: updateMax!/updateIMax! re-run the smart rules *)
+  let rec subst_param l p repl = match L.level_view l with
+    | LParam q -> if Name.equal p q then repl else l
+    | LSucc x -> L.mk_succ_level (subst_param x p repl)
+    | LMax (a, b) -> max (subst_param a p repl) (subst_param b p repl)
+    | LIMax (a, b) -> imax (subst_param a p repl) (subst_param b p repl)
+    | _ -> l end
 
 (* ---- backend signature ---- *)
 module type BACKEND = sig include LEVEL_OPS type expr
@@ -478,7 +575,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         | B.LIMax (a, b) -> Level.imax (go a) (go b) | B.LZero -> l in Some (Subst.transform (function
              | (B.Sort l, _) -> `Repl (B.mk_sort (go l))
              | (B.Const (n, ls), _) -> `Repl (B.mk_const n (List.map go ls)) | _ -> `Keep) e)
-  let level_eq l1 l2 = Level.leq l1 l2 && Level.leq l2 l1
+  let level_eq l1 l2 = Level.eq l1 l2 (* type_checker.cpp:815 — is_def_eq(level) IS is_equivalent *)
 
   (* ---- whnf machine ---- (head, elim-stack): App/Proj peel iteratively; beta/zeta/delta/iota continue the same loop. Recursor iota is the only
      recursive call, bounded by nested recursor-majors, not term size. *)
@@ -807,7 +904,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      provably broken in that export. Declarations OUTSIDE the fold condition are untouched: their own
      bodies decide, exactly as official unfolds them. *)
   and sort_is_type ty = match B.view ty with
-    | B.Sort l -> Level.leq l (Level.succ Level.zero) && Level.leq (Level.succ Level.zero) l | _ -> false
+    | B.Sort l -> Level.eq l (Level.succ Level.zero) | _ -> false
   and const_is n e = match B.view e with B.Const (m, []) -> Name.equal m n | _ -> false
   (* a ctor's declared type is nargs Pi binders over the inductive constant (ctor_type is a TELeSCOPE,
      not an application: bean's `peel` only splits App elims, so the binders must be walked) *)
@@ -1179,14 +1276,13 @@ loop
   let is_closed e = not (has_fvar e)
   (* Lean check_level: a declaration may only reference its own level params;
      checked inline during the generic traversal, no level set materialized *)
-  let check_levels e allowed = let rec chk l = List.iter (fun (a : Level.atom) -> match a.kind with
-          | Level.AParam p when not (List.exists (Name.equal p) allowed) ->
+  let check_levels e allowed = let rec chk l = match B.level_view l with
+          | B.LParam p when not (List.exists (Name.equal p) allowed) ->
               raise (TypeError "invalid reference to undefined universe level parameter")
-          (* an AImax atom hides its operands: Lean's check_level walks the whole level
-             tree, so a param smuggled inside a max must be checked too (PLAN 440,
-             bugs/def-undeclared-universe-imax) *)
-          | Level.AImax (u, v) -> chk u; chk v | _ -> ())
-        (Level.atomize l) in ignore (Subst.transform (function
+          (* Lean's check_level walks the whole level tree, so a param smuggled inside a max
+             or imax must be checked too (PLAN 440, bugs/def-undeclared-universe-imax) *)
+          | B.LSucc x -> chk x | B.LMax (u, v) -> chk u; chk v | B.LIMax (u, v) -> chk u; chk v
+          | _ -> () in ignore (Subst.transform (function
            | (B.Sort l, _) -> chk l; `Keep | (B.Const (_, ls), _) -> List.iter chk ls; `Keep | _ -> `Keep) e)
   (* Peel top-level Pi telescopes of whnf'd types: (domains, head, spine) *)
   let rec pi_chain env e acc = let h, elims = peel (whnf env e) in match (elims, B.view h) with
@@ -1202,8 +1298,7 @@ loop
      Export `k`/`num*` metadata never grants acceptance: the kernel rebuilds each
      recursor type from its own telescope analysis and requires is_def_eq with
      the export. Mutual/nested blocks stay declined by the scanner (P2-C2/C3). *)
-  let is_not_zero l =
-    List.exists (fun (a : Level.atom) -> a.Level.shift > 0) (Level.atomize l) let has_occ name e = try
+  let is_not_zero = Level.never_zero let has_occ name e = try
       ignore (Subst.transform (function (B.Const (n, _), _) when Name.equal n name -> raise Exit | _ -> `Keep) e); false
     with Exit -> true
   let same_var a b =
