@@ -1,0 +1,15 @@
+✓ main CI · 51495889367
+✓ build-and-test (5.4.0) in 15m38s (ID 159142578870)
+  ✓ Set up job
+  ✓ Run actions/checkout@v5
+  ✓ Run ocaml/setup-ocaml@v3
+  ✓ System deps
+  ✓ Cache pinned Arena fixtures
+  ✓ Fetch pinned fixtures
+  ✓ Pin mean's declared TCB versions (tcb.lock)
+  ✓ Install OPAM deps (mean + test-only libs)
+  ✓ Build
+  ✓ Test (unit + property + differential)
+  ✓ Gate — pinned Arena corpus verdicts (bean ⇄ expected.tsv)
+  ✓ Firewall — bean compiles with bare ocamlopt, no findlib
+  ✓ Firewall — LOC budget (locgate binary; code-only metric, raw reported)

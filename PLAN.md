@@ -16113,8 +16113,10 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   scripts/mean-corpus-sweep.sh (K-ladder + stderr capture), scripts/purity-check.sh (Domainslib
   visibility leg), PURE_CONTRACT.md (clause 4 rewritten for the Pool design incl. the idle-domain
   disclosure; Class C entry mean Shared -> mean Sched; Obj-relay note), records/449/
-  (trace449.md, tools/stddiff.ml, tools/loc449.ml, captures/). Landed **<HASH>** on `main`
-  (pushed 2026-12-23); this record fixup fills the hash. NEXT stays: the 12 remaining
+  (trace449.md, tools/stddiff.ml, tools/loc449.ml, captures/). Landed **`a35a95f7`** on `main`
+  (git `a35a95f71abe…`, pushed 2026-12-23; CI **51495889367 GREEN 15m38s** — asset fetch,
+  runtest 65, corpcheck 529/529 on CI hardware, ocamlopt, locgate GREEN; captures ci449_view/
+  steps/watch); this record fixup fills the hash. NEXT stays: the 12 remaining
   false-reject rows (renovation/good 011/030/100/104 + other/* + perf magma-string pair +
   163_stringToByteArraySize), then P3.2.0-C (21 byte-array declines), P3.2.0-I, P3.2.0-F.
 
