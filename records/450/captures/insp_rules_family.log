@@ -1,0 +1,60 @@
+== other/nested-empty-container
+    types     Tree
+    ctors     Tree.leaf numFields=0
+    ctors     Tree.node numFields=1
+    recs      Tree.rec numMotives=2 all=[Tree]
+    recs      Tree.rec_1 numMotives=2 all=[Tree]
+LINE 212 (inductive block)
+    types     Nix
+    types     Nada
+    recs      Nix.rec numMotives=2 all=[Nix,Nada]
+    recs      Nada.rec numMotives=2 all=[Nix,Nada]
+LINE 253 (inductive block)
+    types     And
+    ctors     And.intro numFields=2
+    recs      And.rec numMotives=1 all=[And]
+LINE 266 (inductive block)
+    types     True
+    ctors     True.intro numFields=0
+    recs      True.rec numMotives=1 all=[True]
+== renovation/good/100_NTreeSmall
+LINE 72 (inductive block)
+    types     NList
+    ctors     NList.nil numFields=0
+    ctors     NList.cons numFields=2
+    recs      NList.rec numMotives=1 all=[NList]
+LINE 121 (inductive block)
+    types     NTreeSmall
+    ctors     NTreeSmall.node numFields=1
+    recs      NTreeSmall.rec_1 numMotives=2 all=[NTreeSmall]
+    recs      NTreeSmall.rec numMotives=2 all=[NTreeSmall]
+== renovation/good/104_NPTree
+LINE 40 (inductive block)
+    types     NPBox
+    ctors     NPBox.mk numFields=1
+    recs      NPBox.rec numMotives=1 all=[NPBox]
+LINE 87 (inductive block)
+    types     NPTree
+    ctors     NPTree.node numFields=1
+    ctors     NPTree.leaf numFields=0
+    recs      NPTree.rec numMotives=2 all=[NPTree]
+    recs      NPTree.rec_1 numMotives=2 all=[NPTree]
+== other/nested-binder-index
+    types     Nat
+    ctors     Nat.zero numFields=0
+    ctors     Nat.succ numFields=1
+    recs      Nat.rec numMotives=1 all=[Nat]
+LINE 100 (inductive block)
+    types     OfNat
+    ctors     OfNat.mk numFields=1
+    recs      OfNat.rec numMotives=1 all=[OfNat]
+LINE 162 (inductive block)
+    types     Exists
+    ctors     Exists.intro numFields=2
+    recs      Exists.rec numMotives=1 all=[Exists]
+LINE 260 (inductive block)
+    types     Reach
+    ctors     Reach.zero numFields=0
+    ctors     Reach.step numFields=1
+    recs      Reach.rec_1 numMotives=2 all=[Reach]
+    recs      Reach.rec numMotives=2 all=[Reach]

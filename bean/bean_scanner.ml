@@ -165,7 +165,7 @@ module Scan (B : Kernel.BACKEND) = struct
        forms with "string is not valid UTF-8"/"escapes a surrogate without its pair"
        (exit 1: other/name-invalid-byte, name-lone-surrogate, name-utf8-surrogate). *)
     if not (String.is_valid_utf_8 s) then raise (Bad "name is not valid Unicode text");
-    sc.names := IM.add id (if pre = 0 then s else get sc.names pre "name" ^ "." ^ s) !(sc.names)
+    sc.names := IM.add id (if pre = 0 then Name.esc s else get sc.names pre "name" ^ "." ^ Name.esc s) !(sc.names)
 
   let add_level sc id o =
     if id <> sc.li then raise (Bad ("Level index " ^ string_of_int id ^ " out of order, expected " ^ string_of_int sc.li));
@@ -288,16 +288,20 @@ module Scan (B : Kernel.BACKEND) = struct
           if List.length ids <> List.length tids || not (List.for_all (fun a -> List.mem a tids) ids)
              || not (List.for_all (fun t -> List.mem t ids) tids)
           then raise (Bad "recursor does not cover its inductive block"); (* split/subset/duplicate mutants are forged: Lean 3.1.0 writes the full mutual closure in `all` *)
-          let ind = get sc.names (List.hd ids) "name" in
           let name = nm "name" r and nmot = jnum (fld "numMotives" r) in
-          (* the kernel re-derives the recursor shape; flat shape: `I.rec` plus aux
-             variants `I.rec_1`, `I.rec_2`, ... *)
-          let pfx = ind ^ ".rec" in let ok_name = Name.equal name pfx
-            || (String.starts_with ~prefix:pfx name
-                && let s = String.sub name (String.length pfx) (String.length name - String.length pfx) in
-                   s = "" || String.length s > 1 && s.[0] = '_'
-                   && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub s 1 (String.length s - 1))) in
-          if not (if nmot > 1 then ok_name else Name.equal name pfx) then
+          (* PART-450 family A (4.38 type_checker flatten): each knot of a mutual block gets its
+             own flat recursor `X.rec` (auxiliaries `X.rec_<digits>`, X a COVERED member); the
+             3.1.0-era head-name rule false-rejects legitimate per-member recursors (official
+             rc=0: mutual-structure-member, 011_ImpMutB, 030_LMutB, nested-via-second-mutual).
+             Strictness preserved: the name must match EXACTLY one covered member, and nmot=1
+             admits primary names only. *)
+          let matches t = let p = t ^ ".rec" in Name.equal name p
+            || String.length name > String.length p && String.starts_with ~prefix:(p ^ "_") name
+               && let s = String.sub name (String.length p + 1) (String.length name - String.length p - 1) in
+                  s <> "" && String.for_all (fun c -> c >= '0' && c <= '9') s in
+          let ind = match List.filter matches tnames with [x] -> x
+            | _ -> raise (Bad "recursor with an unexpected name") in
+          if nmot = 1 && not (List.exists (fun t -> Name.equal name (t ^ ".rec")) tnames) then
             raise (Bad "recursor with an unexpected name");
           (* P3.2.0-G leg 1 (part 444; adjudicated part 441 §Q; 4.38 Replay.lean:188-193 — the stored
              recursor must equal the one the kernel generates from the validated inductive): the exported
@@ -326,7 +330,7 @@ module Scan (B : Kernel.BACKEND) = struct
               ; ty = get sc.exprs (jnum (fld "type" r)) "expr"; ind
               ; n_params = jnum (fld "numParams" r) (* the kernel re-derives it *)
               ; rec_fields = [||] (* the kernel derives the recursive positions *)
-              ; n_motives = nmot; n_minors = 0; flat_rules = rules }) ) recs
+              ; n_motives = nmot; n_minors = jnum (fld "numMinors" r); n_indices = jnum (fld "numIndices" r); flat_rules = rules }) ) recs
     in List.iter (fun (n, _) -> if K.Env.lookup sc.env n <> None then raise (Bad ("duplicate declaration " ^ n))) items;
     sc.env <- K.add_block sc.env items
 

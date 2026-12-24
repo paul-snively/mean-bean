@@ -68,7 +68,7 @@ module Lib (B : Kernel.BACKEND) = struct
       ; ( "Nat.rec"
         , D.Recursor { levels = [ "u" ]; ind = "Nat"; n_params = 0
                      ; rec_fields = [| []; [ 0 ] |]; ty = rec_ty
-                     ; n_motives = 1; n_minors = 0; flat_rules = [||] } )
+                     ; n_motives = 1; n_minors = 0; n_indices = 0; flat_rules = [||] } )
       ; ("post", D.Axiom { levels = []; ty = nat })
       ; ("Ax", D.Axiom { levels = [ "u" ]; ty = B.mk_sort (B.mk_param_level "u") })
       ; ("Nat.id", D.Definition { levels = []; ty = B.mk_pi "x" nat nat

@@ -3,6 +3,13 @@
    raw levels — the Level module normalizes unconditionally. *)
 
 module Name = struct type t = string let equal = String.equal let compare = String.compare
+  (* PART-450 family G (other/names-same-spelling, official rc=0): the export name table distinguishes a
+     SINGLE-component name carrying a literal dot (serialized as one str entry with the dot inside —
+     Lean displays it «a.b») from the two-component chain `a` + `b`; leanchecker holds them as distinct
+     constants (measured probe: re-declaring the same shape throws "Duplicate declaration: «a.b»", the
+     two spellings coexist). bean's flat dotted-string name model stays injective by escaping literal
+     '.' and '\\' inside each component at scan time, making Name.equal component-list equality. *)
+  let esc s = List.fold_left (fun a c -> a ^ (if c = '.' || c = '\\' then "\\" else "") ^ String.make 1 c) "" (List.init (String.length s) (fun i -> s.[i]))
   let suffix s t = let ns = String.length s and nt = String.length t in
     ns >= nt && String.equal (String.sub s (ns - nt) nt) t
 end
@@ -478,7 +485,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     type rec_ = { levels : name list; ty : B.expr; ind : name; n_params : int
       ; rec_fields : int list array
       (* flat (Lean-flattened) shape: n_motives motives and the exported computation rules (major ctor, ctor field count, closed RHS) *)
-      ; n_motives : int; n_minors : int; flat_rules : (name * int * B.expr) array }
+      ; n_motives : int; n_minors : int; n_indices : int; flat_rules : (name * int * B.expr) array }
     type t =
       | Axiom of { levels : name list; ty : B.expr }
       (* primitive quotient constants (Quot/Quot.mk/Quot.lift/Quot.ind) from `quot` export records: type re-checked, no body; their iota is
@@ -923,20 +930,15 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
   and nat_canonical env = match Env.lookup env "Nat" with
     | Some (Decl.Inductive i) ->
         i.levels = [] && i.n_params = 0 && i.n_indices = 0 && not i.is_prop && sort_is_type i.ty
-        && Array.length i.ctors = 2
-        && Name.equal i.ctors.(0).ctor_name "Nat.zero" && i.ctors.(0).n_fields = 0
-        && const_is "Nat" i.ctors.(0).ctor_type
-        && Name.equal i.ctors.(1).ctor_name "Nat.succ" && i.ctors.(1).n_fields = 1
-        && binder_shape i.ctors.(1).ctor_type 1 "Nat"
+        && Array.length i.ctors = 2 && Name.equal i.ctors.(0).ctor_name "Nat.zero" && i.ctors.(0).n_fields = 0 && const_is "Nat" i.ctors.(0).ctor_type
+        && Name.equal i.ctors.(1).ctor_name "Nat.succ" && i.ctors.(1).n_fields = 1 && binder_shape i.ctors.(1).ctor_type 1 "Nat"
     | _ -> false
   (* String : Type, no params/indices/level params, exactly one ctor String.ofByteArray taking
      (ByteArray, ByteArray.IsValidUTF8 ·) — the shape bean's str fold rebuilds through *)
   and string_canonical env = match Env.lookup env "String" with
     | Some (Decl.Inductive i) ->
         i.levels = [] && i.n_params = 0 && i.n_indices = 0 && sort_is_type i.ty
-        && Array.length i.ctors = 1
-        && Name.equal i.ctors.(0).ctor_name "String.ofByteArray" && i.ctors.(0).n_fields = 2
-        && binder_shape i.ctors.(0).ctor_type 2 "String"
+        && Array.length i.ctors = 1 && Name.equal i.ctors.(0).ctor_name "String.ofByteArray" && i.ctors.(0).n_fields = 2 && binder_shape i.ctors.(0).ctor_type 2 "String"
     | _ -> false
   (* A name-keyed fold is trusted only when the export's declaration for that name cannot
      contradict the built-in: UNDECLARED (Lean's name-keyed dispatch: nothing to contradict), a
@@ -1369,27 +1371,32 @@ loop
      positive occurrence" (field `Bad -> Prop`). bean reproduces the verdict by descending positivity into
      C's instantiated field domains before accepting the occurrence. Termination = aux dedup (same (C, Ds) key
      reused, cf `is_equal(p.first, Iparams, true)`) plus a hard expansion budget as belt-and-braces. *)
-  let rec positivity env name np ni ivls ps seen t =
-    if not (has_occ name t) then false
-    else (scan_nested env name np ni ivls ps seen t; let t = whnf env t in
+  let rec positivity env imp name np ni ivls ps seen t = if not (has_occ name t) then false
+    else (scan_nested env imp name np ni ivls ps seen t; let t = whnf env t in
       (* P-445 (corner-cases/vanishing-occurrence, official ACCEPT): an occurrence that whnf erases
          (beta-redex argument) makes the field NON-recursive — false, not a violation *)
       if not (has_occ name t) then false
       else match B.view t with
       | B.Pi (_, dom, cod) -> if has_occ name dom
           then raise (TypeError "constructor field has a non-positive occurrence")
-          else positivity env name np ni ivls ps seen (subst_bvar0 cod (mk_fvar (fresh_id ()) "x" dom))
+          else positivity env imp name np ni ivls ps seen (subst_bvar0 cod (mk_fvar (fresh_id ()) "x" dom))
       | _ -> if valid_ind env name np ni ivls ps t then true
           else if nested_ind env name t
           then let h, es = peel t in match B.view h with
-            | B.Const (c, _) -> descend_nested env name np ni ivls ps seen c (List.map unarg es); true
+            | B.Const (c, _) -> descend_nested env imp name np ni ivls ps seen c (List.map unarg es); true
             | _ -> true
           else raise (TypeError "constructor field has a non-valid occurrence"))
   (* aux descent: expand `C Ds` like Lean's aux ctor — open C's ctor telescope with params at Ds, positivity-check
-     every FIELD domain (the ctor result is the aux return: never positivity-checked, cf is_valid_ind_app(t, idx)). *)
-  and descend_nested env name np ni ivls ps seen c dargs = match Env.lookup env c with
-    | Some (Decl.Inductive { n_params = np'; ctors; ty = cty; _ }) ->
-        let ds = first_n np' dargs in
+     every FIELD domain (the ctor result is the aux return: never positivity-checked, cf is_valid_ind_app(t, idx)).
+     PART-450 family E (renovation/bad/105_NPImpTree, official rc=1 "impredicative types cannot have projections"):
+     the aux copy carries hasProjections/isK from the NESTED inductive but the block's imp tag
+     (elim_nested_inductive_fn:1122 `m_new_types[0].is_impredicative(), J_info.is_k(), J_info.has_projections()`)
+     — init_projs_eta:595 rejects imp × projections; init_K_target:556-559/562 rejects a K aux copy in every
+     shape (block-first tag mismatch, or K × multi-type aux block). *)
+  and descend_nested env imp name np ni ivls ps seen c dargs = match Env.lookup env c with
+    | Some (Decl.Inductive { n_params = np'; ctors; ty = cty; has_projs; is_k_target; _ }) ->
+        if imp && has_projs then raise (TypeError "impredicative types cannot have projections");
+        if is_k_target then raise (TypeError "auxiliary nested type cannot be K-like"); let ds = first_n np' dargs in
         (* P3.2.0-G leg 3 (part 445; corner-cases/nested-arg-under-var-head, official "unknown constant 'T'"):
            4.38 flattening builds the auxiliary family `C ds` BEFORE the block's types are registered; if the
            family's own TYPE mentions a declared type (param-dependent result: `Fam T : T -> Type`), the kernel
@@ -1408,30 +1415,30 @@ loop
             List.iter (fun (dom, _) ->
               (* 4.38 collects nested occurrences SYNTACTICALLY (replace_all_nested), including ones a whnf
                  would erase inside `let` values — scan before positivity, mirroring the collection order *)
-              scan_nested env name np ni ivls ps seen' dom;
-              ignore (positivity env name np ni ivls ps seen' dom)) flds
+              scan_nested env imp name np ni ivls ps seen' dom;
+              ignore (positivity env imp name np ni ivls ps seen' dom)) flds
           ) ctors
     | _ -> ()
   (* Part 445: syntactic nested-occurrence walk mirroring Lean's replace_all_nested collection (NOT
      whnf-driven): every occurrence `C Ds` — head a previously-declared inductive with ≥1 param, saturated,
      param args mentioning the declared type, no loose locals — descends through descend_nested, where the
      aux-kind check runs; every App/Pi/Let/Lam/Proj subterm is walked too. *)
-  and scan_nested env name np ni ivls ps seen t =
+  and scan_nested env imp name np ni ivls ps seen t =
     (let h, es = peel t in match B.view h with
       | B.Const (c, _) when not (Name.equal c name) && all_args es -> begin
           match Env.lookup env c with
           | Some (Decl.Inductive { n_params = np'; _ }) when np' > 0 && np' <= List.length es ->
               let dargs = List.map unarg es in let ds = first_n np' dargs in
               if List.exists (fun a -> has_occ name a) ds && not (List.exists has_loose_bvars ds)
-              then descend_nested env name np ni ivls ps seen c dargs
+              then descend_nested env imp name np ni ivls ps seen c dargs
           | _ -> () end
       | _ -> ());
     match B.view t with
-    | B.App (f, a) -> scan_nested env name np ni ivls ps seen f; scan_nested env name np ni ivls ps seen a
-    | B.Lam (_, _, b) -> scan_nested env name np ni ivls ps seen b
-    | B.Pi (_, d, b) -> scan_nested env name np ni ivls ps seen d; scan_nested env name np ni ivls ps seen b
-    | B.Let (_, _, v, b) -> scan_nested env name np ni ivls ps seen v; scan_nested env name np ni ivls ps seen b
-    | B.Proj (_, _, s) -> scan_nested env name np ni ivls ps seen s
+    | B.App (f, a) -> scan_nested env imp name np ni ivls ps seen f; scan_nested env imp name np ni ivls ps seen a
+    | B.Lam (_, _, b) -> scan_nested env imp name np ni ivls ps seen b
+    | B.Pi (_, d, b) -> scan_nested env imp name np ni ivls ps seen d; scan_nested env imp name np ni ivls ps seen b
+    | B.Let (_, _, v, b) -> scan_nested env imp name np ni ivls ps seen v; scan_nested env imp name np ni ivls ps seen b
+    | B.Proj (_, _, s) -> scan_nested env imp name np ni ivls ps seen s
     | _ -> ()
   (* The ONE constructor of Inductive records (add_checked/add_block): every special-case flag DERIVED — Prop-ness, ctor field counts (arity minus
      n_params, Lean declare_constructors), subsingleton, K-target, and is_rec (a ctor field occurrence of the inductive — blocks structure-eta, cf.
@@ -1544,7 +1551,7 @@ loop
           if not (all_args hargs) then raise (TypeError "constructor result mismatch");
           let capp = mk_apps mot (List.map unarg (drop_n np hargs)
                @ [mk_apps (B.mk_const c.ctor_name ilvls) (ps @ List.map snd flds)]) in
-          let ft = List.map (fun (dom, v) -> (dom, v, positivity env ind np ni ivls ps [] dom)) flds in let rf =
+          let ft = List.map (fun (dom, v) -> (dom, v, positivity env i.imp ind np ni ivls ps [] dom)) flds in let rf =
             List.init (List.length ft) (fun k -> k) |> List.filter (fun k -> let _, _, r = List.nth ft k in r) in
           let minor_ty = let t = List.fold_left
                 (fun acc (dom, v, r) -> if r then B.mk_pi "ih" (field_ih dom v) acc else acc)
@@ -1574,49 +1581,57 @@ loop
       List.fold_left (fun acc (d, v) -> B.mk_pi "p" d (abstract_fvar acc (fv_id v))) t
         (List.rev (List.combine pdoms ps)) in
     { levels = rec_lvls; ty = rec_ty; ind; n_params = np; rec_fields = Array.map snd cinfo
-    ; n_motives = 1; n_minors = 0; flat_rules = [||] }
+    ; n_motives = 1; n_minors = 0; n_indices = ni; flat_rules = [||] }
   (* Lean check_recursors (kernel/inductive.cpp @ v4.36, post add_inductive_fn): (1) the recursor type is well typed; (2) EVERY computation rule is
      type-preserving — reducing the recursor applied to a constructor yields a reduct whose type is defeq to that of the unreduced application. bean
      replicates both checks using the export's rule RHS as the reduct, so bean's
-     re-verification is strictly stronger than what Lean performs. A flat shape over an indexed main inductive is
-     inconsistent with Lean's own recursor construction (measured unproducible: 0/274 environment recursors,
-     0 in grh 904,402; PLAN part 387) and is rejected as a malformed declaration (owner ruling, part 388). *)
+     re-verification is strictly stronger than what Lean performs.
+     PART-450 family F supersedes the part-388 blanket "never over an indexed inductive" ruling: the pinned 4.38 replay (Lean/Replay.lean
+     checkPostponedRecursors) REBUILDS each recursor from the inductive declaration (declare_recursors, inductive.cpp:807 stores m_nindices[d_idx])
+     and requires the stored ConstantInfo to EQUAL the built one ("Invalid recursor X"). Measured on other/nested-binder-index (official rc=0):
+     Reach (numParams=1, numIndices=1, 2 ctors, nested occurrence) exports Reach.rec numIndices=1 numMotives=2 numMinors=3 and the
+     nested-elimination aux recursor Reach.rec_1 numIndices=0 numMotives=2 numMinors=3 — both legitimate 4.38 shapes. Mutations
+     numIndices 1->2, numMotives 2->3, numMinors 3->2, aux numIndices 0->1 are all official rc=1 "Invalid recursor" (p450 m1-m4). bean's mirror:
+     a primary-name recursor (X.rec) must carry the member's own index count; auxiliary recursors (X.rec_<digits>, scanner-gated) are index-free. *)
   let derive_flat env n (r : Decl.rec_) (i : Decl.ind) =
     if r.n_params <> i.n_params then raise (TypeError "recursor arity mismatch")
-    else if i.n_indices > 0 then raise (TypeError
-      "flat recursor over an indexed inductive (inconsistent with Lean's own recursor construction)")
-    else if Array.length r.flat_rules = 0 then raise (TypeError "flat recursor without computation rules") else begin
+    else begin (* PART-450 family B: `rules:[]` is the 4.38 DERIVED-flat form (export carries type +
+      telescope + motives; iota bodies are kernel-generated) — the rule loop below is vacuous and the
+      certificate stays type-well-formed + levels + telescope arity + motive-distinctness. *)
       let _, ps, _, _, result = ind_telescope env i in let rec_lvls = match eliminator env i result with
         | `Zero -> i.levels | `Param -> let nm = elim_param_name i.levels in nm :: i.levels in
       if not (List.equal Name.equal rec_lvls r.levels) then raise (TypeError "recursor level parameter mismatch")
       else begin
         check_levels r.ty r.levels; ignore (infer env false [] r.ty); (* Lean (1): the recursor type is well typed *)
         let doms, _, _ = pi_chain env r.ty [] in let nmin = List.length doms - i.n_params - r.n_motives - 1 in
-        if nmin < 0 then raise (TypeError "flat recursor telescope too short") else begin
+        (* PART-450 family F gate: mirror Replay.lean checkPostponedRecursors — the stored ConstantInfo must EQUAL the kernel-built one.
+           The built telescope is params+motives+minors+indices+major, so the exported layout fields must partition the type's binder count
+           exactly, and the index count must match the member (primary X.rec) or vanish (auxiliary X.rec_<digits>, the nested-elimination recursor). *)
+        if List.length doms <> i.n_params + r.n_motives + r.n_minors + r.n_indices + 1 || (if Name.equal n (r.ind ^ ".rec") then r.n_indices <> i.n_indices else r.n_indices <> 0)
+          || nmin < 0 then raise (TypeError ("Invalid recursor " ^ n)) else begin
           (* P3.2.0-G leg 3 (part 445; corner-cases/nested-duplicate-aux, official "Invalid inductive type MdNest"):
              flattening dedups auxiliary families by STRUCTURAL equality, so no Lean-generated flat layout can
              record two identical motives; a duplicate (`motive_2 = motive_3 = List MdNest` over two identical
              fields) contradicts the regenerated block and rejects. *)
-          let rec drop k d = if k <= 0 then d else match d with [] -> [] | _ :: tl -> drop (k - 1) tl in
-          let mdoms = first_n r.n_motives (drop i.n_params doms) in
-          (let nm = List.length mdoms in
-           for a = 0 to nm - 1 do for b = a + 1 to nm - 1 do
-             if same (List.nth mdoms a) (List.nth mdoms b) then raise (TypeError
-               "flat recursor motives repeat: flattened auxiliary types must be distinct")
-           done done);
+          (* PART-450 family C (nested-via-second-mutual, official rc=0): the raw pi_chain doms are OPEN —
+             a parametric recursor's deeper motive/major doms carry dangling de Bruijn indices, and whnf'ing
+             the major dom at ctx=[] explodes with a spurious "unbound de Bruijn index" (false reject). Lean
+             opens the telescope with instantiation before iota validation (add_inductive_fn rec_info); bean
+             opens it once via open_go and runs motive-distinctness and the major peel on the SUBSTITUTED doms. *)
           (* open the recursor telescope once: param slots take the inductive's own param vars; motives and minors become FVars (shared lhs/reduct) *)
-          (* P-3 purity: the telescope open threaded as values — append-order args preserved exactly
-             (args @ [v] each step), same as_pi/fresh_id evaluation order; e is the post-open tail (unused) *)
-          let rec open_go k e args = if k > i.n_params + r.n_motives + nmin - 1 then (e, args) else
-            let _, dom, cod = as_pi env e in
+          (* P-3 purity: the telescope open threaded as values — append-order args/doms preserved exactly
+             (args @ [v] each step), same as_pi/fresh_id evaluation order; e is the major-Pi tail *)
+          let rec open_go k e args ds = if k > i.n_params + r.n_motives + nmin - 1 then (ds, e, args) else let _, dom, cod = as_pi env e in
             let v = if k < i.n_params then List.nth ps k else mk_fvar (fresh_id ()) "m" dom in
-            open_go (k + 1) (subst_bvar0 cod v) (args @ [v]) in
-          let (_, args) = open_go 0 r.ty [] in let lvls = List.map Level.param rec_lvls in
-          let mh, melims = peel (whnf env (List.nth doms (List.length doms - 1))) in
+            open_go (k + 1) (subst_bvar0 cod v) (args @ [v]) (ds @ [dom]) in
+          let (odoms, e_maj, args) = open_go 0 r.ty [] [] in let lvls = List.map Level.param rec_lvls in
+          let mdoms = first_n r.n_motives (drop_n i.n_params odoms) in
+          (for a = 0 to List.length mdoms - 1 do for b = a + 1 to List.length mdoms - 1 do if same (List.nth mdoms a) (List.nth mdoms b) then raise (TypeError "flat recursor motives repeat: flattened auxiliary types must be distinct")
+           done done);
+          let _, dmaj, _ = as_pi env e_maj in let mh, melims = peel (whnf env dmaj) in
           Array.iter (fun (cn, nf, rhs) -> check_levels rhs r.levels; match (B.view mh, Env.lookup env cn) with
             | (B.Const (v, mls), Some (Decl.Constructor { ind = cind; ty = cty; levels = clv; _ }))
-                when all_args melims && Name.equal cind v
-                  && List.length mls = List.length clv -> begin
+                when all_args melims && Name.equal cind v && List.length mls = List.length clv -> begin
                 let vargs = List.map unarg melims in
                 (* open the ctor AT the levels its type was instantiated to in this block (the major domain shows them); the export's rule
                    binder doms use those concrete levels *)
@@ -1659,10 +1674,8 @@ loop
                has both lists, so it asks that first: a count disagreement is a certified defect in the export,
                whereas a defeq failure between differently-levelled types proves only that bean cannot compare
                them, which is the honest abstention. Same order the flat path already uses (kernel.ml:994). *)
-            if List.length s.levels <> List.length r.levels then raise (TypeError
-                ("recursor level parameter count mismatch for '" ^ n ^ "': #"
-                 ^ string_of_int (List.length s.levels) ^ " expected, #"
-                 ^ string_of_int (List.length r.levels) ^ " provided"))
+            if List.length s.levels <> List.length r.levels then raise (TypeError ("recursor level parameter count mismatch for '" ^ n ^ "': #" ^ string_of_int (List.length s.levels) ^ " expected, #"
+                ^ string_of_int (List.length r.levels) ^ " provided"))
             (* A declaration's universe-parameter NAMES belong to the declaration: Lean's own recursor has
                whatever name the file gives its `levelParams`, and bean's `eliminator` invents one. Comparing
                the two by name makes bean abstain on its own naming, so compare by POSITION: rename bean's
@@ -1708,7 +1721,7 @@ loop
                  List.iter (fun (dom, _) -> if
                      not (Level.leq (as_sort env (infer env false [] dom)) result || imp_field_ok) then
                      raise (TypeError "constructor field universe level too big");
-                   ignore (positivity env ind i.n_params i.n_indices i.levels ps [] dom)) flds;
+                   ignore (positivity env (match i.flags with Some (imp, _, _, _, _) -> imp | None -> false) ind i.n_params i.n_indices i.levels ps [] dom)) flds;
                if not (valid_ind env ind i.n_params i.n_indices i.levels ps h) then
                  raise (TypeError "constructor result mismatch") end
          | _ -> raise (TypeError "constructor without inductive"))
@@ -1798,18 +1811,46 @@ loop
         let d' = Decl.Inductive (derive_inductive env1 n false i) in check_decl env1 d'; Env.add env1 n d'
     | Decl.Recursor _ -> let d' = derive_recursor env n d in check_decl env d'; Env.add env n d'
     | _ -> check_decl env d; Env.add env n d
+  (* Lean check_uniform_ind_occs (inductive.cpp @4.38:118-146; runs in the environment::add_inductive preamble before every structural
+     check): each SYNTACTIC occurrence of a type being declared inside a constructor type must apply it to exactly the enclosing parameter
+     binders (de Bruijn offset-1-i) at the declaration's own levels; an exact application spine is checked and its children skipped, an
+     over-applied spine descends (index arguments get checked), so head-atom subterms of a saturated spine are never re-visited. Measured:
+     corner-cases/nested-nonuniform-param official rc=1 "invalid occurrence of datatype 'E' being declared: it must be applied to the
+     parameters and universe levels of the mutual declaration" — bean had only rejected that fixture by the accidental part-388 flat-recursor
+     gate, which PART-450 families B/C supersede for official rc=0 shapes, so the uniformity guard must be bean's own. *)
+  let check_uniform items : unit =
+    let ind = List.filter_map (fun (n, d) -> match d with Decl.Inductive i -> Some (n, i) | _ -> None) items in
+    let names = List.map fst ind in let np = match ind with (_, i) :: _ -> i.n_params | _ -> 0 in
+    let rec spine e n a = match B.view e with B.App (f, x) -> spine f (n + 1) (x :: a) | v -> (v, n, a) in
+    let rec chk t d lv = let rec args_ok i a = a = [] || (match B.view (List.hd a) with B.BVar k -> k = d - 1 - i && args_ok (i + 1) (List.tl a) | _ -> false) in
+      match spine t 0 [] with
+      | (B.Const (c, cls), n, a) when List.mem c names && n <= np -> if n <> np || d < np || not (List.equal B.level_eq cls lv)
+          || not (args_ok 0 a) then raise (TypeError ("invalid occurrence of datatype '" ^ c ^ "' being declared: it must be applied to the parameters and universe levels of the mutual declaration"))
+      | _ -> match B.view t with
+          | B.Pi (_, ty, co) -> chk ty d lv; chk co (d + 1) lv | B.Lam (_, ty, bd) -> chk ty d lv; chk bd (d + 1) lv
+          | B.Let (_, ty, v, b) -> chk ty d lv; chk v d lv; chk b (d + 1) lv | B.Proj (_, _, s) -> chk s d lv | B.App (f, a) -> chk f d lv; chk a d lv | _ -> () in
+    List.iter (fun (_, d) -> match d with Decl.Constructor { ty = ct; levels = clv; _ } -> chk ct 0 (List.map Level.param clv) | _ -> ()) items
   (* Mutual block (lean4export emits types+ctors+recs together): insert all, derive, then check — mutual ctor types mention their peers. *)
   let add_block env items =
-    let env1 = List.fold_left (fun e (n, d) -> Env.add e n d) env items in
-    (* Lean add_inductive_fn (inductive.cpp:283-291, init_K_target): every member of a mutual block
-       must declare the same isImpredicative/hasLargeElim tag, and the isK tags must match — a block
-       whose exported flags disagree is forged (PLAN 441). *)
-    let fflags = List.filter_map (fun (_, d) -> match d with Decl.Inductive i -> Some i.flags | _ -> None) items in
-    (match fflags with
+    check_uniform items; let env1 = List.fold_left (fun e (n, d) -> Env.add e n d) env items in
+    (* Lean 4.38 add_inductive_fn::check_inductive_types (inductive.cpp:325-337): per-block gates run
+       before any structural flag validation — each member's result universe must be EQUIVALENT
+       (is_equivalent; bean level_eq) to the first member's, and the block tags imp/hasLargeElim must
+       agree (the isK tag is validated per-declaration in init_K_target:551; hasProjections/hasEta in
+       init_projs_eta:579 — mutual members are INDEPENDENT declarations, flattening is elaborator-side).
+       PART-450 family B: mutual-structure-member/nested-via-second-mutual (official rc=0) declare
+       hasProjections=true for the single-ctor knot and false for its peers. Family D:
+       nested-container-universe (official rc=1, "mutually defined inductive types must live in the
+       same universe"). The member levels come from ind_telescope — the same result level the kernel
+       uses downstream for the large-elimination gate. *)
+    let fdata = List.filter_map (fun (_, d) -> match d with
+      | Decl.Inductive i -> let _, _, _, _, r = ind_telescope env i in Some (i.flags, r) | _ -> None) items in
+    let aglue f g = match (f, g) with | (Some (i1, k1, _, _, l1), Some (i2, k2, _, _, l2)) -> i1 = i2 && k1 = k2 && l1 = l2 | (None, None) -> true | _ -> false in
+    (match fdata with
      | [] -> ()
-     | hd :: tl -> if not (List.for_all (fun f -> f = hd) tl) then
-         raise (TypeError "mutually defined inductive types must all have the same feature flags"));
-    let mutual = List.length fflags > 1 in
+     | (f0, l0) :: tl -> if not (List.for_all (fun (_, l) -> level_eq l l0) tl) then raise (TypeError "mutually defined inductive types must live in the same universe");
+       if not (List.for_all (fun (f, _) -> aglue f f0) tl) then raise (TypeError "mutually defined inductive types must all have the same feature flags"));
+    let mutual = List.length fdata > 1 in
     (* Lean's order: a block's constructors are validated before its recursors are re-derived. env1 has every
        block peer already, which is exactly what mutual constructor types need. *)
     List.iter (fun (_, d) -> match d with Decl.Constructor _ -> check_ctor_shape env1 d | _ -> ()) items;

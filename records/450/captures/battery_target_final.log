@@ -1,0 +1,13 @@
+other_mutual rc=0 wall=0s
+other_nestedmut rc=0 wall=0s
+other_nestedempty rc=0 wall=0s
+other_nbi rc=0 wall=0s
+other_nbi_m1 rc=1 wall=0s
+other_nbi_m2 rc=1 wall=0s
+other_nbi_m3 rc=1 wall=0s
+other_nbi_m4 rc=1 wall=0s
+other_names rc=0 wall=0s
+other_nonuniform rc=1 wall=0s
+gt163 rc=1 wall=0s
+gt_ncu rc=2 wall=0s
+gt_105 rc=1 wall=0s

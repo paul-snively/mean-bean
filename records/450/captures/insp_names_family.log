@@ -1,0 +1,40 @@
+== other/mutual-structure-member
+    ctors     Bool.true numFields=0
+    recs      Bool.rec numMotives=1 all=[Bool]
+LINE 86 (inductive block)
+    types     Eq
+    ctors     Eq.refl numFields=0
+    recs      Eq.rec numMotives=1 all=[Eq]
+LINE 177 (inductive block)
+    types     Label
+    types     Chain
+    ctors     Label.mk numFields=1
+    ctors     Chain.nil numFields=0
+    ctors     Chain.cons numFields=2
+    recs      Label.rec numMotives=2 all=[Label,Chain]
+    recs      Chain.rec numMotives=2 all=[Label,Chain]
+== other/nested-via-second-mutual
+LINE 344 (inductive block)
+    types     Single
+    types     Wrapped
+    ctors     Single.mk numFields=1
+    ctors     Wrapped.mk numFields=1
+    recs      Wrapped.rec numMotives=2 all=[Single,Wrapped]
+    recs      Single.rec numMotives=2 all=[Single,Wrapped]
+LINE 454 (inductive block)
+    types     SingleTree
+    ctors     SingleTree.leaf numFields=0
+    ctors     SingleTree.node numFields=1
+    recs      SingleTree.rec_2 numMotives=3 all=[SingleTree]
+    recs      SingleTree.rec numMotives=3 all=[SingleTree]
+    recs      SingleTree.rec_1 numMotives=3 all=[SingleTree]
+== renovation/good/011_ImpMutB
+    ctors     ImpMutA.a numFields=0
+    ctors     ImpMutB.b numFields=0
+    recs      ImpMutA.rec numMotives=2 all=[ImpMutA,ImpMutB]
+    recs      ImpMutB.rec numMotives=2 all=[ImpMutA,ImpMutB]
+== renovation/good/030_LMutB
+    ctors     LMutA.nil numFields=0
+    ctors     LMutB.b numFields=1
+    recs      LMutB.rec numMotives=2 all=[LMutA,LMutB]
+    recs      LMutA.rec numMotives=2 all=[LMutA,LMutB]

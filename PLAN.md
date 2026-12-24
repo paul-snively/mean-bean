@@ -16037,6 +16037,70 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
   12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
 
+### Part 450 — **FALSE-REJECT GAP BATCH: 9 OF 12 `gap-false-reject(PLAN-441)` ROWS CLOSED AGAINST PINNED 4.38 REPLAY SEMANTICS; THE REPLAY `== info'` DOCTRINE REPLACES THE PART-388 FLAT-RECURSOR BAN; UNIFORM-OCCURRENCE GUARD ADDED** (2026-12-24)
+
+* **Ground truth first**: all 12 gap rows measured official rc=0 with the pinned toolchain
+  (`leanchecker --from-export`, `records/450/captures/official450.log`); the then-current bean/mean
+  rejection messages+lines captured (`bean_mean_current.log`). Adjudication sources: 4.38
+  `inductive.cpp` (operator() gate order, `declare_recursors` storing `m_nindices[d_idx]` :807,
+  `check_uniform_ind_occs` :118-146) and — decisively — the pinned toolchain's own
+  **`src/lean/Lean/Replay.lean`**: 4.38 export replay REBUILDS every recursor from the inductive
+  declaration and requires the stored ConstantInfo to EQUAL the built one (`Invalid recursor X`);
+  same doctrine for constructors and inductives.
+* **Families A-E** (rule ports; earlier legs this part): recursor-name admission for per-member
+  `X.rec`/`X.rec_<digits>` (nmot=1 primaries only); `rules:[]` is the 4.38 derived-flat form
+  (blanket reject removed; flags_aglue compares imp/isK/hasLargeElim only — structural flags are
+  per-declaration); recursor telescope opened once (`open_go`) before motive-distinctness + major
+  peel (raw `pi_chain` doms are OPEN: dangling bvars caused a false "unbound de Bruijn index");
+  add_block universe gate via per-member `ind_telescope` result levels + `level_eq` + tag check;
+  `imp` threaded through positivity descent — aux copies inherit projs/isK but block imp
+  (`impredicative types cannot have projections` at 105_NPImpTree:87 exact-message match;
+  `auxiliary nested type cannot be K-like`).
+* **Family F** (nested-binder-index): the Part-388 blanket "flat recursor over an indexed
+  inductive" reject was a 4.36-era artifact — measured: the block exports Reach.rec
+  numIndices=1 numMotives=2 numMinors=3 rules=[] and the nested-elimination aux recursor
+  Reach.rec_1 numIndices=0 numMotives=2 numMinors=3 rules=[] (official rc=0), and mutations
+  aux numIndices 0->1 / main 1->2 / numMotives 2->3 / numMinors 3->2 are official rc=1
+  `Invalid recursor ...` (captures m1-m4). bean's mirror: scanners parse `numIndices`/`numMinors`
+  (`Decl.rec_` gained `n_indices`); derive_flat enforces the layout identity
+  `#binders(ty) = params+motives+minors+indices+major`, primary recursors carry the member's own
+  index count, auxiliary recursors are index-free. bean rc=1 on m1-m4 with word-identical messages
+  (captures bean_other_nbi_m*.err).
+* **Family G** (names-same-spelling): measured probes — `«a.b»` (one component with a literal dot)
+  and `a`+`b` (two components) coexist as distinct constants (official rc=0); re-declaring the same
+  shape throws `Duplicate declaration: «a.b»` (rc=1). bean's dotted-string name model is made
+  injective by escaping literal `.`/`\` inside components at scan time (`kernel Name.esc` applied
+  by both scanners).
+* **Uniform-occurrence guard** (`check_uniform` at add_block preamble — full port of
+  `check_uniform_ind_occs` semantics: syntactic walk; exact application spine checked and children
+  skipped; over-applied spine descends; args must be bvar offset-1-i; levels == block lparams).
+  REQUIRED by the batch: corpcheck run4 caught bean FALSE-ACCEPTING corner-cases/nested-nonuniform-param
+  (official rc=1) once the accidental Part-388 gate was gone — bean's 388-era reject had been an
+  accident, not the guard. With `check_uniform`, bean rejects with Lean's exact message at the same
+  line 142 (captures official_nonuniform_reject.out + bean_other_nonuniform.err). The offending
+  occurrence is `E (compound-arg)`; the legitimate `E w` at binder offset-1 passes.
+* **Verdict ledger** (bean, final kernel; `records/450/captures/battery_target_final.log`): 9 gap
+  rows flipped to accept with `gap-closed(PART-450;official-rc0-measured)` pins
+  (mutual-structure-member, names-same-spelling, nested-binder-index, nested-empty-container,
+  nested-via-second-mutual, 011_ImpMutB, 030_LMutB, 100_NTreeSmall, 104_NPTree). Controls unchanged:
+  nested-nonuniform-param, ncu (line 122), 105_NPImpTree (line 87), the 20-item recursor/ctor
+  forgery battery, all rc=1. Remaining 3 gap rows (163_stringToByteArraySize, magma-string-n4,
+  magma-string-pair-n9 — official rc=0, bean rc=1 "body type mismatch"/"argument type mismatch") are
+  **computation-capability gaps, not rule gaps**: they need kernel reduction of String/byte-array/
+  Nat literals (same class as the 21-row gap-byteArrayVal ledger); retagged
+  `gap-false-reject(PART-450;official-rc0;defeq-literal-eval-gap)`.
+* **Audit tools** (records/450/tools, outside audited footprint): `insp450.ml` (fixture name-table/
+  block dumper), `mut450.ml` (fixture mutation probes per carrier law).
+* **Locgate**: kernel 1289/1550, bean tier 579/760, bean footprint 1868/2000, mean footprint
+  1998/2000 — Part-450 additions offset entirely by pure-format merges (one-liner `Name.esc`,
+  `check_uniform` compaction, raise-message joins, nat/string canonical chains).
+
+* **Landed**: TBD (main = TBD). Gates: TBD
+
+* **NEXT**: remaining gap classes — P3.2.0-C (21 byteArrayVal declines), P3.2.0-I (436 export-keys),
+  P3.2.0-F (17 perf no-verdicts), the 3 defeq-literal-eval rows (String/byte-array/Nat literal
+  reduction capability).
+
 ### Part 449 — **MEAN CONCURRENCY CONFORMANCE LANDED: DOMAINSLIB POOL WAVES + OPT-IN `-K 1|2|4`; THE LOCK-FREE mean IS NOW FASTER THAN THE LOCKED BASELINE AT EVERY K** (2026-12-23)
 
 * **Scope** (owner push shape; pre-registered "change 3", PLAN 16126-16137): replace the

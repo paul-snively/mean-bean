@@ -100,7 +100,7 @@ module Scan (B : Kernel.BACKEND) = struct
     (* lean4#16877 (4.38): names must be valid Unicode text; the 4.36 WTF-8 tolerance
        (Q12/PLAN 395) is gone. Mirrors bean_scanner.ml:152; PLAN 440. *)
     if not (String.is_valid_utf_8 s) then raise (Bad "name is not valid Unicode text");
-    Names.set sc.names id (if pre = 0 then s else Names.get sc.names pre "name" ^ "." ^ s)
+    Names.set sc.names id (if pre = 0 then Name.esc s else Names.get sc.names pre "name" ^ "." ^ Name.esc s)
   let add_level sc id o =
     if id <> sc.li then raise (Bad ("Level index " ^ string_of_int id ^ " out of order, expected " ^ string_of_int sc.li));
     sc.li <- sc.li + 1;
@@ -207,15 +207,16 @@ module Scan (B : Kernel.BACKEND) = struct
           if List.length ids <> List.length tids || not (List.for_all (fun a -> List.mem a tids) ids)
              || not (List.for_all (fun t -> List.mem t ids) tids)
           then raise (Bad "recursor does not cover its inductive block"); (* split/subset/duplicate mutants are forged: Lean 3.1.0 writes the full mutual closure in `all` *)
-          let ind = sn.snames.(List.hd ids) in
           let name = nm "name" r and nmot = jnum (fld "numMotives" r) in
-          let pfx = ind ^ ".rec" in
-          let ok_name = Name.equal name pfx
-            || (String.starts_with ~prefix:pfx name
-                && let s = String.sub name (String.length pfx) (String.length name - String.length pfx) in
-                   s = "" || String.length s > 1 && s.[0] = '_'
-                   && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub s 1 (String.length s - 1))) in
-          if not (if nmot > 1 then ok_name else Name.equal name pfx) then
+          (* PART-450 family A (4.38): per-member flat recursors `X.rec`/`X.rec_<digits>` for a
+             COVERED member X; mirrors bean_scanner.ml exactly. *)
+          let matches t = let p = t ^ ".rec" in Name.equal name p
+            || String.length name > String.length p && String.starts_with ~prefix:(p ^ "_") name
+               && let s = String.sub name (String.length p + 1) (String.length name - String.length p - 1) in
+                  s <> "" && String.for_all (fun c -> c >= '0' && c <= '9') s in
+          let ind = match List.filter matches tnames with [x] -> x
+            | _ -> raise (Bad "recursor with an unexpected name") in
+          if nmot = 1 && not (List.exists (fun t -> Name.equal name (t ^ ".rec")) tnames) then
             raise (Bad "recursor with an unexpected name");
           (* P3.2.0-G leg 1 (part 444; part 441 §Q; 4.38 Replay.lean:188-193): exported recursor `k`
              flag == covered inductives' isK; computation `rules` require hasLargeElim. Vacuous for
@@ -242,7 +243,7 @@ module Scan (B : Kernel.BACKEND) = struct
               ; ty = gexpr sn (jnum (fld "type" r)); ind
               ; n_params = jnum (fld "numParams" r) (* the kernel re-derives it *)
               ; rec_fields = [||] (* the kernel derives the recursive positions *)
-              ; n_motives = nmot; n_minors = 0; flat_rules = rules }) ) recs
+              ; n_motives = nmot; n_minors = jnum (fld "numMinors" r); n_indices = jnum (fld "numIndices" r); flat_rules = rules }) ) recs
     in List.iter (fun (n, _) -> if K.Env.lookup env n <> None then raise (Bad ("duplicate declaration " ^ n))) items;
     B.set_scan_stamp (-1); let env' = K.add_block env items in B.set_scan_stamp 1; (env', List.map fst items)
   let handle_quot sn env q =

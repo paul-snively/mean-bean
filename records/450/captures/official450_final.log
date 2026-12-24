@@ -1,0 +1,12 @@
+official_mutstruct rc=0 wall=0s
+official_spell rc=0 wall=0s
+official_binder rc=0 wall=0s
+official_emptycont rc=0 wall=0s
+official_secondmut rc=0 wall=0s
+official_impmut rc=0 wall=0s
+official_lmut rc=0 wall=0s
+official_ntree rc=0 wall=0s
+official_nptree rc=0 wall=0s
+official_sbas rc=0 wall=0s
+official_magman4 rc=0 wall=0s
+official_magmapair rc=0 wall=2s
