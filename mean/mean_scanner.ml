@@ -1,15 +1,22 @@
-(* mean_scanner.ml — mean's lean4export 3.1.0 streaming ingest (Yojson lines; contracted TCB,
+(* mean_scanner.ml — mean's lean4export 3.1.0/3.2.0 streaming ingest (Yojson lines; contracted TCB,
    PLAN part 133): growable FLAT-ARRAY fragment tables (grh-compact's ~93M dense expr fragments
    arrive before use, so id-indexed slots beat Hashtbl chains); same wire grammar as bean_scanner.
    Derive-don't-trust inherited: export flags only decline/reject; all semantics (K, indices,
    recursor shape, iota) are re-derived kernel-side; table ids may only reference earlier slots.
-   Hybrid pipeline (V3 probe, PLAN 125-126/129): decl lines REGISTER eagerly; the kernel check
-   DEFERS to the Mean_shared scheduler (deps Done + watermark); K=1 drain = serial order. *)
+   PART-449 pipeline (owner concurrency conformance): the MAIN instance (B0) scans and registers
+   eagerly over the Mean_sched data plane; the kernel CHECK is a pure fold run by wave workers on
+   their own backend instances. Workers never parse: a wave dispatch hands them a frozen SNAPSHOT
+   of the main tables (arrays + counts, captured at dispatch; the append-only tables are frozen
+   for the wave's duration — main does not parse during a synchronous Task.run wave) plus the
+   published-declaration log prefix; each worker replays that log into its own env (the same
+   cross-instance Obj.repr/Obj.obj decl handoff the V3 probe proved at full-corpus parity), then
+   checks its chunk. No drain/help/watermark machinery: dispatch guarantees table coverage, and
+   the wave join is the only synchronization point. *)
 
 exception Scan of string (* malformed or outside mean's claims -> exit 2 *)
 exception Bad of string  (* policy rejection -> exit 1 *)
 
-include Mean_shared (* json AST + the shared DAG scheduler *)
+open Mean_sched (* json AST + the main-domain scheduler data plane *)
 
 let assoc k j = match j with `Assoc l -> List.assoc_opt k l | _ -> None
 let fld k j = Option.value (assoc k j) ~default:(`String "")
@@ -22,6 +29,14 @@ let pick msg o cases =
   match List.find_map (fun (k, f) -> Option.map f (assoc k o)) cases with
   | Some v -> v | None -> raise (Scan msg)
 let parse_json = Yojson.Safe.from_string (* streaming per-line ingest: yojson does the lexing *)
+
+(* Wave payload, declared OUTSIDE the Scan functor so one type carries it across backend
+   instantiations (functor applications are nominally distinct, exactly why the V3 log hands
+   published decls over as Obj). hc-built fragment values are structurally identical between
+   instantiations, so the arrays cross one Obj.repr/Obj.obj cast per lookup — the same proven
+   handoff class as the declaration log, hashed-free, comparison-free. *)
+type snap = { snames : string array; slvls : Obj.t; sexprs : Obj.t; nn : int; nl : int; ne : int; fmt : string; log_n : int }
+type outcome = Ok of (string * Obj.t) list | Err of string * string
 
 module Dyn (V : sig type t val dummy : t val valid : t -> bool end) = struct
   (* dense growable id-indexed table; unwritten slots and out-of-range ids are
@@ -51,23 +66,23 @@ module Scan (B : Kernel.BACKEND) = struct
     let valid l = not (B.level_eq l dummy) end)
   module Exprs = Dyn (struct type t = B.expr let dummy = B.mk_bvar (-1) let valid e = not (B.view e = B.BVar (-1)) end)
 
-  (* per-fragment meta for the dep-closure walk (filled by add_expr) *)
+  (* per-fragment meta for the dep-closure walk — filled by add_expr, MAIN registration only *)
   let consts_t = Hashtbl.create 8192 and refs_t = Hashtbl.create 8192
 
   (* P6a (P-5b pattern): COLD name-ordinality tables as pure maps in refs — exact string keys,
      first-wins semantics preserved. HOT id-keyed consts_t/refs_t stay Hashtbl (P-5c measured
      hot-table allocation tax: mean ingest carries ~93M fragments). *)
   module NM = Map.Make (String)
-  type t = { names : Names.t; lvls : Lvls.t; exprs : Exprs.t; mutable env : K.Env.t;
-             mutable ord : int; mutable watermark : int; mutable drained : int;
+  type t = { names : Names.t; lvls : Lvls.t; exprs : Exprs.t; mutable ord : int;
              name_ord : int NM.t ref; mutable fmt : string
              (* P-441u LeanExport/Parse.lean: name/level/expr indices must be dense-sequential
                 (`idx == table.size`) or the loader REJECTS ("... out of order, expected N") *)
-             ; mutable ni : int; mutable li : int; mutable ei : int }
-  let create () =
+             ; mutable ni : int; mutable li : int; mutable ei : int
+             ; sched : Sched.t; assist : int -> unit }
+  let create sched assist () =
     let sc = { names = Names.create (); lvls = Lvls.create (); exprs = Exprs.create ();
-               env = K.Env.empty; ord = 0; watermark = 0; drained = 0;
-               name_ord = ref NM.empty; fmt = ""; ni = 1; li = 1; ei = 0 } in
+               ord = 0; name_ord = ref NM.empty; fmt = ""; ni = 1; li = 1; ei = 0;
+               sched; assist } in
     (* Lean name id 0 = anonymous binder: referenced, never emitted as `in` *)
     Names.set sc.names 0 "";
     (* level 0 is implicit Zero *)
@@ -100,11 +115,24 @@ module Scan (B : Kernel.BACKEND) = struct
         ; ("max", pair K.Level.max); ("imax", pair K.Level.imax) ] in
     Lvls.set sc.lvls id l (* smart constructors keep every stored level canonical *)
 
+  (* ---- wave layer: frozen main-table snapshot + pure check fold ---- *)
+  (* Tables are append-only with dense sequential ids (the out-of-order Bad gate below), so a
+     dispatch-time (array, count) pair is a complete, immutable view for every ordinal registered
+     at or before the dispatch. Bounds are the only check a worker needs. *)
+  let snapshot sc sched =
+    { snames = sc.names.a; slvls = Obj.repr sc.lvls.a; sexprs = Obj.repr sc.exprs.a; nn = sc.ni; nl = sc.li; ne = sc.ei; fmt = sc.fmt; log_n = Sched.log_len sched }
+  let gname sn i =
+    if i >= sn.nn then raise (Scan (Printf.sprintf "reference to undefined name id %d" i)); sn.snames.(i)
+  let glevel sn i : B.level =
+    if i >= sn.nl then raise (Scan (Printf.sprintf "reference to undefined level id %d" i)); (Obj.obj sn.slvls : B.level array).(i)
+  let gexpr sn i : B.expr =
+    if i >= sn.ne then raise (Scan (Printf.sprintf "reference to undefined expr id %d" i)); (Obj.obj sn.sexprs : B.expr array).(i)
+
   (* P-441q (measured 2026-12-21, pinned leanchecker): Lean parses Nat literals with NO
      environment gate (literal type is the blind const `Nat`); bad-prelude Nat mutants are
      ACCEPTED officially, so mean must not decline them — broken references fail kernel-side
      as `unknown constant` (reject) instead. *)
-  let levels_of sc o = List.map (fun id -> Names.get sc.names (jnum id) "name") (jarr (fld "levelParams" o))
+  let levels_of sn o = List.map (fun id -> sn.snames.(jnum id)) (jarr (fld "levelParams" o))
   let unsafe o k = (match fld k o with `String "true" | `Bool true -> true | _ -> false)
   (* export 3.2.0 (lean4#16595): the five per-inductive feature flags, raw inputs validated by the kernel
      (derive_inductive) before use. 3.1.0 exports carry NONE (flags = None: everything DERIVED);
@@ -119,21 +147,23 @@ module Scan (B : Kernel.BACKEND) = struct
     | _ -> raise (Scan "inductive feature flags are partially declared")
   let reserved n = Name.equal n "Quot" || Name.equal n "Quot.mk"
     || Name.equal n "Quot.lift" || Name.equal n "Quot.ind"
-  let add_decl sc n d =
-    if K.Env.lookup sc.env n <> None then raise (Bad ("duplicate declaration " ^ n));
+
+  (* baseline-faithful declaration gates; pure in env: the wave fold threads env value-by-value *)
+  let add_decl env n d =
+    if K.Env.lookup env n <> None then raise (Bad ("duplicate declaration " ^ n));
     if (match d with Decl.Quot _ -> false | _ -> reserved n) then
       raise (Bad (n ^ " is reserved for the primitive quotient type")); (* P-441q: Lean rejects this *)
-    sc.env <- (B.set_scan_stamp (-1); let e = K.add_checked sc.env n d in B.set_scan_stamp 1; e)
+    B.set_scan_stamp (-1); let e = K.add_checked env n d in B.set_scan_stamp 1; e
 
-  (* baseline-faithful checkers, executed later under the scheduler *)
-  let handle_def sc kind d =
-    let name = Names.get sc.names (jnum (fld "name" d)) "name" in
+  (* baseline-faithful checkers — pure folds over env, executed by the wave workers *)
+  let handle_def sn env kind d =
+    let name = gname sn (jnum (fld "name" d)) in
     (match assoc "safety" d with Some s when jstr s <> "safe" ->
         raise (Bad (Printf.sprintf "%s: '%s' safety is rejected" name (jstr s))) | _ -> ());
     if unsafe d "isUnsafe" then raise (Bad (name ^ ": unsafe declaration is rejected"));
-    let levels = levels_of sc d in
-    let ty = Exprs.get sc.exprs (jnum (fld "type" d)) "expr" in
-    let value () = Exprs.get sc.exprs (jnum (fld "value" d)) "expr" in
+    let levels = levels_of sn d in
+    let ty = gexpr sn (jnum (fld "type" d)) in
+    let value () = gexpr sn (jnum (fld "value" d)) in
     let decl = match kind with
       | "axiom" -> Decl.Axiom { levels; ty }
       | "thm" -> Decl.Theorem { levels; ty; body = value () }
@@ -141,15 +171,15 @@ module Scan (B : Kernel.BACKEND) = struct
          is_definition(); a `def` with "hints":"opaque" is still delta-unfoldable) *)
       | "opaque" -> Decl.Opaque { levels; ty; body = value () }
       | _ -> Decl.Definition { levels; ty; body = value () }
-    in add_decl sc name decl; [name]
+    in (add_decl env name decl, [name])
 
   (* an "inductive" line is a whole mutual/nested block: types+ctors+recs *)
-  let handle_ind sc o =
+  let handle_ind sn env o =
     let types = jarr (fld "types" o) and ctors = jarr (fld "ctors" o) and recs = jarr (fld "recs" o) in
-    let nm k j = Names.get sc.names (jnum (fld k j)) "name" in
+    let nm k j = gname sn (jnum (fld k j)) in
     let tids = List.map (fun t -> jnum (fld "name" t)) types in
     let tnames = List.map (fun t -> nm "name" t) types in
-    let c3 c = (nm "name" c, Exprs.get sc.exprs (jnum (fld "type" c)) "expr", jnum (fld "numFields" c)) in
+    let c3 c = (nm "name" c, gexpr sn (jnum (fld "type" c)), jnum (fld "numFields" c)) in
     List.iter (fun d -> if unsafe d "isUnsafe" then raise (Bad "unsafe declaration is rejected")) (types @ ctors @ recs);
     (* P-444: declared feature flags keyed by type name id, for the recursor flag-consistency check
        below (derive_inductive kernel-side validates each declared flag before use; mirrors bean). *)
@@ -158,8 +188,8 @@ module Scan (B : Kernel.BACKEND) = struct
        3.2.0 export flags enter via flags5 and are validated before use (PLAN 441) *)
     let items =
       List.map (fun t -> ( nm "name" t
-          , Decl.Inductive { ty = Exprs.get sc.exprs (jnum (fld "type" t)) "expr"
-              ; levels = levels_of sc t; n_params = jnum (fld "numParams" t)
+          , Decl.Inductive { ty = gexpr sn (jnum (fld "type" t))
+              ; levels = levels_of sn t; n_params = jnum (fld "numParams" t)
               ; n_indices = jnum (fld "numIndices" t)
               ; ctors = Array.of_list (List.filter (fun c -> fld "induct" c = fld "name" t) ctors
                   |> List.map (fun c -> let (cn, cty, nf) = c3 c in
@@ -171,13 +201,13 @@ module Scan (B : Kernel.BACKEND) = struct
           (* ctor lines attach only to a type in their own block (bean_scanner.ml:238; PLAN 440) *)
           if not (List.mem (nm "induct" c) tnames) then
             raise (Bad "constructor outside its inductive block"); ( cn
-          , Decl.Constructor { levels = levels_of sc c; ind = nm "induct" c ; ty = cty ; n_fields = nf }) ) ctors
+          , Decl.Constructor { levels = levels_of sn c; ind = nm "induct" c ; ty = cty ; n_fields = nf }) ) ctors
       @ List.map (fun r -> let ids = List.map jnum (jarr (fld "all" r)) in
           if ids = [] then raise (Bad "recursor without inductive (the export names no inductive for it)");  (* Lean: "unknown constant". A recursor declaration that covers nothing is a defect in the export, the same class the next line already rejects for a malformed list — and bean already classifies it that way (bean_scanner.ml:228). mean abstaining where bean and leanchecker both reject is a divergence, not a hedge (PLAN part 273). *)
           if List.length ids <> List.length tids || not (List.for_all (fun a -> List.mem a tids) ids)
              || not (List.for_all (fun t -> List.mem t ids) tids)
           then raise (Bad "recursor does not cover its inductive block"); (* split/subset/duplicate mutants are forged: Lean 3.1.0 writes the full mutual closure in `all` *)
-          let ind = Names.get sc.names (List.hd ids) "name" in
+          let ind = sn.snames.(List.hd ids) in
           let name = nm "name" r and nmot = jnum (fld "numMotives" r) in
           let pfx = ind ^ ".rec" in
           let ok_name = Name.equal name pfx
@@ -206,67 +236,55 @@ module Scan (B : Kernel.BACKEND) = struct
               | _ -> ()) ids;
           let rules = if nmot <= 1 then [||] else Array.of_list (List.map (fun ru ->
               ( nm "ctor" ru, jnum (fld "nfields" ru)
-              , Exprs.get sc.exprs (jnum (fld "rhs" ru)) "expr" )) (jarr (fld "rules" r))) in
+              , gexpr sn (jnum (fld "rhs" ru)) )) (jarr (fld "rules" r))) in
           ( name
-          , Decl.Recursor { levels = levels_of sc r
-              ; ty = Exprs.get sc.exprs (jnum (fld "type" r)) "expr"; ind
+          , Decl.Recursor { levels = levels_of sn r
+              ; ty = gexpr sn (jnum (fld "type" r)); ind
               ; n_params = jnum (fld "numParams" r) (* the kernel re-derives it *)
               ; rec_fields = [||] (* the kernel derives the recursive positions *)
               ; n_motives = nmot; n_minors = 0; flat_rules = rules }) ) recs
-    in List.iter (fun (n, _) -> if K.Env.lookup sc.env n <> None then raise (Bad ("duplicate declaration " ^ n))) items;
-    sc.env <- (B.set_scan_stamp (-1); let e = K.add_block sc.env items in B.set_scan_stamp 1; e);
-    List.map fst items
-  let handle_quot sc q =
+    in List.iter (fun (n, _) -> if K.Env.lookup env n <> None then raise (Bad ("duplicate declaration " ^ n))) items;
+    B.set_scan_stamp (-1); let env' = K.add_block env items in B.set_scan_stamp 1; (env', List.map fst items)
+  let handle_quot sn env q =
     (* primitive quotient constants: names pinned, record type re-checked, iota re-derived *)
     let expect = match jstr (fld "kind" q) with
       | "type" -> "Quot" | "ctor" -> "Quot.mk" | "lift" -> "Quot.lift"
       | "ind" -> "Quot.ind" | _ -> raise (Scan "unknown quot kind") in
-    let n = Names.get sc.names (jnum (fld "name" q)) "name" in
+    let n = gname sn (jnum (fld "name" q)) in
     if not (Name.equal n expect) then raise (Scan "quot constant with unexpected name");
     if expect = "Quot" then begin
-      match K.Env.lookup sc.env "Eq" with
+      match K.Env.lookup env "Eq" with
       | Some (Decl.Inductive { ctors; _ }) when Array.length ctors = 1 -> ()
       | _ -> raise (Scan "quotients require a genuine single-ctor Eq in the environment") end;
-    let ls = levels_of sc q in let ty = Exprs.get sc.exprs (jnum (fld "type" q)) "expr" in
-    K.check_quot sc.fmt (jstr (fld "kind" q)) ls ty;
-    add_decl sc n (Decl.Quot { levels = ls; ty = ty });
-    [n]
+    let ls = levels_of sn q in let ty = gexpr sn (jnum (fld "type" q)) in
+    K.check_quot sn.fmt (jstr (fld "kind" q)) ls ty;
+    (add_decl env n (Decl.Quot { levels = ls; ty = ty }), [n])
 
-  (* replay published declarations (any worker's) into this instance's env *)
-  let drain sc =
-    while sc.drained < Shared.log_len () do
-      let (_, items) = Shared.log_at sc.drained in
-      sc.drained <- sc.drained + 1;
-      List.iter (fun (n, p) -> sc.env <- K.Env.add sc.env n (Obj.obj p)) items
-    done
-  let run_one sc r =
-    (* stamp-leak guard: an exception mid-check would otherwise leave the eager
-       scanner materializing fragments under the check stamp *)
-    (try
-      drain sc;
-      let names = match r.Shared.kind with
-        | "inductive" -> handle_ind sc r.Shared.jd | "quot" -> handle_quot sc r.Shared.jd
-        | k -> handle_def sc k r.Shared.jd in
-      Shared.publish r.Shared.ord
-        (List.filter_map (fun n -> match K.Env.lookup sc.env n with Some d -> Some (n, Obj.repr d) | None -> None) names)
-    with e -> B.set_scan_stamp 1; raise e)
-  let run_safe sc r =
-    try run_one sc r
-    with Out_of_memory -> raise Out_of_memory
-      | (Scan _ | Bad _ | Kernel.TypeError _ | Kernel.Declined _) as e ->
-          let (cls, msg) = match e with
-            | Scan m -> ("Scan", m) | Bad m -> ("Bad", m)
-            | Kernel.TypeError m -> ("TypeError", m) | Kernel.Declined m -> ("Declined", m)
-            | _ -> ("Scan", "checker bug") in
-          Shared.fail r.Shared.ord;
-          Shared.record r.Shared.line cls msg
-  (* eager gate: help the DAG along by running ready work below our own watermark *)
-  let rec help sc o =
-    if Shared.pending o then begin
-      (match Shared.claim sc.watermark true with
-       | None -> Shared.wait_until o | Some r -> run_safe sc r);
-      help sc o
-    end else drain sc
+  (* one registered declaration: check it against the replayed env, hand back its decls *)
+  let run_rec sn env r =
+    let (env', names) = match r.Sched.kind with
+      | "inductive" -> handle_ind sn env r.Sched.jd | "quot" -> handle_quot sn env r.Sched.jd
+      | k -> handle_def sn env k r.Sched.jd in
+    (env', List.filter_map (fun n -> match K.Env.lookup env' n with Some d -> Some (n, Obj.repr d) | None -> None) names)
+
+  (* worker-side env: one persistent pair per backend instantiation (Class C, PLAN
+     PURE_CONTRACT): a chunk fold replays the published log prefix, then folds its own
+     successes in order. Instance state is touched by exactly ONE domain per wave; the wave
+     join (Task.run) is the happens-before edge between waves. *)
+  let wenv = ref K.Env.empty and wdrained = ref 0
+  let classify = function
+    | Scan m -> Err ("Scan", m) | Bad m -> Err ("Bad", m)
+    | Kernel.TypeError m -> Err ("TypeError", m) | Kernel.Declined m -> Err ("Declined", m)
+    | Out_of_memory -> raise Out_of_memory | Stack_overflow -> raise Stack_overflow | _ -> Err ("Scan", "checker bug")
+  let run_chunk sn sched batch =
+    let env = ref !wenv and dr = ref !wdrained in
+    (while !dr < sn.log_n do let (_, items) = Sched.log_at sched !dr in dr := !dr + 1;
+      List.iter (fun (n, p) -> env := K.Env.add !env n (Obj.obj p)) items done);
+    let res = List.map (fun r -> (r.Sched.ord, (try let (e2, items) = run_rec sn !env r in env := e2; Ok items
+      with e -> B.set_scan_stamp 1; classify e))) batch in
+    wenv := !env; wdrained := !dr; res
+
+  (* ---- main instance: eager registration (the sole registrant) ---- *)
   let add_expr sc id o =
     if id <> sc.ei then raise (Bad ("Expr index " ^ string_of_int id ^ " out of order, expected " ^ string_of_int sc.ei));
     sc.ei <- sc.ei + 1;
@@ -275,7 +293,11 @@ module Scan (B : Kernel.BACKEND) = struct
       Exprs.get sc.exprs (jnum (fld k b)) "expr" in
     let binder mk b = mk (Names.get sc.names (jnum (fld "name" b)) "name") (eb b "type") (eb b "body") in
     let natlit v =
-      (match NM.find_opt "Nat" !(sc.name_ord) with Some o -> help sc o | None -> ());
+      (* eager gate: drive the DAG until Nat is resolved before building the literal
+         (PART-449: the wave engine replaces the V3 help/Condition.wait loop — if Nat is
+         stuck there is nothing to wait for, and the driver proceeds: a stuck referent's
+         verdict is pinned by its own error or the stall rule, never by hanging) *)
+      (match NM.find_opt "Nat" !(sc.name_ord) with Some o -> sc.assist o | None -> ());
       (* mean claims every decimal literal: Zarith carries the value *)
       match B.mk_nat_lit (jstr v) with
       | Some e -> e
@@ -317,10 +339,11 @@ module Scan (B : Kernel.BACKEND) = struct
   let reg sc lnum kind jd own structural roots =
     sc.ord <- sc.ord + 1; let o = sc.ord in
     List.iter (fun n -> if not (NM.mem n !(sc.name_ord)) then sc.name_ord := NM.add n o !(sc.name_ord)) own;
-    ignore (Shared.register o lnum kind jd own (structural @ frag_closure roots))
+    ignore (Sched.register sc.sched o lnum kind jd own (structural @ frag_closure roots))
   let reg_simple sc lnum kind v extra =
     let n = Names.get sc.names (jnum (fld "name" v)) "name" in
     reg sc lnum kind v [n] extra [try_num v "type"; try_num v "value"]
+
   (* P-441t (measured 2026-12-22, pinned leanchecker v4.38.0-rc1): the 4.38 loader VALIDATES
      surrogate escapes — a lone high or low surrogate escape is REJECTED at load ("string escapes a
      surrogate without its pair"; other/str-* battery official rc=1, str-escape-surrogate-pair rc=0).
@@ -361,6 +384,7 @@ module Scan (B : Kernel.BACKEND) = struct
           end
           else (Buffer.add_string buf (String.sub txt i 6); go (i + 6))
     in go 0
+
   let process sc lnum txt = B.set_scan_stamp 1;
     (* export materialization window; add_decl/add_block clear around checks *)
     let o = try parse_json (repair_surrogates txt) with
@@ -397,12 +421,4 @@ module Scan (B : Kernel.BACKEND) = struct
           ; ("meta", fun v -> sc.fmt <- (match assoc "format" v with
                Some f -> jstr (fld "version" f) | None -> "")) ]
     | _ -> raise (Scan "NDJSON line is not an object")
-
-  (* deferred execution loop. block=true (EOF drain) waits for in-flight work
-     from other workers; None there means only stall-stuck pending remain (err
-     already pinned). block=false never waits: the per-line drain uses it, so a
-     lone worker cannot deadlock and the backlog stays grh-safe at K=1. *)
-  let rec drain_gen sc block =
-    match Shared.claim sc.watermark block with
-    | None -> () | Some r -> run_safe sc r; drain_gen sc block
 end

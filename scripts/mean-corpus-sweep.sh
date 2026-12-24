@@ -8,8 +8,13 @@
 # failures; exit 0 means "mean reproduced every bean pin".
 set -u
 cd "$(dirname "$0")/.." || exit 1
-MEAN=_build/default/mean/mean.exe
+MEAN=${MEAN:-_build/default/mean/mean.exe}
 TABLE=tests/corpora/expected.tsv
+# PART-449 K-ladder support: MEANK=2|4 passes -K; MEANERR=DIR captures each fixture's stderr
+# for the line-exact comparison against the k=1 baseline (comparison itself runs in OCaml:
+# records/449/tools/stddiff.exe — carrier law: this script only launches and captures).
+KARG=(); [ -n "${MEANK:-}" ] && KARG=(-K "$MEANK")
+[ -n "${MEANERR:-}" ] && mkdir -p "$MEANERR"
 [ -x "$MEAN" ] || { echo "mean-sweep: build first (dune build)"; exit 1; }
 
 fails=0; n=0
@@ -21,12 +26,16 @@ while IFS=$'\t' read -r rel want tag; do
   esac
   if [ ! -f "$f" ]; then echo "mean-sweep: MISSING fixture $rel"; fails=$((fails+1)); continue; fi
   case "$tag" in
-    *slow-ok*) ulimit_v=6000000; wall=600 ;;
-    *)         ulimit_v=2000000; wall=30  ;;
+    # PART-449 K-ladder lane policy (PLAN part 355 doctrine: K>1 verdict ladders run on scaled
+    # envelopes — each pool domain carries its own instance Env): default 2 GB x K, slow 6 GB x K.
+    *slow-ok*) ulimit_v=$((6000000 * ${MEANK:-1})); wall=600 ;;
+    *)         ulimit_v=$((2000000 * ${MEANK:-1})); wall=30  ;;
   esac
   tfile=$(mktemp); t0=$SECONDS
+  efile=""
+  [ -n "${MEANERR:-}" ] && efile="$MEANERR/${rel//\//_}.err"
   (ulimit -v $ulimit_v
-   /usr/bin/time -f "wall=%e peak=%MkB" timeout $wall "$MEAN" "$f" >/dev/null 2>"$tfile")
+   /usr/bin/time -f "wall=%e peak=%MkB" -o "$tfile" timeout $wall "$MEAN" ${KARG+"${KARG[@]}"} "$f" >/dev/null 2>"${efile:-$tfile.err0}")
   ec=$?
   el=$((SECONDS - t0))
   case $ec in

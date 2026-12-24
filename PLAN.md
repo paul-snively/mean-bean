@@ -16037,6 +16037,87 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
   12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
 
+### Part 449 — **MEAN CONCURRENCY CONFORMANCE LANDED: DOMAINSLIB POOL WAVES + OPT-IN `-K 1|2|4`; THE LOCK-FREE mean IS NOW FASTER THAN THE LOCKED BASELINE AT EVERY K** (2026-12-23)
+
+* **Scope** (owner push shape; pre-registered "change 3", PLAN 16126-16137): replace the
+  part-125/126 `mean_shared.ml` Mutex/Condition claim scheduler + `Domain.spawn`/`Domain.join`
+  driver with a Domainslib task-pool wave scheduler, opt-in `-K 1|2|4` (default 1; argv
+  `mean -K N FILE`), and a K-ladder gate leg (line-exact mean verdicts at each K). The phantom
+  `domainslib` dune dep recorded in Part 447(i) becomes real: the audited mean tier now contains
+  `Domainslib.` occurrences, and the purity leg counts them (mean=5, kernel+bean=0).
+
+* **New shape** (mean tier only; kernel/bean/mean_backend untouched):
+  `mean/mean_sched.ml` — scheduler DATA plane, MAIN-domain-only: ordinals in scan order, dep edges
+  (+ PART-449's own-name edge: a duplicate OWN name depends on its first declarator, so the reject
+  lands on the second declaration at every K), ready queues, min-line error pinning with the
+  verbatim claim guard `line <= best_line` and faithful stop `best_line <= lineno`, the published
+  decl log, and the dangling-pin queue with catch-up flag (a pin against a still-Pending referent
+  is SCHEDULED, and queued ready work runs first — reproducing the serial baseline's
+  check-before-pin order at every K). No locks; the V3 first-arrival registration barrier is gone
+  (main is sole registrant). `mean/mean.ml` — wave engine: `Domainslib.Task.setup_pool
+  ~num_domains:(max 1 (k-1))`; one wave = one `Task.run` (the join): contiguous chunks dispatched
+  to instances B0..B(k-1) via `Task.async`/`Task.await`, chunk 0 run inline on the main domain;
+  results merge into an ordinal-keyed `Map` and are recorded in BATCH order — the serial log order
+  at every K. k=1 dispatch is a direct call (no `Task.run`, threshold 1 = per-line drain, the
+  line-exact baseline) with an assist/catch-up/EOF-drain rule set documented in the file headers.
+  `mean/mean_scanner.ml` — main parses+registers; workers never parse: a wave hands each instance
+  a frozen (array,count) SNAPSHOT of the append-only tables (frozen for the wave: main does not
+  parse during a synchronous wave) plus the log prefix, which the worker replays into its own env
+  (the same `Obj.repr`/`Obj.obj` handoff class as the V3 decl log; the four functor applications
+  are nominally type-distinct, proven at full-corpus parity); handlers are pure env folds.
+  `mean_shared.ml` deleted. Natlit assist: drive waves until the Nat ordinal resolves or no batch
+  exists — the old k=1 `Condition.wait` deadlock class is structurally gone (Q8 FOR-case (e)).
+
+* **Pool physics (measured, owner-visible)**: the k=1 EMPTY-pool variant (0 domains) is correct
+  but slow: single-domain execution serializes the GC work under the P9d `space_overhead=25`
+  setting — beta-ladder 13.05 s, grind 44.9 s (+21%/+4.5% vs the Part 447-era reference measured
+  on the same tree/lanes). The adopted `max 1 (k-1)` variant gives k=1 one pool domain that never
+  executes a task (carries no product state): **beta-ladder 10.37 s / grind 42.74 s at peaks
+  1,042/1,021 MB — better than both the Part 447 baselines (10.59/43.18) and the reference
+  (10.47/42.94) at identical memory**. A `space_overhead=100` variant measured faster still
+  (7.53/36.23) but raises peaks ~25% and worsens the gf3 crash surface (raw-fatal mode) —
+  REJECTED; the P9d 25 setting stands. Recorded knife-edge: at the 2 GB lane gf3-matrix-product
+  exits classified rc=3 in 2/3 runs and SIGABRT 134 (`allocation failure during minor GC`) in
+  1/3 — both >=3 crash class, never verdicts; the idle domain participates in the runtime's GC
+  and adds a 134 surface under heap exhaustion only.
+
+* **K-ladder gate (529-fixture sweeps, scaled lanes 2 GB x K / 6 GB x K, PLAN part 355
+  doctrine)**: k=1 final sweep: **529 fixtures, 0 divergences** (gf3 stays timeout: classified
+  crash, peak 1.58 GB); stddiff vs the Part 447-era reference's stderr
+  capture: **528/529 byte-identical** (the 1 diff is gf3's crash-class surface: ref escaped raw
+  `Fatal error: allocation failure during minor GC` in-sweep vs the classified `mean: out of
+  memory (crash class, not a verdict)` — same envelope class, conforming message). k=2 (4 GB
+  lanes): **529 fixtures, 1 divergence from pins** — `perf/gf3-matrix-product` want=timeout →
+  **accept** (4.67 s, 3.51 GB): mean now delivers the verdict the official 4.38 measurement
+  delivers (arena accept, 70 s — PLAN 6450/6738), an exactness IMPROVEMENT closing a P3.2.0-F
+  no-verdict gap at K=2; the default-path pin stays at the k=1 envelope measurement. k=4 (8 GB):
+  same single divergence (accept, 10.56 s, 3.52 GB). Timeout sets: k=2 and k=4 are the k=1 set
+  minus gf3 — no new timeouts. stddiff k1-vs-k2 and k1-vs-k4: **528/529 byte-identical** (only
+  gf3). Micro fixtures (own-name duplicate; dangling flush): verdict+message+line byte-identical
+  across k=1/2/4, mean vs Part 447-era mean vs bean. Ladder side-effect (verdicts unchanged):
+  the two magma-string false-reject rows run 15.2/15.7 s (k=1) -> 14.0/14.3 (k=2) -> 10.3/10.6
+  (k=4) — mean's wall now at bean's solo level on those rows. Solo ladder: grind-ring-5 k1
+  42.74 / k2 42.49 / k4 **32.98** (1.30x at K=4; beta-ladder is a serial dependency chain — flat
+  10.4-10.6 at every K, consistent with the doctrine that K pays on parallel DAG shapes).
+
+* **Gates**: build green (a compiler unused-variable warning caught a log-growth data-loss bug
+  pre-landing). runtest 65/65; corpcheck **all 529 pinned fixtures match** (bean untouched);
+  ocamlopt leg green; purity 54/105/131 = **290** (308 -> 290: the 18 Mutex/Condition/
+  Domain.spawn/join sites are gone) with the new visibility leg `Domainslib. uses: mean=5
+  kernel+bean=0`; locgate GREEN — kernel 1288, mean tier **710**, mean footprint **1998**/2000
+  (`records/449/captures/loc449.txt`). Sweep carrier extended (`MEANK` + `MEANERR` per-fixture
+  stderr capture; the comparator `records/449/tools/stddiff.ml` is OCaml — carrier law).
+
+* **Landed**: mean/mean.ml + mean/mean_scanner.ml (rewritten), mean/mean_sched.ml (new),
+  mean/mean_shared.ml (deleted), mean/dune, locgate/locgate.ml (mean_tier list),
+  scripts/mean-corpus-sweep.sh (K-ladder + stderr capture), scripts/purity-check.sh (Domainslib
+  visibility leg), PURE_CONTRACT.md (clause 4 rewritten for the Pool design incl. the idle-domain
+  disclosure; Class C entry mean Shared -> mean Sched; Obj-relay note), records/449/
+  (trace449.md, tools/stddiff.ml, tools/loc449.ml, captures/). Landed **<HASH>** on `main`
+  (pushed 2026-12-23); this record fixup fills the hash. NEXT stays: the 12 remaining
+  false-reject rows (renovation/good 011/030/100/104 + other/* + perf magma-string pair +
+  163_stringToByteArraySize), then P3.2.0-C (21 byte-array declines), P3.2.0-I, P3.2.0-F.
+
 ### Part 448 — **CI FIXTURE LEG FIXED: PINNED SELF-HOSTED TRANSPORT ASSET; CI GREEN AGAIN FOR THE FIRST TIME SINCE PART 441** (2026-12-23)
 
 * **Finding (discovered during the Part 447 CI watch, recorded honestly):** CI has been

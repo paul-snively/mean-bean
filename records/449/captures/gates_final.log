@@ -1,0 +1,11 @@
+runtest-rc=0
+corpcheck: local/bad/perf/loop-unfolded-once-bad.ndjson got=reject 13.33s peak=677888kB
+corpcheck: all 529 pinned fixtures match
+corpcheck-rc=0
+ocamlopt-check: bean built with bare ocamlopt (no -I flags, no findlib; binary 3565176 bytes)
+ocamlopt-rc=0
+purity: kernel   occurrences=54
+purity: bean     occurrences=105
+purity: mean     occurrences=131
+purity: visible  Domainslib. uses: mean=5 kernel+bean=0 (expect kernel+bean=0; mean>0 since PART-449)
+purity-rc=0

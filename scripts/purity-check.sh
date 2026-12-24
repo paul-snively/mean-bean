@@ -38,6 +38,13 @@ report kernel kernel
 report bean bean
 report mean mean
 
+# PART-449 audit visibility (PLAN 5801-5817): Domainslib. is mean's CONTRACTED concurrency
+# vocabulary (declared TCB, exempt like hc/yojson/zarith); the audit leg must SEE its use count.
+# kernel+bean must stay 0 (single-threaded tiers).
+dl_mean="$(grep -Eoh 'Domainslib\.' "$root/mean"/*.ml 2>/dev/null | wc -l)"
+dl_kb="$(grep -Eoh 'Domainslib\.' "$root/kernel"/*.ml "$root/bean"/*.ml 2>/dev/null | wc -l)"
+echo "purity: visible  Domainslib. uses: mean=$dl_mean kernel+bean=$dl_kb (expect kernel+bean=0; mean>0 since PART-449)"
+
 echo "purity-check: total audited occurrences=$total"
 if [ "$strict" = 1 ] && [ "$total" -ne 0 ]; then
   echo "purity-check: FAIL — the no-mutation law binds bean, kernel and mean; counts must reach 0." >&2

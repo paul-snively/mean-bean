@@ -15,9 +15,20 @@ immutable values.
    performance, never a verdict.
 3. **Interning tables merge only structurally identical things.** Keys are exact structural views
    — hash shortcuts are banned for the bean arenas because merged ids are canonical labels.
-4. **Concurrency lives only in the mean tier**, at exactly one spawn site (`mean.ml`), serialized
-   through one mutex + condition pair (`mean_shared`). kernel and bean are single-threaded
-   (`Domain.` / `Mutex.` / `Condition.` count there: zero).
+4. **Concurrency lives only in the mean tier**, through the contracted-TCB Domainslib task pool only
+   (PART-449): exactly one wave-dispatch site (`mean.ml dispatch`) whose `Task.run` async-dispatches
+   worker chunks and joins them — the wave join is the only synchronization point (at k=1 the dispatch
+   takes a direct-call fast path: no `Task.run`, no task ever runs on a pool domain). There is no `Mutex`,
+   no `Condition`, and no raw `Domain.spawn` anywhere in the mean tier (counts: zero), and no scheduler
+   state is ever shared with a worker task: what crosses domains is the read-only dispatch payload
+   (frozen table snapshots + the published-declaration log prefix, over the same `Obj.repr`/`Obj.obj`
+   handoff class as published decls) and each wave's functional result vector, merged by ordinal.
+   The pool is `setup_pool ~num_domains:(max 1 (k-1))`: at k=1 it holds exactly one domain that NEVER
+   executes a task — measured GC physics (Part 449 trace): the k=1 empty-pool variant runs single-domain
+   and pays +4.5%/+21% wall on the heavy-check fixtures under the P9d `space_overhead=25` setting, while
+   the one-idle-domain variant reproduces and slightly beats the Part 447-era baselines at identical
+   peak memory. An idle domain carries no product state.
+   kernel and bean are single-threaded (`Domain.` / `Mutex.` / `Condition.` / `Domainslib.` count there: zero).
 
 ## Sanctioned shapes (with census — verified by grep at the ruling date)
 
@@ -43,7 +54,11 @@ vocabulary. There is no mutation-zero wall on constructor use.
   declared inside its own op (`let c = ref 0 in for …`); each op builds a fresh `Array.init` buffer
   and returns it normalized. The functions are pure; the interior is scratch — the textbook bignum
   loop, exactly as in a compiler term project.
-- mean `Shared`: growth arrays + counters for the ordered log; every access under the mutex.
+- mean `Sched` (mean_sched.ml): growable parallel arrays + counters for the DAG scheduler and the
+  ordered log; **main-domain-only access** — workers never touch scheduler state, and the wave join
+  is the happens-before edge. mean worker-env pair (`wenv`/`wdrained`, one pair per backend
+  instantiation): mutated only by the chunk currently executing that instance — by construction one
+  domain per wave (chunks are contiguous, instance-per-chunk).
 
 **Not covered (pending conversion).** Class B — the 5 dynamic-wind refs in kernel.ml
 (`delta_on`, `ambient_ctx`, `pi_open`, `rec_depth`/`pi_depth`): ambient state threaded via
@@ -71,3 +86,7 @@ ordinary interpreter; queued for explicit value-threading (gated on kernel LOC h
 2. Arena `scan_stamp` era bit and the `arena_cap` clear: identity labels are canonical per era;
   measured verdict-neutral across all pins and fuzz runs.
 3. `with_delta` / `in_ctx`: they look global; the `Fun.protect` brackets make them lexical.
+4. Wave handoff `Obj.repr`/`Obj.obj` (`mean_scanner`: snapshot + `glevel`/`gexpr` + log items): the four
+   backend instantiations are **nominally** distinct types, so structurally identical hc-built fragment
+   arrays cross instances through this cast — the same proven class as the published-decl log handoff;
+   transport only, never compared (the standing "may transport/hash, never compare" rule holds).

@@ -137,7 +137,7 @@ let check root label cap paths =
 let bean_tier = [ "bean/bean_backend.ml"; "bean/bean_scanner.ml"; "bean/bean.ml" ]
 let kernel_src = [ "kernel/kernel.ml" ]
 let mean_tier =
-  [ "mean/mean_backend.ml"; "mean/mean.ml"; "mean/mean_scanner.ml"; "mean/mean_shared.ml" ]
+  [ "mean/mean_backend.ml"; "mean/mean.ml"; "mean/mean_scanner.ml"; "mean/mean_sched.ml" ]
 
 let () =
   if Array.length Sys.argv > 2 then begin
