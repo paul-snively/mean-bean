@@ -1,0 +1,5 @@
+DIFF perf_gf3-matrix-product.ndjson.err
+    line 1:
+      base: Fatal error: allocation failure during minor GC
+      cand: 
+stddiff: 529 files, 528 identical, 1 diff, 0 missing-base

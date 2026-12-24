@@ -1,0 +1,30 @@
+corpcheck: perf/beta-ladder.ndjson got=accept 16.78s peak=1282088kB
+corpcheck: perf/discarded-argument-match.ndjson got=accept 15.78s peak=37064kB
+corpcheck: perf/grind-ring-5.ndjson got=accept 58.31s peak=1563132kB
+corpcheck: perf/magma-list-deep-n21.ndjson got=accept 112.11s peak=1595496kB
+corpcheck: perf/magma-string-n4.ndjson expected=reject got=accept
+corpcheck: perf/magma-string-pair-n9.ndjson expected=reject got=timeout
+corpcheck: renovation/bad/153_byteArraySizeWrong.ndjson expected=decline got=reject
+corpcheck: renovation/bad/154_byteArrayGetWrong.ndjson expected=decline got=reject
+corpcheck: renovation/bad/155_byteArrayGetOutOfBoundsWrong.ndjson expected=decline got=reject
+corpcheck: renovation/bad/156_byteArrayNe.ndjson expected=decline got=reject
+corpcheck: renovation/bad/162_stringToByteArrayLatin1.ndjson expected=decline got=reject
+corpcheck: renovation/bad/165_byteArrayHexUpper.ndjson expected=decline got=reject
+corpcheck: renovation/bad/166_byteArrayHexOdd.ndjson expected=decline got=reject
+corpcheck: renovation/bad/167_byteArrayHexNonHex.ndjson expected=decline got=reject
+corpcheck: renovation/bad/168_byteArrayHexPrefix.ndjson expected=decline got=reject
+corpcheck: renovation/bad/169_byteArrayNotString.ndjson expected=decline got=reject
+corpcheck: renovation/good/148_byteArraySize.ndjson expected=decline got=accept
+corpcheck: renovation/good/149_byteArraySizeEmpty.ndjson expected=decline got=accept
+corpcheck: renovation/good/150_byteArrayGet.ndjson expected=decline got=accept
+corpcheck: renovation/good/151_byteArrayGetHex.ndjson expected=decline got=accept
+corpcheck: renovation/good/152_byteArrayGetOutOfBounds.ndjson expected=decline got=accept
+corpcheck: renovation/good/157_byteArrayMk.ndjson expected=decline got=accept
+corpcheck: renovation/good/158_byteArrayData.ndjson expected=decline got=accept
+corpcheck: renovation/good/159_byteArrayCasesOn.ndjson expected=decline got=accept
+corpcheck: renovation/good/160_byteArrayDecide.ndjson expected=decline got=accept
+corpcheck: renovation/good/161_stringToByteArray.ndjson expected=decline got=accept
+corpcheck: renovation/good/163_stringToByteArraySize.ndjson expected=reject got=accept
+corpcheck: renovation/good/164_byteArrayHexEscaped.ndjson expected=decline got=accept
+corpcheck: local/bad/perf/loop-unfolded-once-bad.ndjson got=reject 6.74s peak=679996kB
+corpcheck: 24 failure(s)

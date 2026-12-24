@@ -144,7 +144,7 @@ module Bean_backend : Kernel.BACKEND = struct
           let d = string_of_int a.(i) in Buffer.add_string b (String.make (9 - String.length d) '0' ^ d)
         done; Buffer.contents b end end
 
-  type opaque = NatLit of Nat.t | StrLit of string
+  type opaque = NatLit of Nat.t | StrLit of string | BALit of string
 
   (* Hash-consing: ONE canonical node per distinct structure, so structural
      equality is physical (==); without it a Lean arena DAG re-expands. *)
@@ -209,7 +209,7 @@ module Bean_backend : Kernel.BACKEND = struct
   let bv_t = Hashtbl.create 64 and fv_t = Hashtbl.create 64 and so_t = Hashtbl.create 64
   and sl_t = Hashtbl.create 64 and cn_t = Hashtbl.create 1024 and lm_t = Hashtbl.create 1024
   and pi_t = Hashtbl.create 1024 and nl_t = Hashtbl.create 1024 and lt_t = Hashtbl.create 256
-  and pj_t = Hashtbl.create 256 and ap_t = Hashtbl.create 4096
+  and pj_t = Hashtbl.create 256 and ap_t = Hashtbl.create 4096 and bl_t = Hashtbl.create 64
   let mk_bvar i = hc i bv_t (BVar i) let mk_fvar i n t = hc (i, t.id) fv_t (FVar (i, n, t))
   let mk_sort l = hc l so_t (Sort l) let mk_const n ls = hc (n, ls) cn_t (Const (n, ls))
   let mk_app f a = hc (f.id, a.id) ap_t (App (f, a)) let mk_lam _ t b = hc (t.id, b.id) lm_t (Lam ("x", t, b))
@@ -224,9 +224,10 @@ module Bean_backend : Kernel.BACKEND = struct
   let def_eq_other o1 o2 =
     match (o1, o2) with
     | NatLit a, NatLit b -> Nat.cmp a b = 0
-    | StrLit a, StrLit b -> String.equal a b
+    | StrLit a, StrLit b -> String.equal a b | BALit a, BALit b -> String.equal a b
     | _ -> false
   let other_type = function NatLit _ -> Some (mk_const "Nat" []) | StrLit _ -> Some (mk_const "String" [])
+    | BALit _ -> Some (mk_const "ByteArray" [])
   let expand_other _ = None
 
   (* hook result tags (structurally match BACKEND) *)
@@ -241,10 +242,10 @@ module Bean_backend : Kernel.BACKEND = struct
      Non-literals fall through. *)
   let nat_arity n =
     match n with
-    | "Nat.succ" -> Some 1
+    | "Nat.succ" | "ByteArray.size" -> Some 1
     | "Nat.add" | "Nat.sub" | "Nat.mul" | "Nat.pow" | "Nat.gcd" | "Nat.mod" | "Nat.div"
     | "Nat.beq" | "Nat.ble" | "Nat.land" | "Nat.lor" | "Nat.xor"
-    | "Nat.shiftLeft" | "Nat.shiftRight" -> Some 2
+    | "Nat.shiftLeft" | "Nat.shiftRight" | "ByteArray.getAsNat!" -> Some 2
     | _ -> None
   (* P-441s: the count guard is now uint32_count (Lean's get_count_arg mirror, defined
      below with the numeral-size caps); the old 10_000_000 small_count is retired. *)
@@ -284,7 +285,7 @@ module Bean_backend : Kernel.BACKEND = struct
     | Other (NatLit v) -> Some v
     | Const ("Nat.zero", []) -> Some [||] (* Lean is_nat_lit_ext *)
     | _ -> None
-  let mk_bool b = mk_const (if b then "Bool.true" else "Bool.false") [] let nat_fold name args =
+  let mk_bool b = mk_const (if b then "Bool.true" else "Bool.false") [] let nat_fold_nat name args =
     match name, List.map as_nat args with
     | "Nat.succ", [ Some a ] -> N_val (lit_of (check_nat_result "Nat.succ" (Nat.add a [| 1 |]))) | op, [ Some a; Some b ] -> (match op with
          | "Nat.add" -> N_val (lit_of (check_nat_result "Nat.add" (Nat.add a b)))
@@ -317,6 +318,21 @@ module Bean_backend : Kernel.BACKEND = struct
          | "Nat.shiftRight" -> (match int_count b with
              | Some k -> N_val (lit_of (Nat.shift_right a k)) | None -> N_val (lit_of [||])) | _ -> N_not_lit)
     | _ -> N_not_lit
+  (* PART-451: Lean 4.38 reduce_byte_array_size (type_checker.cpp:685) and reduce_byte_array_get_as_nat
+     (:691) ride the same name-keyed fold seam as the Nat ops: the kernel already whnf'd the args,
+     so a non-literal head arg means N_not_lit -> ordinary delta of the export's own body.
+     getAsNat! is TOTAL in Lean: an out-of-range or non-small index yields the literal 0. *)
+  let ba_byte v = match Array.length v with
+    | 0 -> Some 0 | 1 -> Some v.(0) | 2 -> Some (v.(1) * Nat.base + v.(0)) | _ -> None
+  let nat_fold name args = match name, args with
+    | "ByteArray.size", [ e1 ] -> begin match e1.view with Other (BALit b) ->
+        N_val (lit_of (Nat.of_int (String.length b))) | _ -> N_not_lit end
+    | "ByteArray.getAsNat!", [ e1; e2 ] -> begin match e1.view, as_nat e2 with
+        | Other (BALit b), Some v -> begin if Nat.cmp v (Nat.of_int (String.length b)) >= 0
+            then N_val (lit_of [||])
+            else match ba_byte v with Some i -> N_val (lit_of (Nat.of_int (Char.code b.[i]))) | None -> N_not_lit end
+        | _ -> N_not_lit end
+    | _ -> nat_fold_nat name args
 
   (* Lean is_def_eq_offset's zero/succ patterns (kernel pre-filters spines) *)
   let offset v elims = match v, elims with
@@ -351,7 +367,9 @@ module Bean_backend : Kernel.BACKEND = struct
     match o with
     | NatLit c -> Some (`Direct (if Nat.is_zero c then mk_const "Nat.zero" []
           else mk_app (mk_const "Nat.succ" []) (lit_of (Nat.pred c))))
-    | StrLit s -> match str_chain s with Some c -> Some (`Whnf c) | None -> None
+    | StrLit s -> begin match str_chain s with Some c -> Some (`Whnf c) | None -> None end
+    | BALit _ -> None (* PART-451: ByteArray literals iota-expand via eta_expand mk(Proj e) exactly
+        like Lean 4.38 to_cnstr_when_structure/expand_eta_struct (inductive.h:56-73) — no ctor_form *)
 
   let mk_nat_lit s = Option.map (fun v ->
     if nat_bytes v > nat_cap_bytes then raise (Kernel.TypeError
@@ -367,6 +385,31 @@ module Bean_backend : Kernel.BACKEND = struct
   let mk_str_lit s =
     if String.length s > 1_000_000 then None
     else Some (hc s sl_t (Other (StrLit s)))
+  (* P-451 (loader semantics from the pinned toolchain, LeanExport/Scan/Records.lean:80,115):
+     a byteArrayVal must be a quoted string of LOWERCASE hex digit pairs; anything else is a
+     LOAD failure (bean declines — Lean's own reader throws badByteArrayVal, no kernel verdict). *)
+  let hex_digit c = if c >= '0' && c <= '9' then Char.code c - 48
+    else if c >= 'a' && c <= 'f' then Char.code c - 87 else -1
+  let mk_ba_lit s = let n = String.length s in if n mod 2 <> 0 then None else
+    let b = Buffer.create (n / 2) in
+    let rec go i = if i >= n then Some (Buffer.contents b) else
+      let x = hex_digit s.[i] and y = hex_digit s.[i + 1] in
+      if x < 0 || y < 0 then None else (Buffer.add_char b (Char.chr (x * 16 + y)); go (i + 2)) in
+    match go 0 with Some bytes -> Some (hc bytes bl_t (Other (BALit bytes))) | None -> None
+  (* byte_array_lit_data (pinned expr.cpp:1379-1389): the reduct of e.1 on a ByteArray literal is
+     Array.mk ∘ List.cons of UInt8.ofNat byte literals, folded from the LAST byte backwards over the
+     persistent constants (Level.zero universes, element type UInt8 — :1406-1411). string_lit_bytes
+     (:1373): e.1 of a String literal is the ByteArray literal of its UTF-8 bytes — the stored string
+     already IS those bytes. *)
+  let ba_data b = let cons e r = mk_app (mk_app (mk_app (mk_const "List.cons" [LZero]) (mk_const "UInt8" [])) e) r in
+    let rec go i acc = if i < 0 then acc else
+      go (i - 1) (cons (mk_app (mk_const "UInt8.ofNat" []) (lit_of (Nat.of_int (Char.code b.[i])))) acc) in
+    mk_app (mk_app (mk_const "Array.mk" [LZero]) (mk_const "UInt8" []))
+      (go (String.length b - 1) (mk_app (mk_const "List.nil" [LZero]) (mk_const "UInt8" [])))
+  let proj_of_other sn i o = match (sn, i, o) with
+    | "ByteArray", 0, BALit b -> Some (ba_data b)
+    | "String", 0, StrLit s -> Some (hc s bl_t (Other (BALit s)))
+    | _ -> None
   (* Lean whnfCore string fold: `String.ofList` over a canonical cons/nil chain
      of valid Char.ofNat scalars (OfNat elaboration peeled exactly) folds to a
      literal; every deviation is None, leaving the head as it was before. *)
@@ -394,4 +437,4 @@ module Bean_backend : Kernel.BACKEND = struct
           mk_str_lit (Buffer.contents b) end | _ -> None
 
   let other_show = function
-    | NatLit v -> Some (`Nat (Nat.to_dec v)) | StrLit s -> Some (`Str s) end
+    | NatLit v -> Some (`Nat (Nat.to_dec v)) | StrLit s -> Some (`Str s) | BALit _ -> None end

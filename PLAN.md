@@ -16037,6 +16037,129 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
   12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
 
+### Part 451 — **ByteArray/4.38-STRING LITERAL SEMANTICS IMPLEMENTED; 21 `gap-byteArrayVal(P3.2.0-C)` ROWS CLOSED + TWO `defeq-literal-eval-gap` ROWS CLOSED; BLESSED CLASS CONFIRMED ON THE NEW FOLD NAMES** (2026-12-24)
+
+**A. Ground truth first (carrier law: battery conf + `elan run leanprover/lean4:v4.38.0-rc1 leanchecker`).**
+The 21 `gap-byteArrayVal(P3.2.0-C)` rows were measured on the pinned toolchain BEFORE any Part-451
+change: 11 good fixtures official rc=0 (148,149,150,151,152,157,158,159,160,161,164), 10 bad rc=1
+(153-156,162 kernel rejects; 165-169 loader exceptions `malformed byteArrayVal literal` /
+`expected a JSON string`, leanchecker exit 1). bean baseline declined all 21 (`byteArrayVal` unknown
+to the scanner). Captures: `/tmp/opencode/p450/off_*.out`, `/tmp/opencode/p450/batt_ba451.conf|log`.
+
+**B. 4.38 kernel rules adjudicated from the pinned sources** (cached `/tmp/opencode/p451/`:
+`type_checker_438.cpp`, `inductive_438.cpp`, `inductive_438.h`, `expr_438.cpp` at githash
+4b0b4e960f459d46bcc702df65fcda065cba602f):
+- `whnf_core_cached` App arm (:524-548): β/ι/let/proj only — **no delta**; constant-headed spines are
+  returned stuck. The `whnf` loop (:749-760) then runs `reduce_nat(t1)` BEFORE `unfold_definition(t1)`.
+  Consequence: on a saturated literal spine the built-in name-keyed fold decides **body-independently**;
+  δ only ever runs when the fold did not fire. `is_delta` (:568-576): `info->has_value()` — def/opaque/thm
+  unfold; axioms are the only valueless heads surviving to `reduce_nat`.
+- `reduce_nat` (:703-738) name dispatch adds `ByteArray.size` (nargs==1) and `ByteArray.getAsNat!`
+  (nargs==2): `reduce_byte_array_size` (:685) folds `lit(ba.size())` on a whnf'd byteArrayLit arg;
+  `reduce_byte_array_get_as_nat` (:691) reads the byte when `i.is_small() && i < ba.size()`, else
+  **total fallback `lit 0`**.
+- `reduce_proj_core` (:414-422): ByteArray idx0 → `byte_array_lit_data` (`expr.cpp:1379-1389`:
+  `Array.mk.{0} UInt8 (cons (UInt8.ofNat (lit byte)) … (List.nil.{0} UInt8))`, folded from the LAST
+  byte backwards over persistent constants, `Level.zero` universes, element type UInt8 (:1406-1411));
+  String idx0 → `string_lit_bytes` (:1373) = the **ByteArray literal of the UTF-8 bytes**; String idx1
+  (the `IsValidUTF8` proof field) does not reduce. "String and ByteArray have eta, so recursors on
+  their literals only need these projections."
+- Recursor majors (`inductive_reduce_rec` inline template `inductive.h:70-127`): nat lit →
+  `nat_lit_to_constructor`; else `to_cnstr_when_structure` (has_eta) → `expand_eta_struct` =
+  `mk e.1 … e.n` over stuck Proj nodes; rule lookup with `nfields <= major_args`.
+- Export/loader semantics from the local toolchain (`src/lean/LeanExport/Parse.lean`,
+  `Scan/Records.lean`): `byteArrayVal` must be a quoted string of LOWERCASE hex digit pairs —
+  anything else is `badByteArrayVal`, a LOAD failure (no kernel verdict); a 3.2.0 axiom record is
+  `{"axiom":{"isUnsafe":false,…}}`; opaque is a distinct record kind with value (:207).
+
+**C. bean/mean implementation** (no new kernel arithmetic; literal machinery extended):
+- Both backends: `BALit of string` opaque literal (physical byte string), byte equality in
+  `def_eq_other`, `other_type` → `Const("ByteArray",[])`, hash-cons keys mirror StrLit.
+- Both scanners: `byteArrayVal` expr key → `mk_ba_lit` hex decode; malformed hex or non-string value
+  raises `Bad` (exit 1) — matching the official loader, which exits 1 on those records.
+- Kernel BACKEND signature: `mk_ba_lit`, `proj_of_other : Name.t -> int -> opaque -> expr option`;
+  `step_head` arm for `B.Other` under `SProj` (PART-451 seam) reduces literal-under-projection
+  exactly like `reduce_proj_core`: `ByteArray.0` on BALit → `ba_data` chain; `String.0` on StrLit →
+  BALit of the stored UTF-8 bytes; other shapes stay rigid-literal.
+- `nat_arity` extends `"ByteArray.size"→1`, `"ByteArray.getAsNat!"→2`; `nat_fold` gains the two
+  ByteArray arms ahead of the Nat table (`nat_fold_nat`), the fold running pre-δ exactly like
+  official's whnf loop; out-of-range or huge index → `lit 0` (totality).
+- `ctor_form BALit = None` by design: ByteArray literals iota-expand via `eta_expand` to
+  `ByteArray.mk (Proj ByteArray 0 e)` — bean's existing `expand_eta_struct` mirror — and the Proj is
+  then reduced by the new seam. `String.ofByteArray`'s 2-field shape (Part 450) already carried the
+  String side.
+- Tests: `tests/differential.ml` m2b gains the BA literal cross-anchor (lowercase hex); `dune runtest`
+  GREEN on the implementation tree (nat props 16/16, batteries OK).
+- mean wave-engine gate (PART-451 race fix, mean_scanner only, kernel delta 0): `ba_gate` applies the
+  natlit eager-gate law at every strVal/byteArrayVal node — the four data-chain names plus UInt8
+  (`UInt8.ofNat`, `UInt8`, `Array.mk`, `List.cons`, `List.nil`) that `ba_data` injects TRANSITIVELY
+  but no record DAG mentions: already-declared names get `sc.assist` (drive to resolution before any
+  check that can whnf the literal — official sequential availability); not-yet-declared names stay
+  absent, and the wave-snapshot log prefix keeps the chain head stuck exactly like the official
+  kernel before that prelude declaration loads (see E for the measured k2 divergence).
+
+**D. Mutation probes (records/451/tools/mut451.exe — mutation logic in OCaml, carrier law).**
+Six mutants over fixtures 148/150 (+ one Nat-side control), official + bean measured side by side;
+full matrix in `records/451/census451.md`. Key rows:
+- axiomized `ByteArray.size` / `ByteArray.getAsNat!`: official **rc=0 accepts** (fold fires on the
+  stuck name head — axioms have no value, `is_delta` fails, `reduce_nat` decides); bean rc=1 via the
+  P-441v fold-site gate. This is the **blessed class** (official-accept/bean-reject) already owner-ruled
+  for the 26 `bad-prelude/*` mutants (Part 443 §E: official 20 accepts / 6 rejects; bean rejects all;
+  "bean-accept/official-reject is the soundness side — not blessable"). NO gate change: the ruling
+  covers the new fold names; the soundness-side fixture `nat-add-lie-consistent` (official rc=1)
+  stays matched.
+- forged `ByteArray.size := λ_:ByteArray. 3` (matching the fixture claim): official **rc=0** —
+  body-independent fold decides, the forged body is never consulted; bean rc=1 blessed.
+- forged body with non-monotone expr ids: both reject with the identical loader message
+  `Expr index … out of order` (the consecutive-id law is mirrored).
+- thmized `ByteArray.size` (non-Prop): official `type of theorem 'ByteArray.size' is not a
+  proposition` rc=1; bean `theorem outside Prop` rc=1 — verdict-for-verdict match.
+
+**E. Corpus measurement and pins.** Standalone bean battery on the 21 rows: verdicts match official
+(row-by-row, `/tmp/opencode/p450/batt_ba451{b,c}.log`; `records/451/captures/battery_ba21_post451.log`);
+H rows: 163 accept 1 s, magma-string-n4 accept ~12 s, magma-string-pair-n9 **accepts at 759.18 s /
+3,815,940 kB** — outside the 600 s slow-ok lane, pinned `timeout
+gap-perf(PART-451;official-rc0;bean-759s-3816MB-outside-600s-lane)` (precedent class:
+`magma-list-pair-n7/n21 gap-perf(P3.2.0-F)`; `captures/pair_n9_long_lane.txt`). Pins retagged purely
+from measurements: 12 good rows accept (148-152,157-161,163,164), 10 bad rows reject
+(153-156,162,165-169), magma-n4 `accept slow-ok`, pair-n9 as above. Corpcheck runs: run 1 (pre-retag)
+24 failure(s) — exactly the 24 intended flips, zero collateral (`captures/corpcheck451_run1_retags.log`);
+run 2 DISCARDED — a concurrent `dune build` inflated the slow lanes (grind-ring-5 91.15 s vs 31.22 s
+clean; 4 spurious timeouts; `captures/corpcheck451_run2_CONTAMINATED_concurrent_build.log`); clean
+rerun on the final tree: **all 529 pinned fixtures match** (`captures/corpcheck451_clean529.log`;
+slow rows grind-ring-5 31.22 s, magma-list-deep-n21 59.25 s, magma-string-n4 11.97 s inside the
+Part-442/443 bands). `dune runtest` on the final tree: GREEN (16 tests, 18.8 s).
+Mean-side sweep k1 (corpcheck lanes): **529 fixtures, 0 divergences** (`captures/mean_sweep_k1.log`;
+all 21 ByteArray rows, 163 and magma-n4 reproduce the new pins; pair-n9 mean times out at the 30 s
+lane wall, consistent with the timeout pin). First K-ladder k2 run: **2 divergences** —
+perf/gf3-matrix-product (want=timeout got=accept 4.66 s peak 3,499,728 kB: known envelope class, the
+Part-449 k2 ladder logged exactly 1 divergence on this same row) and renovation/good/160_byteArrayDecide
+(want=accept got=reject rc=1 "argument type mismatch (at line 12783)"; deterministic k2 x4 / k4 x4).
+**Root cause (measured via temporary DBG instrumentation, disclosed and removed;
+`captures/diag_k1_instrumented.log`, `captures/diag_k2_instrumented.log`, `captures/fix160_k2_race.txt`):**
+the ba_data data-chain (`byte_array_lit_data` mirror) injects `UInt8.ofNat`/`UInt8`/`Array.mk`/
+`List.cons`/`List.nil` — names that appear in no record DAG — and the check of 12783 unfolds through
+them transitively (`UInt8.ofNat` 12757 → `BitVec.ofNat` 12749); k2 claimed 12783 in batch [12548,12783]
+while both were still Pending, so the lookup stuck. mean-reject where the official accepts is the
+soundness side for mean — fixed, not blessable. **Fix:** `ba_gate` (section C). Post-fix 160 rc=0 at
+k1/k2/k4; not-yet-declared name stays absent (stuck chain head = unloaded-prelude state). Post-fix
+single-fixture: 160 rc=0 at k1/k2/k4 (3 consecutive runs each). Final-tree ladder: **k1 529 fixtures
+0 divergences; k2 529/1 and k4 529/1** — the single divergence on both is perf/gf3-matrix-product
+(want=timeout got=accept; 4.67 s / 4.73 s, peak 3,500,512 / 3,518,164 kB), the known envelope class:
+the Part-449 k2 ladder logged exactly 1 divergence on this same row. stderr ladder (`stddiff.exe`):
+k2-vs-k1 and k4-vs-k1 **529 files, 528 identical, 1 diff** — gf3's k1 stderr `Fatal error: allocation
+failure during minor GC` vs empty in the parallel lane (`captures/mean_sweep_k{1,2,4}_final.log`,
+`captures/stddiff_k{2,4}_vs_k1.log`). 160 accepts inside both parallel sweeps (0.22–0.28 s).
+
+**F. Gates.** locgate after 35 pure-format merges (kernel level helpers + mean fold/literal blocks,
+operand-order-preserving) + the 3-line ba_gate: kernel 1269/1550, bean tier 612/760, bean footprint
+1881/2000, **mean footprint 1999/2000** (all code-only; the temporary DBG instrumentation is fully
+removed from the landed tree). ocamlopt-side GREEN: bare `ocamlopt -O2` bean build 3,589,800 bytes (rc=0). Purity GREEN: Domainslib uses mean=5, kernel+bean=0, audited
+occurrences 292.
+
+**G. Landed.** main advanced to this landing via jj describe + `jj bookmark set main` + `jj git push`;
+CI watch and the landed hash are recorded in the follow-up record change (Part-450 pattern).
+
 ### Part 450 — **FALSE-REJECT GAP BATCH: 9 OF 12 `gap-false-reject(PLAN-441)` ROWS CLOSED AGAINST PINNED 4.38 REPLAY SEMANTICS; THE REPLAY `== info'` DOCTRINE REPLACES THE PART-388 FLAT-RECURSOR BAN; UNIFORM-OCCURRENCE GUARD ADDED** (2026-12-24)
 
 * **Ground truth first**: all 12 gap rows measured official rc=0 with the pinned toolchain

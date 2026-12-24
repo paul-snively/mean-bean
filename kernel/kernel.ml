@@ -11,8 +11,7 @@ module Name = struct type t = string let equal = String.equal let compare = Stri
      '.' and '\\' inside each component at scan time, making Name.equal component-list equality. *)
   let esc s = List.fold_left (fun a c -> a ^ (if c = '.' || c = '\\' then "\\" else "") ^ String.make 1 c) "" (List.init (String.length s) (fun i -> s.[i]))
   let suffix s t = let ns = String.length s and nt = String.length t in
-    ns >= nt && String.equal (String.sub s (ns - nt) nt) t
-end
+    ns >= nt && String.equal (String.sub s (ns - nt) nt) t end
 
 (* Kernel rejections: top-level so drivers can catch them across instances *)
 exception TypeError of string
@@ -21,8 +20,7 @@ exception Declined of string
 
 (* ---- raw level interface supplied by a backend ---- *)
 module type LEVEL_OPS = sig type level type level_view =
-    | LZero | LSucc of level
-    | LMax of level * level | LParam of Name.t
+    | LZero | LSucc of level | LMax of level * level | LParam of Name.t
     | LIMax of level * level
   val level_view : level -> level_view
   val mk_zero_level : unit -> level
@@ -31,8 +29,7 @@ module type LEVEL_OPS = sig type level type level_view =
   val mk_param_level : Name.t -> level
   val mk_imax_level : level -> level -> level
   val level_eq : level -> level -> bool
-  val level_hash : level -> int
-end
+  val level_hash : level -> int end
 
 (* Canonical level algebra: Max-trees of sorted, deduplicated atoms (Succ^k Zero or Succ^k Param p), single atoms collapsed. Smart constructors
    re-normalize, so structural `level_eq` = semantic level equality. *)
@@ -45,8 +42,7 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
   let lv_sz = ref 0
   let memo1 tab tag a f =
     let hk = (tag, L.level_hash a) in
-    let rec chk = function
-      | [] -> let r = f () in
+    let rec chk = function | [] -> let r = f () in
           if !lv_sz < 2_000_000 then (incr lv_sz;
             Hashtbl.replace tab hk ((a, r) :: (try Hashtbl.find tab hk with Not_found -> []))); r
       | (x, r) :: more -> if x == a then r else chk more in
@@ -88,8 +84,7 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
   let rec norm_lt_aux l1 k1 l2 k2 = match (L.level_view l1, L.level_view l2) with
     | (LSucc x, _) -> norm_lt_aux x (k1 + 1) l2 k2
     | (_, LSucc y) -> norm_lt_aux l1 k1 y (k2 + 1)
-    | (LMax (a1, b1), LMax (a2, b2)) | (LIMax (a1, b1), LIMax (a2, b2)) ->
-        if eqv l1 l2 then k1 < k2
+    | (LMax (a1, b1), LMax (a2, b2)) | (LIMax (a1, b1), LIMax (a2, b2)) -> if eqv l1 l2 then k1 < k2
         else if not (eqv a1 a2) then norm_lt_aux a1 0 a2 0 else norm_lt_aux b1 0 b2 0
     | (LParam p, LParam q) -> if Name.equal p q then k1 < k2 else Name.compare p q < 0
     | _ -> if eqv l1 l2 then k1 < k2 else ctor_to_nat l1 < ctor_to_nat l2
@@ -97,24 +92,19 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
   (* isAlreadyNormalizedCheap: succ-peel is iterative (parser succ chains run 200k+) *)
   let norm_cheap l = match L.level_view (fst (peel_succ l)) with LZero | LParam _ -> true | _ -> false
   (* mkIMaxAux (normalize-side imax rules: imax u 0 = 0; imax 0 u = u; imax 1 u = u; imax u u = u) *)
-  let imax_aux u v = match L.level_view v with
-    | LZero -> zero | _ -> match L.level_view u with
-        | LZero -> v
-        | LSucc x -> (match L.level_view x with LZero -> v | _ ->
-            if eqv u v then u else L.mk_imax_level u v)
+  let imax_aux u v = match L.level_view v with | LZero -> zero | _ -> match L.level_view u with
+    | LZero -> v | LSucc x -> (match L.level_view x with LZero -> v | _ -> if eqv u v then u else L.mk_imax_level u v)
         | _ -> if eqv u v then u else L.mk_imax_level u v
   (* accMax / mkMaxAux: offsets are pushed INSIDE the max segments; equal bases keep the max offset *)
   let acc_max result prev off =
     if view_is_zero result then succ_repeat prev off else L.mk_max_level result (succ_repeat prev off)
-  let rec norm438 l = memo1 lv_tab1 4 l (fun () ->
-    if norm_cheap l then l else
+  let rec norm438 l = memo1 lv_tab1 4 l (fun () -> if norm_cheap l then l else
     let k = get_offset l in
     match L.level_view (get_level_offset l) with
     | LMax (a, b) ->
         (* flatten with a reversed accumulator: cons-only, linear in chain size
            (Lean's `a.toList ++ b.toList` rebuild is quadratic on deep left nestings) *)
-        let rec collect x acc = match L.level_view x with
-          | LMax (p, q) -> collect p (collect q acc)
+        let rec collect x acc = match L.level_view x with | LMax (p, q) -> collect p (collect q acc)
           | _ -> let rec flat x acc = match L.level_view x with
                    | LMax (p, q) -> flat p (flat q acc) | _ -> x :: acc in flat (norm438 x) acc in
         let norm_cmp x y = if norm_lt x y then -1 else if norm_lt y x then 1 else 0 in
@@ -137,8 +127,7 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
               else max_aux tl curr currK (acc_max result prev (k + prevK))
           | [] -> acc_max result prev (k + prevK) in
         max_aux rest (get_level_offset start) (get_offset start) zero
-    | LIMax (l1, l2) ->
-        if never_zero l2 then succ_repeat (norm438 (L.mk_max_level l1 l2)) k
+    | LIMax (l1, l2) -> if never_zero l2 then succ_repeat (norm438 (L.mk_max_level l1 l2)) k
         else succ_repeat (imax_aux (norm438 l1) (norm438 l2)) k
     | _ -> l)
   (* Canonical (Géran) sublevel map: paths (sorted name lists) to nodes C(const) + V(var,offset);
@@ -146,17 +135,14 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
   type vnode = { vn : Name.t; vk : int }
   type cnode = { cnst : int; cvars : vnode list }
   type cmap = (Name.t list * cnode) list
-  let rec cmp_list a b = match (a, b) with
-    | ([], []) -> 0 | ([], _) -> -1 | (_, []) -> 1
+  let rec cmp_list a b = match (a, b) with | ([], []) -> 0 | ([], _) -> -1 | (_, []) -> 1
     | (x :: xs, y :: ys) -> let c = Name.compare x y in if c <> 0 then c else cmp_list xs ys
-  let rec var_add v k xs = match xs with
-    | [] -> [{ vn = v; vk = k }]
+  let rec var_add v k xs = match xs with | [] -> [{ vn = v; vk = k }]
     | x :: rest -> let c = Name.compare v x.vn in
         if c < 0 then { vn = v; vk = k } :: xs
         else if c = 0 then { vn = v; vk = Stdlib.max k x.vk } :: rest
         else x :: var_add v k rest
-  let rec map_alter p f m = match m with
-    | [] -> (match f None with None -> [] | Some n -> [(p, n)])
+  let rec map_alter p f m = match m with | [] -> (match f None with None -> [] | Some n -> [(p, n)])
     | (q, n) :: rest -> let c = cmp_list p q in
         if c = 0 then (match f (Some n) with None -> rest | Some n' -> (p, n') :: rest)
         else if c < 0 then (match f None with None -> m | Some n' -> (p, n') :: m)
@@ -167,16 +153,13 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
       | Some n -> Some { n with cnst = Stdlib.max k n.cnst }) acc
   let add_var v k p acc = map_alter p (function None -> Some { cnst = 0; cvars = var_add v k [] }
     | Some n -> Some { n with cvars = var_add v k n.cvars }) acc
-  let rec ordered_insert v p = match p with
-    | [] -> Some [v]
+  let rec ordered_insert v p = match p with | [] -> Some [v]
     | b :: rest -> let c = Name.compare v b in
         if c < 0 then Some (v :: b :: rest) else if c = 0 then None
         else match ordered_insert v rest with Some q -> Some (b :: q) | None -> None
   (* normalizeAux *)
-  let rec c_aux l p k acc = match L.level_view l with
-    | LZero -> add_const k p acc
-    | LSucc x -> c_aux x p (k + 1) acc
-    | LMax (a, b) -> c_aux b p k (c_aux a p k acc)
+  let rec c_aux l p k acc = match L.level_view l with | LZero -> add_const k p acc
+    | LSucc x -> c_aux x p (k + 1) acc | LMax (a, b) -> c_aux b p k (c_aux a p k acc)
     | LIMax (u, v) -> (match L.level_view v with
         | LZero -> add_const k p acc
         | LSucc w -> c_aux w p (k + 1) (c_aux u p k acc)
@@ -192,8 +175,7 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
   let max_off n = List.fold_left (fun m v -> Stdlib.max m v.vk) 0 n.cvars
   (* subsumeBy: C(E,L) dominated by C(F,K) (F⊆E, L≤K) or V(F,x,K) (F⊆E, L≤K+1); V by same var
      with ≥ offset; `same` (self/submap fold) lets a node's V discharge its own C but not its vars *)
-  let rec subsume_vars xs ys = match (xs, ys) with
-    | ([], _) -> [] | (_, []) -> xs
+  let rec subsume_vars xs ys = match (xs, ys) with | ([], _) -> [] | (_, []) -> xs
     | (x :: a, y :: b) -> let c = Name.compare x.vn y.vn in
         if c < 0 then x :: subsume_vars a (y :: b)
         else if c > 0 then subsume_vars (x :: a) b
@@ -202,8 +184,7 @@ module Level (L : LEVEL_OPS) = struct type t = L.level let zero = L.mk_zero_leve
     let n1 = if n1.cnst = 0 || ((same || n1.cnst > n2.cnst) && (n2.cvars = [] || n1.cnst > max_off n2 + 1))
       then n1 else { n1 with cnst = 0 } in
     if same || n2.cvars = [] then n1 else { n1 with cvars = subsume_vars n1.cvars n2.cvars }
-  let rec subset p q = match (p, q) with (* p ⊆ q over sorted paths *)
-    | ([], _) -> true | (_, []) -> false
+  let rec subset p q = match (p, q) with (* p ⊆ q over sorted paths *) | ([], _) -> true | (_, []) -> false
     | (x :: xs, y :: ys) -> let c = Name.compare x y in
         if c < 0 then false else if c = 0 then subset xs ys else subset p ys
   let minimize acc p1 n1 = List.fold_left
@@ -306,7 +287,9 @@ module type BACKEND = sig include LEVEL_OPS type expr
   val node_frag : expr -> int val set_scan_stamp : int -> unit
   (* hidden-node equality/typing (mean: Z.equal/Nat); kernel stays literal-blind *)
   val def_eq_other : opaque -> opaque -> bool
-  val other_type : opaque -> expr option
+  (* reduct of `e.i` when e is a hidden literal node (Lean 4.38 reduce_proj_core :415-422 +
+     expr.cpp string_lit_bytes/byte_array_lit_data): sname+idx keyed, None = no reduct *)
+  val other_type : opaque -> expr option val proj_of_other : Name.t -> int -> opaque -> expr option
   (* transparency hook: whnf unfolds a hidden node when the backend can show it kernel-visibly. None = stuck (Lean whnf: `case Lit: return e`) *)
   val expand_other : opaque -> expr option
   (* Lean's literal machinery (type_checker.cpp reduce_nat / is_def_eq_offset, inductive.h nat_lit_to_constructor): the kernel supplies the POSITION
@@ -326,7 +309,7 @@ module type BACKEND = sig include LEVEL_OPS type expr
   val str_fold : Name.t -> expr list -> expr option
   (* literal smart constructors for the scanners: decimal string / raw string *)
   val mk_nat_lit : string -> expr option
-  val mk_str_lit : string -> expr option
+  val mk_str_lit : string -> expr option val mk_ba_lit : string -> expr option
   (* decode for translation/triage only (differential suite, tests/ scratch harnesses); the kernel itself never calls this *)
   val other_show : opaque -> [ `Nat of string | `Str of string ] option
 end
@@ -722,8 +705,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                 let rec find_idx i acc =
                   if i >= Array.length ctors then acc
                   else let (ct : Decl.ctor) = ctors.(i) in
-                    find_idx (i + 1) (if Name.equal ct.ctor_name c then i else acc)
-                in
+                    find_idx (i + 1) (if Name.equal ct.ctor_name c then i else acc) in
                 let j = find_idx 0 (-1) in
                 let margs = List.map unarg margs in if j < 0 then None
                 else if List.length margs < ctors.(j).n_fields then None
@@ -763,7 +745,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      structure carrying the flag expands too (4.38 extended eta), and iota's Prop-major path passes the
      raw, never-whnf'd major (no_whnf=true) (PLAN 441). *)
   and eta_expand env no_whnf ind major = let m = if no_whnf then major else whnf env major in
-    match Env.lookup env ind with
+    (match Env.lookup env ind with
     | Some (Decl.Inductive { n_params = np; ctors; has_eta; is_prop; flags; _ })
         when has_eta && (flags <> None || not is_prop) -> begin
         let ct = ctors.(0) in let is_ctor_app = match B.view (fst (peel m)) with
@@ -773,7 +755,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
             | B.Const (n, ls) when Name.equal n ind && all_args es && List.length es = np ->
                 mk_apps (B.mk_const ct.ctor_name ls)
                   (List.map unarg es @ List.init ct.n_fields (fun i -> B.mk_proj ind i m)) | _ -> m
-          with TypeError _ -> m) end | _ -> m
+          with TypeError _ -> m) end | _ -> m)
   (* Lean mk_rec_rules IH: rebuild field p's type by walking the ctor telescope;
      the recursive call re-applies the recursor at the indices that type determines *)
   and rec_ih env ind ct name levels motive minors params fields p = try
@@ -813,8 +795,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
             (* P-2 purity: last-match scan of the flat rules, tail-recursive — same semantics, no ref *)
             let rec find_idx i acc =
               if i >= Array.length r.flat_rules then acc
-              else let (cn, _, _) = r.flat_rules.(i) in find_idx (i + 1) (if Name.equal cn c then i else acc)
-            in
+              else let (cn, _, _) = r.flat_rules.(i) in find_idx (i + 1) (if Name.equal cn c then i else acc) in
             let j = find_idx 0 (-1) in
             if j < 0 then None else let (_, nf, rhs) = r.flat_rules.(j) in
             match instantiate_levels rhs r.levels ls with
@@ -854,7 +835,12 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
                     | Some e -> step_head env e [] | None -> const_head env src carried n ls head elims
                   else const_head env src carried n ls head elims)
             else const_head env src carried n ls head elims end
-      end | B.Other o -> (match B.expand_other o with Some e' -> step_head env e' elims | None -> stuck src carried head elims)
+      end (* PART-451 seam (measured 2026-12-24): a hidden literal directly under a projection
+        reduces exactly as Lean 4.38 reduce_proj_core :415-422 (string_lit_bytes / byte_array_lit_data
+        via the backend's sname+idx-keyed hook); other elim shapes keep the rigid-literal law *)
+      | B.Other o -> begin match B.expand_other o with Some e' -> step_head env e' elims
+        | None -> (match elims with SProj (sn, i) :: rest -> begin match B.proj_of_other sn i o with
+            Some e' -> step_head env e' rest | None -> stuck src carried head elims end | _ -> stuck src carried head elims) end
       | B.BVar k -> (match zeta_bvar !ambient_ctx k with Some v -> step_head env v elims | None -> stuck src carried head elims)
       | _ -> stuck src carried head elims
   (* A name-keyed fold is sound only if the export's own declaration is canonical: streams CAN
@@ -956,8 +942,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
         match B.view (head_of 2 body) with
         | B.Const (m, _) -> (match Env.lookup env m with
             | Some (Decl.Definition _) -> true | Some (Decl.Recursor _) -> true | _ -> false)
-        | B.App _ | B.Proj _ | B.Let _ -> true
-        | _ -> false end
+        | B.App _ | B.Proj _ | B.Let _ -> true | _ -> false end
     | _ -> false
   (* a literal is only honest when the type its backend-supplied `other_type` names is canonical *)
   and literal_canonical env o = match B.other_show o with
@@ -1127,8 +1112,7 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
     (* Lean has_value (type_checker.cpp): only a Definition has a value (4.38 declaration.h:235);
        opaque/theorem heads are delta-stuck, so lazy_delta leaves them for decompose. *)
     and dval env n ls = match Env.lookup env n with
-      | Some (Decl.Definition { levels; body; _ }) -> instantiate_levels body levels ls
-      | _ -> None
+      | Some (Decl.Definition { levels; body; _ }) -> instantiate_levels body levels ls | _ -> None
     and lazy_delta l r rest =
       (* Lean type_checker.cpp lazy_delta_reduction: unfold a valued side (ties:
          left); same head+len: args first, on failure unfold both (Lean's undo) *)

@@ -1,0 +1,13 @@
+Part 451 — mean k2/k4 race on renovation/good/160_byteArrayDecide (measured 2026-12-24)
+
+Pre-fix: k2 rc=1 "argument type mismatch (at line 12783)" deterministic x4; k4 rc=1 x4; k1 rc=0.
+Instrumented diag (temporary DBG build, disclosed): failing check dispatched in batch [12548,12783]
+at diag log pos 158; BitVec.ofNat (line 12749) + UInt8.ofNat (line 12757) chunks dispatched at pos 240/241
+— Pending at check time. k1 chronology: 12783 check (pos 347) unfolds BitVec.decEq/toFin/ofNat x3 each
+(pos 358-382) — transitive whnf THROUGH the ba_data injected chain (UInt8.ofNat -> BitVec.ofNat).
+Root cause: ba_data (4.38 byte_array_lit_data mirror) injects List.cons/UInt8/UInt8.ofNat/Array.mk/
+List.nil — names invisible to the scheduler dep graph (not in any record DAG) -> claim while Pending.
+Fix: mean_scanner.ba_gate assist gate at literal-node scan time (eager-gate law of the natlit gate);
+declared name -> drive to resolution before claim (official sequential availability); not-yet-declared
+-> stays absent (stuck chain head mirrors the unloaded-prelude state). Kernel delta 0; bean untouched.
+Post-fix: rc=0 k1/k2/k4 x3 runs each (fixed_k{1,2,4}.err empty).

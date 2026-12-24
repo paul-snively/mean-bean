@@ -1,0 +1,5 @@
+Lean default kernel rejects the solution: while replaying declaration 'byteArraySizeWrong':
+(kernel) declaration type mismatch, 'byteArraySizeWrong' has type
+  Eq 4 4
+but it is expected to have type
+  Eq b"abc".size 4

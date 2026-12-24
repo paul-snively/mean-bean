@@ -1,0 +1,5 @@
+Lean default kernel rejects the solution: while replaying declaration 'stringToByteArrayLatin1':
+(kernel) declaration type mismatch, 'stringToByteArrayLatin1' has type
+  Eq b"a\xe9" b"a\xe9"
+but it is expected to have type
+  Eq "aé".toByteArray b"a\xe9"

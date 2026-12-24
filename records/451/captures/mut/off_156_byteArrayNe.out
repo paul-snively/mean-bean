@@ -1,0 +1,5 @@
+Lean default kernel rejects the solution: while replaying declaration 'byteArrayNe':
+(kernel) declaration type mismatch, 'byteArrayNe' has type
+  Eq b"ab" b"ab"
+but it is expected to have type
+  Eq b"ab" b"ac"

@@ -127,6 +127,8 @@ class as the 21-row gap-byteArrayVal ledger). Retagged
 - ocamlopt-check: bean builds with bare ocamlopt (no -I/findlib), rc=0.
 - CI 51586475259 on landed main `410c0f6d061b`: **GREEN** (15m51s; asset fetch, runtest, corpcheck
   529/529 on CI hardware, ocamlopt, locgate). captures/ci450_watch.log.
+- CI 51589137233 on record fixup `61cf7db21d8d`: **GREEN** (full gate chain re-passed on the
+  record-only change). captures/ci450_fixup_watch2.log.
 
 ## Captures (records/450/captures)
 

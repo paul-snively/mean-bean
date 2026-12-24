@@ -203,7 +203,10 @@ module Scan (B : Kernel.BACKEND) = struct
         (* lean4export: proj struct = base expr id, typeName = structure name id *)
         ; ("proj", fun p -> B.mk_proj (get sc.names (jnum (fld "typeName" p)) "name") (jnum (fld "idx" p)) (eb p "struct"))
         ; ("natVal", natlit) ; ("strVal", fun v -> match B.mk_str_lit (jstr v) with Some e -> e
-             | None -> raise (Scan "String literal outside bean's claims")) ] in sc.exprs := IM.add id x !(sc.exprs)
+             | None -> raise (Scan "String literal outside bean's claims"))
+        ; ("byteArrayVal", fun v -> match v with Jstr s -> (match B.mk_ba_lit s with Some e -> e
+             | None -> raise (Bad "malformed byteArrayVal literal"))
+             | _ -> raise (Bad "expected a JSON string for byteArrayVal")) ] in sc.exprs := IM.add id x !(sc.exprs)
 
   let levels_of sc o = List.map (fun id -> get sc.names (jnum id) "name") (jarr (fld "levelParams" o))
   let unsafe o k = (match fld k o with Jstr "true" -> true | _ -> false)

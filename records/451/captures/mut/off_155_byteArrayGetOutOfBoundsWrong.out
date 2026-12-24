@@ -1,0 +1,5 @@
+Lean default kernel rejects the solution: while replaying declaration 'byteArrayGetOutOfBoundsWrong':
+(kernel) declaration type mismatch, 'byteArrayGetOutOfBoundsWrong' has type
+  Eq 97 97
+but it is expected to have type
+  Eq (b"abc".getAsNat! 3) 97

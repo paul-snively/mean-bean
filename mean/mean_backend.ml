@@ -37,7 +37,7 @@ module Make (C : sig end) = struct
   let level_eq (a : level) (b : level) = a = b
   let level_hash l = Hashtbl.hash l
 
-  type opaque = NatLit of Z.t | StrLit of string
+  type opaque = NatLit of Z.t | StrLit of string | BALit of string
 
   (* Hash-consing (P4): canonical node per structure; id-keyed equality and
      an exact content hash with an avalanche mixer — weak mixing turns the
@@ -82,6 +82,7 @@ module Make (C : sig end) = struct
     | Proj (n1, i1, e1), Proj (n2, i2, e2) -> n1 = n2 && i1 = i2 && e1 == e2
     | Other (NatLit a), Other (NatLit b) -> Z.equal a b
     | Other (StrLit a), Other (StrLit b) -> String.equal a b
+    | Other (BALit a), Other (BALit b) -> String.equal a b
     | _ -> false
   (* stored content-hash contract (kernel memo law: structurally-equal nodes must
      share hash buckets — the old mean's e.hash field, now riding the hc key) *)
@@ -91,7 +92,7 @@ module Make (C : sig end) = struct
     | App (f, a) -> hmix f.node.hash (hmix 23 a.node.hash) | Lam (_, t, b) -> hmix (hmix 29 t.node.hash) b.node.hash
     | Pi (_, d, c) -> hmix (hmix 31 d.node.hash) c.node.hash | Let (_, t, v, b) -> hmix (hmix (hmix 37 t.node.hash) v.node.hash) b.node.hash
     | Proj (n, i, e') -> hmix (hmix 41 e'.node.hash) (Hashtbl.hash (n, i))
-    | Other (NatLit z) -> hmix 43 (Hashtbl.hash z) | Other (StrLit s) -> hmix 43 (Hashtbl.hash s)
+    | Other (NatLit z) -> hmix 43 (Hashtbl.hash z) | Other (StrLit s) -> hmix 43 (Hashtbl.hash s) | Other (BALit b) -> hmix 43 (Hashtbl.hash b)
   let flags_of v = match v with
     | BVar _ -> (false, false) | FVar _ -> (true, true) | Sort _ | Const _ | Other _ -> (true, false)
     | App (f, a) | Lam (_, f, a) | Pi (_, f, a) ->
@@ -142,11 +143,11 @@ module Make (C : sig end) = struct
      them through the nat_fold/offset/ctor_form hooks below *)
   let def_eq_other o1 o2 =
     match (o1, o2) with
-    | NatLit a, NatLit b -> Z.equal a b | StrLit a, StrLit b -> String.equal a b
+    | NatLit a, NatLit b -> Z.equal a b | StrLit a, StrLit b -> String.equal a b | BALit a, BALit b -> String.equal a b
     | _ -> false
   let other_type = function
     | NatLit _ -> Some (mk_const "Nat" [])
-    | StrLit _ -> Some (mk_const "String" [])
+    | StrLit _ -> Some (mk_const "String" []) | BALit _ -> Some (mk_const "ByteArray" [])
   let expand_other _ = None
 
   (* hook result tags (structurally match BACKEND) *)
@@ -156,16 +157,14 @@ module Make (C : sig end) = struct
   (* Lean reduce_nat's name list; mean claims every primitive with Z *)
   let nat_arity n =
     match n with
-    | "Nat.succ" -> Some 1
+    | "Nat.succ" | "ByteArray.size" -> Some 1
     | "Nat.add" | "Nat.sub" | "Nat.mul" | "Nat.pow" | "Nat.gcd" | "Nat.mod" | "Nat.div"
     | "Nat.beq" | "Nat.ble" | "Nat.land" | "Nat.lor" | "Nat.xor"
-    | "Nat.shiftLeft" | "Nat.shiftRight" -> Some 2
-    | _ -> None
+    | "Nat.shiftLeft" | "Nat.shiftRight" | "ByteArray.getAsNat!" -> Some 2 | _ -> None
   let as_nat (e : expr) =
     match view e with
     | Other (NatLit v) -> Some v
-    | Const ("Nat.zero", []) -> Some Z.zero (* Lean is_nat_lit_ext *)
-    | _ -> None
+    | Const ("Nat.zero", []) -> Some Z.zero (* Lean is_nat_lit_ext *) | _ -> None
   (* P-441s mirror of bean/bean_backend.ml (measured 2026-12-22, pinned leanchecker v4.38.0-rc1):
      the official kernel caps numerals at 128 MB (LEAN_NAT_MAX_SIZE_DEFAULT, type_checker.cpp:38)
      and exceeding it is a REJECTED VERDICT, not a resource failure: get_count_arg (UINT32 counts
@@ -183,7 +182,7 @@ module Make (C : sig end) = struct
   let check_nat_result op v = if nat_bytes v > nat_cap_bytes then nat_size_reject op else v
   let uint32_count z = if Z.sign z >= 0 && Z.leq z (Z.of_string "4294967295") then Some (Z.to_int z) else None
   let mk_bool b = mk_const (if b then "Bool.true" else "Bool.false") []
-  let nat_fold name args =
+  let nat_fold_nat name args =
     match name, List.map as_nat args with
     | "Nat.succ", [ Some a ] -> N_val (mk_nat (check_nat_result "Nat.succ" (Z.succ a)))
     | op, [ Some a; Some b ] ->
@@ -226,6 +225,16 @@ module Make (C : sig end) = struct
               else N_val (mk_nat (Z.shift_right a (Z.to_int b)))
          | _ -> N_not_lit)
     | _ -> N_not_lit
+  (* PART-451: mirror of bean/bean_backend.ml — Lean 4.38 reduce_byte_array_size (type_checker.cpp:685)
+     and reduce_byte_array_get_as_nat (:691) on the name-keyed fold seam (args already whnf'd by the
+     kernel; non-literal head = N_not_lit -> ordinary delta; getAsNat! is TOTAL: out-of-range reads 0). *)
+  let nat_fold name args = match name, args with
+    | "ByteArray.size", [ e1 ] -> begin match view e1 with Other (BALit b) -> N_val (mk_nat (Z.of_int (String.length b)))
+        | _ -> N_not_lit end
+    | "ByteArray.getAsNat!", [ e1; e2 ] -> begin match view e1, as_nat e2 with
+        | Other (BALit b), Some v -> if Z.leq (Z.of_int (String.length b)) v then N_val (mk_nat Z.zero)
+            else N_val (mk_nat (Z.of_int (Char.code b.[Z.to_int v]))) | _ -> N_not_lit end
+    | _ -> nat_fold_nat name args
 
   (* Lean is_def_eq_offset zero/succ patterns *)
   let offset v elims =
@@ -256,7 +265,9 @@ module Make (C : sig end) = struct
   let ctor_form o = match o with
     | NatLit c -> Some (`Direct (if Z.equal c Z.zero then mk_const "Nat.zero" []
           else mk_app (mk_const "Nat.succ" []) (mk_nat (Z.pred c))))
-    | StrLit s -> match str_chain s with Some c -> Some (`Whnf c) | None -> None
+    | StrLit s -> begin match str_chain s with Some c -> Some (`Whnf c) | None -> None end
+    | BALit _ -> None (* PART-451: ByteArray literals iota-expand via eta mk(Proj e), Lean 4.38
+        to_cnstr_when_structure/expand_eta_struct (inductive.h:56-73) — no ctor_form *)
   let mk_nat_lit s =
     if String.length s > 0 && String.for_all (fun c -> c >= '0' && c <= '9') s then
       Some (mk_nat (if nat_bytes (Z.of_string s) > nat_cap_bytes then raise (Kernel.TypeError
@@ -270,6 +281,23 @@ module Make (C : sig end) = struct
   let mk_str_lit s =
     if String.length s <= 128_000_000
     then Some (intern (Other (StrLit s))) else None
+  (* P-451 (pinned LeanExport/Scan/Records.lean:80,115): a byteArrayVal must be a quoted string of
+     LOWERCASE hex digit pairs — anything else is a LOAD failure (badByteArrayVal), bean/mean decline. *)
+  let hex_digit c = if c >= '0' && c <= '9' then Char.code c - 48 else if c >= 'a' && c <= 'f' then Char.code c - 87 else -1
+  let mk_ba_lit s = let n = String.length s in if n mod 2 <> 0 then None else
+    let b = Buffer.create (n / 2) in let rec go i = if i >= n then Some (Buffer.contents b) else
+      let x = hex_digit s.[i] and y = hex_digit s.[i + 1] in
+      if x < 0 || y < 0 then None else (Buffer.add_char b (Char.chr (x * 16 + y)); go (i + 2)) in
+    match go 0 with Some bytes -> Some (intern (Other (BALit bytes))) | None -> None
+  (* byte_array_lit_data (pinned expr.cpp:1379-1389): e.1 of a ByteArray literal is Array.mk  cons of
+     UInt8.ofNat byte literals, folded from the LAST byte backwards (Level.zero, UInt8 — :1406-1411);
+     string_lit_bytes (:1373): e.1 of a String literal is the ByteArray literal of its UTF-8 bytes. *)
+  let ba_data b = let cons e r = mk_app (mk_app (mk_app (mk_const "List.cons" [ LZero ]) (mk_const "UInt8" [])) e) r in
+    let rec go i acc = if i < 0 then acc else go (i - 1) (cons (mk_app (mk_const "UInt8.ofNat" []) (mk_nat (Z.of_int (Char.code b.[i])))) acc) in
+    mk_app (mk_app (mk_const "Array.mk" [ LZero ]) (mk_const "UInt8" [])) (go (String.length b - 1) (mk_app (mk_const "List.nil" [ LZero ]) (mk_const "UInt8" [])))
+  let proj_of_other sn i o = match (sn, i, o) with
+    | "ByteArray", 0, BALit b -> Some (ba_data b) | "String", 0, StrLit s -> Some (intern (Other (BALit s)))
+    | _ -> None
   (* Lean whnfCore string fold: canonical valid Char.ofNat cons/nil chain -> literal; else None *)
   let str_oflist n = n = "String.ofList"
   let is_const n e = match view e with Const (m, _) -> m = n | _ -> false
@@ -287,7 +315,6 @@ module Make (C : sig end) = struct
       | Some cs -> let b = Buffer.create (List.length cs * 3) in List.iter
           (fun c -> Buffer.add_utf_8_uchar b (Uchar.unsafe_of_int c)) cs; mk_str_lit (Buffer.contents b) end | _ -> None
   let other_show = function
-    | NatLit v -> Some (`Nat (Z.to_string v)) | StrLit s -> Some (`Str s)
-end
+    | NatLit v -> Some (`Nat (Z.to_string v)) | StrLit s -> Some (`Str s) | BALit _ -> None end
 
 module Mean_backend = Make (struct end)

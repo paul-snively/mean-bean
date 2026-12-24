@@ -293,6 +293,17 @@ module Scan (B : Kernel.BACKEND) = struct
     let eb b k = (try ids := jnum (fld k b) :: !ids with _ -> ());
       Exprs.get sc.exprs (jnum (fld k b)) "expr" in
     let binder mk b = mk (Names.get sc.names (jnum (fld "name" b)) "name") (eb b "type") (eb b "body") in
+    (* PART-451: a ByteArray literal whnfs (4.38 reduce_proj_core/byte_array_lit_data) as an
+       Array.mk / List.cons / UInt8.ofNat chain — names the literal's own DAG never mentions.
+       The same eager-gate law as natlit applies: a declared name must RESOLVE before the record
+       carrying the literal is claimed (official sequential availability); a not-yet-declared name
+       stays absent, and the chain head is stuck at check time — the official kernel's state when
+       the prelude declaration has not been loaded at that line. Without the gate the wave engine
+       can claim such a record while UInt8.ofNat (and its BitVec chain) is still Pending: measured
+       k2 divergence on renovation/good/160_byteArrayDecide (k1 accept, k2 stuck-reject). *)
+    let ba_gate () =
+      List.iter (fun n -> match NM.find_opt n !(sc.name_ord) with Some o -> sc.assist o | None -> ())
+        ["UInt8.ofNat"; "UInt8"; "Array.mk"; "List.cons"; "List.nil"] in
     let natlit v =
       (* eager gate: drive the DAG until Nat is resolved before building the literal
          (PART-449: the wave engine replaces the V3 help/Condition.wait loop — if Nat is
@@ -314,8 +325,10 @@ module Scan (B : Kernel.BACKEND) = struct
         ; ("letE", fun l -> B.mk_let (Names.get sc.names (jnum (fld "name" l)) "name") (eb l "type") (eb l "value") (eb l "body"))
         ; ("proj", fun p -> B.mk_proj (Names.get sc.names (jnum (fld "typeName" p)) "name") (jnum (fld "idx" p)) (eb p "struct"))
         ; ("natVal", natlit)
-        ; ("strVal", fun v -> match B.mk_str_lit (jstr v) with Some e -> e
-             | None -> raise (Scan "String literal outside mean's claims")) ] in
+        ; ("strVal", fun v -> ba_gate (); match B.mk_str_lit (jstr v) with Some e -> e
+             | None -> raise (Scan "String literal outside mean's claims"))
+        ; ("byteArrayVal", fun v -> ba_gate (); match v with `String s -> (match B.mk_ba_lit s with Some e -> e | None -> raise (Bad "malformed byteArrayVal literal"))
+             | _ -> raise (Bad "expected a JSON string for byteArrayVal")) ] in
     Exprs.set sc.exprs id x;
     Hashtbl.replace consts_t id !cs; Hashtbl.replace refs_t id !ids
 
@@ -381,8 +394,7 @@ module Scan (B : Kernel.BACKEND) = struct
             match hex4 (i + 8) with
             | lo when lo >= 0xdc00 && lo <= 0xdfff ->
               Buffer.add_string buf (String.sub txt i 12); go (i + 12)
-            | _ -> raise (Bad "string escapes a surrogate without its pair")
-          end
+            | _ -> raise (Bad "string escapes a surrogate without its pair") end
           else (Buffer.add_string buf (String.sub txt i 6); go (i + 6))
     in go 0
 
@@ -421,5 +433,4 @@ module Scan (B : Kernel.BACKEND) = struct
              kernel's own rules are version-stable across this gap (diff-verified). *)
           ; ("meta", fun v -> sc.fmt <- (match assoc "format" v with
                Some f -> jstr (fld "version" f) | None -> "")) ]
-    | _ -> raise (Scan "NDJSON line is not an object")
-end
+    | _ -> raise (Scan "NDJSON line is not an object") end

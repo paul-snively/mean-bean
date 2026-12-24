@@ -154,7 +154,11 @@ let rec b2m (e : BE.expr) : ME.expr =
     end
 
 (* mean -> bean: literals translate across the decimal anchor (inverse of b2m
-   on the image); chains stay chains *)
+   on the image); chains stay chains; BA literals across the lowercase-hex anchor *)
+let ba_hex s = let n = String.length s in let o = Bytes.make (2 * n) '0' in
+  String.iteri (fun i c -> let v = Char.code c in let d x = if x < 10 then 48 + x else 87 + x in
+    Bytes.set o (2 * i) (Char.chr (d (v / 16))); Bytes.set o (2 * i + 1) (Char.chr (d (v land 15)))) s;
+  Bytes.to_string o
 let rec m2b (e : ME.expr) : BE.expr =
   match ME.view e with
   | ME.BVar i -> BE.mk_bvar i
@@ -168,6 +172,7 @@ let rec m2b (e : ME.expr) : BE.expr =
   | ME.Proj (s, i, e') -> BE.mk_proj s i (m2b e')
   | ME.Other (ME.NatLit z) -> Option.get (BE.mk_nat_lit (Z.to_string z))
   | ME.Other (ME.StrLit s) -> Option.get (BE.mk_str_lit s)
+  | ME.Other (ME.BALit s) -> Option.get (BE.mk_ba_lit (ba_hex s))
 
 (* ---------- printing (counterexample triage) ---------- *)
 

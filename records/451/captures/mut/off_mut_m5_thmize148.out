@@ -1,0 +1,3 @@
+Lean default kernel rejects the solution: while replaying declaration 'ByteArray.size':
+(kernel) type of theorem 'ByteArray.size' is not a proposition
+  ByteArray → Nat

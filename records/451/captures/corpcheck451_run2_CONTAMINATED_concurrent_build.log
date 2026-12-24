@@ -1,0 +1,12 @@
+corpcheck: perf/beta-ladder.ndjson got=accept 23.35s peak=1281968kB
+corpcheck: perf/discarded-argument-match.ndjson got=accept 16.98s peak=36920kB
+corpcheck: perf/grind-ring-5.ndjson got=accept 91.15s peak=1564168kB
+corpcheck: perf/magma-list-deep-n21.ndjson got=accept 117.55s peak=1595636kB
+corpcheck: perf/magma-string-n4.ndjson got=accept 21.64s peak=794400kB
+corpcheck: perf/unit-like-eta-nested.ndjson expected=accept got=timeout
+corpcheck: perf/unroll-versus-evaluate.ndjson expected=accept got=timeout
+corpcheck: renovation/bad/003_PredExists.ndjson expected=reject got=timeout
+corpcheck: renovation/bad/005_PredAnySort.ndjson expected=reject got=timeout
+corpcheck: renovation/bad/007_ImpType.ndjson expected=reject got=timeout
+corpcheck: local/bad/perf/loop-unfolded-once-bad.ndjson got=reject 28.61s peak=680292kB
+corpcheck: 5 failure(s)

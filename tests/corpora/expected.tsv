@@ -148,8 +148,8 @@ perf/magma-list-deep-n21.ndjson	accept	slow-ok
 perf/magma-list-deep-n36.ndjson	timeout	gap-perf(P3.2.0-F)
 perf/magma-list-pair-n21.ndjson	timeout	gap-perf(P3.2.0-F)
 perf/magma-list-pair-n7.ndjson	timeout	gap-perf(P3.2.0-F)
-perf/magma-string-n4.ndjson	reject	gap-false-reject(PART-450;official-rc0;defeq-literal-eval-gap)
-perf/magma-string-pair-n9.ndjson	reject	gap-false-reject(PART-450;official-rc0;defeq-literal-eval-gap)
+perf/magma-string-n4.ndjson	accept	slow-ok
+perf/magma-string-pair-n9.ndjson	timeout	gap-perf(PART-451;official-rc0;bean-759s-3816MB-outside-600s-lane)
 perf/proj-app-lazy-delta.ndjson	accept	
 perf/proj-applied-struct.ndjson	timeout	gap-perf(P3.2.0-F)
 perf/proj-applied-struct-arg-bad.ndjson	timeout	gap-perf-vs-reject(P3.2.0-F)
@@ -232,16 +232,16 @@ renovation/bad/143_quotOfPropNoProofIrrel.ndjson	reject
 renovation/bad/144_quotLiftNoProofIrrel.ndjson	reject	
 renovation/bad/145_quotLiftDefNoProofIrrel.ndjson	reject	
 renovation/bad/147_quotLiftTrans.ndjson	reject	
-renovation/bad/153_byteArraySizeWrong.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/bad/154_byteArrayGetWrong.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/bad/155_byteArrayGetOutOfBoundsWrong.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/bad/156_byteArrayNe.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/bad/162_stringToByteArrayLatin1.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/bad/165_byteArrayHexUpper.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/bad/166_byteArrayHexOdd.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/bad/167_byteArrayHexNonHex.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/bad/168_byteArrayHexPrefix.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/bad/169_byteArrayNotString.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/bad/153_byteArraySizeWrong.ndjson	reject	
+renovation/bad/154_byteArrayGetWrong.ndjson	reject	
+renovation/bad/155_byteArrayGetOutOfBoundsWrong.ndjson	reject	
+renovation/bad/156_byteArrayNe.ndjson	reject	
+renovation/bad/162_stringToByteArrayLatin1.ndjson	reject	
+renovation/bad/165_byteArrayHexUpper.ndjson	reject	
+renovation/bad/166_byteArrayHexOdd.ndjson	reject	
+renovation/bad/167_byteArrayHexNonHex.ndjson	reject	
+renovation/bad/168_byteArrayHexPrefix.ndjson	reject	
+renovation/bad/169_byteArrayNotString.ndjson	reject	
 renovation/good/001_ImpTrue.ndjson	accept	
 renovation/good/002_ImpExists.ndjson	accept	
 renovation/good/004_ImpAnySort.ndjson	accept	
@@ -328,18 +328,18 @@ renovation/good/138_etaRuleK.ndjson	accept	eta-438(P-447;official-measured-accep
 renovation/good/139_CtorNoEtaT.ndjson	accept	
 renovation/good/142_quotOfPropIsType.ndjson	accept	
 renovation/good/146_quotLiftMk.ndjson	accept	
-renovation/good/148_byteArraySize.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/good/149_byteArraySizeEmpty.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/good/150_byteArrayGet.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/good/151_byteArrayGetHex.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/good/152_byteArrayGetOutOfBounds.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/good/157_byteArrayMk.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/good/158_byteArrayData.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/good/159_byteArrayCasesOn.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/good/160_byteArrayDecide.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/good/161_stringToByteArray.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
-renovation/good/163_stringToByteArraySize.ndjson	reject	gap-false-reject(PART-450;official-rc0;defeq-literal-eval-gap)
-renovation/good/164_byteArrayHexEscaped.ndjson	decline	gap-byteArrayVal(P3.2.0-C)
+renovation/good/148_byteArraySize.ndjson	accept	
+renovation/good/149_byteArraySizeEmpty.ndjson	accept	
+renovation/good/150_byteArrayGet.ndjson	accept	
+renovation/good/151_byteArrayGetHex.ndjson	accept	
+renovation/good/152_byteArrayGetOutOfBounds.ndjson	accept	
+renovation/good/157_byteArrayMk.ndjson	accept	
+renovation/good/158_byteArrayData.ndjson	accept	
+renovation/good/159_byteArrayCasesOn.ndjson	accept	
+renovation/good/160_byteArrayDecide.ndjson	accept	
+renovation/good/161_stringToByteArray.ndjson	accept	
+renovation/good/163_stringToByteArraySize.ndjson	accept	
+renovation/good/164_byteArrayHexEscaped.ndjson	accept	
 tutorial/bad/002_badDef.ndjson	reject	
 tutorial/bad/009_forallSortBad.ndjson	reject	
 tutorial/bad/010_nonTypeType.ndjson	reject	

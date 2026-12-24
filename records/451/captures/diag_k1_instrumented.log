@@ -1,0 +1,382 @@
+DBG-ENTRY d=0 cnt=1 first=55 last=55
+DBG-ENTRY d=0 cnt=1 first=102 last=102
+DBG-ENTRY d=0 cnt=1 first=128 last=128
+DBG-ENTRY d=0 cnt=1 first=146 last=146
+DBG-ENTRY d=0 cnt=1 first=203 last=203
+DBG-ENTRY d=0 cnt=1 first=211 last=211
+DBG-ENTRY d=0 cnt=1 first=215 last=215
+DBG-ENTRY d=0 cnt=1 first=234 last=234
+DBG-ENTRY d=0 cnt=1 first=269 last=269
+DBG-ENTRY d=0 cnt=1 first=277 last=277
+DBG-ENTRY d=0 cnt=1 first=334 last=334
+DBG-ENTRY d=0 cnt=1 first=360 last=360
+DBG-ENTRY d=0 cnt=1 first=396 last=396
+DBG-ENTRY d=0 cnt=1 first=425 last=425
+DBG-ENTRY d=0 cnt=1 first=432 last=432
+DBG-ENTRY d=0 cnt=1 first=484 last=484
+DBG-ENTRY d=0 cnt=1 first=490 last=490
+DBG-ENTRY d=0 cnt=1 first=498 last=498
+DBG-ENTRY d=0 cnt=1 first=536 last=536
+DBG-ENTRY d=0 cnt=1 first=540 last=540
+DBG-ENTRY d=0 cnt=1 first=604 last=604
+DBG-ENTRY d=0 cnt=1 first=615 last=615
+DBG-ENTRY d=0 cnt=1 first=656 last=656
+DBG-ENTRY d=0 cnt=1 first=665 last=665
+DBG-ENTRY d=0 cnt=1 first=707 last=707
+DBG-ENTRY d=0 cnt=1 first=737 last=737
+DBG-ENTRY d=0 cnt=1 first=744 last=744
+DBG-ENTRY d=0 cnt=1 first=770 last=770
+DBG-ENTRY d=0 cnt=1 first=784 last=784
+DBG-ENTRY d=0 cnt=1 first=822 last=822
+DBG-ENTRY d=0 cnt=1 first=843 last=843
+DBG-ENTRY d=0 cnt=1 first=893 last=893
+DBG-ENTRY d=0 cnt=1 first=905 last=905
+DBG-ENTRY d=0 cnt=1 first=908 last=908
+DBG-ENTRY d=0 cnt=1 first=946 last=946
+DBG-ENTRY d=0 cnt=1 first=955 last=955
+DBG-ENTRY d=0 cnt=1 first=966 last=966
+DBG-ENTRY d=0 cnt=1 first=986 last=986
+DBG-ENTRY d=0 cnt=1 first=990 last=990
+DBG-ENTRY d=0 cnt=1 first=1036 last=1036
+DBG-ENTRY d=0 cnt=1 first=1089 last=1089
+DBG-ENTRY d=0 cnt=1 first=1118 last=1118
+DBG-ENTRY d=0 cnt=1 first=1153 last=1153
+DBG-ENTRY d=0 cnt=1 first=1163 last=1163
+DBG-ENTRY d=0 cnt=1 first=1187 last=1187
+DBG-ENTRY d=0 cnt=1 first=1193 last=1193
+DBG-ENTRY d=0 cnt=1 first=1227 last=1227
+DBG-ENTRY d=0 cnt=1 first=1235 last=1235
+DBG-ENTRY d=0 cnt=1 first=1243 last=1243
+DBG-ENTRY d=0 cnt=1 first=1293 last=1293
+DBG-ENTRY d=0 cnt=1 first=1317 last=1317
+DBG-ENTRY d=0 cnt=1 first=1337 last=1337
+DBG-ENTRY d=0 cnt=1 first=1348 last=1348
+DBG-ENTRY d=0 cnt=1 first=1384 last=1384
+DBG-ENTRY d=0 cnt=1 first=1409 last=1409
+DBG-ENTRY d=0 cnt=1 first=1487 last=1487
+DBG-ENTRY d=0 cnt=1 first=1496 last=1496
+DBG-ENTRY d=0 cnt=1 first=1506 last=1506
+DBG-ENTRY d=0 cnt=1 first=1527 last=1527
+DBG-ENTRY d=0 cnt=1 first=1536 last=1536
+DBG-ENTRY d=0 cnt=1 first=1591 last=1591
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.isTrue
+DBG-DELTA Decidable.decide
+DBG-ENTRY d=0 cnt=1 first=1608 last=1608
+DBG-ENTRY d=0 cnt=1 first=1615 last=1615
+DBG-ENTRY d=0 cnt=1 first=1620 last=1620
+DBG-ENTRY d=0 cnt=1 first=1649 last=1649
+DBG-ENTRY d=0 cnt=1 first=1713 last=1713
+DBG-ENTRY d=0 cnt=1 first=1725 last=1725
+DBG-ENTRY d=0 cnt=1 first=1737 last=1737
+DBG-ENTRY d=0 cnt=1 first=1745 last=1745
+DBG-ENTRY d=0 cnt=1 first=1790 last=1790
+DBG-ENTRY d=0 cnt=1 first=1849 last=1849
+DBG-ENTRY d=0 cnt=1 first=1891 last=1891
+DBG-ENTRY d=0 cnt=1 first=1920 last=1920
+DBG-ENTRY d=0 cnt=1 first=2015 last=2015
+DBG-ENTRY d=0 cnt=1 first=2126 last=2126
+DBG-ENTRY d=0 cnt=1 first=2149 last=2149
+DBG-ENTRY d=0 cnt=1 first=2181 last=2181
+DBG-ENTRY d=0 cnt=1 first=2226 last=2226
+DBG-ENTRY d=0 cnt=1 first=2250 last=2250
+DBG-ENTRY d=0 cnt=1 first=2350 last=2350
+DBG-ENTRY d=0 cnt=1 first=2363 last=2363
+DBG-DELTA DecidableEq
+DBG-ENTRY d=0 cnt=1 first=2455 last=2455
+DBG-ENTRY d=0 cnt=1 first=2486 last=2486
+DBG-ENTRY d=0 cnt=1 first=2511 last=2511
+DBG-ENTRY d=0 cnt=1 first=2576 last=2576
+DBG-ENTRY d=0 cnt=1 first=2591 last=2591
+DBG-ENTRY d=0 cnt=1 first=2714 last=2714
+DBG-ENTRY d=0 cnt=1 first=2731 last=2731
+DBG-ENTRY d=0 cnt=1 first=2738 last=2738
+DBG-ENTRY d=0 cnt=1 first=2823 last=2823
+DBG-ENTRY d=0 cnt=1 first=2843 last=2843
+DBG-ENTRY d=0 cnt=1 first=2866 last=2866
+DBG-DELTA DecidableEq
+DBG-ENTRY d=0 cnt=1 first=2923 last=2923
+DBG-ENTRY d=0 cnt=1 first=3096 last=3096
+DBG-ENTRY d=0 cnt=1 first=3161 last=3161
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.isTrue
+DBG-ENTRY d=0 cnt=1 first=3527 last=3527
+DBG-DELTA DecidableEq
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.decide
+DBG-DELTA DecidableEq
+DBG-ENTRY d=0 cnt=1 first=3569 last=3569
+DBG-ENTRY d=0 cnt=1 first=3587 last=3587
+DBG-ENTRY d=0 cnt=1 first=3647 last=3647
+DBG-ENTRY d=0 cnt=1 first=3703 last=3703
+DBG-ENTRY d=0 cnt=1 first=3731 last=3731
+DBG-ENTRY d=0 cnt=1 first=3894 last=3894
+DBG-ENTRY d=0 cnt=1 first=3899 last=3899
+DBG-ENTRY d=0 cnt=1 first=3906 last=3906
+DBG-ENTRY d=0 cnt=1 first=3913 last=3913
+DBG-ENTRY d=0 cnt=1 first=3989 last=3989
+DBG-ENTRY d=0 cnt=1 first=4029 last=4029
+DBG-ENTRY d=0 cnt=1 first=4038 last=4038
+DBG-ENTRY d=0 cnt=1 first=4077 last=4077
+DBG-ENTRY d=0 cnt=1 first=4245 last=4245
+DBG-ENTRY d=0 cnt=1 first=4268 last=4268
+DBG-ENTRY d=0 cnt=1 first=4304 last=4304
+DBG-ENTRY d=0 cnt=1 first=4415 last=4415
+DBG-ENTRY d=0 cnt=1 first=4427 last=4427
+DBG-ENTRY d=0 cnt=1 first=4628 last=4628
+DBG-ENTRY d=0 cnt=1 first=4657 last=4657
+DBG-ENTRY d=0 cnt=1 first=4697 last=4697
+DBG-ENTRY d=0 cnt=1 first=4790 last=4790
+DBG-ENTRY d=0 cnt=1 first=4806 last=4806
+DBG-ENTRY d=0 cnt=1 first=4831 last=4831
+DBG-ENTRY d=0 cnt=1 first=4843 last=4843
+DBG-ENTRY d=0 cnt=1 first=4848 last=4848
+DBG-ENTRY d=0 cnt=1 first=4965 last=4965
+DBG-ENTRY d=0 cnt=1 first=4989 last=4989
+DBG-ENTRY d=0 cnt=1 first=5017 last=5017
+DBG-ENTRY d=0 cnt=1 first=5052 last=5052
+DBG-ENTRY d=0 cnt=1 first=5352 last=5352
+DBG-ENTRY d=0 cnt=1 first=5398 last=5398
+DBG-ENTRY d=0 cnt=1 first=5432 last=5432
+DBG-ENTRY d=0 cnt=1 first=5478 last=5478
+DBG-DELTA DecidableEq
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.decide
+DBG-ENTRY d=0 cnt=1 first=5491 last=5491
+DBG-DELTA DecidableEq
+DBG-ENTRY d=0 cnt=1 first=5630 last=5630
+DBG-ENTRY d=0 cnt=1 first=5678 last=5678
+DBG-ENTRY d=0 cnt=1 first=5698 last=5698
+DBG-ENTRY d=0 cnt=1 first=5736 last=5736
+DBG-ENTRY d=0 cnt=1 first=5825 last=5825
+DBG-ENTRY d=0 cnt=1 first=5899 last=5899
+DBG-DELTA DecidableEq
+DBG-DELTA Decidable.decide
+DBG-DELTA BitVec.noConfusionType
+DBG-DELTA BitVec.casesOn
+DBG-DELTA BitVec.casesOn
+DBG-DELTA Decidable.decide
+DBG-ENTRY d=0 cnt=1 first=5914 last=5914
+DBG-DELTA DecidableEq
+DBG-ENTRY d=0 cnt=1 first=5921 last=5921
+DBG-ENTRY d=0 cnt=1 first=6017 last=6017
+DBG-ENTRY d=0 cnt=1 first=6031 last=6031
+DBG-ENTRY d=0 cnt=1 first=6055 last=6055
+DBG-ENTRY d=0 cnt=1 first=6097 last=6097
+DBG-ENTRY d=0 cnt=1 first=6141 last=6141
+DBG-DELTA DecidableEq
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.decide
+DBG-ENTRY d=0 cnt=1 first=6153 last=6153
+DBG-DELTA DecidableEq
+DBG-ENTRY d=0 cnt=1 first=6157 last=6157
+DBG-ENTRY d=0 cnt=1 first=6171 last=6171
+DBG-ENTRY d=0 cnt=1 first=6381 last=6381
+DBG-ENTRY d=0 cnt=1 first=6408 last=6408
+DBG-ENTRY d=0 cnt=1 first=6428 last=6428
+DBG-ENTRY d=0 cnt=1 first=6461 last=6461
+DBG-ENTRY d=0 cnt=1 first=6467 last=6467
+DBG-ENTRY d=0 cnt=1 first=6659 last=6659
+DBG-ENTRY d=0 cnt=1 first=6724 last=6724
+DBG-ENTRY d=0 cnt=1 first=6744 last=6744
+DBG-DELTA DecidableEq
+DBG-ENTRY d=0 cnt=1 first=6748 last=6748
+DBG-ENTRY d=0 cnt=1 first=6787 last=6787
+DBG-ENTRY d=0 cnt=1 first=6798 last=6798
+DBG-ENTRY d=0 cnt=1 first=6828 last=6828
+DBG-ENTRY d=0 cnt=1 first=6835 last=6835
+DBG-ENTRY d=0 cnt=1 first=6863 last=6863
+DBG-ENTRY d=0 cnt=1 first=6873 last=6873
+DBG-ENTRY d=0 cnt=1 first=6939 last=6939
+DBG-ENTRY d=0 cnt=1 first=6950 last=6950
+DBG-ENTRY d=0 cnt=1 first=6981 last=6981
+DBG-ENTRY d=0 cnt=1 first=7004 last=7004
+DBG-ENTRY d=0 cnt=1 first=7028 last=7028
+DBG-ENTRY d=0 cnt=1 first=7035 last=7035
+DBG-ENTRY d=0 cnt=1 first=7042 last=7042
+DBG-ENTRY d=0 cnt=1 first=7104 last=7104
+DBG-ENTRY d=0 cnt=1 first=7120 last=7120
+DBG-ENTRY d=0 cnt=1 first=7126 last=7126
+DBG-ENTRY d=0 cnt=1 first=7141 last=7141
+DBG-ENTRY d=0 cnt=1 first=7154 last=7154
+DBG-ENTRY d=0 cnt=1 first=7179 last=7179
+DBG-ENTRY d=0 cnt=1 first=7213 last=7213
+DBG-ENTRY d=0 cnt=1 first=7220 last=7220
+DBG-ENTRY d=0 cnt=1 first=7265 last=7265
+DBG-ENTRY d=0 cnt=1 first=7279 last=7279
+DBG-ENTRY d=0 cnt=1 first=7452 last=7452
+DBG-DELTA Bool.ctorIdx
+DBG-DELTA Bool.casesOn
+DBG-DELTA Bool.ctorIdx
+DBG-DELTA Bool.casesOn
+DBG-ENTRY d=0 cnt=1 first=7455 last=7455
+DBG-ENTRY d=0 cnt=1 first=7501 last=7501
+DBG-ENTRY d=0 cnt=1 first=7508 last=7508
+DBG-ENTRY d=0 cnt=1 first=7606 last=7606
+DBG-ENTRY d=0 cnt=1 first=7648 last=7648
+DBG-ENTRY d=0 cnt=1 first=7723 last=7723
+DBG-ENTRY d=0 cnt=1 first=8231 last=8231
+DBG-ENTRY d=0 cnt=1 first=8269 last=8269
+DBG-ENTRY d=0 cnt=1 first=8280 last=8280
+DBG-ENTRY d=0 cnt=1 first=8304 last=8304
+DBG-ENTRY d=0 cnt=1 first=8311 last=8311
+DBG-ENTRY d=0 cnt=1 first=8339 last=8339
+DBG-ENTRY d=0 cnt=1 first=8346 last=8346
+DBG-ENTRY d=0 cnt=1 first=8422 last=8422
+DBG-ENTRY d=0 cnt=1 first=8475 last=8475
+DBG-ENTRY d=0 cnt=1 first=8486 last=8486
+DBG-ENTRY d=0 cnt=1 first=8489 last=8489
+DBG-ENTRY d=0 cnt=1 first=8505 last=8505
+DBG-ENTRY d=0 cnt=1 first=8540 last=8540
+DBG-ENTRY d=0 cnt=1 first=8547 last=8547
+DBG-ENTRY d=0 cnt=1 first=8550 last=8550
+DBG-DELTA Bool.ctorIdx
+DBG-DELTA Bool.casesOn
+DBG-DELTA Bool.ctorIdx
+DBG-DELTA Bool.casesOn
+DBG-ENTRY d=0 cnt=1 first=8634 last=8634
+DBG-ENTRY d=0 cnt=1 first=8645 last=8645
+DBG-ENTRY d=0 cnt=1 first=8703 last=8703
+DBG-ENTRY d=0 cnt=1 first=8725 last=8725
+DBG-ENTRY d=0 cnt=1 first=8775 last=8775
+DBG-ENTRY d=0 cnt=1 first=8787 last=8787
+DBG-ENTRY d=0 cnt=1 first=8798 last=8798
+DBG-ENTRY d=0 cnt=1 first=8833 last=8833
+DBG-ENTRY d=0 cnt=1 first=8842 last=8842
+DBG-ENTRY d=0 cnt=1 first=8968 last=8968
+DBG-ENTRY d=0 cnt=1 first=9006 last=9006
+DBG-ENTRY d=0 cnt=1 first=9017 last=9017
+DBG-ENTRY d=0 cnt=1 first=9041 last=9041
+DBG-ENTRY d=0 cnt=1 first=9048 last=9048
+DBG-ENTRY d=0 cnt=1 first=9076 last=9076
+DBG-ENTRY d=0 cnt=1 first=9089 last=9089
+DBG-ENTRY d=0 cnt=1 first=9111 last=9111
+DBG-ENTRY d=0 cnt=1 first=9117 last=9117
+DBG-ENTRY d=0 cnt=1 first=9125 last=9125
+DBG-ENTRY d=0 cnt=1 first=9647 last=9647
+DBG-ENTRY d=0 cnt=1 first=9731 last=9731
+DBG-ENTRY d=0 cnt=1 first=9747 last=9747
+DBG-ENTRY d=0 cnt=1 first=9772 last=9772
+DBG-ENTRY d=0 cnt=1 first=9844 last=9844
+DBG-ENTRY d=0 cnt=1 first=9964 last=9964
+DBG-ENTRY d=0 cnt=1 first=9967 last=9967
+DBG-ENTRY d=0 cnt=1 first=10023 last=10023
+DBG-ENTRY d=0 cnt=1 first=10254 last=10254
+DBG-ENTRY d=0 cnt=1 first=10262 last=10262
+DBG-ENTRY d=0 cnt=1 first=10307 last=10307
+DBG-ENTRY d=0 cnt=1 first=10319 last=10319
+DBG-ENTRY d=0 cnt=1 first=10376 last=10376
+DBG-ENTRY d=0 cnt=1 first=10383 last=10383
+DBG-ENTRY d=0 cnt=1 first=10391 last=10391
+DBG-ENTRY d=0 cnt=1 first=10401 last=10401
+DBG-ENTRY d=0 cnt=1 first=10406 last=10406
+DBG-ENTRY d=0 cnt=1 first=10409 last=10409
+DBG-ENTRY d=0 cnt=1 first=10442 last=10442
+DBG-ENTRY d=0 cnt=1 first=10492 last=10492
+DBG-ENTRY d=0 cnt=1 first=10531 last=10531
+DBG-ENTRY d=0 cnt=1 first=10621 last=10621
+DBG-ENTRY d=0 cnt=1 first=10655 last=10655
+DBG-ENTRY d=0 cnt=1 first=10665 last=10665
+DBG-ENTRY d=0 cnt=1 first=10700 last=10700
+DBG-ENTRY d=0 cnt=1 first=10768 last=10768
+DBG-ENTRY d=0 cnt=1 first=10785 last=10785
+DBG-ENTRY d=0 cnt=1 first=10793 last=10793
+DBG-ENTRY d=0 cnt=1 first=10800 last=10800
+DBG-ENTRY d=0 cnt=1 first=10822 last=10822
+DBG-ENTRY d=0 cnt=1 first=10851 last=10851
+DBG-ENTRY d=0 cnt=1 first=10859 last=10859
+DBG-ENTRY d=0 cnt=1 first=11000 last=11000
+DBG-ENTRY d=0 cnt=1 first=11008 last=11008
+DBG-ENTRY d=0 cnt=1 first=11080 last=11080
+DBG-ENTRY d=0 cnt=1 first=11149 last=11149
+DBG-ENTRY d=0 cnt=1 first=11156 last=11156
+DBG-ENTRY d=0 cnt=1 first=11223 last=11223
+DBG-ENTRY d=0 cnt=1 first=11262 last=11262
+DBG-ENTRY d=0 cnt=1 first=11295 last=11295
+DBG-ENTRY d=0 cnt=1 first=11319 last=11319
+DBG-ENTRY d=0 cnt=1 first=11342 last=11342
+DBG-ENTRY d=0 cnt=1 first=11371 last=11371
+DBG-ENTRY d=0 cnt=1 first=11387 last=11387
+DBG-ENTRY d=0 cnt=1 first=11390 last=11390
+DBG-ENTRY d=0 cnt=1 first=11454 last=11454
+DBG-ENTRY d=0 cnt=1 first=11466 last=11466
+DBG-ENTRY d=0 cnt=1 first=11516 last=11516
+DBG-ENTRY d=0 cnt=1 first=11618 last=11618
+DBG-ENTRY d=0 cnt=1 first=11664 last=11664
+DBG-ENTRY d=0 cnt=1 first=11774 last=11774
+DBG-ENTRY d=0 cnt=1 first=11785 last=11785
+DBG-ENTRY d=0 cnt=1 first=11896 last=11896
+DBG-ENTRY d=0 cnt=1 first=11906 last=11906
+DBG-ENTRY d=0 cnt=1 first=11924 last=11924
+DBG-ENTRY d=0 cnt=1 first=12053 last=12053
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.isTrue
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.isFalse
+DBG-DELTA Decidable.decide
+DBG-ENTRY d=0 cnt=1 first=12122 last=12122
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.decide
+DBG-ENTRY d=0 cnt=1 first=12205 last=12205
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.isFalse
+DBG-DELTA Decidable.decide
+DBG-ENTRY d=0 cnt=1 first=12224 last=12224
+DBG-ENTRY d=0 cnt=1 first=12273 last=12273
+DBG-ENTRY d=0 cnt=1 first=12311 last=12311
+DBG-ENTRY d=0 cnt=1 first=12322 last=12322
+DBG-ENTRY d=0 cnt=1 first=12346 last=12346
+DBG-ENTRY d=0 cnt=1 first=12353 last=12353
+DBG-ENTRY d=0 cnt=1 first=12381 last=12381
+DBG-ENTRY d=0 cnt=1 first=12388 last=12388
+DBG-ENTRY d=0 cnt=1 first=12480 last=12480
+DBG-ENTRY d=0 cnt=1 first=12548 last=12548
+DBG-ENTRY d=0 cnt=1 first=12584 last=12584
+DBG-ENTRY d=0 cnt=1 first=12640 last=12640
+DBG-ENTRY d=0 cnt=1 first=12704 last=12704
+DBG-ENTRY d=0 cnt=1 first=12725 last=12725
+DBG-ENTRY d=0 cnt=1 first=12736 last=12736
+DBG-ENTRY d=0 cnt=1 first=12749 last=12749
+DBG-ENTRY d=0 cnt=1 first=12757 last=12757
+DBG-ENTRY d=0 cnt=1 first=12783 last=12783
+DBG-DELTA DecidableEq
+DBG-DELTA Decidable.decide
+DBG-DELTA ByteArray.instDecidableEq
+DBG-DELTA ByteArray.decEq
+DBG-DELTA Decidable.decide
+DBG-DELTA ByteArray.data
+DBG-PROJ d=0 ByteArray 0 -> reduct
+DBG-DELTA Decidable.casesOn
+DBG-DELTA Bool.casesOn
+DBG-DELTA Decidable.decide
+DBG-DELTA BitVec.decEq
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.decide
+DBG-DELTA BitVec.toFin
+DBG-DELTA BitVec.ofNat
+DBG-DELTA Decidable.casesOn
+DBG-DELTA Bool.casesOn
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.decide
+DBG-DELTA BitVec.decEq
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.decide
+DBG-DELTA BitVec.toFin
+DBG-DELTA BitVec.ofNat
+DBG-DELTA Decidable.isTrue
+DBG-DELTA DecidableEq
+DBG-DELTA ByteArray.data
+DBG-PROJ d=0 ByteArray 0 -> reduct
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.decide
+DBG-DELTA BitVec.decEq
+DBG-DELTA Decidable.decide
+DBG-DELTA Decidable.decide
+DBG-DELTA BitVec.toFin
+DBG-DELTA BitVec.ofNat

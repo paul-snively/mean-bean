@@ -1,0 +1,5 @@
+Lean default kernel rejects the solution: while replaying declaration 'byteArrayGetWrong':
+(kernel) declaration type mismatch, 'byteArrayGetWrong' has type
+  Eq 97 97
+but it is expected to have type
+  Eq (b"abc".getAsNat! 1) 97
