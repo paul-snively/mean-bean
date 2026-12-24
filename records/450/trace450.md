@@ -125,3 +125,14 @@ class as the 21-row gap-byteArrayVal ledger). Retagged
   k4 walls grind 33.03 s (449: 32.98), beta 10.38 (10.55), magma-string-n4 10.31 (10.3).
 - stddiff k1-vs-k4: **528/529 byte-identical** (sole diff gf3 crash message vs empty).
 - ocamlopt-check: bean builds with bare ocamlopt (no -I/findlib), rc=0.
+- CI 51586475259 on landed main `410c0f6d061b`: **GREEN** (15m51s; asset fetch, runtest, corpcheck
+  529/529 on CI hardware, ocamlopt, locgate). captures/ci450_watch.log.
+
+## Captures (records/450/captures)
+
+official450.log (pre-change ground truth, 12x rc=0) - official450_final.log (re-confirm on landed
+tree) - official_nonuniform_reject.out - bean_mean_current.log (pre-change rejections) -
+battery_target_final.log (final bean battery) - bean_other_nbi_m1..m4.err, bean_other_nonuniform.err,
+bean_gt_105.err, bean_gt_ncu.err (bean messages) - m1..m4.out (official mutation verdicts) -
+corpcheck_final.log (all 529 match) - meansweep_k1.log (0 divergences) - meansweep_k2.log,
+meansweep_k4.log (528/529, gf3 envelope artifact) - ci450_watch.log.

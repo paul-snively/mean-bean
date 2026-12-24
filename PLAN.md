@@ -16095,7 +16095,13 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   1998/2000 — Part-450 additions offset entirely by pure-format merges (one-liner `Name.esc`,
   `check_uniform` compaction, raise-message joins, nat/string canonical chains).
 
-* **Landed**: TBD (main = TBD). Gates: TBD
+* **Landed**: main = **`410c0f6d061b`** (jj `vukroxvt`), pushed from `98d2bab8f74d`. Gates (all rc=0,
+  `records/450/trace450.md`): corpcheck **all 529 pinned fixtures match**; mean sweep k1
+  **529/529 0-divergence**, k2/k4 528/529 (sole gf3 envelope artifact, peak 3.52 GB — PART-449
+  pattern); stddiff k1-vs-k2 and k1-vs-k4 **528/529 byte-identical**; runtest; purity 290; locgate
+  kernel 1289/1550, bean tier 579/760, bean footprint 1868/2000, mean footprint **1998/2000**;
+  ocamlopt; official battery 12/12 rc=0 re-confirmed on the final tree. **CI 51586475259 GREEN
+  15m51s on `410c0f6d061b`** (captures ci450_watch.log).
 
 * **NEXT**: remaining gap classes — P3.2.0-C (21 byteArrayVal declines), P3.2.0-I (436 export-keys),
   P3.2.0-F (17 perf no-verdicts), the 3 defeq-literal-eval rows (String/byte-array/Nat literal
