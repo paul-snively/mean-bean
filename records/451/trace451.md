@@ -62,6 +62,10 @@
    GREEN (rc=0; Domainslib mean=5, kernel+bean=0, audited occurrences 292). ocamlopt-side GREEN
    (bare ocamlopt -O2 bean build, 3,589,800 bytes, rc=0).
 
+9. Landing: main = ce04a10fffeb (jj zposztlq) pushed from 61cf7db21d8d; CI 51651423591 GREEN
+   (build-and-test 5.4.0, 17m12s; 2026-12-24T19:18:07Z→19:35:26Z) — runtest, corpcheck 529/529 on
+   CI hardware, ocamlopt, locgate GREEN (captures/ci451_watch.log, captures/ci451_steps.log).
+
 ## Carrier-law notes
 - All fixture mutations live in OCaml (`mut451.exe`); batteries/sweeps only launch binaries and
   record rc/wall/peak. Official measurements: `elan run … leanchecker --from-export`, rc read

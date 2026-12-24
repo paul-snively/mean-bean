@@ -1,0 +1,11 @@
+
+✓ main CI · 51651423591
+Triggered via push about 1 hour ago
+
+JOBS
+✓ build-and-test (5.4.0) in 17m12s (ID 159658141695)
+
+For more information about the job, try: gh run view --job=159658141695
+View this run on GitHub: https://github.com/paul-snively/mean-bean/actions/runs/51651423591
+
+{"conclusion":"success","databaseId":51651423591,"displayTitle":"Part 451: ByteArray/4.38-String literal semantics; 21 gap-byteArrayVa…","startedAt":"2026-12-24T19:18:07Z","updatedAt":"2026-12-24T19:35:26Z","workflowName":"CI"}

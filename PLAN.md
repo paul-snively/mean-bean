@@ -16157,8 +16157,14 @@ operand-order-preserving) + the 3-line ba_gate: kernel 1269/1550, bean tier 612/
 removed from the landed tree). ocamlopt-side GREEN: bare `ocamlopt -O2` bean build 3,589,800 bytes (rc=0). Purity GREEN: Domainslib uses mean=5, kernel+bean=0, audited
 occurrences 292.
 
-**G. Landed.** main advanced to this landing via jj describe + `jj bookmark set main` + `jj git push`;
-CI watch and the landed hash are recorded in the follow-up record change (Part-450 pattern).
+* **Landed**: main = **`ce04a10fffeb`** (jj `zposztlq`), from `61cf7db21d8d` (Part 450 record).
+  Gates (all rc=0): dune build + runtest 16/16; corpcheck **529/529** on the final tree; mean ladder
+  k1 529/0, k2 529/1, k4 529/1 (gf3 envelope row only) with stddiff 528-identical; locgate kernel
+  1269/1550, bean tier 612/760, footprints 1881 + **1999**/2000; purity (Domainslib mean=5,
+  kernel+bean=0, 292 audited occurrences); ocamlopt bare-build 3,589,800 B. CI **51651423591 GREEN**
+  (job build-and-test 5.4.0 in 17m12s; 2026-12-24T19:18:07Z→19:35:26Z) on `ce04a10fffeb` — runtest,
+  corpcheck 529/529 on CI hardware, ocamlopt, locgate GREEN (captures `ci451_watch.log`,
+  `ci451_steps.log`).
 
 ### Part 450 — **FALSE-REJECT GAP BATCH: 9 OF 12 `gap-false-reject(PLAN-441)` ROWS CLOSED AGAINST PINNED 4.38 REPLAY SEMANTICS; THE REPLAY `== info'` DOCTRINE REPLACES THE PART-388 FLAT-RECURSOR BAN; UNIFORM-OCCURRENCE GUARD ADDED** (2026-12-24)
 
