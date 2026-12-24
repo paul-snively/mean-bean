@@ -1,0 +1,8 @@
+== bean build leg (bare ocamlopt) ==
+3589800 bean.exe
+5427800 mean.exe
+== fixture runs ==
+148_byteArraySize bean rc=0 mean rc=0
+153_byteArraySizeWrong bean rc=1 mean rc=1
+163_stringToByteArraySize bean rc=0 mean rc=0
+165_byteArrayHexUpper bean rc=1 mean rc=1

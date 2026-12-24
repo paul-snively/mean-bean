@@ -1,0 +1,13 @@
+leg (pinned rev 23f8f4877a67 dress binaries; official via pinned elan; 600 s caps; verdicts from rc, no pipes):
+anonymous-name-bool.ndjson official=1 bean=1 mean=1
+anonymous-name-nat-ble.ndjson official=1 bean=1 mean=1
+anonymous-name-quot-lift.ndjson official=1 bean=1 mean=1
+ctor-type-lambda.ndjson official=1 bean=1 mean=1
+format-version-escaped.ndjson official=0 bean=0 mean=0
+nat-lor-sampled.ndjson official=0 bean=0 mean=0
+nested-in-prop-container.ndjson official=1 bean=0 mean=0
+rec-duplicate-level-param.ndjson official=1 bean=1 mean=1
+== official stderr on nested-in-prop-container ==
+Lean default kernel rejects the solution: while replaying declaration 'T':
+(kernel) mutually defined inductive types must live in the same universe
+rc=1

@@ -16037,6 +16037,86 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
   12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
 
+### Part 452 — **ARENA RESUBMISSION FILED: PR #583 RE-ADDS bean AND mean WITH FULL 3.2.0 SUPPORT; DRESS REHEARSAL EXACT; 8-FIXTURE NEW-BOARD SURVEY MEASURED** (2026-12-24)
+
+**Owner gate.** The resubmission gate (parts 291/439: "owner AND P-441v landed") was satisfied at
+Part 443 and the owner authorized filing at the Part-451 close-out ("go", 2026-12-24).
+
+**Board context (measured against the live repo).** bean/mean were board entrants via PR #468
+(merged 2026-12-17) until the renovation merge `69a62f6` (2026-12-19, nomeata; Lean v4.38.0-rc1 +
+export format 3.2.0) removed every checker not reading 3.2.0, `checkers/bean.yaml` and
+`checkers/mean.yaml` included, with the stated invitation to return once the format is supported.
+Second removal cause (Part 440 forensics, re-confirmed): the first manifests built/invoked `./bean`
+while the harness clones the entrant repo into the checker work dir, where `bean/`/`mean/` are
+source directories — exit 126 `sh: ./bean: Is a directory`, unrunnable in-harness.
+
+**Manifests (this landing).** `upstream-draft/checkers/{bean,mean}.yaml` refreshed end-to-end:
+ByteArray/String 4.38 literal semantics stated as implemented (Part 451); P-441v prelude-canonicality
+guard stated as landed (all 26 `bad-prelude/*` board rows declare `outcome=reject`; bean/mean REJECT
+26/26; pinned leanchecker measures 20 accepts / 6 rejects and its own manifest declines the class);
+`rev:` pinned to `23f8f4877a676063645f75fdf7464f7d4f07c78c` (Part-451 CI-green main head; code landed
+`ce04a10fffeb`, binaries identical across the records-only follow-ups); build/run now `./bean.exe` /
+`./mean.exe`; `declines: []` per the owner ruling; timeout 600; threads 1. Key-by-key audit against
+the live `schemas/checker.json` passes (language enum, allowed keys, `additionalProperties: false`,
+git-checker variant, 40-hex `rev`). PR package: `upstream-draft/PR_PACKAGE451.md`.
+
+**Dress rehearsal (measured pre-submission, `records/452/captures/dress_rehearsal.log`).** Clean
+`git archive` checkout of the pinned rev; exact manifest `build:` legs executed: bean — bare
+`ocamlopt -O2` flat build, 3,589,800 B, byte-identical to the audited-firewall artifact; mean —
+`opam install dune zarith hc yojson domainslib` + `dune build mean/mean.exe`. Manifest `run:` form
+against vendored board fixtures scored exactly the pinned matrix: 148_byteArraySize rc=0,
+153_byteArraySizeWrong rc=1, 163_stringToByteArraySize rc=0, 165_byteArrayHexUpper rc=1 (both
+checkers).
+
+**Submission.** Branch `re-register-bean-mean` from arena `master` `933727a` ("Add 9 tests found by
+differential testing against the official checker", #578); YAMLs byte-identical to `upstream-draft/`
+(md5 `432c8b0e…`/`011e40f7…`); pushed to `paul-snively/lean-kernel-arena`; **PR
+[#583](https://github.com/leanprover/lean-kernel-arena/pull/583)** opened 2026-12-24, mergeable, body
+in `records/452/captures/pr583_body.md` (footprints 1,881/1,999, 529-pin ledgers, bad-prelude policy
+stated, honest timeout/gap ledger, exit-code contract).
+
+**Board CI.** run 51690134760: `Build test stats and tarball`, `Select checkers and tests`, `Build
+tutorial page` GREEN; both checker jobs reached `Build checker` **success on board runners** (bean:
+bare-ocamlopt leg; mean: opam+dune leg) with `Run checker on tests` in flight at record time
+(jobs 159786879547 / 159786879554; watch capture `records/452/captures/`). In-harness verdict ledger
+and merge decision are external events; addendum follows the board.
+
+**New-board fixture survey (8 rows, measured at the pinned rev; `records/452/captures/newtests452_survey.md`
++ `_leg.log` + `_sha256.tsv`).** Arena #578 added fixtures outside our vendored 480. All 8 board-git
+`.ndjson` files fetched at `933727a` and run three-way (pinned leanchecker / pinned-rev bean /
+pinned-rev mean, 600 s caps, rc from exit codes): 6 rows match official AND board expectation
+(anonymous-name-bool, anonymous-name-nat-ble, anonymous-name-quot-lift, ctor-type-lambda,
+rec-duplicate-level-param: official 1 / bean 1 / mean 1, board reject; format-version-escaped: 0/0/0,
+board accept). Two rows diverge, both now scored by the board's run of our checkers:
+* `bad-prelude/nat-lor-sampled` — official MEASURES accept (rc=0): the 4.38 kernel folds `Nat.lor`
+  natively (`type_checker.cpp:729`, `g_nat_lor` bound `:1380`), bean's `logor` fold arm fires the
+  same way, and bean's accept matches official verdict-for-verdict; but the P-441v `fold_canonical`
+  gate covers only the original fold names (add/mul/beq/ble/dec/div/mod/sub, String.ofList), NOT the
+  extended `reduce_nat` bitwise/pow family (lor/land/xor/shiftLeft/shiftRight/pow/gcd), so the
+  contradicting declared `Nat.lor` slipped the gate — the row's board expectation (reject) and the
+  Part-443 doctrine ("reject at the fold site") both want bean to REJECT. Fix: fold-table-wide
+  canonicality coverage → bean lands in the blessed class on this row too.
+* `bugs/nested-in-prop-container` — official MEASURES reject at the block replay, stderr exactly
+  `while replaying declaration 'T': (kernel) mutually defined inductive types must live in the same
+  universe`: 4.38 `check_inductive_types` (inductive.cpp; cached `inductive_438.cpp:277-288`) puts the
+  nested-elimination AUXILIARY inductives (`elim_nested_inductive_fn`) into the same cluster as the
+  block, and every cluster member beyond the first must satisfy `is_equivalent(sort_level,
+  m_result_level)`. `T : Sort (succ …)` with ctor `T.mk : Nonempty T -> T`: the aux replacing the
+  occurrence lives in Prop, mismatch, file dies at `T` before `get`/`step`/`boom`. bean validates
+  nested occurrences (Parts 445/450) but never mirrors the cluster-universe law, replays to the end,
+  and ACCEPTS — bean-accept/official-reject is the **soundness side**, unblessable (Part 443 owner
+  ruling). Fix: mirror the cluster-universe law for nested aux sorts. Opposite-case control
+  `other/nested-container-universe` (board declares reject; our pin reject) and the accept-side
+  canaries (`local/good/bugs/nest-container-box-438`, `other/nested-empty-container`,
+  Parts 445/450 nested rows) constrain the fix; 529/529 stays gated.
+
+* **Landed**: upstream-draft/checkers/{bean,mean}.yaml + PR_PACKAGE451.md + README status refresh,
+  records/452/ (dress rehearsal, PR body copy, new-fixture survey + raw leg + sha256), and the folded
+  Part-451 fixup watch `records/451/captures/ci451_fixup_watch2.log` (CI 51670640968 GREEN). Hash
+  filled by fixup per protocol. **NEXT**: Part 453 = the two fold/nested doctrine fixes above (the
+  soundness-side row mandatory under the exactness law); board CI result + maintainer review of #583
+  recorded in an addendum when measured.
+
 ### Part 451 — **ByteArray/4.38-STRING LITERAL SEMANTICS IMPLEMENTED; 21 `gap-byteArrayVal(P3.2.0-C)` ROWS CLOSED + TWO `defeq-literal-eval-gap` ROWS CLOSED; BLESSED CLASS CONFIRMED ON THE NEW FOLD NAMES** (2026-12-24)
 
 **A. Ground truth first (carrier law: battery conf + `elan run leanprover/lean4:v4.38.0-rc1 leanchecker`).**

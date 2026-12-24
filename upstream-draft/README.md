@@ -1,4 +1,16 @@
-# Upstream submission drafts — NOT PUBLISHED (owner gate 2026-12-10: purity conversions land first)
+# Upstream submission drafts — SUBMITTED: #468 merged, renovation-removed, resubmitted as #583 (2026-12-24)
+
+> **STATUS 2026-12-24 — read first.** Owner lifted the gate ("go", at the Part-451 close-out):
+> **resubmission opened as [lean-kernel-arena PR #583](https://github.com/leanprover/lean-kernel-arena/pull/583)**
+> — branch `re-register-bean-mean` from arena `master` `933727a`, `checkers/bean.yaml` +
+> `checkers/mean.yaml` byte-identical to this directory (md5 `432c8b0e…` / `011e40f7…`), pinned to
+> mean-bean `23f8f4877a676063645f75fdf7464f7d4f07c78c` (Part-451 CI-green head; code `ce04a10fffeb`).
+> Manifests now build/invoke `./bean.exe` / `./mean.exe` (fixing the exit-126 `./bean: Is a
+> directory` collision from the first manifests). Dress rehearsal of both `build:`/`run:` legs ran
+> on a clean checkout of the pinned rev before submission (`records/452/captures/`); PR-package text
+> in `PR_PACKAGE451.md`. History: first submission #468 MERGED 2026-12-17; removed by the renovation
+> merge `69a62f6` (2026-12-19, 3.2.0 requirement); bean/mean now read 3.2.0 fully (ByteArray
+> literals closed with Part 451). Board CI on #583: in flight (`records/452/captures/`).
 
 > **STATUS 2026-12-15 08:0xZ — read first.** The owner answered **"Not yet — hold"** at 01:0xZ; nothing is
 > forked or PR'd. P9e re-measured the grh battery at the pinned rev `5943ac4d7540` and the re-measurement
