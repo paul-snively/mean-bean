@@ -65,6 +65,8 @@
 9. Landing: main = ce04a10fffeb (jj zposztlq) pushed from 61cf7db21d8d; CI 51651423591 GREEN
    (build-and-test 5.4.0, 17m12s; 2026-12-24T19:18:07Z→19:35:26Z) — runtest, corpcheck 529/529 on
    CI hardware, ocamlopt, locgate GREEN (captures/ci451_watch.log, captures/ci451_steps.log).
+   Record change main = d395d0c7 (jj lxtvrnvu); fixup CI 51667951956 GREEN on d395d0c7
+   (captures/ci451_fixup_watch.log).
 
 ## Carrier-law notes
 - All fixture mutations live in OCaml (`mut451.exe`); batteries/sweeps only launch binaries and

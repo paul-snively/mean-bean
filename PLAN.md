@@ -16164,7 +16164,8 @@ occurrences 292.
   kernel+bean=0, 292 audited occurrences); ocamlopt bare-build 3,589,800 B. CI **51651423591 GREEN**
   (job build-and-test 5.4.0 in 17m12s; 2026-12-24T19:18:07Z→19:35:26Z) on `ce04a10fffeb` — runtest,
   corpcheck 529/529 on CI hardware, ocamlopt, locgate GREEN (captures `ci451_watch.log`,
-  `ci451_steps.log`).
+  `ci451_steps.log`); record-change fixup CI 51667951956 GREEN on `d395d0c7`
+  (`ci451_fixup_watch.log`).
 
 ### Part 450 — **FALSE-REJECT GAP BATCH: 9 OF 12 `gap-false-reject(PLAN-441)` ROWS CLOSED AGAINST PINNED 4.38 REPLAY SEMANTICS; THE REPLAY `== info'` DOCTRINE REPLACES THE PART-388 FLAT-RECURSOR BAN; UNIFORM-OCCURRENCE GUARD ADDED** (2026-12-24)
 
