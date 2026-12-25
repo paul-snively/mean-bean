@@ -109,5 +109,12 @@ verdicts on all nine measured equal to the pins (`corpcheck_453_final` run confi
 - dress rehearsal at the landed tree: bare-ocamlopt bean.exe 3,600,808 B (= ocamlopt-check
   firewall output), ByteArray battery 148/153/163/165 = 0/1/0/1 for bean and mean —
   `records/453/captures/dress453.log`. Manifest `rev:` re-pinned to `857126a58631`.
+- board CI 51724309155 on #583 branch head `72de9eb` (pinned rev `857126a58631`): all checks
+  SUCCESS; bean 505-test ledger 0 incorrect (was 3), mean 0 incorrect (was 2); three flipped rows
+  measured with matching exit codes; mean `magma-list-deep-n21` 70 s-lane timeout delta disclosed
+  (A/B old-vs-new mean.exe: 87.00/80.75 vs 79.63/80.24 s accept — no regression) —
+  `records/453/captures/board_ci_ledger453.md`. PR body updated at landing.
+- records-only addenda CI: 51725843544 (addendum A, `f07ee57a`) and 51742948118 (addendum B +
+  fixup, `3ba43226`) GREEN — `ci453_addA_watch.log`, `ci453_addB_watch.log`.
 - mean-corpus-sweep over the 538 pins: mean reproduced every bean pin (`mean-sweep rc=0`,
   `mean_sweep_453.log` — full per-fixture wall+peak ledger).
