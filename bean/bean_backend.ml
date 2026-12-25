@@ -276,8 +276,13 @@ module Bean_backend : Kernel.BACKEND = struct
     ("the kernel refused to evaluate `" ^ op ^ "` because the result would exceed the maximum numeral size; increase the LEAN_NAT_MAX_SIZE environment variable to allow it"))
   let check_nat_result op v = if nat_bytes v > nat_cap_bytes then nat_size_reject op else v
   let uint32_count v = match Array.length v with
+    (* Lean's get_count_arg tests the VALUE's uint32 range over GMP 64-bit limbs. bean's 10^9-base
+       limbs put every count in [10^9, 2^32) in 2 limbs (part 453; other/nat-pow-base-zero-one:
+       official accepts the exponent 2^32-1, bean's 1-limb read false-rejected it). 3 limbs >= 10^18
+       > 2^32-1, so the window is complete. *)
     | 0 -> Some 0
-    | 1 -> if v.(0) <= 4294967295 then Some v.(0) else None
+    | 1 -> Some v.(0)                              (* < 10^9 < 2^32 always *)
+    | 2 -> let k = v.(1) * Nat.base + v.(0) in if k <= 4294967295 then Some k else None
     | _ -> None
   let lit_of v = hc (Nat.to_dec v) nl_t (Other (NatLit v))
 

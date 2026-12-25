@@ -9,6 +9,7 @@ bad-prelude/forged-nat-pow-false.ndjson	reject	prelude-canonicality-policy(P-441
 bad-prelude/forged-nat-shiftleft-false.ndjson	reject	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
 bad-prelude/forged-nat-sub-false.ndjson	reject	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
 bad-prelude/forged-nat-xor-false.ndjson	reject	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bad-prelude/nat-lor-sampled.ndjson	reject	prelude-canonicality-policy(P-441v;part-453-fold-coverage)
 bad-prelude/forged-quot-def-prereq.ndjson	reject	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
 bad-prelude/forged-quot-mk-axiom-prereq.ndjson	reject	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
 bad-prelude/nat-add-native.ndjson	reject	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
@@ -24,10 +25,14 @@ bad-prelude/str-empty-type-lit.ndjson	reject	prelude-canonicality-policy(P-441v;
 bad-prelude/str-wrong-ctor-lit.ndjson	reject	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
 bad-prelude/unsafe-nat-false.ndjson	reject	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
 bad-prelude/unsafe-string-false.ndjson	reject	prelude-canonicality-policy(P-441v;owner-ruling-2026-12-22)
+bugs/anonymous-name-bool.ndjson	reject	
+bugs/anonymous-name-nat-ble.ndjson	reject	
+bugs/anonymous-name-quot-lift.ndjson	reject	
 bugs/closure-level-subst.ndjson	reject	
 bugs/const-level-arity.ndjson	reject	
 bugs/constlevels.ndjson	reject	
 bugs/ctor-num-fields.ndjson	reject	
+bugs/ctor-type-lambda.ndjson	reject	
 bugs/def-undeclared-universe.ndjson	reject	
 bugs/def-undeclared-universe-imax.ndjson	reject	
 bugs/eta-ctor-alias.ndjson	reject	
@@ -51,6 +56,7 @@ bugs/nat-rec-k-lie.ndjson	reject
 bugs/nat-rec-rules.ndjson	reject	
 bugs/nat-shift-huge.ndjson	accept	
 bugs/nested-in-nonuniform.ndjson	reject	
+bugs/nested-in-prop-container.ndjson	reject	
 bugs/nested-name-capture.ndjson	reject	
 bugs/nested-negative.ndjson	reject	
 bugs/nested-rec-hijack.ndjson	reject	
@@ -84,6 +90,7 @@ corner-cases/sparse-name-index.ndjson	reject
 corner-cases/vanishing-occurrence.ndjson	accept	
 init-prelude.ndjson	accept	
 other/extra-rec.ndjson	reject	
+other/format-version-escaped.ndjson	accept	
 other/inductive-type-ill-typed.ndjson	reject	
 other/inductive-undeclared-universe.ndjson	reject	
 other/mutual-index-member.ndjson	reject	
@@ -98,6 +105,7 @@ other/nat-lit-ble.ndjson	accept
 other/nat-lit-offset-whnf.ndjson	accept	
 other/nat-lit-open-op.ndjson	timeout	gap-perf(P3.2.0-F)
 other/nat-lit-sub.ndjson	accept	
+other/nat-pow-base-zero-one.ndjson	accept	
 other/nested-arg-names-ctor-ill-typed.ndjson	reject	
 other/nested-binder-index.ndjson	accept	gap-closed(PART-450;official-rc0-measured)
 other/nested-container-universe.ndjson	reject	
@@ -109,6 +117,7 @@ other/nested-via-second-mutual.ndjson	accept	gap-closed(PART-450;official-rc0-me
 other/orphan-ctor.ndjson	reject	
 other/proj-of-prop.ndjson	reject	
 other/proof-param-ok.ndjson	accept	
+other/rec-duplicate-level-param.ndjson	reject	
 other/str-cesu8-surrogate-pair.ndjson	reject	
 other/str-escape-bmp.ndjson	accept	
 other/str-escape-short.ndjson	accept	

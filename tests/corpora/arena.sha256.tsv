@@ -485,3 +485,13 @@ tutorial/good/125_quotLiftType.ndjson	8af9eb3de95c7d202596d9224e7ef5d2895737e191
 tutorial/good/126_quotSoundType.ndjson	455e59f54efac355f594c4e51b618228c1b85c0cd200f0d38e19d600a98d4f35	built	yes
 tutorial/good/127_quotLiftReduction.ndjson	eb5d9f8ffca70e39f2d7157454af0acb90727d536e163a7a61e765ea3a5c3dbc	built	yes
 tutorial/good/128_quotIndReduction.ndjson	b26bc1205e7460e7b3548426fe68c1f1413ffca56e542f8883606e62b4fb0b3e	built	yes
+# Part 453 additions (fetched 2026-12-24 from leanprover/lean-kernel-arena git tree at 933727a (#578); nat-pow-base-zero-one from the board tests tarball, PLAN part 452).
+bad-prelude/nat-lor-sampled.ndjson	9dfe40d049c0144aff579cdc465e18d1c3c11d5991b173ce29e3cfca8e97e23f	repo	yes
+bugs/anonymous-name-bool.ndjson	546744add1e6b847b5f80546e051cbb6b633141f4e3dd6c1bf08dadaa8c5a49e	repo	yes
+bugs/anonymous-name-nat-ble.ndjson	32535176998db15309e5dd7a64a44238f8c1d9f77e69ca5bf85d3d2ed9a31b04	repo	yes
+bugs/anonymous-name-quot-lift.ndjson	dc47aca32db43f813c458cc836d3b004681b55c4b7f51fba7f8aeaff651d2549	repo	yes
+bugs/ctor-type-lambda.ndjson	74dc3d07ac903cf3c44044479b7d21c52dbc27c4e68c705cbbc60687377d4c9b	repo	yes
+bugs/nested-in-prop-container.ndjson	baa7053279635cf1854be070085c4692f9bdb888bc2fcc93e4faf66c7afe6e0a	repo	yes
+other/format-version-escaped.ndjson	f2ba4b8d5fe3efa2fe3bf61c6e78abc3b8b5301d1a30f9986aa64790705d2f83	repo	yes
+other/nat-pow-base-zero-one.ndjson	4986ef10f86824f2a2834e41c0240830e68c8b6efc7c1d94d663f9de28fed48a	built	yes
+other/rec-duplicate-level-param.ndjson	f6975a9fd7a7b2fec1b0bcf175e4e9cbc4629a5ac265498fd45ee2fd2beccdb0	repo	yes

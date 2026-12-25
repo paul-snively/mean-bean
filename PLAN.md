@@ -16037,6 +16037,69 @@ Owner clarified the name. Read the repo (README + PERF.md). Facts:
   behind `SURRO2_DONE`: window gate `MemAvailable ≥ 14 GB` AND `load1 < 6`, then `lake build -j 2` at
   12 GB. Battery unchanged (sub_cone / ext_cone / slice84681 / k-rec-conv).
 
+### Part 453 — **THE THREE BOARD-LEDGER DIVERGENCES FIXED: CLUSTER-UNIVERSE LAW FOR NESTED AUX INDUCTIVES (SOUNDNESS SIDE CLOSED), FOLD GATE COVERS THE SIX EXTENDED `reduce_nat` NAMES, `uint32_count` 2-LIMB ARM; CORPUS GROWS TO 538 PINS** (2026-12-25)
+
+**Scope.** The Part-452 board ledger (`records/452/captures/board_ci_ledger452.md`) exposed three
+rows: bean/mean accepted `bugs/nested-in-prop-container` where the pinned official rejects
+(unblessable soundness side); bean false-rejected `other/nat-pow-base-zero-one` the official
+accepts; and `bad-prelude/nat-lor-sampled` scored wrong on the board because the P-441v fold gate
+did not reject a forged `Nat.lor` at the fold site. Fix order (c), (a), (b); full measurements in
+`records/453/trace453.md`.
+
+**(c) `uint32_count` 2-limb arm (bean).** bean's base-10^9 limb encoding puts counts in
+[10^9, 2^32) in 2 limbs; `uint32_count` accepted only 1-limb arrays, so the exponent 2^32-1 was
+count-rejected where Lean's GMP-encoded `get_count_arg` accepts it. Added the 2-limb value window
+(`v.(1)*10^9 + v.(0) <= 4294967295`; 3 limbs >= 10^18 > 2^32-1, window complete). Measured:
+`nat-pow-base-zero-one` bean 1->0 (official rc=0), `nat-pow-huge` stays 1, shiftLeft arm shared,
+corpcheck 529/529 with this change alone. mean's zarith guard already exact — untouched.
+
+**(a) Cluster-universe law (shared kernel).** Official 4.38 (`environment::add_inductive`,
+inductive.cpp:1234-1258) flattens nested occurrences into aux families pushed into the block
+cluster (`elim_nested_inductive_fn` :1122) and `check_inductive_types` (:243-295) runs on the
+FLATTENED cluster inside `add_inductive_fn`, requiring `is_equivalent(sort_level,
+m_result_level)` per member — the exact reject official measured for `nested-in-prop-container`
+("mutually defined inductive types must live in the same universe"). The gate compares each
+occurrence's family return sort (`kind`, instantiated at the occurrence args, level params
+instantiated at the occurrence's level args) against the block result level threaded from
+`ind_telescope`. Calibration exposed a second bean gap: Lean's flattening instantiates the
+family CTORs' own level params at the occurrence levels before the term params
+(inductive.cpp:1109-1111), so `Array.mk`'s `data : List.{u} α` reaches the descent as
+`List.{0} Syntax`; bean instantiated only term params, leaving `u` free, and the new gate
+misfired on `Lean.Syntax` in every full-prelude export (init-prelude:32987; minimal repro
+`mk : Array S -> S`, official accepts). Fix: `subst_level_param` fold on `ctor.ctor_type` at
+`c_lvls <- us` before `open_telescope`. All 20 nested canaries match official; bean 0->1 on the
+target row; corpcheck 529/529 with (a)+(c).
+
+**(b) Fold gate for the six extended names (shared kernel; blessed class).** First iteration —
+reject on declaration alone — was REFUTED by the pins: full-closure 4.36-4.38 exports legitimately
+declare `Nat.gcd/land/lor/xor/shiftLeft/shiftRight` as core defs (nat-shift-huge, gf3,
+grind-ring-5, magma-string-*, short-circuit-*, ite-* all declare at least one), so 8 accept- and
+timeout-class pins broke. A JSON-parsed survey of every corpora export declaring those names
+measured the canonical shapes: bodies head on `Nat.bitwise` (lor/land/xor), `Nat.brecOn` +
+`Nat.<op>._f` aux (shiftLeft/shiftRight), or `Nat.gcd._unary` (gcd) — NEVER raw `Nat.rec`; the
+mutant's forged `Nat.lor := λx y. Nat.rec …` roots its head spine on `Nat.rec` (export `hints`
+regular:1 vs 4-11 legit). Final rule: for the six EXT names the head spine ROOT must pass the
+existing `hd_ok` δ-root test AND not be `Nat.rec` (Constructor shadows non-canonical); the
+original fold names keep the pre-453 test verbatim. Measured: `nat-lor-sampled` bean=1 mean=1 —
+official accepts (rc=0 re-measured), bean rejects, matching the board's declared outcome and the
+26 pinned `bad-prelude/*` blessed rejects; all eight legitimate declaring fixtures restored to
+their pinned classes; forged-*-false rows stay reject.
+
+**Vendoring (529 -> 538 pins).** The nine board fixtures from #578 + the tarball row vendored with
+sha256 verified against the Part-452 survey ledger and appended to `arena.sha256.tsv` with
+provenance; pins added in group order: seven rejects (incl. `nested-in-prop-container`, official
+rc=1, and `nat-lor-sampled` tagged `prelude-canonicality-policy(P-441v;part-453-fold-coverage)`)
+and two accepts (`format-version-escaped`, `nat-pow-base-zero-one`, official rc=0). bean AND mean
+verdicts measured equal to all nine pins.
+
+**Gates.** corpcheck 529 green at each stage; final 538-pin run — recorded at landing. locgate:
+kernel 1270/1550, bean tier 613/760, bean footprint 1883/2000, mean footprint 2000/2000 exactly
+(the new gate lines written in the file's dense style to fit the 1-line slack). purity 294
+audited, kernel+bean Domainslib 0. bare ocamlopt bean 3,600,808 B. 396MB full-closure probes
+(p_arr/p_opt `mk : Array S -> S`) official-accept / bean lane-decline — same class as the
+bad-prelude heavyweight exports, unpinned. **NEXT:** re-pin both manifest `rev:`s and push a
+branch update to #583; maintainer review stays external.
+
 ### Part 452 — **ARENA RESUBMISSION FILED: PR #583 RE-ADDS bean AND mean WITH FULL 3.2.0 SUPPORT; DRESS REHEARSAL EXACT; 8-FIXTURE NEW-BOARD SURVEY MEASURED** (2026-12-24)
 
 **Owner gate.** The resubmission gate (parts 291/439: "owner AND P-441v landed") was satisfied at

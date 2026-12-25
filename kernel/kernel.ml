@@ -933,16 +933,28 @@ module Make (B : BACKEND) = struct module Level = Level (B) type name = Name.t
      match_ / dite / ite applications; the 3.1.0-era ones head on Nat.rec) — while every forged op
      bean measures has a trivial head: a closed literal (λx y. lit 0), a constructor (Nat.zero,
      Bool.false), a bare bound variable, or an axiom/opaque/theorem shadow. *)
+  (* P-441v coverage (part 453; board bad-prelude/nat-lor-sampled, official rc=0 measured
+     2026-12-25): census443 measured that the canonical 4.38.0-rc1 init-prelude DECLARES only
+     add/mul/sub/pow/mod/div/beq/ble + zero/succ; gcd/land/lor/xor/shiftLeft/shiftRight appear as
+     declarations only in full-closure exports, and a survey of every corpora export declaring them
+     (nat-shift-huge, gf3, grind-ring-5, the magma / short-circuit / ite families) shows the canonical core
+     bodies head on Nat.bitwise (lor/land/xor), Nat.brecOn (shiftLeft/shiftRight, via .f auxiliaries)
+     or Nat.gcd._unary — NEVER raw Nat.rec. The mutant `Nat.lor := λx y. Nat.rec …` (App head that
+     the old head test waved through) roots on raw Nat.rec, which cannot be a canonical declaration
+     of those six names: for them the head spine's ROOT constant must pass the same δ-root test and
+     must not be Nat.rec. Every measured canonical shape passes and folds exactly as the official's
+     name-keyed reduce_nat does; the nat-lor-sampled reject is the blessed class. *)
+  and ext_fold_name n = match n with | "Nat.gcd" | "Nat.land" | "Nat.lor" | "Nat.xor" | "Nat.shiftLeft" | "Nat.shiftRight" -> true | _ -> false
   and fold_canonical env n = match Env.lookup env n with
     | None -> true
-    | Some (Decl.Constructor _) -> nat_canonical env
+    | Some (Decl.Constructor _) -> not (ext_fold_name n) && nat_canonical env
     | Some (Decl.Definition { body; _ }) -> begin
-        let rec head_of k e = match B.view e with
-          | B.Lam (_, _, b) when k > 0 -> head_of (k - 1) b | _ -> e in
-        match B.view (head_of 2 body) with
-        | B.Const (m, _) -> (match Env.lookup env m with
-            | Some (Decl.Definition _) -> true | Some (Decl.Recursor _) -> true | _ -> false)
-        | B.App _ | B.Proj _ | B.Let _ -> true | _ -> false end
+        let rec head_of k e = match B.view e with | B.Lam (_, _, b) when k > 0 -> head_of (k - 1) b | _ -> e in
+        let hd = head_of 2 body in let hd_ok m = match Env.lookup env m with | Some (Decl.Definition _) -> true | Some (Decl.Recursor _) -> true | _ -> false in
+        match B.view hd with
+        | B.Const (m, _) -> hd_ok m && not (ext_fold_name n && Name.equal m "Nat.rec")
+        | B.App _ | B.Proj _ | B.Let _ -> not (ext_fold_name n) || (match B.view (fst (peel hd)) with B.Const (m, _) -> hd_ok m && not (Name.equal m "Nat.rec") | _ -> false)
+        | _ -> false end
     | _ -> false
   (* a literal is only honest when the type its backend-supplied `other_type` names is canonical *)
   and literal_canonical env o = match B.other_show o with
@@ -1355,19 +1367,19 @@ loop
      positive occurrence" (field `Bad -> Prop`). bean reproduces the verdict by descending positivity into
      C's instantiated field domains before accepting the occurrence. Termination = aux dedup (same (C, Ds) key
      reused, cf `is_equal(p.first, Iparams, true)`) plus a hard expansion budget as belt-and-braces. *)
-  let rec positivity env imp name np ni ivls ps seen t = if not (has_occ name t) then false
-    else (scan_nested env imp name np ni ivls ps seen t; let t = whnf env t in
+  let rec positivity env imp name np ni ivls ps rlvl seen t = if not (has_occ name t) then false
+    else (scan_nested env imp name np ni ivls ps rlvl seen t; let t = whnf env t in
       (* P-445 (corner-cases/vanishing-occurrence, official ACCEPT): an occurrence that whnf erases
          (beta-redex argument) makes the field NON-recursive — false, not a violation *)
       if not (has_occ name t) then false
       else match B.view t with
       | B.Pi (_, dom, cod) -> if has_occ name dom
           then raise (TypeError "constructor field has a non-positive occurrence")
-          else positivity env imp name np ni ivls ps seen (subst_bvar0 cod (mk_fvar (fresh_id ()) "x" dom))
+          else positivity env imp name np ni ivls ps rlvl seen (subst_bvar0 cod (mk_fvar (fresh_id ()) "x" dom))
       | _ -> if valid_ind env name np ni ivls ps t then true
           else if nested_ind env name t
           then let h, es = peel t in match B.view h with
-            | B.Const (c, _) -> descend_nested env imp name np ni ivls ps seen c (List.map unarg es); true
+            | B.Const (c, us) -> descend_nested env imp name np ni ivls ps rlvl seen c (List.map unarg es) us; true
             | _ -> true
           else raise (TypeError "constructor field has a non-valid occurrence"))
   (* aux descent: expand `C Ds` like Lean's aux ctor — open C's ctor telescope with params at Ds, positivity-check
@@ -1377,8 +1389,8 @@ loop
      (elim_nested_inductive_fn:1122 `m_new_types[0].is_impredicative(), J_info.is_k(), J_info.has_projections()`)
      — init_projs_eta:595 rejects imp × projections; init_K_target:556-559/562 rejects a K aux copy in every
      shape (block-first tag mismatch, or K × multi-type aux block). *)
-  and descend_nested env imp name np ni ivls ps seen c dargs = match Env.lookup env c with
-    | Some (Decl.Inductive { n_params = np'; ctors; ty = cty; has_projs; is_k_target; _ }) ->
+  and descend_nested env imp name np ni ivls ps rlvl seen c dargs us = match Env.lookup env c with
+    | Some (Decl.Inductive { n_params = np'; ctors; ty = cty; levels = c_lvls; has_projs; is_k_target; _ }) ->
         if imp && has_projs then raise (TypeError "impredicative types cannot have projections");
         if is_k_target then raise (TypeError "auxiliary nested type cannot be K-like"); let ds = first_n np' dargs in
         (* P3.2.0-G leg 3 (part 445; corner-cases/nested-arg-under-var-head, official "unknown constant 'T'"):
@@ -1387,42 +1399,53 @@ loop
            hits unknown-constant during flattening. Families whose result is closed under the params
            (List/Array/Prod/Fn-at-full-params ...) instantiate to param-free kinds and pass. *)
         let kind = List.fold_left (fun r pv -> let _, _, cod = as_pi env r in subst_bvar0 cod pv) cty ds in
-        if has_occ name kind then raise (TypeError
-          ("auxiliary nested type '" ^ c ^ "' mentions the type being declared"))
+        if has_occ name kind then raise (TypeError ("auxiliary nested type '" ^ c ^ "' mentions the type being declared"))
         else if List.length seen > 1000 then raise (TypeError "nested positivity descent budget")
+        (* P-453 cluster-universe law (inductive.cpp check_inductive_types:277-288: the nested-elimination AUX
+           inductives join the block cluster and every member needs is_equivalent(sort_level, block result level);
+           bugs/nested-in-prop-container official rc=1 "mutually defined inductive types must live in the same
+           universe" — aux for the `Nonempty T` occurrence lives in Prop while T : Sort (succ …); calibration
+           4.38.0-rc1: Prop-block + Nonempty occurrence ACCEPT, Type1-block + Nonempty occurrence REJECT,
+           Type-block + List occurrence ACCEPT). kind = the aux family's instantiated return sort (cty opened at
+           the occurrence args); instantiate C's level params at the occurrence's level args, then compare. *)
+        else if not (match B.view (whnf env kind) with B.Sort kl -> List.length us = List.length c_lvls && Level.eq (List.fold_left2 (fun acc p x -> Level.subst_param acc p x) kl c_lvls us) rlvl | _ -> false) then raise (TypeError "mutually defined inductive types must live in the same universe")
         else if List.exists (fun (cn, ks) -> Name.equal cn c && List.length ks = List.length ds
                  && List.for_all2 (fun a b -> same a b) ks ds) seen then ()
         else let seen' = (c, ds) :: seen in
           Array.iter (fun (ctor : Decl.ctor) ->
-            (* open_telescope: doms = param doms only; the FIELD domains come back in the fields list *)
-            let _, _, flds = open_telescope env ctor.ctor_type ds in
+            (* P-453: 4.38 flatten builds each aux ctor type as instantiate_lparams(J_cnstr_type, J_lparams,
+               occurrence levels) BEFORE instantiating the term params (inductive.cpp:1110-1111). bean must see
+               the same expr: a family ctor's generic level params (Array.mk `data : List.{u} α`) get the
+               occurrence's level args (u := 0 for `@Array Syntax`), else the nested occurrence's levels stay
+               free and the cluster comparison below misfires (Lean.Syntax in every full-prelude export). *)
+            let _, _, flds = open_telescope env (List.fold_left2 (fun acc p x -> subst_level_param acc p x) ctor.ctor_type c_lvls us) ds in
             List.iter (fun (dom, _) ->
               (* 4.38 collects nested occurrences SYNTACTICALLY (replace_all_nested), including ones a whnf
                  would erase inside `let` values — scan before positivity, mirroring the collection order *)
-              scan_nested env imp name np ni ivls ps seen' dom;
-              ignore (positivity env imp name np ni ivls ps seen' dom)) flds
+              scan_nested env imp name np ni ivls ps rlvl seen' dom;
+              ignore (positivity env imp name np ni ivls ps rlvl seen' dom)) flds
           ) ctors
     | _ -> ()
   (* Part 445: syntactic nested-occurrence walk mirroring Lean's replace_all_nested collection (NOT
      whnf-driven): every occurrence `C Ds` — head a previously-declared inductive with ≥1 param, saturated,
      param args mentioning the declared type, no loose locals — descends through descend_nested, where the
      aux-kind check runs; every App/Pi/Let/Lam/Proj subterm is walked too. *)
-  and scan_nested env imp name np ni ivls ps seen t =
+  and scan_nested env imp name np ni ivls ps rlvl seen t =
     (let h, es = peel t in match B.view h with
-      | B.Const (c, _) when not (Name.equal c name) && all_args es -> begin
+      | B.Const (c, us) when not (Name.equal c name) && all_args es -> begin
           match Env.lookup env c with
           | Some (Decl.Inductive { n_params = np'; _ }) when np' > 0 && np' <= List.length es ->
               let dargs = List.map unarg es in let ds = first_n np' dargs in
               if List.exists (fun a -> has_occ name a) ds && not (List.exists has_loose_bvars ds)
-              then descend_nested env imp name np ni ivls ps seen c dargs
+              then descend_nested env imp name np ni ivls ps rlvl seen c dargs us
           | _ -> () end
       | _ -> ());
     match B.view t with
-    | B.App (f, a) -> scan_nested env imp name np ni ivls ps seen f; scan_nested env imp name np ni ivls ps seen a
-    | B.Lam (_, _, b) -> scan_nested env imp name np ni ivls ps seen b
-    | B.Pi (_, d, b) -> scan_nested env imp name np ni ivls ps seen d; scan_nested env imp name np ni ivls ps seen b
-    | B.Let (_, _, v, b) -> scan_nested env imp name np ni ivls ps seen v; scan_nested env imp name np ni ivls ps seen b
-    | B.Proj (_, _, s) -> scan_nested env imp name np ni ivls ps seen s
+    | B.App (f, a) -> scan_nested env imp name np ni ivls ps rlvl seen f; scan_nested env imp name np ni ivls ps rlvl seen a
+    | B.Lam (_, _, b) -> scan_nested env imp name np ni ivls ps rlvl seen b
+    | B.Pi (_, d, b) -> scan_nested env imp name np ni ivls ps rlvl seen d; scan_nested env imp name np ni ivls ps rlvl seen b
+    | B.Let (_, _, v, b) -> scan_nested env imp name np ni ivls ps rlvl seen v; scan_nested env imp name np ni ivls ps rlvl seen b
+    | B.Proj (_, _, s) -> scan_nested env imp name np ni ivls ps rlvl seen s
     | _ -> ()
   (* The ONE constructor of Inductive records (add_checked/add_block): every special-case flag DERIVED — Prop-ness, ctor field counts (arity minus
      n_params, Lean declare_constructors), subsingleton, K-target, and is_rec (a ctor field occurrence of the inductive — blocks structure-eta, cf.
@@ -1535,7 +1558,7 @@ loop
           if not (all_args hargs) then raise (TypeError "constructor result mismatch");
           let capp = mk_apps mot (List.map unarg (drop_n np hargs)
                @ [mk_apps (B.mk_const c.ctor_name ilvls) (ps @ List.map snd flds)]) in
-          let ft = List.map (fun (dom, v) -> (dom, v, positivity env i.imp ind np ni ivls ps [] dom)) flds in let rf =
+          let ft = List.map (fun (dom, v) -> (dom, v, positivity env i.imp ind np ni ivls ps result [] dom)) flds in let rf =
             List.init (List.length ft) (fun k -> k) |> List.filter (fun k -> let _, _, r = List.nth ft k in r) in
           let minor_ty = let t = List.fold_left
                 (fun acc (dom, v, r) -> if r then B.mk_pi "ih" (field_ih dom v) acc else acc)
@@ -1705,7 +1728,7 @@ loop
                  List.iter (fun (dom, _) -> if
                      not (Level.leq (as_sort env (infer env false [] dom)) result || imp_field_ok) then
                      raise (TypeError "constructor field universe level too big");
-                   ignore (positivity env (match i.flags with Some (imp, _, _, _, _) -> imp | None -> false) ind i.n_params i.n_indices i.levels ps [] dom)) flds;
+                   ignore (positivity env (match i.flags with Some (imp, _, _, _, _) -> imp | None -> false) ind i.n_params i.n_indices i.levels ps result [] dom)) flds;
                if not (valid_ind env ind i.n_params i.n_indices i.levels ps h) then
                  raise (TypeError "constructor result mismatch") end
          | _ -> raise (TypeError "constructor without inductive"))

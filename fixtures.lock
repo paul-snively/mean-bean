@@ -27,8 +27,13 @@ target=tests/corpora/arena
 # above remains canonical — every extracted file is re-verified against it; a wrong asset fails
 # the ledger check). Regenerated from the local materialization at commit 270bb12, .pinned-*
 # stamp files excluded.
-asset_url=https://github.com/paul-snively/mean-bean/releases/download/fixtures-270bb12/arena-270bb12.tar.zst
-asset_sha256=766f5f030f52ab80ddb505b8e197ddb4ffd33e4570a54a7bef169e2f4cbf514b
+# Part 453 (2026-12-25): asset regenerated from the local arena tree = the 270bb12 ledger
+# materialization PLUS the nine #578-era fixtures vendored at Part 453 (8 git-tree files from
+# lean-kernel-arena 933727a + other/nat-pow-base-zero-one from the board tests tarball; provenance
+# rows appended to arena.sha256.tsv). The ledger commit stays 270bb12 — the nine rows carry their
+# own provenance in the ledger.
+asset_url=https://github.com/paul-snively/mean-bean/releases/download/fixtures-453/arena-453.tar.zst
+asset_sha256=f6db35160031f0a243847a159b6e40941f554893f69209437e7a024dec04b21d
 # Superseded pin (PLAN parts 267-299 era), kept for history: round-2026-09 tests tarball,
 # sha256 98a69742b538296c5f413d0527dfeef8c4d1815fe64b12c8623cd33de63bee0d. When a future board
 # round release covers this fixture set, restore mode=tarball with tag/url/sha256.
