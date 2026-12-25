@@ -16075,11 +16075,17 @@ differential testing against the official checker", #578); YAMLs byte-identical 
 in `records/452/captures/pr583_body.md` (footprints 1,881/1,999, 529-pin ledgers, bad-prelude policy
 stated, honest timeout/gap ledger, exit-code contract).
 
-**Board CI.** run 51690134760: `Build test stats and tarball`, `Select checkers and tests`, `Build
-tutorial page` GREEN; both checker jobs reached `Build checker` **success on board runners** (bean:
-bare-ocamlopt leg; mean: opam+dune leg) with `Run checker on tests` in flight at record time
-(jobs 159786879547 / 159786879554; watch capture `records/452/captures/`). In-harness verdict ledger
-and merge decision are external events; addendum follows the board.
+**Board CI (addendum, measured 2026-12-25).** Run 51690134760 completed GREEN end-to-end. Both
+checker jobs ran our pinned rev at K=1 over all 505 board tests: **bean 467 correct (241 accepted /
+226 rejected), 2 either-accepted, 10 either-rejected, 23 timeout (the heavy grind/init/magma class —
+the declared honest-gap ledger), 3 incorrect; mean 468 correct (242/226), 2/10 either, 23 timeout, 2
+incorrect** (`records/452/captures/board_ci_ledger452.md`, artifacts 17814068720 / 17814915841). The
+three incorrect rows, each confirmed by a local three-way leg at the pinned rev:
+`bad-prelude/nat-lor-sampled` and `bugs/nested-in-prop-container` (both predicted by the survey
+above) plus **`other/nat-pow-base-zero-one`** — bean REJECTS where official/mean/board ACCEPT: bean's
+`uint32_count` (`bean_backend.ml`) reads only 1-limb counts, but bean's base-10^9 limb encoding puts
+every count in [10^9, 2^32−1] — including the test's 2^32−1 — in 2 limbs, count-rejecting a literal
+Lean's GMP encoding accepts. Maintainer review/merge remains the external event.
 
 **New-board fixture survey (8 rows, measured at the pinned rev; `records/452/captures/newtests452_survey.md`
 + `_leg.log` + `_sha256.tsv`).** Arena #578 added fixtures outside our vendored 480. All 8 board-git
@@ -16116,8 +16122,10 @@ board accept). Two rows diverge, both now scored by the board's run of our check
   **`e4225044`** on `main` (git `e4225044f31a…`, pushed 2026-12-24; CI 51696592564 GREEN: runtest,
   529-fixture corpora gate, bare-ocamlopt firewall, locgate — all on-runner;
   `records/452/captures/ci452_watch.log`); this record fixup fills the hash. **NEXT**: Part 453 =
-  the two fold/nested doctrine fixes above (the soundness-side row mandatory under the exactness
-  law); board CI result + maintainer review of #583 recorded in an addendum when measured.
+  the three doctrine fixes the board ledger exposed — (a) cluster-universe law for nested aux
+  inductives (SOUNDNESS side, mandatory), (b) P-441v canonicality coverage for the extended
+  `reduce_nat` fold names (blessed-class alignment), (c) 2-limb `uint32_count` (false-reject side);
+  then re-pin manifest `rev:` and push a branch update to #583. Maintainer review stays external.
 
 ### Part 451 — **ByteArray/4.38-STRING LITERAL SEMANTICS IMPLEMENTED; 21 `gap-byteArrayVal(P3.2.0-C)` ROWS CLOSED + TWO `defeq-literal-eval-gap` ROWS CLOSED; BLESSED CLASS CONFIRMED ON THE NEW FOLD NAMES** (2026-12-24)
 
