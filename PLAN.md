@@ -16104,7 +16104,16 @@ bad-prelude heavyweight exports, unpinned. **STATUS:** main CI 51721626405 GREEN
 `857126a58631` (fixtures via the new `fixtures-453` asset); manifest `rev:`s re-pinned to that
 head. **NEXT:** push the `re-register-bean-mean` branch update to #583 (board re-runs bean/mean
 on the fixed rev — the three previously incorrect rows flip) and update the PR body disclosure.
-Maintainer review stays external.
+Maintainer review stays external. **BOARD MEASURED (addendum B):** board CI 51724309155 GREEN on
+branch head `72de9eb` (pinned rev `857126a58631`, fresh binaries, no result reuse): bean 505-test
+ledger **0 incorrect** (was 3), mean **0 incorrect** (was 2); the three Part-452 incorrect rows
+all flip to correct with matching exit codes; one mean borderline-lane timeout delta
+(`perf/magma-list-deep-n21`, 70 s lane, 69.42->70.05 s vs bean's −18% runner-variance swing this
+run) scores as the declared `error timeout` honest-gap class. Local A/B on this box, same fixture,
+sequential runs: Part-452 mean.exe (5,427,800 B) = 87.00 s / 80.75 s accept; Part-453 mean.exe
+(5,439,680 B) = 79.63 s / 80.24 s accept — the kernel additions cost nothing measurable on this
+fixture; the board delta is lane-borderline luck, not a regression. Ledger
+`records/453/captures/board_ci_ledger453.md`.
 
 ### Part 452 — **ARENA RESUBMISSION FILED: PR #583 RE-ADDS bean AND mean WITH FULL 3.2.0 SUPPORT; DRESS REHEARSAL EXACT; 8-FIXTURE NEW-BOARD SURVEY MEASURED** (2026-12-24)
 
