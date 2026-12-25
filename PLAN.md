@@ -16112,10 +16112,12 @@ board accept). Two rows diverge, both now scored by the board's run of our check
 
 * **Landed**: upstream-draft/checkers/{bean,mean}.yaml + PR_PACKAGE451.md + README status refresh,
   records/452/ (dress rehearsal, PR body copy, new-fixture survey + raw leg + sha256), and the folded
-  Part-451 fixup watch `records/451/captures/ci451_fixup_watch2.log` (CI 51670640968 GREEN). Hash
-  filled by fixup per protocol. **NEXT**: Part 453 = the two fold/nested doctrine fixes above (the
-  soundness-side row mandatory under the exactness law); board CI result + maintainer review of #583
-  recorded in an addendum when measured.
+  Part-451 fixup watch `records/451/captures/ci451_fixup_watch2.log` (CI 51670640968 GREEN). Landed
+  **`e4225044`** on `main` (git `e4225044f31a…`, pushed 2026-12-24; CI 51696592564 GREEN: runtest,
+  529-fixture corpora gate, bare-ocamlopt firewall, locgate — all on-runner;
+  `records/452/captures/ci452_watch.log`); this record fixup fills the hash. **NEXT**: Part 453 =
+  the two fold/nested doctrine fixes above (the soundness-side row mandatory under the exactness
+  law); board CI result + maintainer review of #583 recorded in an addendum when measured.
 
 ### Part 451 — **ByteArray/4.38-STRING LITERAL SEMANTICS IMPLEMENTED; 21 `gap-byteArrayVal(P3.2.0-C)` ROWS CLOSED + TWO `defeq-literal-eval-gap` ROWS CLOSED; BLESSED CLASS CONFIRMED ON THE NEW FOLD NAMES** (2026-12-24)
 
