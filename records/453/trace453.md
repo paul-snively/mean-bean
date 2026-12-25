@@ -91,11 +91,23 @@ verdicts on all nine measured equal to the pins (`corpcheck_453_final` run confi
 
 ## Gate ledger (this landing)
 
-- corpcheck: 529 green at (a)+(c) (`corpcheck_453_a2.log`); 538-pin final run — see
-  `/tmp/opencode/p452/corpcheck_453_final.log` (result recorded below after completion).
+- corpcheck: 529 green at (a)+(c) (`corpcheck_453_a2.log`). Final 538-pin run GREEN:
+  `corpcheck: all 538 pinned fixtures match` rc=0 (`records/453/captures/corpcheck_453.log`).
+  An earlier run of the same gate flagged only the table/tree cross-check: a stray duplicate
+  `bad-prelude/{format-version-escaped,rec-duplicate-level-param}` pair left by a local mv slip —
+  removed before the green run. All nine new pins also measured per-fixture (bean rc and mean rc)
+  independently of the gate, equal to the pins.
 - locgate: kernel 1270/1550, bean tier 613/760, bean footprint 1883/2000, mean footprint
   2000/2000 (new code written in the file's dense single-line style to fit the 1-line mean slack).
 - purity: 294 audited occurrences, kernel+bean Domainslib = 0.
 - ocamlopt: bare-ocamlopt bean builds (3,600,808 B).
 - p_arr/p_opt 396MB full-closure probes: official accept; bean out-runs the 600 s lane (declines
   like the bad-prelude heavyweight-export class — not pinned).
+- main CI 51721626405 GREEN on `857126a58631` (all matrix legs: build/test, 538-pin Arena corpus
+  gate on-runner with fixtures fetched via the new `fixtures-453` asset and verified against the
+  ledger, locgate, purity) — `records/453/captures/ci453_watch.log`.
+- dress rehearsal at the landed tree: bare-ocamlopt bean.exe 3,600,808 B (= ocamlopt-check
+  firewall output), ByteArray battery 148/153/163/165 = 0/1/0/1 for bean and mean —
+  `records/453/captures/dress453.log`. Manifest `rev:` re-pinned to `857126a58631`.
+- mean-corpus-sweep over the 538 pins: mean reproduced every bean pin (`mean-sweep rc=0`,
+  `mean_sweep_453.log` — full per-fixture wall+peak ledger).

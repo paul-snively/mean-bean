@@ -1,0 +1,11 @@
+== Part 453 dress rehearsal at main 857126a58631 (bean/mean post-fix tree) ==
+== bean build leg (bare ocamlopt, mirrors scripts/ocamlopt-check.sh firewall cmd) ==
+3600808 bean.exe   (ocamlopt -O2 -o bean kernel.ml bean_backend.ml bean_scanner.ml bean.ml)
+3600808            (ocamlopt-check.sh firewall report at this tree — identical)
+3709976 bean.exe   (dune build, reference)
+5439680 mean.exe   (dune build)
+== fixture runs (Part-451 ByteArray dress battery) ==
+148_byteArraySize bean rc=0 mean rc=0
+153_byteArraySizeWrong bean rc=1 mean rc=1
+163_stringToByteArraySize bean rc=0 mean rc=0
+165_byteArrayHexUpper bean rc=1 mean rc=1

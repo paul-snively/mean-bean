@@ -1,0 +1,8 @@
+corpcheck: perf/beta-ladder.ndjson got=accept 8.78s peak=1281752kB
+corpcheck: perf/discarded-argument-match.ndjson got=accept 7.04s peak=37420kB
+corpcheck: perf/grind-ring-5.ndjson got=accept 52.24s peak=1563032kB
+corpcheck: perf/magma-list-deep-n21.ndjson got=accept 60.68s peak=1591868kB
+corpcheck: perf/magma-string-n4.ndjson got=accept 12.28s peak=794504kB
+corpcheck: local/bad/perf/loop-unfolded-once-bad.ndjson got=reject 7.02s peak=680204kB
+corpcheck: all 538 pinned fixtures match
+corpcheck rc=0

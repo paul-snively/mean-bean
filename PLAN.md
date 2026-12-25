@@ -16092,13 +16092,19 @@ rc=1, and `nat-lor-sampled` tagged `prelude-canonicality-policy(P-441v;part-453-
 and two accepts (`format-version-escaped`, `nat-pow-base-zero-one`, official rc=0). bean AND mean
 verdicts measured equal to all nine pins.
 
-**Gates.** corpcheck 529 green at each stage; final 538-pin run — recorded at landing. locgate:
+**Gates.** corpcheck 529 green at each stage; final 538-pin run GREEN — `all 538 pinned fixtures
+match` rc=0 (`records/453/captures/corpcheck_453.log`; nine new pins additionally measured
+per-fixture in bean and mean; a stray duplicate pair from a local mv slip was removed before the
+green run — `records/453/trace453.md` gate ledger). locgate:
 kernel 1270/1550, bean tier 613/760, bean footprint 1883/2000, mean footprint 2000/2000 exactly
 (the new gate lines written in the file's dense style to fit the 1-line slack). purity 294
 audited, kernel+bean Domainslib 0. bare ocamlopt bean 3,600,808 B. 396MB full-closure probes
 (p_arr/p_opt `mk : Array S -> S`) official-accept / bean lane-decline — same class as the
-bad-prelude heavyweight exports, unpinned. **NEXT:** re-pin both manifest `rev:`s and push a
-branch update to #583; maintainer review stays external.
+bad-prelude heavyweight exports, unpinned. **STATUS:** main CI 51721626405 GREEN on
+`857126a58631` (fixtures via the new `fixtures-453` asset); manifest `rev:`s re-pinned to that
+head. **NEXT:** push the `re-register-bean-mean` branch update to #583 (board re-runs bean/mean
+on the fixed rev — the three previously incorrect rows flip) and update the PR body disclosure.
+Maintainer review stays external.
 
 ### Part 452 — **ARENA RESUBMISSION FILED: PR #583 RE-ADDS bean AND mean WITH FULL 3.2.0 SUPPORT; DRESS REHEARSAL EXACT; 8-FIXTURE NEW-BOARD SURVEY MEASURED** (2026-12-24)
 
